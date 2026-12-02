@@ -1,6 +1,9 @@
 import { useMemo, useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
+import MobileHeader from "../../components/ui/MobileHeader";
+import EmptyState from "../../components/ui/EmptyState";
+import { ArrowRightIcon, CheckIcon, ChevronRightIcon, MinusIcon, PackageIcon, PlusIcon, TruckIcon } from "../../components/ui/Icons";
 import ProductCard from "../../components/ProductCard";
 import ProductImageSlider, { getProductImages } from "../../components/ProductImageSlider";
 import { useCart } from "../../context/CartContext";
@@ -8,9 +11,9 @@ import { useRegion } from "../../context/RegionContext";
 import { useAdmin } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
-import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
-import { generateProductPacks } from "../../utils/productPacks";
+import { API_BASE_URL } from "../../config/api";
+import { generateProductPacks, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
 import { getCategorySpec } from "../../utils/categoryAttributes";
 
 
@@ -45,7 +48,7 @@ export default function ProductDetail() {
   const userRole = String(user?.role || "").toLowerCase();
   const isPartner = ["admin", "dr", "district_rep", "vendor"].includes(userRole) || Boolean(user?.drInfo) || Boolean(user?.vendorInfo);
   const isCustomer = Boolean(user && !isPartner);
-  const { addItem, buyNow } = useCart();
+  const { addItem } = useCart();
   const { region } = useRegion();
   const { products = [], masterProducts = [], vendors = [], productsLoading } = useAdmin();
   const { orders = [] } = useOrders();
@@ -66,7 +69,7 @@ export default function ProductDetail() {
 
     if (!existing) {
       setDirectLoading(true);
-      authFetch(`${API_BASE_URL}/api/v1/vendor/listings`)
+      authFetch(`${API_BASE_URL}/api/v1/public-catalog`)
         .then((r) => r.json())
         .then((data) => {
           const list = Array.isArray(data) ? data : (data?.listings || []);
@@ -185,7 +188,6 @@ export default function ProductDetail() {
     }
 
     if (realProd) {
-      const price = Number(realProd.price) || 100;
       let resolvedMrp = Number(realProd.mrp || 0);
       if (resolvedMrp <= 0) {
         try {
@@ -244,14 +246,66 @@ export default function ProductDetail() {
           if (typeof cp === "string") {
             try { cp = JSON.parse(cp); } catch {}
           }
+          if (cp && typeof cp === "object" && !Array.isArray(cp) && Array.isArray(cp.packs)) {
+            return cp.packs;
+          }
           if (Array.isArray(cp) && cp.length > 0) return cp;
           try {
             const stored = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-            if (Array.isArray(stored[realProd.id]) && stored[realProd.id].length > 0) {
-              return stored[realProd.id];
+            if (stored[realProd.id]) {
+              const val = stored[realProd.id];
+              if (Array.isArray(val) && val.length > 0) return val;
+              if (val && typeof val === "object" && Array.isArray(val.packs)) return val.packs;
             }
           } catch {}
-          return realProd.masterProduct?.customPacks || null;
+          return null;
+        })(),
+        bulkEnabled: (() => {
+          if (realProd.bulkEnabled !== undefined) return Boolean(realProd.bulkEnabled);
+          if (realProd.bulk_enabled !== undefined) return Boolean(realProd.bulk_enabled);
+          let cp = realProd.customPacks || realProd.custom_packs;
+          if (typeof cp === "string") {
+            try { cp = JSON.parse(cp); } catch {}
+          }
+          if (cp && typeof cp === "object" && !Array.isArray(cp) && cp.bulkEnabled !== undefined) {
+            return Boolean(cp.bulkEnabled);
+          }
+          try {
+            const stored = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+            if (stored[realProd.id] !== undefined) return Boolean(stored[realProd.id]);
+          } catch {}
+          return false;
+        })(),
+        mmPricingEnabled: (() => {
+          if (realProd.mmPricingEnabled !== undefined) return Boolean(realProd.mmPricingEnabled);
+          if (realProd.diameterPricingEnabled !== undefined) return Boolean(realProd.diameterPricingEnabled);
+          let cp = realProd.customPacks || realProd.custom_packs;
+          if (typeof cp === "string") {
+            try { cp = JSON.parse(cp); } catch {}
+          }
+          if (cp && typeof cp === "object" && !Array.isArray(cp) && cp.mmPricingEnabled !== undefined) {
+            return Boolean(cp.mmPricingEnabled);
+          }
+          try {
+            const stored = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+            if (stored[realProd.id] !== undefined) return Boolean(stored[realProd.id]);
+          } catch {}
+          return false;
+        })(),
+        mmRates: (() => {
+          if (realProd.mmRates) return realProd.mmRates;
+          let cp = realProd.customPacks || realProd.custom_packs;
+          if (typeof cp === "string") {
+            try { cp = JSON.parse(cp); } catch {}
+          }
+          if (cp && typeof cp === "object" && cp.mmRates) {
+            return cp.mmRates;
+          }
+          try {
+            const stored = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
+            if (stored[realProd.id]) return stored[realProd.id];
+          } catch {}
+          return null;
         })(),
         description:
           (realProd.description && realProd.description.trim()) ||
@@ -295,18 +349,115 @@ export default function ProductDetail() {
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
 
+  // 1. Detect if product is Steel / TMT Rebar / Sariya
+  const isSteelProduct = useMemo(() => {
+    if (!product) return false;
+    const cat = String(
+      (typeof product.category === "string" ? product.category : product.category?.name) ||
+      product.categoryName ||
+      product.masterProduct?.categoryName ||
+      ""
+    ).toLowerCase();
+    const name = String(product.name || "").toLowerCase();
+    return (
+      cat.includes("steel") ||
+      cat.includes("rebar") ||
+      cat.includes("tmt") ||
+      cat.includes("iron") ||
+      cat.includes("sariya") ||
+      name.includes("steel") ||
+      name.includes("tiscon") ||
+      name.includes("tmt") ||
+      name.includes("rebar") ||
+      name.includes("saria") ||
+      name.includes("sariya") ||
+      name.includes("jindal") ||
+      name.includes("kamdhenu") ||
+      name.includes("sail") ||
+      name.includes("rungta")
+    );
+  }, [product]);
+
+  const mmRates = useMemo(() => {
+    if (!product) return null;
+    let rates = product.mmRates || product.customPacks?.mmRates || null;
+    if (typeof rates === "string") {
+      try { rates = JSON.parse(rates); } catch {}
+    }
+    return rates;
+  }, [product]);
+
+  // 2. Identify initial diameter from product name or customPacks (ensuring active)
+  const initialDiameter = useMemo(() => {
+    if (!product) return "12mm";
+    const name = product.name || "";
+    let candidate = "12mm";
+    for (const d of STEEL_DIAMETERS) {
+      if (name.toLowerCase().includes(d.toLowerCase())) {
+        candidate = d;
+        break;
+      }
+    }
+    if (product.customPacks && typeof product.customPacks === "object" && product.customPacks.diameter) {
+      candidate = product.customPacks.diameter;
+    }
+    if (mmRates && mmRates[candidate]?.active === false) {
+      const firstActive = STEEL_DIAMETERS.find((d) => mmRates[d]?.active !== false);
+      if (firstActive) candidate = firstActive;
+    }
+    return candidate;
+  }, [product, mmRates]);
+
+  const [selectedDiameter, setSelectedDiameter] = useState(initialDiameter);
+
+  useEffect(() => {
+    setSelectedDiameter(initialDiameter);
+  }, [initialDiameter, product?.id]);
+
+  // 3. Dynamic price based on selected diameter for steel products (ONLY if vendor turned mm pricing ON)
+  const isMmPricingOn = Boolean(product?.mmPricingEnabled === true || product?.hasDiameterPricing === true || product?.diameterPricingEnabled === true);
+
+  const diameterAdjustedProduct = useMemo(() => {
+    if (!product) return null;
+    if (!isSteelProduct || !isMmPricingOn) return product;
+
+    const basePrice = Number(product.price) || 680;
+    const baseMrp = Number(product.mrp) || Math.round(basePrice * 1.15);
+    const customRate = mmRates?.[selectedDiameter];
+    const diaPrice = (customRate && Number(customRate.price) > 0)
+      ? Number(customRate.price)
+      : getDiameterPrice(basePrice, selectedDiameter, initialDiameter);
+    const diaMrp = (customRate && Number(customRate.mrp) > 0)
+      ? Number(customRate.mrp)
+      : getDiameterPrice(baseMrp, selectedDiameter, initialDiameter);
+
+    return {
+      ...product,
+      price: diaPrice,
+      mrp: diaMrp,
+      selectedDiameter: selectedDiameter,
+    };
+  }, [product, isSteelProduct, isMmPricingOn, selectedDiameter, initialDiameter, mmRates]);
+
   // Rule-based automatic packs calculate karte hai
-  const packs = useMemo(() => generateProductPacks(product), [product]);
+  const packs = useMemo(
+    () => generateProductPacks(diameterAdjustedProduct || product),
+    [diameterAdjustedProduct, product]
+  );
   const [selectedPackIndex, setSelectedPackIndex] = useState(0);
 
-  // Jab product badle toh pehla pack select karo
+  // Jab product badle ya diameter badle toh pehla pack select karo
   useEffect(() => {
     setSelectedPackIndex(0);
-  }, [product?.id]);
+  }, [product?.id, selectedDiameter]);
 
   const selectedPack = packs[selectedPackIndex] || packs[0];
-  const currentPrice = selectedPack ? selectedPack.price : (product?.price || 0);
-  const currentMrp = selectedPack ? selectedPack.mrp : (product?.mrp || 0);
+  const currentPrice = selectedPack
+    ? selectedPack.price
+    : (diameterAdjustedProduct ? diameterAdjustedProduct.price : (product?.price || 0));
+  const currentMrp = selectedPack
+    ? selectedPack.mrp
+    : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : (product?.mrp || 0));
 
   // Jab product badle toh page top par smoothly scroll karo
   useEffect(() => {
@@ -431,7 +582,7 @@ export default function ProductDetail() {
         const clean = filterOutDemoReviews(parsed);
         return clean;
       }
-    } catch (err) {}
+    } catch {}
     return [];
   });
 
@@ -455,7 +606,7 @@ export default function ProductDetail() {
         setReviewsList(clean);
         return;
       }
-    } catch (e) {}
+    } catch {}
     setReviewsList([]);
   }, [targetProductId]);
 
@@ -480,7 +631,7 @@ export default function ProductDetail() {
           setReviewsList(cleanData);
           try {
             localStorage.setItem(`buildcity_reviews_${targetProductId}`, JSON.stringify(cleanData));
-          } catch (e) {}
+          } catch {}
         }
       })
       .catch((err) => {
@@ -493,7 +644,7 @@ export default function ProductDetail() {
 
   // Average star rating aur total reviews live calculate karna
   const avgRating = useMemo(() => {
-    if (!reviewsList || reviewsList.length === 0) return 5.0;
+    if (!reviewsList || reviewsList.length === 0) return "5.0";
     const sum = reviewsList.reduce((acc, r) => acc + Number(r.rating || 5), 0);
     return (sum / reviewsList.length).toFixed(1);
   }, [reviewsList]);
@@ -562,20 +713,33 @@ export default function ProductDetail() {
   const handleAddToCart = () => {
     if (!product?.isDeliverable) return;
     const isCustomPack = selectedPack && selectedPack.qty > 1;
+    const effectivePrice = selectedPack ? selectedPack.price : (diameterAdjustedProduct ? diameterAdjustedProduct.price : product.price);
+    const effectiveMrp = selectedPack ? selectedPack.mrp : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : product.mrp);
+
+    let baseName = product.name;
+    if (isSteelProduct && selectedDiameter && !baseName.toLowerCase().includes(selectedDiameter.toLowerCase())) {
+      baseName = `${baseName} (${selectedDiameter})`;
+    }
+    const finalName = isCustomPack ? `${baseName} (${selectedPack.label})` : baseName;
+    const finalId = isSteelProduct
+      ? `${product.id}-${selectedDiameter}${isCustomPack ? `-pack-${selectedPack.qty}` : ""}`
+      : (isCustomPack ? `${product.id}-pack-${selectedPack.qty}` : product.id);
+
     addItem(
       {
-        id: isCustomPack ? `${product.id}-pack-${selectedPack.qty}` : product.id,
-        name: isCustomPack ? `${product.name} (${selectedPack.label})` : product.name,
+        id: finalId,
+        name: finalName,
         brand: product.brand,
         img: product.images?.[0] || product.image,
-        price: selectedPack ? selectedPack.price : product.price,
-        basePrice: selectedPack ? selectedPack.price : product.price,
-        mrp: selectedPack ? selectedPack.mrp : product.mrp,
+        price: effectivePrice,
+        basePrice: effectivePrice,
+        mrp: effectiveMrp,
         packLabel: selectedPack ? selectedPack.label : null,
         packQty: selectedPack ? selectedPack.qty : 1,
         unit: selectedPack ? selectedPack.unitName : product.unit,
         vendorId: product.vendorId,
         vendorName: product.vendorName,
+        diameter: isSteelProduct ? selectedDiameter : undefined,
       },
       qty
     );
@@ -586,15 +750,27 @@ export default function ProductDetail() {
   const handleBuyNow = () => {
     if (!product?.isDeliverable) return;
     const isCustomPack = selectedPack && selectedPack.qty > 1;
+    const effectivePrice = selectedPack ? selectedPack.price : (diameterAdjustedProduct ? diameterAdjustedProduct.price : product.price);
+    const effectiveMrp = selectedPack ? selectedPack.mrp : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : product.mrp);
+
+    let baseName = product.name;
+    if (isSteelProduct && selectedDiameter && !baseName.toLowerCase().includes(selectedDiameter.toLowerCase())) {
+      baseName = `${baseName} (${selectedDiameter})`;
+    }
+    const finalName = isCustomPack ? `${baseName} (${selectedPack.label})` : baseName;
+    const finalId = isSteelProduct
+      ? `${product.id}-${selectedDiameter}${isCustomPack ? `-pack-${selectedPack.qty}` : ""}`
+      : (isCustomPack ? `${product.id}-pack-${selectedPack.qty}` : product.id);
+
     const directItem = {
-      id: isCustomPack ? `${product.id}-pack-${selectedPack.qty}` : product.id,
+      id: finalId,
       productId: product.id,
-      name: isCustomPack ? `${product.name} (${selectedPack.label})` : product.name,
+      name: finalName,
       brand: product.brand,
       img: product.images?.[0] || product.image,
-      price: selectedPack ? selectedPack.price : product.price,
-      basePrice: selectedPack ? selectedPack.price : product.price,
-      mrp: selectedPack ? selectedPack.mrp : product.mrp,
+      price: effectivePrice,
+      basePrice: effectivePrice,
+      mrp: effectiveMrp,
       packLabel: selectedPack ? selectedPack.label : null,
       packQty: selectedPack ? selectedPack.qty : 1,
       unit: selectedPack ? selectedPack.unitName : product.unit,
@@ -603,6 +779,7 @@ export default function ProductDetail() {
       qty: qty,
       addedRegionId: region?.id || null,
       addedRegionName: region?.name || null,
+      diameter: isSteelProduct ? selectedDiameter : undefined,
     };
     // Cart ke purane items ko touch kiye bina direct checkout me bhejte hain
     navigate("/checkout", { state: { directItem } });
@@ -661,13 +838,13 @@ export default function ProductDetail() {
       const userKey = `buildcity_reviewed_${user.id || user.phone || 'me'}_${targetProductId}`;
       try {
         localStorage.setItem(userKey, "true");
-      } catch (err) {}
+      } catch {}
 
       setReviewsList((prev) => {
         const updated = [data, ...prev.filter((r) => r.id !== data.id && r.comment !== data.comment)];
         try {
           localStorage.setItem(`buildcity_reviews_${targetProductId}`, JSON.stringify(updated));
-        } catch (err) {}
+        } catch {}
         return updated;
       });
 
@@ -684,12 +861,25 @@ export default function ProductDetail() {
 
   if ((productsLoading && !product) || (directLoading && !product)) {
     return (
-      <div className="min-h-screen bg-surface pb-20 font-sans">
-        <Navbar />
-        <main className="max-w-6xl mx-auto px-4 sm:px-6 py-16 flex items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <span className="w-8 h-8 border-3 border-brand-500 border-t-transparent rounded-full animate-spin"></span>
-            <p className="text-xs font-bold text-slate-500">Loading Product Details...</p>
+      <div data-storefront className="min-h-screen bg-surface pb-24 font-sans">
+        <div className="hidden lg:block">
+          <Navbar />
+        </div>
+        <MobileHeader title="Product" />
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6" aria-busy="true" aria-label="Loading product">
+          <div className="grid md:grid-cols-2 gap-6 md:gap-10">
+            <div className="bc-skeleton aspect-square w-full rounded-2xl" />
+            <div className="space-y-3 pt-2">
+              <div className="bc-skeleton h-4 w-1/4 rounded" />
+              <div className="bc-skeleton h-7 w-4/5 rounded" />
+              <div className="bc-skeleton h-8 w-1/3 rounded mt-4" />
+              <div className="bc-skeleton h-4 w-2/3 rounded" />
+              <div className="flex gap-3 pt-6">
+                <div className="bc-skeleton h-12 flex-1 rounded-xl" />
+                <div className="bc-skeleton h-12 flex-1 rounded-xl" />
+              </div>
+              <div className="bc-skeleton h-28 w-full rounded-2xl mt-4" />
+            </div>
           </div>
         </main>
       </div>
@@ -698,21 +888,20 @@ export default function ProductDetail() {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-surface pb-20 font-sans">
-        <Navbar />
-        <main className="max-w-6xl mx-auto px-4 sm:px-6 py-16 flex items-center justify-center text-center">
-          <div className="bg-white rounded-3xl p-8 border border-slate-200/90 max-w-md w-full space-y-4 shadow-xs">
-            <span className="text-4xl block">🔍</span>
-            <h2 className="text-base font-black text-navy-950">Product Unavailable</h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Yeh product filhal offline ya unavailable hai. Kripya dusre products check karein ya internet connection verify karein.
-            </p>
-            <Link
-              to="/categories"
-              className="inline-block mt-2 px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs rounded-xl transition-all shadow-xs"
-            >
-              Explore Available Materials →
-            </Link>
+      <div data-storefront className="min-h-screen bg-surface pb-24 font-sans">
+        <div className="hidden lg:block">
+          <Navbar />
+        </div>
+        <MobileHeader title="Product" />
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex justify-center">
+          <div className="w-full max-w-md rounded-2xl bg-white ring-1 ring-slate-200/80">
+            <EmptyState
+              icon={PackageIcon}
+              title="This product isn't available"
+              description="It may have been removed by the shop, or your connection dropped. Browse other materials in your district."
+              actionLabel="Browse materials"
+              actionTo="/categories"
+            />
           </div>
         </main>
       </div>
@@ -720,21 +909,24 @@ export default function ProductDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-surface pb-20 font-sans">
-      <Navbar />
+    <div data-storefront className="min-h-screen bg-surface pb-24 lg:pb-12 font-sans">
+      <div className="hidden lg:block">
+        <Navbar />
+      </div>
+      <MobileHeader title={product.category || "Product"} fallback="/categories" />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
-        <div className="text-xs text-slate-400 mb-4">
-          <Link to="/" className="hover:text-brand-500">Home</Link>
-          <span className="mx-1.5">/</span>
-          <Link to={`/categories?cat=${encodeURIComponent(product.category)}`} className="hover:text-brand-500 capitalize">
+      <main className="bc-fade-in max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+        <nav aria-label="Breadcrumb" className="hidden lg:flex items-center gap-1 text-sm text-slate-500 mb-5 min-w-0">
+          <Link to="/" className="hover:text-navy-950 shrink-0">Home</Link>
+          <ChevronRightIcon className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+          <Link to={`/categories?cat=${encodeURIComponent(product.category)}`} className="hover:text-navy-950 capitalize shrink-0">
             {product.category}
           </Link>
-          <span className="mx-1.5">/</span>
-          <span className="text-slate-500">{product.name}</span>
-        </div>
+          <ChevronRightIcon className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+          <span className="text-navy-950 truncate">{product.name}</span>
+        </nav>
 
-        <div className="grid md:grid-cols-2 gap-8">
+        <div className="grid md:grid-cols-2 gap-5 md:gap-10">
           {/* Product images ka slider */}
           <div>
             <ProductImageSlider key={product.id || id} images={product.images} name={product.name} categoryName={product.category} />
@@ -743,62 +935,66 @@ export default function ProductDetail() {
           {/* Product details aur pricing block */}
           <div>
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="text-xs font-bold text-brand-600 uppercase tracking-wider">{product.brand}</span>
-              <span className="text-slate-300">•</span>
-              <span className="text-xs font-semibold text-slate-500">{product.category}</span>
+              <span className="text-sm font-medium text-brand-700">{product.brand}</span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <span className="text-sm text-slate-500">{product.category}</span>
               {product.grade && (
-                <span className="text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-lg border border-amber-200 shadow-2xs">
+                <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
                   {product.catSpec?.gradeLabel ? `${product.catSpec.gradeLabel.split("/")[0].trim()}: ${product.grade}` : product.grade}
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-navy-900 mt-1 mb-2 leading-snug tracking-tight">
+            <h1 className="text-xl sm:text-[28px] sm:leading-tight font-semibold text-navy-950 mt-1 mb-2 leading-snug tracking-tight break-words">
               {product.name}
             </h1>
 
-            <div className="flex items-center gap-2 mb-4">
-              <span className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-bold px-2 py-0.5 rounded-lg shadow-2xs">
+            {/* The rating always shows; the review count only says how many reviews back it */}
+            <a href="#reviews" className="inline-flex items-center gap-2 mb-4 rounded-md">
+              <span className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-1.5 py-0.5 rounded-md tabular-nums">
                 {avgRating} <StarIcon />
               </span>
-              <span className="text-xs font-semibold text-slate-500">
-                ({reviewsList.length} Customer Reviews)
+              <span className="text-sm text-slate-500 hover:text-navy-950 tabular-nums">
+                {reviewsList.length === 0
+                  ? "No reviews yet"
+                  : `${reviewsList.length} ${reviewsList.length === 1 ? "review" : "reviews"}`}
               </span>
-            </div>
+            </a>
 
             <div className="flex items-baseline gap-2.5 mb-1">
-              <span className="text-2xl font-black text-navy-900 tracking-tight">
+              <span className="text-3xl font-semibold text-navy-950 tracking-tight tabular-nums">
                 ₹{Number(currentPrice || 0).toLocaleString("en-IN")}
               </span>
+              {product.unit && <span className="text-sm text-slate-500">/ {product.unit}</span>}
               {currentMrp > currentPrice && (
-                <span className="text-xs text-slate-400 line-through font-medium">
+                <span className="text-sm text-slate-400 line-through tabular-nums">
                   ₹{Number(currentMrp || 0).toLocaleString("en-IN")}
                 </span>
               )}
               {currentDiscountPct > 0 && (
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                  {currentDiscountPct}% OFF
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md ring-1 ring-inset ring-emerald-600/15 tabular-nums">
+                  {currentDiscountPct}% off
                 </span>
               )}
             </div>
 
             <div className="mb-5">
               {!product?.isDeliverable ? (
-                <div className="px-3 py-2 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs font-semibold inline-flex items-center gap-2 animate-fade-in shadow-2xs">
+                <div className="px-3 py-2 rounded-xl bg-amber-50 ring-1 ring-inset ring-amber-600/20 text-amber-900 text-sm inline-flex items-center gap-2 bc-fade-in">
                   <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                  <span className="font-bold text-amber-800">Not Deliverable to {region?.name || "Selected Region"}</span>
+                  <span className="font-medium">Not deliverable to {region?.name || "the selected district"}</span>
                 </div>
               ) : isVendorSuspended ? (
-                <span className="text-xs font-extrabold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 inline-block shadow-2xs">
-                  Unavailable
+                <span className="text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg inline-block">
+                  Currently unavailable
                 </span>
               ) : (
                 <div className="space-y-1">
-                  <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    In Stock — Ready for site delivery in {region?.name || "your area"}
+                  <span className="text-sm text-emerald-700 flex items-center gap-1.5">
+                    <TruckIcon className="h-4 w-4 shrink-0" />
+                    In stock · Site delivery in {region?.name || "your area"}
                   </span>
                   {product?.switchedVendor && (
-                    <p className="text-[11px] text-slate-500 font-medium">
+                    <p className="text-xs text-slate-500">
                       Fulfilled by local certified vendor: <strong className="text-navy-900">{product.vendorName || "Local Partner"}</strong>
                     </p>
                   )}
@@ -806,15 +1002,64 @@ export default function ProductDetail() {
               )}
             </div>
 
-            {/* Pack ya quantity aur unit selector - mobile first grid layout */}
-            {packs && packs.length > 0 && (
+            {/* Steel Rebar MM-Wise Diameter Selector (ONLY if vendor turned mm pricing ON) */}
+            {isSteelProduct && isMmPricingOn && (
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-sm text-slate-600">
+                    Diameter: <span className="font-semibold text-navy-950">{selectedDiameter}</span>
+                  </span>
+                  <span className="text-xs text-slate-500">Price by size</span>
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+                  {STEEL_DIAMETERS.map((dia) => {
+                    const isChosen = selectedDiameter === dia;
+                    const customRate = mmRates?.[dia];
+                    const isDiaActive = customRate ? customRate.active !== false : true;
+                    const diaPrice = (customRate && Number(customRate.price) > 0)
+                      ? Number(customRate.price)
+                      : getDiameterPrice(product.price, dia, initialDiameter);
+                    return (
+                      <button
+                        key={dia}
+                        type="button"
+                        disabled={!isDiaActive}
+                        onClick={() => {
+                          if (!isDiaActive) return;
+                          setSelectedDiameter(dia);
+                          setSelectedPackIndex(0);
+                        }}
+                        aria-pressed={isChosen}
+                        className={`min-h-14 p-2 rounded-xl text-center border transition-colors flex flex-col items-center justify-center ${
+                          !isDiaActive
+                            ? "bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed"
+                            : isChosen
+                            ? "bg-navy-950 text-white border-navy-950 cursor-pointer"
+                            : "bg-white text-slate-700 border-slate-200 hover:border-slate-400 cursor-pointer active:scale-[0.97]"
+                        }`}
+                      >
+                        <span className="text-sm font-semibold leading-tight">{dia}</span>
+                        <span className={`text-[11px] mt-0.5 tabular-nums ${!isDiaActive ? "text-slate-400" : isChosen ? "text-slate-300" : "text-slate-500"}`}>
+                          {isDiaActive ? `₹${diaPrice.toLocaleString("en-IN")}` : "Out of stock"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Pack ya quantity aur unit selector - ONLY show if vendor turned Bulk ON (more than 1 pack available) */}
+            {packs && packs.length > 1 && (
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-extrabold text-navy-900 uppercase tracking-wider">
-                    Size: <span className="text-brand-600 font-black normal-case">{selectedPack?.label}</span>
+                  <span className="text-sm text-slate-600">
+                    {isSteelProduct ? "Quantity:" : "Pack:"}{" "}
+                    <span className="font-semibold text-navy-950">{selectedPack?.label}</span>
                   </span>
                   {selectedPack?.qty > 1 && selectedPack?.perUnitPrice && (
-                    <span className="text-[11px] font-semibold text-slate-500">
+                    <span className="text-xs text-slate-500 tabular-nums">
                       (₹{selectedPack.perUnitPrice.toLocaleString("en-IN")} / {selectedPack.unitName})
                     </span>
                   )}
@@ -828,34 +1073,35 @@ export default function ProductDetail() {
                         key={idx}
                         type="button"
                         onClick={() => setSelectedPackIndex(idx)}
-                        className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition-all cursor-pointer relative ${
+                        aria-pressed={isSelected}
+                        className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-colors cursor-pointer relative ${
                           isSelected
-                            ? "border-sky-600 bg-sky-50/80 shadow-xs ring-1 ring-sky-500"
-                            : "border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50/50 shadow-2xs"
+                            ? "border-navy-950 bg-white ring-1 ring-navy-950"
+                            : "border-slate-200 bg-white hover:border-slate-400"
                         }`}
                       >
                         {pk.isBulk && (
-                          <span className="absolute -top-2 right-1.5 text-[9px] font-black uppercase tracking-wider bg-emerald-700 text-white px-1.5 py-0.2 rounded-full shadow-2xs">
+                          <span className="absolute -top-2 right-1.5 text-[10px] font-semibold bg-emerald-600 text-white px-1.5 py-px rounded-full">
                             Bulk
                           </span>
                         )}
-                        <span className="text-xs font-bold text-slate-800 leading-tight mb-1">
+                        <span className="text-[13px] font-medium text-slate-800 leading-tight mb-1">
                           {pk.label}
                         </span>
                         <div className="w-full border-t border-slate-200/80 my-1" />
                         <div className="flex items-baseline justify-center gap-1.5">
-                          <span className="text-xs font-black text-navy-900">
+                          <span className="text-sm font-semibold text-navy-950 tabular-nums">
                             ₹{pk.price.toLocaleString("en-IN")}
                           </span>
                           {pk.mrp > pk.price && (
-                            <span className="text-[10px] text-slate-400 line-through">
+                            <span className="text-[11px] text-slate-400 line-through tabular-nums">
                               ₹{pk.mrp.toLocaleString("en-IN")}
                             </span>
                           )}
                         </div>
                         {pk.discountPct > 0 && (
-                          <span className="text-[10px] font-bold text-emerald-700 mt-0.5">
-                            {pk.discountPct}% OFF
+                          <span className="text-[11px] font-medium text-emerald-700 mt-0.5 tabular-nums">
+                            {pk.discountPct}% off
                           </span>
                         )}
                       </button>
@@ -867,24 +1113,26 @@ export default function ProductDetail() {
 
             {/* Quantity select karne ka counter */}
             <div className="flex items-center gap-4 mb-5">
-              <span className="text-xs font-bold text-navy-900">Quantity</span>
-              <div className="flex items-center border border-slate-200 rounded-xl bg-white shadow-2xs">
+              <span className="text-sm text-slate-600">Quantity</span>
+              <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
                 <button
                   type="button"
                   disabled={!product?.isDeliverable || isVendorSuspended}
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="px-3.5 py-1.5 text-slate-600 font-bold hover:bg-slate-100 rounded-l-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  aria-label="Decrease quantity"
+                  className="flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-l-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  −
+                  <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
                 </button>
-                <span className="px-4 text-xs font-extrabold text-navy-900">{qty}</span>
+                <span className="min-w-10 text-center text-sm font-semibold text-navy-950 tabular-nums" aria-live="polite">{qty}</span>
                 <button
                   type="button"
                   disabled={!product?.isDeliverable || isVendorSuspended}
                   onClick={() => setQty((q) => q + 1)}
-                  className="px-3.5 py-1.5 text-slate-600 font-bold hover:bg-slate-100 rounded-r-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  aria-label="Increase quantity"
+                  className="flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-r-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  +
+                  <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
                 </button>
               </div>
             </div>
@@ -896,31 +1144,31 @@ export default function ProductDetail() {
                     <button
                       type="button"
                       disabled
-                      className="flex-1 rounded-xl py-3 text-xs font-bold border border-slate-300 text-slate-400 bg-slate-100 cursor-not-allowed opacity-80"
+                      className="flex-1 h-12 rounded-xl text-sm font-semibold text-slate-400 bg-slate-100 cursor-not-allowed"
                     >
                       Add to Cart
                     </button>
                     <button
                       type="button"
                       disabled
-                      className="flex-1 rounded-xl py-3 text-xs font-bold bg-slate-200 text-slate-400 cursor-not-allowed opacity-80"
+                      className="flex-1 h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-400 cursor-not-allowed"
                     >
                       Buy Now
                     </button>
                   </div>
                   <Link
                     to={product.category && product.category !== "Material" ? `/categories?cat=${encodeURIComponent(product.category)}` : "/categories"}
-                    className="w-full py-3 px-4 bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-xs font-extrabold rounded-xl text-center shadow-xs transition-all flex items-center justify-center gap-1.5"
+                    className="w-full min-h-12 py-3 px-4 bg-navy-950 hover:bg-navy-900 active:scale-[0.98] text-white text-sm font-semibold rounded-xl text-center transition-colors flex items-center justify-center gap-1.5"
                   >
-                    <span>Browse Available {product.category && product.category !== "Material" ? product.category : "Materials"} in {region?.name || "Your Area"}</span>
-                    <span>→</span>
+                    <span>Browse {product.category && product.category !== "Material" ? product.category.toLowerCase() : "materials"} in {region?.name || "your area"}</span>
+                    <ArrowRightIcon className="h-4 w-4 shrink-0" />
                   </Link>
                 </div>
               ) : isVendorSuspended ? (
                 <button
                   type="button"
                   disabled
-                  className="w-full rounded-xl py-3 text-xs font-extrabold bg-slate-200 text-slate-600 border border-slate-300 cursor-not-allowed opacity-80"
+                  className="w-full h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-not-allowed"
                 >
                   Unavailable
                 </button>
@@ -929,18 +1177,19 @@ export default function ProductDetail() {
                   <button
                     type="button"
                     onClick={handleAddToCart}
-                    className={`flex-1 rounded-xl py-3 text-xs font-bold border transition-all active:scale-[0.98] cursor-pointer shadow-xs ${
+                    className={`flex-1 h-12 rounded-xl text-sm font-semibold border transition-colors active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                       justAdded
-                        ? "border-emerald-500 text-emerald-700 bg-emerald-50 font-black"
-                        : "border-brand-500 text-brand-600 hover:bg-brand-500 hover:text-white"
+                        ? "border-emerald-600 text-emerald-700 bg-emerald-50"
+                        : "border-brand-600 text-brand-700 bg-white hover:bg-brand-50"
                     }`}
                   >
-                    {justAdded ? "Added to Cart ✓" : "Add to Cart"}
+                    {justAdded && <CheckIcon className="h-4 w-4" strokeWidth={2.4} />}
+                    {justAdded ? "Added to Cart" : "Add to Cart"}
                   </button>
                   <button
                     type="button"
                     onClick={handleBuyNow}
-                    className="flex-1 rounded-xl py-3 text-xs font-extrabold bg-brand-500 text-white hover:bg-brand-600 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+                    className="flex-1 h-12 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgba(154,52,18,0.3)] active:scale-[0.98] transition-colors cursor-pointer"
                   >
                     Buy Now
                   </button>
@@ -949,56 +1198,51 @@ export default function ProductDetail() {
             </div>
 
             {/* Product ka description */}
-            <div className="mb-6 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-              <h3 className="text-xs font-extrabold text-navy-900 uppercase tracking-wider mb-1.5">Description</h3>
-              <p className="text-xs text-slate-600 leading-relaxed font-medium">
+            <div className="mb-6 bg-white p-4 sm:p-5 rounded-2xl ring-1 ring-slate-200/80">
+              <h3 className="text-sm font-semibold text-navy-950 mb-1.5">Description</h3>
+              <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
                 {product.description}
               </p>
             </div>
 
             {/* Technical specifications details */}
             <div>
-              <h3 className="text-xs font-extrabold text-navy-900 uppercase tracking-wider mb-2">Specifications</h3>
-              <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+              <h3 className="text-sm font-semibold text-navy-950 mb-2">Specifications</h3>
+              <dl className="rounded-2xl ring-1 ring-slate-200/80 overflow-hidden bg-white divide-y divide-slate-100">
                 {product.specs.map((s, i) => (
-                  <div
-                    key={s.label}
-                    className={`flex text-xs px-4 py-2.5 ${
-                      i % 2 === 0 ? "bg-white" : "bg-slate-50/70"
-                    }`}
-                  >
-                    <span className="w-1/3 text-slate-500 font-medium">{s.label}</span>
-                    <span className="flex-1 text-navy-900 font-bold">
+                  <div key={s.label} data-row={i} className="flex gap-3 text-sm px-4 py-2.5">
+                    <dt className="w-2/5 sm:w-1/3 shrink-0 text-slate-500">{s.label}</dt>
+                    <dd className="flex-1 min-w-0 break-words text-navy-950 font-medium">
                       {s.label === "Available Stock" && selectedPack?.stock !== undefined ? `${selectedPack.stock} units` : s.value}
-                    </span>
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
           </div>
         </div>
 
         {/* You May Also Like / Complementary Products */}
         {similarProducts.length > 0 && (
-          <section className="mt-12 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-5">
+          <section className="mt-10 sm:mt-14">
+            <div className="flex items-end justify-between gap-2 mb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black text-navy-900 tracking-tight">
-                    You May Also Like
+                  <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
+                    You may also like
                   </h2>
                 </div>
               </div>
               <Link
                 to="/categories"
-                className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1 group transition-colors"
+                className="text-sm font-medium text-brand-700 hover:text-brand-600 flex items-center gap-0.5 group transition-colors shrink-0"
               >
-                <span>Explore all categories</span>
-                <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                <span>All categories</span>
+                <ChevronRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4">
               {similarProducts.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
@@ -1007,35 +1251,35 @@ export default function ProductDetail() {
         )}
 
         {/* Customer reviews aur ratings section */}
-        <section className="mt-12 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
+        <section id="reviews" className="mt-10 sm:mt-14 scroll-mt-24 bg-white ring-1 ring-slate-200/80 rounded-2xl p-4 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-5">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-navy-900 tracking-tight">
-                  Customer Reviews
+                <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
+                  Customer reviews
                 </h2>
-                <span className="bg-emerald-50 text-emerald-700 font-extrabold text-xs px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                  ★ {avgRating} / 5.0
+                <span className="bg-emerald-50 text-emerald-700 font-semibold text-xs px-2 py-0.5 rounded-full ring-1 ring-inset ring-emerald-600/15 flex items-center gap-1 tabular-nums">
+                  <StarIcon /> {avgRating} / 5
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">Verified customer ratings & real site experiences.</p>
+              <p className="text-sm text-slate-500 mt-0.5">Only customers who bought this product can review it.</p>
             </div>
 
             {!user ? (
               <button
                 type="button"
                 onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}
-                className="bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
               >
-                Login to Write a Review
+                Log in to review
               </button>
             ) : isPartner ? (
-              <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 border border-slate-200/90 px-3 py-1.5 rounded-xl shrink-0">
-                Customer Review Only
+              <span className="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg shrink-0">
+                Customers only
               </span>
             ) : hasAlreadyReviewed ? (
-              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl shrink-0">
-                Review Already Submitted
+              <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg shrink-0">
+                You reviewed this
               </span>
             ) : hasPurchased ? (
               <button
@@ -1044,20 +1288,20 @@ export default function ProductDetail() {
                   setReviewError("");
                   setShowForm((v) => !v);
                 }}
-                className="bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
               >
-                {showForm ? "Close Form" : "Write a Review"}
+                {showForm ? "Close" : "Write a review"}
               </button>
             ) : (
-              <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-xl shrink-0">
-                Verified Buyers Only
+              <span className="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg shrink-0">
+                Verified buyers only
               </span>
             )}
           </div>
 
           {/* Notice if logged in as admin/dr/vendor */}
           {isPartner && (
-            <div className="mb-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-xs font-medium">
+            <div className="mb-5 p-3.5 rounded-xl bg-slate-50 text-slate-600 text-sm">
               <span>
                 You are logged in as <strong>{userRole.toUpperCase()}</strong>. Product reviews can only be submitted by verified customer accounts.
               </span>
@@ -1066,25 +1310,25 @@ export default function ProductDetail() {
 
           {/* Review submit hone par success alert */}
           {reviewSubmitted && (
-            <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold animate-fade-in">
-              <span>Thank you! Your review has been published and saved to the database successfully.</span>
+            <div role="status" className="mb-5 p-3.5 rounded-xl bg-emerald-50 ring-1 ring-inset ring-emerald-600/20 text-emerald-800 text-sm bc-fade-in">
+              <span>Thanks! Your review is now live.</span>
             </div>
           )}
 
           {/* Review submit error alert */}
           {reviewError && (
-            <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold animate-fade-in">
+            <div role="alert" className="mb-5 p-3.5 rounded-xl bg-rose-50 ring-1 ring-inset ring-rose-600/20 text-rose-800 text-sm bc-fade-in">
               <span>{reviewError}</span>
             </div>
           )}
 
           {/* Naya review likhne ka form */}
           {showForm && isCustomer && (
-            <form onSubmit={handleAddReview} className="mb-8 p-5 bg-brand-50/40 border border-brand-200/60 rounded-2xl space-y-4">
-              <h3 className="font-extrabold text-navy-900 text-sm">Write Your Product Review</h3>
+            <form onSubmit={handleAddReview} className="bc-rise-in mb-6 p-4 sm:p-5 bg-slate-50 rounded-2xl space-y-4">
+              <h3 className="font-semibold text-navy-950 text-sm">Your review</h3>
 
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1.5">Select Rating *</label>
+                <p className="block text-sm font-medium text-slate-700 mb-1.5">Rating</p>
                 <div className="flex items-center gap-1.5">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
@@ -1093,42 +1337,44 @@ export default function ProductDetail() {
                       onMouseEnter={() => setHoverRating(star)}
                       onMouseLeave={() => setHoverRating(0)}
                       onClick={() => setNewRating(star)}
-                      className="text-2xl transition-transform hover:scale-110 cursor-pointer p-0.5"
+                      aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                      aria-pressed={newRating === star}
+                      className="text-3xl leading-none transition-transform hover:scale-110 cursor-pointer p-1"
                     >
-                      <span className={(hoverRating || newRating) >= star ? "text-emerald-500" : "text-slate-300"}>
+                      <span className={(hoverRating || newRating) >= star ? "text-amber-500" : "text-slate-300"}>
                         ★
                       </span>
                     </button>
                   ))}
-                  <span className="ml-2 text-xs font-bold text-navy-900">
-                    {newRating} / 5 Stars
+                  <span className="ml-2 text-sm text-slate-600 tabular-nums">
+                    {newRating} / 5
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1">Your Name *</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Your name</label>
                   <input
                     type="text"
                     required
                     placeholder="Enter your name"
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
-                    className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none font-bold focus:border-brand-500"
+                    className="w-full h-11 bg-white text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Review Comments *</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Your experience</label>
                 <textarea
                   required
                   rows={3}
                   placeholder="Share your experience with product quality, packaging, and site delivery..."
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
-                  className="w-full bg-white text-xs border border-slate-200 rounded-xl p-3 outline-none font-medium focus:border-brand-500"
+                  className="w-full bg-white text-sm border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
                 />
               </div>
 
@@ -1139,14 +1385,14 @@ export default function ProductDetail() {
                     setReviewError("");
                     setShowForm(false);
                   }}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
+                  className="h-10 px-4 text-sm font-medium text-slate-700 bg-white ring-1 ring-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingReview}
-                  className="px-5 py-2 text-xs font-bold text-white bg-brand-500 rounded-xl shadow-xs hover:bg-brand-600 active:scale-[0.98] transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="h-10 px-5 text-sm font-semibold text-white bg-navy-950 rounded-xl hover:bg-navy-900 active:scale-[0.98] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmittingReview ? (
                     <>
@@ -1163,20 +1409,20 @@ export default function ProductDetail() {
 
           {/* Sabhi submitted reviews ki list */}
           {reviewsList.length === 0 ? (
-            <div className="py-8 px-4 text-center bg-slate-50/80 rounded-2xl border border-dashed border-slate-300 flex flex-col items-center justify-center">
-              <h4 className="text-xs font-black text-navy-900 mb-1">No Customer Reviews Yet</h4>
-              <p className="text-[11px] text-slate-500 max-w-sm mb-3">Be the first verified customer to share your experience with this product!</p>
+            <div className="py-8 px-4 text-center bg-slate-50 rounded-2xl flex flex-col items-center justify-center">
+              <h4 className="text-sm font-semibold text-navy-950 mb-1">No reviews yet</h4>
+              <p className="text-sm text-slate-500 max-w-sm mb-3">Bought this product? Share how it worked on your site.</p>
               {!showForm && (
                 !user ? (
                   <button
                     type="button"
                     onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}
-                    className="bg-navy-900 hover:bg-brand-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer shadow-2xs"
+                    className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
                   >
-                    Login to Write First Review
+                    Log in to review
                   </button>
                 ) : isPartner ? null : hasAlreadyReviewed ? (
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3.5 py-1.5 rounded-xl border border-emerald-200">
+                  <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg">
                     You have already reviewed this product
                   </span>
                 ) : hasPurchased ? (
@@ -1186,13 +1432,13 @@ export default function ProductDetail() {
                       setReviewError("");
                       setShowForm(true);
                     }}
-                    className="bg-navy-900 hover:bg-brand-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer shadow-2xs"
+                    className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
                   >
-                    Write the First Review
+                    Write the first review
                   </button>
                 ) : (
-                  <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-3.5 py-1.5 rounded-xl border border-amber-200/80">
-                    Purchase this product to write a verified review
+                  <span className="text-xs text-slate-500">
+                    Buy this product to write a verified review
                   </span>
                 )
               )}
@@ -1202,21 +1448,21 @@ export default function ProductDetail() {
               {reviewsList.map((r) => (
                 <div
                   key={r.id || r.name}
-                  className="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col justify-between"
+                  className="bg-slate-50 rounded-2xl p-4 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-extrabold text-navy-900">
+                      <span className="text-sm font-semibold text-navy-950 truncate">
                         {r.name}
                       </span>
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                        ★ {r.rating}.0
+                      <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md shrink-0 tabular-nums">
+                        <StarIcon /> {r.rating}.0
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed font-medium">{r.comment}</p>
+                    <p className="text-sm text-slate-600 leading-relaxed break-words">{r.comment}</p>
                   </div>
-                  <div className="mt-3 pt-2 border-t border-slate-200/60 text-[10px] text-slate-400 font-medium">
-                    Verified Buyer · {r.createdAt ? new Date(r.createdAt).toLocaleDateString() : (r.date || "Recent")}
+                  <div className="mt-3 pt-2 border-t border-slate-200/70 text-xs text-slate-500">
+                    Verified buyer · {r.createdAt ? new Date(r.createdAt).toLocaleDateString() : (r.date || "Recent")}
                   </div>
                 </div>
               ))}

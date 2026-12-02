@@ -216,6 +216,12 @@ export default function VendorDashboard() {
               onPriceChange={editor.onPriceChange}
               onStockChange={editor.onStockChange}
               onCustomPacksChange={editor.onCustomPacksChange}
+              onBulkChange={editor.onBulkChange}
+              onMmPricingChange={editor.onMmPricingChange}
+              onMmRateChange={editor.onMmRateChange}
+              onAddCustomPack={editor.onAddCustomPack}
+              onRemoveCustomPack={editor.onRemoveCustomPack}
+              onPackFieldChange={editor.onPackFieldChange}
               isSaving={false}
             />
           )}

@@ -54,9 +54,6 @@ const areDrsEqual = (listA, listB) => {
 
 const AdminContext = createContext(null);
 
-const seedDrs = [];
-const seedVendors = [];
-
 const seedCategories = [
   { id: "c1", name: "Cement", productCount: 120, isActive: true },
   { id: "c2", name: "Paints", productCount: 150, isActive: true },
@@ -65,10 +62,6 @@ const seedCategories = [
   { id: "c5", name: "Electrical", productCount: 120, isActive: true },
 ];
 
-const seedRegions = [];
-
-const seedMasterProducts = [];
-const seedProducts = [];
 const seedUsers = [];
 
 const CATS_STORAGE_KEY = "buildcity_admin_categories";
@@ -365,9 +358,15 @@ export function AdminProvider({ children }) {
         const masterList = Array.isArray(masterRes) && masterRes.length > 0 ? masterRes : masterProducts;
         let storedCustomPacksMap = {};
         let storedMrpsMap = {};
+        let storedBulkMap = {};
+        let storedMmMap = {};
+        let storedMmRatesMap = {};
         try {
           storedCustomPacksMap = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
           storedMrpsMap = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
+          storedBulkMap = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+          storedMmMap = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+          storedMmRatesMap = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
         } catch {}
 
         const formattedListings = listingsRes.map((l) => {
@@ -381,11 +380,34 @@ export function AdminProvider({ children }) {
           const matchedMaster = masterList.find((m) => m.id === l.masterProductId) || {};
 
           const rawCp = l.customPacks || l.custom_packs;
-          const parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
+          let parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
           const fallbackCp = storedCustomPacksMap[l.id];
-          const resolvedCustomPacks = (Array.isArray(parsedCp) && parsedCp.length > 0)
-            ? parsedCp
-            : (Array.isArray(fallbackCp) && fallbackCp.length > 0 ? fallbackCp : (l.masterProduct?.customPacks || null));
+          if (!parsedCp && fallbackCp) parsedCp = fallbackCp;
+
+          let resolvedCustomPacks = null;
+          let isBulkEnabled = false;
+          let isMmPricingEnabled = false;
+
+          if (parsedCp && typeof parsedCp === "object" && !Array.isArray(parsedCp)) {
+            isBulkEnabled = Boolean(parsedCp.bulkEnabled);
+            isMmPricingEnabled = Boolean(parsedCp.mmPricingEnabled);
+            resolvedCustomPacks = Array.isArray(parsedCp.packs) ? parsedCp.packs : null;
+          } else if (Array.isArray(parsedCp) && parsedCp.length > 0) {
+            isBulkEnabled = true;
+            resolvedCustomPacks = parsedCp;
+          }
+
+          if (storedBulkMap[l.id] !== undefined) {
+            isBulkEnabled = Boolean(storedBulkMap[l.id]);
+          }
+          if (storedMmMap[l.id] !== undefined) {
+            isMmPricingEnabled = Boolean(storedMmMap[l.id]);
+          }
+
+          let resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
+          if (storedMmRatesMap[l.id]) {
+            resolvedMmRates = storedMmRatesMap[l.id];
+          }
 
           const rawMrp = Number(l.mrp || l.masterProduct?.mrp || matchedMaster.mrp || 0);
           const fallbackMrp = Number(storedMrpsMap[l.id] || 0);
@@ -403,6 +425,9 @@ export function AdminProvider({ children }) {
             unit: l.unit || l.masterProduct?.unit || matchedMaster.unit || "Unit",
             description: l.description || l.masterProduct?.description || matchedMaster.description || null,
             customPacks: resolvedCustomPacks,
+            bulkEnabled: isBulkEnabled,
+            mmPricingEnabled: isMmPricingEnabled,
+            mmRates: resolvedMmRates,
             vendorId: l.vendorId,
             vendorName: l.vendor?.shopName || l.vendorName || "District Vendor",
             regionId: resolvedRegionId,
@@ -735,9 +760,15 @@ export function AdminProvider({ children }) {
       if (listingsRes && Array.isArray(listingsRes)) {
         let storedCustomPacksMap = {};
         let storedMrpsMap = {};
+        let storedBulkMap = {};
+        let storedMmMap = {};
+        let storedMmRatesMap = {};
         try {
           storedCustomPacksMap = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
           storedMrpsMap = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
+          storedBulkMap = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+          storedMmMap = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+          storedMmRatesMap = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
         } catch {}
 
         const formattedListings = listingsRes.map((l) => {
@@ -750,11 +781,34 @@ export function AdminProvider({ children }) {
           const isListingApproved = l.approvalStatus === "APPROVED" || !l.approvalStatus || l.approvalStatus === "";
 
           const rawCp = l.customPacks || l.custom_packs;
-          const parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
+          let parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
           const fallbackCp = storedCustomPacksMap[l.id];
-          const resolvedCustomPacks = (Array.isArray(parsedCp) && parsedCp.length > 0)
-            ? parsedCp
-            : (Array.isArray(fallbackCp) && fallbackCp.length > 0 ? fallbackCp : (l.masterProduct?.customPacks || null));
+          if (!parsedCp && fallbackCp) parsedCp = fallbackCp;
+
+          let resolvedCustomPacks = null;
+          let isBulkEnabled = false;
+          let isMmPricingEnabled = false;
+
+          if (parsedCp && typeof parsedCp === "object" && !Array.isArray(parsedCp)) {
+            isBulkEnabled = Boolean(parsedCp.bulkEnabled);
+            isMmPricingEnabled = Boolean(parsedCp.mmPricingEnabled);
+            resolvedCustomPacks = Array.isArray(parsedCp.packs) ? parsedCp.packs : null;
+          } else if (Array.isArray(parsedCp) && parsedCp.length > 0) {
+            isBulkEnabled = true;
+            resolvedCustomPacks = parsedCp;
+          }
+
+          if (storedBulkMap[l.id] !== undefined) {
+            isBulkEnabled = Boolean(storedBulkMap[l.id]);
+          }
+          if (storedMmMap[l.id] !== undefined) {
+            isMmPricingEnabled = Boolean(storedMmMap[l.id]);
+          }
+
+          let resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
+          if (storedMmRatesMap[l.id]) {
+            resolvedMmRates = storedMmRatesMap[l.id];
+          }
 
           const rawMrp = Number(l.mrp || l.masterProduct?.mrp || 0);
           const fallbackMrp = Number(storedMrpsMap[l.id] || 0);
@@ -772,6 +826,9 @@ export function AdminProvider({ children }) {
             unit: l.unit || l.masterProduct?.unit || "Unit",
             description: l.description || l.masterProduct?.description || null,
             customPacks: resolvedCustomPacks,
+            bulkEnabled: isBulkEnabled,
+            mmPricingEnabled: isMmPricingEnabled,
+            mmRates: resolvedMmRates,
             vendorId: l.vendorId,
             vendorName: l.vendor?.shopName || matchedVendor?.shopName || l.vendorName || "District Vendor",
             regionId: resolvedRegionId,
@@ -2047,16 +2104,29 @@ export function AdminProvider({ children }) {
     setProducts((prev) => {
       const updated = prev.map((p) => {
         if (p.masterProductId === id || p.id === id) {
+          let mergedCp = updates.customPacks !== undefined ? updates.customPacks : p.customPacks;
+          if (
+            updates.customPacks !== undefined &&
+            p.customPacks &&
+            typeof p.customPacks === "object" &&
+            !Array.isArray(p.customPacks) &&
+            typeof updates.customPacks === "object" &&
+            !Array.isArray(updates.customPacks)
+          ) {
+            mergedCp = { ...p.customPacks, ...updates.customPacks };
+          }
           return {
             ...p,
             ...(updates.imageUrl ? { imageUrl: updates.imageUrl } : {}),
             ...(updates.images ? { images: updates.images } : updates.imageUrl ? { images: updates.imageUrl.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
             ...(updates.name ? { name: updates.name } : {}),
             ...(updates.brand ? { brand: updates.brand } : {}),
+            ...(updates.categoryId ? { categoryId: updates.categoryId } : {}),
+            ...(updates.categoryName ? { categoryName: updates.categoryName } : {}),
             ...(updates.type ? { type: updates.type } : {}),
             ...(updates.grade ? { grade: updates.grade } : {}),
             ...(updates.unit ? { unit: updates.unit } : {}),
-            ...(updates.customPacks !== undefined ? { customPacks: updates.customPacks } : {}),
+            ...(updates.customPacks !== undefined ? { customPacks: mergedCp } : {}),
             ...(updates.description !== undefined ? { description: updates.description } : {}),
             // NOTE: Master product edit only updates suggestedPrice reference; vendors retain their individual selling prices (p.price)
             ...(!isNaN(targetPrice) && targetPrice > 0 ? { suggestedPrice: targetPrice } : {}),
@@ -2204,12 +2274,38 @@ export function AdminProvider({ children }) {
     // Vendor ke custom packs aur mrp ko local storage map me turant persist karte hai
     try {
       const storedPacks = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-      if (updates.customPacks && Array.isArray(updates.customPacks) && updates.customPacks.length > 0) {
-        storedPacks[id] = updates.customPacks;
-      } else if (updates.customPacks === null) {
-        delete storedPacks[id];
+      if (updates.customPacks !== undefined) {
+        if (updates.customPacks === null) {
+          delete storedPacks[id];
+        } else {
+          storedPacks[id] = updates.customPacks;
+        }
       }
       localStorage.setItem("buildcity_custom_packs", JSON.stringify(storedPacks));
+    } catch {}
+
+    try {
+      if (updates.bulkEnabled !== undefined) {
+        const storedBulk = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+        storedBulk[id] = Boolean(updates.bulkEnabled);
+        localStorage.setItem("buildcity_bulk_enabled", JSON.stringify(storedBulk));
+      }
+    } catch {}
+
+    try {
+      if (updates.mmPricingEnabled !== undefined) {
+        const storedMm = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+        storedMm[id] = Boolean(updates.mmPricingEnabled);
+        localStorage.setItem("buildcity_mm_pricing", JSON.stringify(storedMm));
+      }
+    } catch {}
+
+    try {
+      if (updates.mmRates !== undefined) {
+        const storedMmRates = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
+        storedMmRates[id] = updates.mmRates;
+        localStorage.setItem("buildcity_mm_rates", JSON.stringify(storedMmRates));
+      }
     } catch {}
 
     try {
@@ -2323,22 +2419,34 @@ export function AdminProvider({ children }) {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
-    // 1. Instant optimistic update (zero flicker, immediate UI update)
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+    const previousStatus = orders.find((o) => o.id === orderId)?.status;
+    const applyStatus = (status) => setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
 
+    // 1. Instant optimistic update (zero flicker, immediate UI update)
+    applyStatus(newStatus);
+
+    let res;
     try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/orders/${orderId}/status`, {
+      res = await authFetch(`${API_BASE_URL}/api/v1/orders/${orderId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
-        return;
-      }
     } catch (err) {
       console.warn("Admin update status note:", err.message);
+      if (previousStatus !== undefined) applyStatus(previousStatus);
+      throw new Error(err.message || "Could not reach the server. Please try again.");
     }
+
+    if (res.ok) {
+      window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
+      return;
+    }
+
+    // 2. Server refused: show the real status again and pass its reason to the screen
+    const errData = await res.json().catch(() => ({}));
+    if (previousStatus !== undefined) applyStatus(previousStatus);
+    throw new Error(errData.error || "Failed to update order status.");
   };
 
   return (
@@ -2354,7 +2462,6 @@ export function AdminProvider({ children }) {
         orders,
         categories,
         regions,
-        users,
         coupons,
         masterProducts,
         products,

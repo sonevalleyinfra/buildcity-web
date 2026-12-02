@@ -28,6 +28,7 @@ import VendorDashboard from "./pages/vendor/VendorDashboard";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import DrDashboard from "./pages/dr/DrDashboard";
 import LegalPolicyPage from "./pages/public/LegalPolicyPage";
+import ServiceBooking from "./pages/public/ServiceBooking";
 
 import BottomNav from "./components/BottomNav";
 import { isVendorApp } from "./config/appMode";
@@ -123,10 +124,10 @@ function CatchAll() {
   return <Navigate to={target} replace />;
 }
 
-// Keeps the first-visit delivery-location picker off the vendor web login page.
+// Keeps the first-visit delivery-location picker off the partner login and the vendor / admin / DR dashboards.
 function StorefrontLocationModal() {
   const { pathname } = useLocation();
-  if (pathname === "/vendor/login") return null;
+  if (pathname.startsWith("/vendor") || pathname.startsWith("/admin") || pathname.startsWith("/dr")) return null;
   return <FirstTimeLocationModal />;
 }
 
@@ -203,6 +204,7 @@ export default function App() {
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
+                  <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />
 
                   {/* Public Legal & Compliance Routes (Play Store & Statutory Compliant) */}
                   <Route path="/privacy" element={<LegalPolicyPage defaultPolicyId="privacy" />} />

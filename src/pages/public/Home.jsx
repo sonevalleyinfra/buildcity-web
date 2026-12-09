@@ -22,10 +22,8 @@ import {
   CloseIcon,
   HardHatIcon,
   MonitorIcon,
-  PackageIcon,
   PinIcon,
   SearchIcon,
-  ShieldCheckIcon,
   StarIcon,
   StoreIcon,
   TagIcon,
@@ -195,9 +193,6 @@ export default function Home() {
     }
   }, [activeSlides.length, slide]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedService, setSelectedService] = useState(null);
-  const [selectedSubCategory, setSelectedSubCategory] = useState("");
-  const [servicePackageType, setServicePackageType] = useState("with_material");
 
   const touchStartX = useRef(null);
   const touchEndX = useRef(null);
@@ -535,27 +530,15 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 2.5 Construction Services section (Rich Card Style with Service Badges & Details) */}
+        {/* 2.5 Construction Services section (Direct Full-Page Navigation) */}
         <section className="space-y-3">
-          <SectionHeader title="Construction services" linkTo="/categories" />
+          <SectionHeader title="Construction services" linkTo="/services" />
 
           <div className="flex overflow-x-auto lg:grid lg:grid-cols-8 gap-2.5 sm:gap-3.5 pb-1 no-scrollbar scroll-smooth">
             {constructionServices.map((s) => (
-              <div
+              <Link
                 key={s.id}
-                onClick={() => {
-                  setSelectedService(s);
-                  setSelectedSubCategory(s.subServices && s.subServices.length > 0 ? s.subServices[0] : "");
-                  setServicePackageType("with_material");
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.currentTarget.click();
-                  }
-                }}
+                to={`/services/${s.id}`}
                 className="w-[96px] sm:w-28 lg:w-auto shrink-0 lg:shrink rounded-2xl p-2.5 flex flex-col items-center justify-between ring-1 ring-slate-200/80 hover:ring-slate-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35)] active:scale-[0.97] transition-[transform,box-shadow] duration-200 group min-h-[118px] sm:min-h-[135px] cursor-pointer select-none text-center"
                 style={{ backgroundColor: s.cardBg || s.bg || "#F8FAFC" }}
               >
@@ -576,206 +559,10 @@ export default function Home() {
                     {s.subtitle}
                   </span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </section>
-
-        {/* Interactive Service Detail & With / Without Material Choice Modal */}
-        {selectedService && (
-          <div
-            className="bc-fade-in fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-xs"
-            role="dialog"
-            aria-modal="true"
-            aria-label={selectedService.name}
-            onClick={() => setSelectedService(null)}
-          >
-            <div
-              className="bc-sheet-up bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl relative space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Close Button */}
-              <button
-                onClick={() => setSelectedService(null)}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Close"
-              >
-                <CloseIcon className="h-4 w-4" strokeWidth={2.2} />
-              </button>
-
-              {/* Header */}
-              <div className="flex items-center gap-3 pr-8">
-                <div
-                  className="w-13 h-13 rounded-2xl flex items-center justify-center text-3xl ring-1 ring-slate-200/80 shrink-0"
-                  style={{ backgroundColor: selectedService.bg }}
-                >
-                  {renderServiceLogo(selectedService.id, "w-8 h-8 sm:w-9 sm:h-9") || selectedService.icon}
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-navy-950 leading-tight">
-                    {selectedService.name}
-                  </h3>
-                  <p className="text-sm text-slate-500 mt-0.5">
-                    {selectedService.subtitle} · {region?.name || "Varanasi"}
-                  </p>
-                </div>
-              </div>
-
-              {/* 1. Sub-Category Selection */}
-              {selectedService.subServices && selectedService.subServices.length > 0 && (
-                <div className="space-y-1.5 pt-1">
-                  <p className="text-sm font-medium text-slate-700">
-                    Type of work
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {selectedService.subServices.map((sub) => {
-                      const isChosen = selectedSubCategory === sub;
-                      return (
-                        <button
-                          key={sub}
-                          type="button"
-                          onClick={() => setSelectedSubCategory(sub)}
-                          className={`p-2.5 min-h-11 rounded-xl text-[13px] font-medium transition-colors border text-left flex items-center justify-between cursor-pointer active:scale-[0.98] ${
-                            isChosen
-                              ? "border-brand-500 bg-brand-50/60 text-navy-950 ring-1 ring-brand-500/30"
-                              : "border-slate-200 hover:border-slate-300 text-slate-700 bg-white"
-                          }`}
-                        >
-                          <span className="truncate">{sub}</span>
-                          <span
-                            className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ml-1 ${
-                              isChosen ? "border-brand-600 bg-brand-600" : "border-slate-300"
-                            }`}
-                          >
-                            {isChosen && <span className="w-1 h-1 rounded-full bg-white" />}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 2. With / Without Material Selection */}
-              <div className="space-y-2 pt-1">
-                <p className="text-sm font-medium text-slate-700">
-                  How should we do it?
-                </p>
-
-                {/* Option 1: With Product (Turnkey) */}
-                <div
-                  onClick={() => setServicePackageType("with_material")}
-                  role="radio"
-                  aria-checked={servicePackageType === "with_material"}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setServicePackageType("with_material");
-                    }
-                  }}
-                  className={`p-3.5 rounded-2xl border cursor-pointer transition-colors ${
-                    servicePackageType === "with_material"
-                      ? "border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/20"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <PackageIcon className="h-4 w-4 text-slate-500" />
-                      <span className="text-sm font-semibold text-navy-950">
-                        {selectedService.withMaterialTitle}
-                      </span>
-                    </div>
-                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                      servicePackageType === "with_material" ? "border-brand-600 bg-brand-600" : "border-slate-300"
-                    }`}>
-                      {servicePackageType === "with_material" && <span className="w-1.5 h-1.5 rounded-full bg-white"></span>}
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-slate-600 mt-1.5 pl-6 leading-relaxed">
-                    {selectedService.withMaterialDesc}
-                  </p>
-                  <div className="mt-2 pl-6 flex items-center justify-between text-[13px]">
-                    <span className="text-slate-500">Estimated rate</span>
-                    <span className="font-semibold text-navy-950 tabular-nums">₹{selectedService.withMaterialRate} / {selectedService.unit || "sq.ft"}</span>
-                  </div>
-                </div>
-
-                {/* Option 2: Without Product (Labour Rate Only) */}
-                <div
-                  onClick={() => setServicePackageType("without_material")}
-                  role="radio"
-                  aria-checked={servicePackageType === "without_material"}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setServicePackageType("without_material");
-                    }
-                  }}
-                  className={`p-3.5 rounded-2xl border cursor-pointer transition-colors ${
-                    servicePackageType === "without_material"
-                      ? "border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/20"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <HardHatIcon className="h-4 w-4 text-slate-500" />
-                      <span className="text-sm font-semibold text-navy-950">
-                        {selectedService.withoutMaterialTitle}
-                      </span>
-                    </div>
-                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                      servicePackageType === "without_material" ? "border-brand-600 bg-brand-600" : "border-slate-300"
-                    }`}>
-                      {servicePackageType === "without_material" && <span className="w-1.5 h-1.5 rounded-full bg-white"></span>}
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-slate-600 mt-1.5 pl-6 leading-relaxed">
-                    {selectedService.withoutMaterialDesc}
-                  </p>
-                  <div className="mt-2 pl-6 flex items-center justify-between text-[13px]">
-                    <span className="text-slate-500">Labour rate</span>
-                    <span className="font-semibold text-navy-950 tabular-nums">₹{selectedService.withoutMaterialRate} / {selectedService.unit || "sq.ft"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons to navigate to Booking Page */}
-              <div className="pt-2 space-y-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedService(null)}
-                    className="flex-1 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sId = selectedService.id;
-                      const mode = servicePackageType;
-                      const sub = selectedSubCategory;
-                      setSelectedService(null);
-                      navigate(`/services/book?service=${sId}&sub=${encodeURIComponent(sub)}&mode=${mode}`);
-                    }}
-                    className="flex-[2] h-12 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <span>Continue to booking</span>
-                    <ArrowRightIcon className="h-4 w-4" />
-                  </button>
-                </div>
-                <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500 text-center">
-                  <ShieldCheckIcon className="h-4 w-4 text-emerald-600" />
-                  Free site inspection · No advance payment
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
 
 
         {/* 4. Best offers product list (mobile me 2 column grid) */}

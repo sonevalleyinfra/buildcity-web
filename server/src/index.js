@@ -12,6 +12,7 @@ const appEnv = require("./appEnv");
 const { enforceBoot, getEnvInfo } = appEnv;
 const outbox = require("./outbox");
 const { createDrRegionResolver, drSelfWhere, DrScopeUnavailableError } = require("./drScope");
+const { ensureSubCategoriesAndBackfill } = require("./subcategories");
 const {
   OTP_MAX_ATTEMPTS,
   OTP_TTL_MS,
@@ -521,7 +522,10 @@ app.get("/api/v1/public-catalog", async (req, res) => {
 
   try {
     const [categories, regions, listings, coupons, masterProducts, dbBanners] = await Promise.all([
-      prisma.category.findMany({ orderBy: { name: "asc" } }).catch(() => []),
+      prisma.category.findMany({
+        include: { subCategories: { orderBy: { name: "asc" } } },
+        orderBy: { name: "asc" },
+      }).catch(() => []),
       prisma.region.findMany({ orderBy: { name: "asc" } }).catch(() => []),
       // Storefront only: approved, active listings of shops that are neither suspended nor soft-deleted
       prisma.vendorProduct.findMany({
@@ -541,7 +545,7 @@ app.get("/api/v1/public-catalog", async (req, res) => {
         orderBy: { submittedOn: "desc" },
       }).catch(() => []),
       prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
-      prisma.productMaster.findMany({ include: { category: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
+      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
       prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
     ]);
 
@@ -549,9 +553,13 @@ app.get("/api/v1/public-catalog", async (req, res) => {
     // The hardcoded list is only a fallback for an empty coupons table, never for "every DB coupon is inactive"
     const dbCoupons = coupons || [];
     const activeCoupons = dbCoupons.filter((c) => c.isActive === true);
+    const subCategories = (categories || []).flatMap((cat) =>
+      (cat.subCategories || []).map((sc) => ({ ...sc, categoryName: cat.name }))
+    );
 
     const result = {
       categories,
+      subCategories,
       regions,
       listings,
       coupons: dbCoupons.length > 0 ? activeCoupons : couponsList.filter((c) => c.isActive),
@@ -628,8 +636,8 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
         include: { region: true, user: { select: { id: true, name: true, phone: true, email: true, role: true } } },
         orderBy: { joinedOn: "desc" },
       }).then(list => list.map(v => { const { password, ...safe } = v; return safe; })).catch(() => []),
-      prisma.productMaster.findMany({ include: { category: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
-      prisma.category.findMany().catch(() => []),
+      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
+      prisma.category.findMany({ include: { subCategories: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }).catch(() => []),
       prisma.region.findMany({ orderBy: { name: "asc" } }).catch(() => []),
       // Orders: newest page plus every still-open order; older ones load via GET /orders?cursor=
       // Vendors and DRs skip this: their dashboards load orders and totals themselves
@@ -699,11 +707,16 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
     const [drs, vendors, masterProducts, categories, regions, ordersPage, listings, coupons, dbBanners, ordersSummary, usersResult] = results;
     const [usersPage, usersTotal, customersTotal] = usersResult || [null, 0, 0];
 
+    const subCategories = (categories || []).flatMap((cat) =>
+      (cat.subCategories || []).map((sc) => ({ ...sc, categoryName: cat.name }))
+    );
+
     const data = {
       drs,
       vendors,
       masterProducts,
       categories,
+      subCategories,
       regions,
       orders: ordersPage.orders,
       ordersPage: { nextCursor: ordersPage.nextCursor, hasMore: ordersPage.hasMore, pageSize: SYNC_ORDERS_PAGE_SIZE },
@@ -2911,7 +2924,7 @@ app.get("/api/v1/master-products", async (req, res) => {
     }
 
     const products = await prisma.productMaster.findMany({
-      include: { category: true },
+      include: { category: true, subCategory: true },
       orderBy: { createdAt: "desc" },
     });
     setCached("master_products", products, 900000); // 15 mins
@@ -2924,7 +2937,7 @@ app.get("/api/v1/master-products", async (req, res) => {
 
 app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
-    const { name, categoryId, brand, type, grade, unit, suggestedPrice, imageUrl, addedBy, description, customPacks } = req.body;
+    const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, imageUrl, addedBy, description, customPacks } = req.body;
     
     let targetCatId = categoryId;
     if (!targetCatId) {
@@ -2932,10 +2945,20 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
       targetCatId = firstCat.id;
     }
 
+    let resolvedSubId = subCategoryId || null;
+    let resolvedSubName = subCategoryName || null;
+    if (resolvedSubId && !resolvedSubName) {
+      const sc = await prisma.subCategory.findUnique({ where: { id: resolvedSubId } }).catch(() => null);
+      if (sc) resolvedSubName = sc.name;
+      else resolvedSubId = null;
+    }
+
     const newProduct = await prisma.productMaster.create({
       data: {
         name,
         categoryId: targetCatId,
+        subCategoryId: resolvedSubId,
+        subCategoryName: resolvedSubName,
         brand: brand || "Generic",
         type: type || "Standard",
         grade: grade || "Standard Grade",
@@ -2946,6 +2969,7 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
         addedBy: addedBy || "Admin",
         customPacks: customPacks || undefined,
       },
+      include: { category: true, subCategory: true },
     });
     invalidateCache();
     res.status(201).json(newProduct);
@@ -2958,7 +2982,7 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
 app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const rawId = req.params.id;
-    const { name, categoryId, brand, type, grade, unit, suggestedPrice, price, imageUrl, description, customPacks } = req.body;
+    const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, price, imageUrl, description, customPacks } = req.body;
 
     let mp = await prisma.productMaster.findUnique({ where: { id: rawId } }).catch(() => null);
 
@@ -2966,6 +2990,18 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
       const updateData = {};
       if (name) updateData.name = name;
       if (categoryId) updateData.categoryId = categoryId;
+      if (subCategoryId !== undefined) {
+        if (subCategoryId) {
+          const sc = await prisma.subCategory.findUnique({ where: { id: subCategoryId } }).catch(() => null);
+          updateData.subCategoryId = sc ? sc.id : null;
+          updateData.subCategoryName = sc ? sc.name : (subCategoryName || null);
+        } else {
+          updateData.subCategoryId = null;
+          updateData.subCategoryName = subCategoryName || null;
+        }
+      } else if (subCategoryName !== undefined) {
+        updateData.subCategoryName = subCategoryName || null;
+      }
       if (brand) updateData.brand = brand;
       if (type) updateData.type = type;
       if (grade) updateData.grade = grade;
@@ -2982,10 +3018,10 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
       const updatedMp = await prisma.productMaster.update({
         where: { id: mp.id },
         data: updateData,
-        include: { category: true },
+        include: { category: true, subCategory: true },
       });
 
-      // Synchronize catalog metadata (name, brand, category, type, grade, unit, description, imageUrl, customPacks)
+      // Synchronize catalog metadata (name, brand, category, subCategory, type, grade, unit, description, imageUrl, customPacks)
       // to all existing vendor listings for this master product in DB.
       // NOTE: We NEVER overwrite vendors' individual selling prices (targetPrice only updates master suggestedPrice),
       // individual discounts, or store inventory stockQty.
@@ -2994,6 +3030,10 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
       if (categoryId) {
         vendorUpdateData.categoryId = categoryId;
         if (updatedMp.category?.name) vendorUpdateData.categoryName = updatedMp.category.name;
+      }
+      if (subCategoryId !== undefined || subCategoryName !== undefined) {
+        vendorUpdateData.subCategoryId = updatedMp.subCategoryId || null;
+        vendorUpdateData.subCategoryName = updatedMp.subCategoryName || null;
       }
       if (brand) vendorUpdateData.brand = brand;
       if (type) vendorUpdateData.type = type;
@@ -3209,6 +3249,8 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
         name: masterProd.name,
         categoryId: masterProd.categoryId,
         categoryName: masterProd.category?.name || "General",
+        subCategoryId: masterProd.subCategoryId || null,
+        subCategoryName: masterProd.subCategoryName || null,
         brand: masterProd.brand,
         type: masterProd.type,
         grade: masterProd.grade,
@@ -3393,10 +3435,131 @@ app.get("/api/v1/categories", async (req, res) => {
       return res.json(cached);
     }
 
-    const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
+    const categories = await prisma.category.findMany({
+      include: { subCategories: { orderBy: { name: "asc" } } },
+      orderBy: { name: "asc" },
+    });
     setCached("categories", categories, 900000); // 15 mins
     res.setHeader("X-Cache", "MISS");
     res.json(categories);
+  } catch (err) {
+    sendServerError(res, err);
+  }
+});
+
+// 6b. SUBCATEGORIES ENDPOINTS
+app.get("/api/v1/subcategories", async (req, res) => {
+  try {
+    const { categoryId } = req.query;
+    const subCategories = await prisma.subCategory.findMany({
+      where: categoryId ? { categoryId: String(categoryId) } : undefined,
+      include: { category: { select: { id: true, name: true } } },
+      orderBy: { name: "asc" },
+    });
+    res.json(
+      subCategories.map((sc) => ({
+        ...sc,
+        categoryName: sc.category?.name || "",
+      }))
+    );
+  } catch (err) {
+    sendServerError(res, err);
+  }
+});
+
+app.post("/api/v1/subcategories", requireAuth, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const { categoryId, name } = req.body;
+    if (!categoryId || !name || !name.trim()) {
+      return res.status(400).json({ error: "categoryId and subcategory name are required" });
+    }
+    const trimmed = name.trim();
+    const cat = await prisma.category.findUnique({ where: { id: categoryId } }).catch(() => null);
+    if (!cat) {
+      return res.status(404).json({ error: "Parent category not found" });
+    }
+    const existing = await prisma.subCategory.findFirst({
+      where: { categoryId: cat.id, name: { equals: trimmed, mode: "insensitive" } },
+      include: { category: { select: { id: true, name: true } } },
+    });
+    if (existing) {
+      return res.json({ ...existing, categoryName: cat.name });
+    }
+    const created = await prisma.subCategory.create({
+      data: { categoryId: cat.id, name: trimmed, isActive: true },
+    });
+    invalidateCache();
+    res.status(201).json({ ...created, categoryName: cat.name });
+  } catch (err) {
+    sendServerError(res, err);
+  }
+});
+
+app.patch("/api/v1/subcategories/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, isActive } = req.body;
+    const sc = await prisma.subCategory.findUnique({ where: { id } }).catch(() => null);
+    if (!sc) {
+      return res.status(404).json({ error: "SubCategory not found" });
+    }
+    const updated = await prisma.subCategory.update({
+      where: { id: sc.id },
+      data: {
+        ...(name && name.trim() ? { name: name.trim() } : {}),
+        ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
+      },
+      include: { category: { select: { id: true, name: true } } },
+    });
+    if (name && name.trim()) {
+      await Promise.all([
+        prisma.productMaster.updateMany({
+          where: { subCategoryId: sc.id },
+          data: { subCategoryName: updated.name },
+        }),
+        prisma.vendorProduct.updateMany({
+          where: { subCategoryId: sc.id },
+          data: { subCategoryName: updated.name },
+        }),
+      ]).catch(() => null);
+    }
+    invalidateCache();
+    res.json({ ...updated, categoryName: updated.category?.name || "" });
+  } catch (err) {
+    sendServerError(res, err);
+  }
+});
+
+app.delete("/api/v1/subcategories/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const sc = await prisma.subCategory.findUnique({ where: { id } }).catch(() => null);
+    if (!sc) {
+      return res.status(404).json({ error: "SubCategory not found" });
+    }
+    await Promise.all([
+      prisma.productMaster.updateMany({
+        where: { subCategoryId: sc.id },
+        data: { subCategoryId: null, subCategoryName: null },
+      }),
+      prisma.vendorProduct.updateMany({
+        where: { subCategoryId: sc.id },
+        data: { subCategoryId: null, subCategoryName: null },
+      }),
+    ]).catch(() => null);
+    await prisma.subCategory.delete({ where: { id: sc.id } });
+    invalidateCache();
+    res.json({ success: true, id: sc.id });
+  } catch (err) {
+    sendServerError(res, err);
+  }
+});
+
+app.post("/api/v1/subcategories/backfill", requireAuth, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const summary = await ensureSubCategoriesAndBackfill(prisma);
+    invalidateCache();
+    res.json({ success: true, ...summary });
   } catch (err) {
     sendServerError(res, err);
   }
@@ -5435,6 +5598,10 @@ enforceBoot(prisma).then(async () => {
   await ensureStaffSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureNotificationSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureSubCategoriesAndBackfill(prisma).catch((err) => {
+    console.warn("[boot] subcategories backfill skipped:", err?.message || err);
+  });
   if (shuttingDown) return;
   server = app.listen(PORT, () => {
     console.log(`🚀 BuildCity Express Gateway running live on http://localhost:${PORT}`);

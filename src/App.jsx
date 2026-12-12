@@ -29,6 +29,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import DrDashboard from "./pages/dr/DrDashboard";
 import LegalPolicyPage from "./pages/public/LegalPolicyPage";
 import ServiceBooking from "./pages/public/ServiceBooking";
+import ServicesHub from "./pages/public/ServicesHub";
 
 import BottomNav from "./components/BottomNav";
 import { isVendorApp } from "./config/appMode";
@@ -204,7 +205,9 @@ export default function App() {
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
+                  <Route path="/services" element={isVendorApp ? <VendorRoot /> : <ServicesHub />} />
                   <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />
+                  <Route path="/services/:serviceId" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />
 
                   {/* Public Legal & Compliance Routes (Play Store & Statutory Compliant) */}
                   <Route path="/privacy" element={<LegalPolicyPage defaultPolicyId="privacy" />} />

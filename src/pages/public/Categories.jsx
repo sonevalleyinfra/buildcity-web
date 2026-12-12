@@ -14,6 +14,7 @@ import { GridIcon, PackageIcon } from "../../components/ui/Icons";
 import Footer from "../../components/Footer";
 import { Capacitor } from "@capacitor/core";
 import { resolveCategoryBubbleImage } from "../vendor/utils/productImage";
+import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const category8Grid = [
   { name: "Cement", countTag: "Cement", img: "/categories/cement.png" },
@@ -32,10 +33,12 @@ export default function Categories() {
   const [searchParams] = useSearchParams();
   const navType = useNavigationType();
   const initialCat = searchParams.get("cat") || "All";
+  const initialSub = searchParams.get("sub") || "All";
 
-  const { products = [], productsLoading } = useAdmin();
+  const { products = [], subCategories = [], productsLoading } = useAdmin();
   const { region } = useRegion();
   const [activePill, setActivePill] = useState(initialCat);
+  const [activeSubPill, setActiveSubPill] = useState(initialSub);
   const [searchQuery, setSearchQuery] = useState("");
   const productsSectionRef = useRef(null);
 
@@ -51,6 +54,7 @@ export default function Categories() {
 
   const handleSelectCategory = (catName, shouldScroll = true) => {
     setActivePill(catName);
+    setActiveSubPill("All");
     if (shouldScroll) {
       setTimeout(() => {
         scrollToProducts();
@@ -148,6 +152,42 @@ export default function Categories() {
       return cat.includes(target) || name.includes(target) || brand.includes(target);
     });
   }, [districtProducts, activePill]);
+
+  const getProductSubCat = (p) =>
+    p.subCategoryName ||
+    p.masterProduct?.subCategoryName ||
+    inferSubCategoryName(activePill !== "All" ? activePill : p.categoryName, p) ||
+    "";
+
+  const availableSubCategories = useMemo(() => {
+    if (!activePill || activePill === "All" || activePill === "More") return [];
+    const baseList = getSubCategoriesForCategory(activePill, subCategories);
+    const seen = new Set(baseList.map((n) => n.toLowerCase()));
+    const combined = [...baseList];
+
+    filteredCategoryProducts.forEach((p) => {
+      const sc = getProductSubCat(p);
+      if (sc && !seen.has(sc.toLowerCase())) {
+        seen.add(sc.toLowerCase());
+        combined.push(sc);
+      }
+    });
+
+    return combined.map((name) => {
+      const count = filteredCategoryProducts.filter(
+        (p) => getProductSubCat(p).toLowerCase() === name.toLowerCase()
+      ).length;
+      return { name, count };
+    });
+  }, [activePill, subCategories, filteredCategoryProducts]);
+
+  const displayedProducts = useMemo(() => {
+    if (!activeSubPill || activeSubPill === "All") return filteredCategoryProducts;
+    const targetSub = activeSubPill.toLowerCase().trim();
+    return filteredCategoryProducts.filter(
+      (p) => getProductSubCat(p).toLowerCase().trim() === targetSub
+    );
+  }, [filteredCategoryProducts, activeSubPill]);
 
   // Dynamic counts for each of the category cards from live database + All option
   const dynamic8Cards = useMemo(() => {
@@ -257,44 +297,93 @@ export default function Categories() {
 
         <section ref={productsSectionRef} id="products-section" className="space-y-3 scroll-mt-20">
           <SectionHeader
-            title={activePill === "All" ? "All products" : activePill}
+            title={activePill === "All" ? "All products" : activeSubPill !== "All" ? `${activePill} · ${activeSubPill}` : activePill}
             badge={
-              !productsLoading && filteredCategoryProducts.length > 0 ? (
+              !productsLoading && displayedProducts.length > 0 ? (
                 <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
-                  {filteredCategoryProducts.length}
+                  {displayedProducts.length}
                 </span>
               ) : null
             }
           />
           {activePill !== "All" && (
-            <div className="-mt-1">
-              <button
-                type="button"
-                onClick={() => handleSelectCategory("All", false)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 cursor-pointer"
-              >
-                {activePill}
-                <span aria-hidden="true" className="text-slate-400">×</span>
-                <span className="sr-only">Clear category filter</span>
-              </button>
+            <div className="space-y-2 -mt-1">
+              {availableSubCategories.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="Subcategories">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubPill("All")}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      activeSubPill === "All"
+                        ? "bg-navy-950 text-white shadow-xs"
+                        : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    All ({filteredCategoryProducts.length})
+                  </button>
+                  {availableSubCategories.map((sub) => {
+                    const isSubActive = activeSubPill.toLowerCase() === sub.name.toLowerCase();
+                    return (
+                      <button
+                        key={sub.name}
+                        type="button"
+                        onClick={() => setActiveSubPill(sub.name)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          isSubActive
+                            ? "bg-brand-600 text-white shadow-xs"
+                            : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        {sub.name} {sub.count > 0 ? `(${sub.count})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory("All", false)}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 cursor-pointer"
+                >
+                  {activePill}
+                  <span aria-hidden="true" className="text-slate-400">×</span>
+                  <span className="sr-only">Clear category filter</span>
+                </button>
+                {activeSubPill !== "All" && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubPill("All")}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-orange-50 px-3 text-[11px] font-semibold text-brand-700 ring-1 ring-orange-200 transition-colors hover:bg-orange-100 cursor-pointer"
+                  >
+                    {activeSubPill}
+                    <span aria-hidden="true" className="text-brand-500">×</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
           {productsLoading ? (
             <ProductGridSkeleton />
-          ) : filteredCategoryProducts.length === 0 ? (
+          ) : displayedProducts.length === 0 ? (
             <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
               <EmptyState
                 icon={PackageIcon}
-                title={`${activePill} is coming soon`}
-                description={`We're adding verified ${activePill.toLowerCase()} suppliers in ${region?.name || "your district"}.`}
-                actionLabel="Browse all products"
-                onAction={() => handleSelectCategory("All", false)}
+                title={activeSubPill !== "All" ? `No ${activeSubPill} products found` : `${activePill} is coming soon`}
+                description={
+                  activeSubPill !== "All"
+                    ? `Try viewing all ${activePill.toLowerCase()} products or check another subcategory.`
+                    : `We're adding verified ${activePill.toLowerCase()} suppliers in ${region?.name || "your district"}.`
+                }
+                actionLabel={activeSubPill !== "All" ? `Show all ${activePill}` : "Browse all products"}
+                onAction={() => (activeSubPill !== "All" ? setActiveSubPill("All") : handleSelectCategory("All", false))}
               />
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4">
-              {filteredCategoryProducts.map((p) => (
+              {displayedProducts.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
             </div>

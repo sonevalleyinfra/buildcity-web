@@ -113,10 +113,71 @@ function inferSubCategoryName(categoryName, product) {
 }
 
 /**
+ * Idempotently ensures the sub_categories table and nullable subCategoryId/Name
+ * columns exist on product_masters and vendor_products without touching existing data.
+ */
+async function ensureSubCategorySchema(prisma) {
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "sub_categories" (
+      "id" TEXT NOT NULL,
+      "name" TEXT NOT NULL,
+      "categoryId" TEXT NOT NULL,
+      "isActive" BOOLEAN NOT NULL DEFAULT true,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "sub_categories_pkey" PRIMARY KEY ("id")
+    )
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "sub_categories_categoryId_idx" ON "sub_categories"("categoryId")
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "sub_categories_categoryId_name_key" ON "sub_categories"("categoryId", "name")
+  `);
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'sub_categories_categoryId_fkey'
+      ) THEN
+        ALTER TABLE "sub_categories"
+          ADD CONSTRAINT "sub_categories_categoryId_fkey"
+          FOREIGN KEY ("categoryId") REFERENCES "categories"("id")
+          ON DELETE CASCADE ON UPDATE CASCADE;
+      END IF;
+    END $$;
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "product_masters"
+      ADD COLUMN IF NOT EXISTS "subCategoryId" TEXT,
+      ADD COLUMN IF NOT EXISTS "subCategoryName" TEXT
+  `);
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'product_masters_subCategoryId_fkey'
+      ) THEN
+        ALTER TABLE "product_masters"
+          ADD CONSTRAINT "product_masters_subCategoryId_fkey"
+          FOREIGN KEY ("subCategoryId") REFERENCES "sub_categories"("id")
+          ON DELETE SET NULL ON UPDATE CASCADE;
+      END IF;
+    END $$;
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "vendor_products"
+      ADD COLUMN IF NOT EXISTS "subCategoryId" TEXT,
+      ADD COLUMN IF NOT EXISTS "subCategoryName" TEXT
+  `);
+}
+
+/**
  * Ensures default SubCategory rows exist for all categories, then safely
  * backfills any ProductMaster & VendorProduct rows missing subCategoryId/Name.
  */
 async function ensureSubCategoriesAndBackfill(prisma) {
+  await ensureSubCategorySchema(prisma);
+
   let createdSubCategories = 0;
   let backfilledMasters = 0;
   let syncedListings = 0;

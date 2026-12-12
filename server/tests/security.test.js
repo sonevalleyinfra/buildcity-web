@@ -971,7 +971,7 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
       ok(deepEqual(keys(got), keys(expected)) && deepEqual(keys(got.vendor), keys(expected.vendor)), "PR5 f) listing keeps the same field set", { got: keys(got), want: keys(expected) });
       const codes = (r.body.coupons || []).map((c) => c.code);
       ok(codes.includes("PR5ON") && !codes.includes("PR5OFF"), "PR5 f) catalog coupons: active in, inactive out", codes);
-      ok(deepEqual(["categories", "regions", "listings", "coupons", "masterProducts", "banners"].sort(), Object.keys(r.body).sort()), "PR5 f) catalog top-level keys unchanged", Object.keys(r.body));
+      ok(deepEqual(["categories", "subCategories", "regions", "listings", "coupons", "masterProducts", "banners"].sort(), Object.keys(r.body).sort()), "PR5 f) catalog top-level keys unchanged", Object.keys(r.body));
       const pub = await req("GET", "/coupons");
       const pubCodes = (pub.body || []).map((c) => c.code);
       ok(pub.status === 200 && pubCodes.includes("PR5ON") && !pubCodes.includes("PR5OFF"), "PR5 f) GET /coupons excludes inactive coupons", pubCodes);

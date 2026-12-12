@@ -89,6 +89,10 @@ export default function AdminDashboard() {
     updateCategory,
     removeCategory,
     toggleCategoryActive,
+    subCategories = [],
+    addSubCategory,
+    removeSubCategory,
+    backfillSubCategories,
     addRegion,
     updateRegion,
     removeRegion,
@@ -496,6 +500,8 @@ export default function AdminDashboard() {
   const [productForm, setProductForm] = useState({
     name: "",
     categoryId: "",
+    subCategoryId: "",
+    subCategoryName: "",
     vendorId: "",
     brand: "",
     type: "",
@@ -507,6 +513,8 @@ export default function AdminDashboard() {
     imageUrl: "",
     customPacks: null,
   });
+  const [subCategoryInputs, setSubCategoryInputs] = useState({});
+  const [isBackfillingSubs, setIsBackfillingSubs] = useState(false);
   const [productImageSlotCount, setProductImageSlotCount] = useState(3);
   const [editImageSlotCount, setEditImageSlotCount] = useState(3);
 
@@ -715,6 +723,8 @@ export default function AdminDashboard() {
       await addMasterProduct({
         name: productForm.name.trim(),
         categoryId: productForm.categoryId,
+        subCategoryId: productForm.subCategoryId || null,
+        subCategoryName: productForm.subCategoryName || "",
         brand: productForm.brand.trim() || "Generic",
         type: productForm.type.trim() || "Standard",
         grade: (productForm.grade || "").trim() || "Standard Grade",
@@ -726,7 +736,7 @@ export default function AdminDashboard() {
         addedBy: "Admin",
       });
 
-      setProductForm({ name: "", categoryId: "", brand: "", type: "", grade: "", unit: "", price: "", stockQty: "", description: "", imageUrl: "", customPacks: null });
+      setProductForm({ name: "", categoryId: "", subCategoryId: "", subCategoryName: "", brand: "", type: "", grade: "", unit: "", price: "", stockQty: "", description: "", imageUrl: "", customPacks: null });
       setProductImageSlotCount(3);
       setShowProductForm(false);
       showAlert({ title: "Master Product Created", message: `Master product "${productForm.name.trim()}" saved to Database successfully!`, type: "success" });
@@ -1937,6 +1947,8 @@ export default function AdminDashboard() {
                           setProductForm({
                             ...productForm,
                             categoryId: catId,
+                            subCategoryId: "",
+                            subCategoryName: "",
                             unit: spec.defaultUnit || "Unit",
                             suggestedPrice: productForm.suggestedPrice || spec.defaultSuggestedPrice || "",
                             brand: productForm.brand || (spec.brandPresets ? spec.brandPresets[0] : ""),
@@ -1954,6 +1966,32 @@ export default function AdminDashboard() {
                       </select>
                     </div>
                     <div>
+                      <label className="block text-xs font-bold text-navy-900 mb-1">Subcategory (e.g. Interior / Exterior)</label>
+                      <select
+                        value={productForm.subCategoryId || productForm.subCategoryName || ""}
+                        disabled={!productForm.categoryId}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const matched = subCategories.find(
+                            (sc) => sc.categoryId === productForm.categoryId && (sc.id === val || sc.name === val)
+                          );
+                          setProductForm({
+                            ...productForm,
+                            subCategoryId: matched ? matched.id : "",
+                            subCategoryName: matched ? matched.name : val,
+                          });
+                        }}
+                        className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-medium disabled:opacity-50"
+                      >
+                        <option value="">-- Auto / None --</option>
+                        {subCategories
+                          .filter((sc) => sc.categoryId === productForm.categoryId)
+                          .map((sc) => (
+                            <option key={sc.id} value={sc.id}>{sc.name}</option>
+                          ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-navy-900 mb-1">Product Title / Name *</label>
                       <input
                         type="text"
@@ -2814,11 +2852,35 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
               <div>
                 <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Categories</h2>
-                <p className="text-xs text-slate-500">Categories shown on the storefront and used by the catalog.</p>
+                <p className="text-xs text-slate-500">Categories &amp; subcategories shown on the storefront and catalog.</p>
               </div>
-              <button onClick={() => setShowCatForm((v) => !v)} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-navy-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98] cursor-pointer">
-                <PlusIcon className="h-4 w-4" /> Add category
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  disabled={isBackfillingSubs}
+                  onClick={async () => {
+                    setIsBackfillingSubs(true);
+                    try {
+                      const res = await backfillSubCategories?.();
+                      showAlert({
+                        title: "Subcategories Synced",
+                        message: res
+                          ? `Created ${res.createdSubCategories || 0} subcategories, tagged ${res.backfilledMasters || 0} master products & ${res.syncedListings || 0} vendor listings.`
+                          : "Subcategories synced for existing products.",
+                        type: "success",
+                      });
+                    } finally {
+                      setIsBackfillingSubs(false);
+                    }
+                  }}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3.5 text-xs font-semibold text-navy-900 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isBackfillingSubs ? "Syncing..." : "Auto-Assign Subcategories"}
+                </button>
+                <button onClick={() => setShowCatForm((v) => !v)} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-navy-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98] cursor-pointer">
+                  <PlusIcon className="h-4 w-4" /> Add category
+                </button>
+              </div>
             </div>
 
             {showCatForm && (
@@ -2848,17 +2910,78 @@ export default function AdminDashboard() {
                     (p.categoryName && p.categoryName.toLowerCase().trim() === c.name.toLowerCase().trim())
                 ).length;
 
+                const catSubs = subCategories.filter(
+                  (sc) => sc.categoryId === c.id || (sc.categoryName || "").toLowerCase().trim() === c.name.toLowerCase().trim()
+                );
+                const subInputVal = subCategoryInputs[c.id] || "";
+
                 return (
                   <div key={c.id} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-navy-900 text-sm">{c.name}</h3>
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-600 border border-rose-200"}`}>
-                            {isActive ? "ACTIVE" : "INACTIVE"}
-                          </span>
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-navy-900 text-sm">{c.name}</h3>
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-600 border border-rose-200"}`}>
+                              {isActive ? "ACTIVE" : "INACTIVE"}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-1">{realCount} products listed</p>
                         </div>
-                        <p className="text-xs text-slate-500 mt-1">{realCount} products listed</p>
+                      </div>
+
+                      {/* Subcategories chips + quick add */}
+                      <div className="pt-2 border-t border-slate-100 space-y-2">
+                        <span className="text-[11px] font-semibold text-slate-500 block">
+                          Subcategories ({catSubs.length})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {catSubs.map((sc) => (
+                            <span
+                              key={sc.id}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-navy-900 text-[11px] font-medium"
+                            >
+                              <span>{sc.name}</span>
+                              {!String(sc.id).startsWith("sub-") && (
+                                <button
+                                  type="button"
+                                  title="Remove subcategory"
+                                  onClick={() => removeSubCategory?.(sc.id)}
+                                  className="text-slate-400 hover:text-rose-600 ml-0.5 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="Add subcategory (e.g. Interior)"
+                            value={subInputVal}
+                            onChange={(e) => setSubCategoryInputs((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                            onKeyDown={async (e) => {
+                              if (e.key === "Enter" && subInputVal.trim()) {
+                                e.preventDefault();
+                                await addSubCategory?.({ categoryId: c.id, name: subInputVal.trim() });
+                                setSubCategoryInputs((prev) => ({ ...prev, [c.id]: "" }));
+                              }
+                            }}
+                            className="flex-1 bg-slate-50 text-[11px] border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!subInputVal.trim()) return;
+                              await addSubCategory?.({ categoryId: c.id, name: subInputVal.trim() });
+                              setSubCategoryInputs((prev) => ({ ...prev, [c.id]: "" }));
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-navy-950 hover:bg-brand-600 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            + Add
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -4171,6 +4294,60 @@ export default function AdminDashboard() {
                     onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
                     className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-navy-900 mb-1">Category</label>
+                    <select
+                      value={editingProduct.categoryId || ""}
+                      onChange={(e) => {
+                        const nextCatId = e.target.value;
+                        const nextCat = categories.find((c) => c.id === nextCatId);
+                        setEditingProduct({
+                          ...editingProduct,
+                          categoryId: nextCatId,
+                          categoryName: nextCat?.name || editingProduct.categoryName,
+                          subCategoryId: "",
+                          subCategoryName: "",
+                        });
+                      }}
+                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-navy-900 mb-1">Subcategory</label>
+                    <select
+                      value={editingProduct.subCategoryId || editingProduct.subCategoryName || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const matched = subCategories.find(
+                          (sc) => sc.categoryId === editingProduct.categoryId && (sc.id === val || sc.name === val)
+                        );
+                        setEditingProduct({
+                          ...editingProduct,
+                          subCategoryId: matched ? matched.id : null,
+                          subCategoryName: matched ? matched.name : val,
+                        });
+                      }}
+                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                    >
+                      <option value="">-- Auto / None --</option>
+                      {subCategories
+                        .filter(
+                          (sc) =>
+                            sc.categoryId === editingProduct.categoryId ||
+                            (sc.categoryName || "").toLowerCase().trim() === (editingProduct.categoryName || editCatObj?.name || "").toLowerCase().trim()
+                        )
+                        .map((sc) => (
+                          <option key={sc.id} value={sc.id}>{sc.name}</option>
+                        ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

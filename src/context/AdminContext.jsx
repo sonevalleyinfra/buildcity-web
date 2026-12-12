@@ -3,6 +3,7 @@ import { useAuth } from "./AuthContext";
 import { authFetch } from "../config/authFetch";
 import { API_BASE_URL } from "../config/api";
 import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
+import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
 
 const areVendorsEqual = (listA, listB) => {
   if (listA === listB) return true;
@@ -247,6 +248,7 @@ export function AdminProvider({ children }) {
   const olderUsersLoadedRef = useRef(false);
   const [orders, setOrders] = useState(loadInitialOrders);
   const [categories, setCategories] = useState(loadInitialCategories);
+  const [subCategories, setSubCategories] = useState([]);
   const [regions, setRegions] = useState(loadInitialRegions);
   const [coupons, setCoupons] = useState(loadInitialCoupons);
   const [banners, setBanners] = useState(loadInitialBanners);
@@ -312,8 +314,10 @@ export function AdminProvider({ children }) {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
+      let subCatsRes = [];
       if (unifiedRes) {
         catsRes = unifiedRes.categories || [];
+        subCatsRes = unifiedRes.subCategories || [];
         regsRes = unifiedRes.regions || [];
         listingsRes = unifiedRes.listings || [];
         couponsRes = unifiedRes.coupons || [];
@@ -339,16 +343,49 @@ export function AdminProvider({ children }) {
 
       if (Array.isArray(catsRes) && catsRes.length > 0) {
         setCategories(catsRes);
+        const mergedSubs = [];
+        const seenSub = new Set();
+        const pushSub = (sc, catObj) => {
+          if (!sc || !sc.name) return;
+          const cId = sc.categoryId || catObj?.id;
+          const cName = sc.categoryName || catObj?.name || "";
+          const key = `${cId}:${sc.name.toLowerCase().trim()}`;
+          if (seenSub.has(key)) return;
+          seenSub.add(key);
+          mergedSubs.push({
+            id: sc.id || `sub-${cId}-${sc.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+            name: sc.name,
+            categoryId: cId,
+            categoryName: cName,
+            isActive: sc.isActive !== false,
+          });
+        };
+        subCatsRes.forEach((sc) => pushSub(sc, catsRes.find((c) => c.id === sc.categoryId)));
+        catsRes.forEach((cat) => {
+          (cat.subCategories || []).forEach((sc) => pushSub(sc, cat));
+          const defs = DEFAULT_SUBCATEGORIES[(cat.name || "").toLowerCase().trim()] || [];
+          if (!cat.subCategories || cat.subCategories.length === 0) {
+            defs.forEach((name) => pushSub({ name, categoryId: cat.id, categoryName: cat.name }, cat));
+          }
+        });
+        setSubCategories(mergedSubs);
       }
       if (Array.isArray(regsRes) && regsRes.length > 0) {
         setRegions(regsRes);
       }
       if (Array.isArray(masterRes) && masterRes.length > 0) {
-        const formattedMaster = masterRes.map((mp) => ({
-          ...mp,
-          categoryName: mp.category?.name || mp.categoryName || "General",
-          description: mp.description || null,
-        }));
+        const formattedMaster = masterRes.map((mp) => {
+          const catName = mp.category?.name || mp.categoryName || "General";
+          const resolvedSubName =
+            mp.subCategoryName || mp.subCategory?.name || inferSubCategoryName(catName, mp) || "";
+          return {
+            ...mp,
+            categoryName: catName,
+            subCategoryId: mp.subCategoryId || mp.subCategory?.id || null,
+            subCategoryName: resolvedSubName,
+            description: mp.description || null,
+          };
+        });
         setMasterProducts(formattedMaster);
         try {
           localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, JSON.stringify(formattedMaster));
@@ -419,6 +456,21 @@ export function AdminProvider({ children }) {
             name: l.name || l.masterProduct?.name || matchedMaster.name || "Product",
             categoryId: l.categoryId || l.masterProduct?.categoryId || matchedMaster.categoryId,
             categoryName: l.categoryName || l.masterProduct?.category?.name || matchedMaster.categoryName || "Material",
+            subCategoryId: l.subCategoryId || l.masterProduct?.subCategoryId || matchedMaster.subCategoryId || null,
+            subCategoryName:
+              l.subCategoryName ||
+              l.masterProduct?.subCategoryName ||
+              matchedMaster.subCategoryName ||
+              inferSubCategoryName(
+                l.categoryName || l.masterProduct?.category?.name || matchedMaster.categoryName,
+                {
+                  name: l.name || l.masterProduct?.name || matchedMaster.name,
+                  type: l.type || l.masterProduct?.type || matchedMaster.type,
+                  grade: l.grade || l.masterProduct?.grade || matchedMaster.grade,
+                  description: l.description || l.masterProduct?.description || matchedMaster.description,
+                }
+              ) ||
+              "",
             brand: l.brand || l.masterProduct?.brand || matchedMaster.brand || "Generic",
             type: l.type || l.masterProduct?.type || matchedMaster.type || "Standard",
             grade: l.grade || l.masterProduct?.grade || matchedMaster.grade || "Standard Grade",
@@ -669,11 +721,16 @@ export function AdminProvider({ children }) {
 
       if (masterRes && Array.isArray(masterRes)) {
         const formattedMaster = masterRes.map((m) => {
+          const catName = m.category?.name || "General";
+          const resolvedSubName =
+            m.subCategoryName || m.subCategory?.name || inferSubCategoryName(catName, m) || "";
           let item = {
             id: m.id,
             name: m.name,
             categoryId: m.categoryId,
-            categoryName: m.category?.name || "General",
+            categoryName: catName,
+            subCategoryId: m.subCategoryId || m.subCategory?.id || null,
+            subCategoryName: resolvedSubName,
             brand: m.brand || "Generic",
             type: m.type || "Standard",
             grade: m.grade || "Standard Grade",
@@ -699,6 +756,7 @@ export function AdminProvider({ children }) {
             name: c.name,
             productCount: c.productCount || 0,
             isActive: c.isActive !== false,
+            subCategories: c.subCategories || [],
           };
           const recent = getRecentEdit(c.id);
           if (recent) item = { ...item, ...recent };
@@ -713,6 +771,35 @@ export function AdminProvider({ children }) {
         setCategories(deduplicated);
         localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(deduplicated));
         window.dispatchEvent(new Event("buildcity_categories_updated"));
+
+        const mergedSubs = [];
+        const seenSub = new Set();
+        const pushSub = (sc, catObj) => {
+          if (!sc || !sc.name) return;
+          const cId = sc.categoryId || catObj?.id;
+          const cName = sc.categoryName || catObj?.name || "";
+          const key = `${cId}:${sc.name.toLowerCase().trim()}`;
+          if (seenSub.has(key)) return;
+          seenSub.add(key);
+          mergedSubs.push({
+            id: sc.id || `sub-${cId}-${sc.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+            name: sc.name,
+            categoryId: cId,
+            categoryName: cName,
+            isActive: sc.isActive !== false,
+          });
+        };
+        (bootstrapRes?.subCategories || []).forEach((sc) =>
+          pushSub(sc, deduplicated.find((c) => c.id === sc.categoryId))
+        );
+        deduplicated.forEach((cat) => {
+          (cat.subCategories || []).forEach((sc) => pushSub(sc, cat));
+          const defs = DEFAULT_SUBCATEGORIES[(cat.name || "").toLowerCase().trim()] || [];
+          if (!cat.subCategories || cat.subCategories.length === 0) {
+            defs.forEach((name) => pushSub({ name, categoryId: cat.id, categoryName: cat.name }, cat));
+          }
+        });
+        setSubCategories(mergedSubs);
       }
 
       let fetchedRegsList = regionsRes;
@@ -820,6 +907,17 @@ export function AdminProvider({ children }) {
             name: l.name || l.masterProduct?.name || "Product",
             categoryId: l.categoryId || l.masterProduct?.categoryId,
             categoryName: l.categoryName || l.masterProduct?.category?.name || "Material",
+            subCategoryId: l.subCategoryId || l.masterProduct?.subCategoryId || null,
+            subCategoryName:
+              l.subCategoryName ||
+              l.masterProduct?.subCategoryName ||
+              inferSubCategoryName(l.categoryName || l.masterProduct?.category?.name, {
+                name: l.name || l.masterProduct?.name,
+                type: l.type || l.masterProduct?.type,
+                grade: l.grade || l.masterProduct?.grade,
+                description: l.description || l.masterProduct?.description,
+              }) ||
+              "",
             brand: l.brand || l.masterProduct?.brand || "Generic",
             type: l.type || l.masterProduct?.type || "Standard",
             grade: l.grade || l.masterProduct?.grade || "Standard Grade",
@@ -1475,6 +1573,82 @@ export function AdminProvider({ children }) {
     }
   };
 
+  const addSubCategory = async ({ categoryId, name }) => {
+    const trimmed = (name || "").trim();
+    if (!categoryId || !trimmed) return null;
+    const parentCat = categories.find((c) => c.id === categoryId);
+    const localItem = {
+      id: `sub-${categoryId}-${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      name: trimmed,
+      categoryId,
+      categoryName: parentCat?.name || "",
+      isActive: true,
+    };
+
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/subcategories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categoryId, name: trimmed }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        const finalItem = { ...localItem, ...created, categoryName: created.categoryName || parentCat?.name || "" };
+        setSubCategories((prev) => {
+          const exists = prev.some(
+            (s) => s.categoryId === finalItem.categoryId && s.name.toLowerCase() === finalItem.name.toLowerCase()
+          );
+          return exists ? prev : [...prev, finalItem];
+        });
+        return finalItem;
+      }
+    } catch (err) {
+      console.warn("Add subcategory DB note:", err.message);
+    }
+
+    setSubCategories((prev) => {
+      const exists = prev.some(
+        (s) => s.categoryId === categoryId && s.name.toLowerCase() === trimmed.toLowerCase()
+      );
+      return exists ? prev : [...prev, localItem];
+    });
+    return localItem;
+  };
+
+  const removeSubCategory = async (subCatId) => {
+    if (!subCatId) return;
+    setSubCategories((prev) => prev.filter((s) => s.id !== subCatId));
+    setMasterProducts((prev) =>
+      prev.map((mp) => (mp.subCategoryId === subCatId ? { ...mp, subCategoryId: null, subCategoryName: "" } : mp))
+    );
+    setProducts((prev) =>
+      prev.map((p) => (p.subCategoryId === subCatId ? { ...p, subCategoryId: null, subCategoryName: "" } : p))
+    );
+    try {
+      await authFetch(`${API_BASE_URL}/api/v1/subcategories/${encodeURIComponent(subCatId)}`, {
+        method: "DELETE",
+      });
+    } catch (err) {
+      console.warn("Delete subcategory DB note:", err.message);
+    }
+  };
+
+  const backfillSubCategories = async () => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/subcategories/backfill`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        const summary = await res.json();
+        fetchCloudData();
+        return summary;
+      }
+    } catch (err) {
+      console.warn("Backfill subcategories DB note:", err.message);
+    }
+    return null;
+  };
+
   const addRegion = async (regionData) => {
     const payload = {
       name: regionData.name,
@@ -2041,6 +2215,8 @@ export function AdminProvider({ children }) {
           name: created.name,
           categoryId: created.categoryId,
           categoryName: created.category?.name || catName,
+          subCategoryId: created.subCategoryId || mpData.subCategoryId || null,
+          subCategoryName: created.subCategoryName || created.subCategory?.name || mpData.subCategoryName || "",
           brand: created.brand || mpData.brand || "Generic",
           type: created.type || mpData.type || "Standard",
           grade: created.grade || mpData.grade || "Standard Grade",
@@ -2123,6 +2299,8 @@ export function AdminProvider({ children }) {
             ...(updates.brand ? { brand: updates.brand } : {}),
             ...(updates.categoryId ? { categoryId: updates.categoryId } : {}),
             ...(updates.categoryName ? { categoryName: updates.categoryName } : {}),
+            ...(updates.subCategoryId !== undefined ? { subCategoryId: updates.subCategoryId } : {}),
+            ...(updates.subCategoryName !== undefined ? { subCategoryName: updates.subCategoryName } : {}),
             ...(updates.type ? { type: updates.type } : {}),
             ...(updates.grade ? { grade: updates.grade } : {}),
             ...(updates.unit ? { unit: updates.unit } : {}),
@@ -2461,6 +2639,7 @@ export function AdminProvider({ children }) {
         ordersSummary,
         orders,
         categories,
+        subCategories,
         regions,
         coupons,
         masterProducts,
@@ -2480,6 +2659,9 @@ export function AdminProvider({ children }) {
         updateCategory,
         removeCategory,
         toggleCategoryActive,
+        addSubCategory,
+        removeSubCategory,
+        backfillSubCategories,
         addRegion,
         updateRegion,
         removeRegion,

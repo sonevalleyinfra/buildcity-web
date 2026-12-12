@@ -226,7 +226,34 @@ export default function Home() {
 
   const liveDisplayProducts = useMemo(() => {
     if (!liveVendorApproved || liveVendorApproved.length === 0) return [];
-    return [...liveVendorApproved];
+
+    // Group products by category so Home always shows a balanced mix across categories
+    // instead of consecutive rows in insertion (submittedOn) order.
+    const buckets = new Map();
+    liveVendorApproved.forEach((p) => {
+      const catKey = (p.categoryName || p.category?.name || p.categoryId || "other")
+        .toString()
+        .trim()
+        .toLowerCase();
+      if (!buckets.has(catKey)) buckets.set(catKey, []);
+      buckets.get(catKey).push(p);
+    });
+
+    const queues = Array.from(buckets.values());
+    const mixed = [];
+    let added = true;
+    let idx = 0;
+    while (added) {
+      added = false;
+      for (const q of queues) {
+        if (idx < q.length) {
+          mixed.push(q[idx]);
+          added = true;
+        }
+      }
+      idx += 1;
+    }
+    return mixed;
   }, [liveVendorApproved]);
 
   // Deal of the week ke 4 products jo har din rotate hote hain

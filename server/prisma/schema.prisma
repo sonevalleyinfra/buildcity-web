@@ -161,28 +161,48 @@ model Category {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
+  subCategories  SubCategory[]
   masterProducts ProductMaster[]
 
   @@map("categories")
 }
 
+// 6b. SubCategory Entity (Child of Category, e.g. Interior / Exterior under Paints)
+model SubCategory {
+  id         String   @id @default(uuid())
+  name       String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  masterProducts ProductMaster[]
+
+  @@unique([categoryId, name])
+  @@index([categoryId])
+  @@map("sub_categories")
+}
+
 // 7. Canonical Product Master Entity (Owned by Admin/DR)
 model ProductMaster {
-  id             String   @id @default(uuid())
-  name           String
-  categoryId     String
-  category       Category @relation(fields: [categoryId], references: [id])
-  brand          String   @default("Generic")
-  type           String   @default("Standard")
-  grade          String   @default("Standard Grade")
-  unit           String   @default("Unit")
-  suggestedPrice Decimal  @default(100.00)
-  imageUrl       String   @default("")
-  description    String?
-  mrp            Decimal? @default(0)
-  customPacks    Json?    @map("custom_packs")
-  addedBy        String   @default("Admin")
-  createdAt      DateTime @default(now())
+  id              String       @id @default(uuid())
+  name            String
+  categoryId      String
+  category        Category     @relation(fields: [categoryId], references: [id])
+  subCategoryId   String?
+  subCategory     SubCategory? @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  subCategoryName String?
+  brand           String       @default("Generic")
+  type            String       @default("Standard")
+  grade           String       @default("Standard Grade")
+  unit            String       @default("Unit")
+  suggestedPrice  Decimal      @default(100.00)
+  imageUrl        String       @default("")
+  description     String?
+  mrp             Decimal?     @default(0)
+  customPacks     Json?        @map("custom_packs")
+  addedBy         String       @default("Admin")
+  createdAt       DateTime     @default(now())
 
   vendorProducts ProductImage[]
   listings       VendorProduct[]
@@ -213,6 +233,8 @@ model VendorProduct {
   name            String
   categoryId      String
   categoryName    String
+  subCategoryId   String?
+  subCategoryName String?
   brand           String
   type            String
   grade           String

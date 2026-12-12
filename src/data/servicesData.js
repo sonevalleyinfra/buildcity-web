@@ -351,6 +351,48 @@ export const serviceMaterialSpecs = {
         { name: "Fly Ash Bricks", spec: "High Compressive Strength" },
       ],
     },
+    {
+      id: "putty_paint",
+      label: "Wall Putty & Paints",
+      keywords: ["paint", "putty", "primer", "emulsion", "asian paints", "berger", "nerolac", "birla opus", "birla white"],
+      bestProducts: [
+        { name: "Birla White Wall Care Putty", spec: "2-Coat Smooth Base" },
+        { name: "Asian Paints Royale / Apex", spec: "Interior & Exterior" },
+        { name: "Birla Opus One / Style", spec: "True Look Finish" },
+        { name: "Berger Silk / WeatherCoat", spec: "Washable & Dust Guard" },
+        { name: "Nerolac Impressions / Excel", spec: "Low VOC Emulsion" },
+      ],
+    },
+    {
+      id: "electrical_wiring",
+      label: "Electrical Wires & Switches",
+      keywords: ["wire", "cable", "switch", "mcb", "polycab", "havells", "anchor", "legrand"],
+      bestProducts: [
+        { name: "Polycab FR / FRLSH Wires", spec: "99.97% Pure Copper" },
+        { name: "Havells Lifeline & MCB Box", spec: "Flame Retardant Safety" },
+        { name: "Anchor Roma / Legrand Mylinc", spec: "Modular Switches" },
+      ],
+    },
+    {
+      id: "plumbing_pipes",
+      label: "Plumbing Pipes & Sanitary",
+      keywords: ["pipe", "cpvc", "upvc", "astral", "supreme", "sintex", "jaquar", "hindware"],
+      bestProducts: [
+        { name: "Astral CPVC / UPVC Pipes", spec: "Leak-Proof Concealed" },
+        { name: "Supreme AquaGold / Finolex", spec: "SWR & Water Supply" },
+        { name: "Jaquar / Hindware + Sintex Tank", spec: "CP Fittings & Tank" },
+      ],
+    },
+    {
+      id: "flooring_tiles",
+      label: "Flooring, Tiles & Granite",
+      keywords: ["tile", "tiles", "kajaria", "somany", "granite", "marble", "roff"],
+      bestProducts: [
+        { name: "Kajaria / Somany GVT Tiles", spec: "4x2 / 2x2 Vitrified" },
+        { name: "Black Galaxy Granite", spec: "Kitchen & Staircase" },
+        { name: "Roff / MYK Laticrete Adhesive", spec: "Polymer Tile Fixing" },
+      ],
+    },
   ],
   architect: [
     {
@@ -537,5 +579,112 @@ export const serviceMaterialSpecs = {
     },
   ],
 };
+
+export const PACKAGE_TIER_META = [
+  {
+    id: "basic",
+    name: "Basic",
+    tagline: "Reliable standard-grade materials for budget builds",
+    multiplier: 1,
+    badge: "Value",
+  },
+  {
+    id: "premium",
+    name: "Premium",
+    tagline: "Balanced top-selling brands with upgraded finishes",
+    multiplier: 1.15,
+    badge: "Most Popular",
+  },
+  {
+    id: "luxury",
+    name: "Luxury",
+    tagline: "High-end architectural brands & seismic-grade specs",
+    multiplier: 1.35,
+    badge: "High-End",
+  },
+  {
+    id: "super_luxury",
+    name: "Super Luxury",
+    tagline: "Flagship designer brands, RMC & signature finishes",
+    multiplier: 1.6,
+    badge: "Flagship",
+  },
+];
+
+const CONSTRUCTION_TIER_SPECS = {
+  basic: [
+    { category: "Cement", brand: "Prism Champion / MP Birla PPC", spec: "IS-1489 Standard Grade" },
+    { category: "TMT Steel", brand: "Kamdhenu Nxt / SAIL Fe-500D", spec: "Standard Seismic Bar" },
+    { category: "Sand & Gitti", brand: "Son River Sand + 20mm Gitti", spec: "Cleaned Site Mix" },
+    { category: "Bricks / Blocks", brand: "1st Class Red Bricks / Fly Ash", spec: "Standard Kiln Fired" },
+    { category: "Wall Putty & Paints", brand: "Birla White Putty + Tractor Emulsion", spec: "Interior & Exterior Base" },
+    { category: "Electrical", brand: "Finolex FR Wires + Anchor Roma", spec: "Standard Modular Setup" },
+    { category: "Plumbing", brand: "Supreme / Finolex CPVC & SWR", spec: "Standard Cera Fittings" },
+    { category: "Flooring & Tiles", brand: "Standard Vitrified 2x2 + Roff", spec: "Upto ₹55/sq.ft Tile Allowance" },
+  ],
+  premium: [
+    { category: "Cement", brand: "Ambuja Plus / UltraTech PPC", spec: "High Density PPC" },
+    { category: "TMT Steel", brand: "Jindal Panther Fe-550D", spec: "Earthquake Resistant" },
+    { category: "Sand & Gitti", brand: "Double-Washed Son Sand + 20mm Gitti", spec: "Zero-Silt RCC Mix" },
+    { category: "Bricks / Blocks", brand: "Avval Red Bricks / AAC Blocks", spec: "Precision Masonry" },
+    { category: "Wall Putty & Paints", brand: "Birla White Putty + Asian Paints Apcolite / Ace", spec: "2-Coat Putty + Weather Guard" },
+    { category: "Electrical", brand: "Polycab FR + Anchor Penta / Legrand Mylinc", spec: "MCB + Surge Protection" },
+    { category: "Plumbing", brand: "Astral CPVC + Jaquar / Hindware Basic", spec: "Sintex Triple-Layer Tank" },
+    { category: "Flooring & Tiles", brand: "Kajaria / Somany 2x4 GVT + Granite", spec: "Upto ₹85/sq.ft Tile Allowance" },
+  ],
+  luxury: [
+    { category: "Cement", brand: "UltraTech Super / OPC 53", spec: "High Early Strength RCC" },
+    { category: "TMT Steel", brand: "Tata Tiscon 550D", spec: "Super Ductile Seismic Grade" },
+    { category: "Sand & Gitti", brand: "Double-Washed Coarse Sand + Graded Gitti", spec: "Lab-Tested Aggregate" },
+    { category: "Bricks / Blocks", brand: "AAC Thermal Blocks / Avval Kiln", spec: "Heat & Sound Insulated" },
+    { category: "Wall Putty & Paints", brand: "JK WallMaxX + Asian Paints Royale / Apex", spec: "Luxury Washable + Anti-Algal" },
+    { category: "Electrical", brand: "Polycab FRLSH + Legrand Arteor + Havells MCB", spec: "Fire-Retardant Concealed" },
+    { category: "Plumbing", brand: "Astral CPVC Pro + Jaquar Diverter", spec: "Concealed Cistern + Pressure Pump" },
+    { category: "Flooring & Tiles", brand: "Kajaria / Johnson PGVT 4x2 + Black Galaxy Granite", spec: "MYK Laticrete + Epoxy Grout" },
+  ],
+  super_luxury: [
+    { category: "Cement", brand: "UltraTech Weather Plus / OPC 53", spec: "Moisture Shield + Integral LW+" },
+    { category: "TMT Steel", brand: "Tata Tiscon 550D SD", spec: "CRS Corrosion-Resistant Steel" },
+    { category: "Sand & Gitti", brand: "Washed Coarse Sand + Ready Mix Concrete (M25)", spec: "Transit Mixer + Vibrator" },
+    { category: "Bricks / Blocks", brand: "Precision AAC Blocks + Acoustic Wall", spec: "Ultra-Light & Crack-Free" },
+    { category: "Wall Putty & Paints", brand: "Birla Opus One / Royale Aspira + Apex Ultima Protek", spec: "7-Year Warranty Designer Finish" },
+    { category: "Electrical", brand: "Havells FRLSH + Schneider / Legrand Automation", spec: "Smart Touch & Full Earthing" },
+    { category: "Plumbing", brand: "Astral Pro + Jaquar Artize / Hindware Italian", spec: "Premium Thermostat & Tank" },
+    { category: "Flooring & Tiles", brand: "Italian Marble / Kajaria Large Slab", spec: "Diamond Mirror Polish + Epoxy" },
+  ],
+};
+
+export function getServiceTierPackages(service) {
+  if (!service) return [];
+  const specs = serviceMaterialSpecs[service.id] || [];
+
+  return PACKAGE_TIER_META.map((tier, tierIdx) => {
+    const rate = Math.round((service.withMaterialRate || 0) * tier.multiplier);
+    let categorySpecs = [];
+
+    if (service.id === "construction" && CONSTRUCTION_TIER_SPECS[tier.id]) {
+      categorySpecs = CONSTRUCTION_TIER_SPECS[tier.id];
+    } else {
+      categorySpecs = specs.map((grp) => {
+        const opts = grp.bestProducts || [];
+        // Pick progressively higher-tier brand from bestProducts or cycle cleanly
+        const pickIdx = Math.min(opts.length - 1, Math.max(0, Math.round((tierIdx / 3) * (opts.length - 1))));
+        const chosen = opts[pickIdx] || opts[0];
+        return {
+          category: grp.label.split(" (")[0],
+          brand: chosen?.name || "Top Brand",
+          spec: chosen?.spec ? `${chosen.spec} (${tier.name})` : `${tier.name} Grade`,
+        };
+      });
+    }
+
+    return {
+      ...tier,
+      rate,
+      categorySpecs,
+    };
+  });
+}
+
 
 

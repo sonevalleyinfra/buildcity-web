@@ -6,7 +6,9 @@ import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import { useAlert } from "../../context/AlertContext";
 import {
+  ArrowRightIcon,
   CheckIcon,
+  CloseIcon,
   FileTextIcon,
   HardHatIcon,
   PackageIcon,
@@ -26,6 +28,7 @@ import {
   varanasiPlotStatusOptions,
   varanasiAuthorityOptions,
   serviceMaterialSpecs,
+  getServiceTierPackages,
 } from "../../data/servicesData";
 import { renderServiceLogo } from "../../data/serviceIcons";
 import { cleanProductImage } from "../../utils/productImage";
@@ -43,16 +46,47 @@ export default function ServiceBooking() {
 
   const initialServiceId = routeServiceId || searchParams.get("service") || "construction";
   const subParam = searchParams.get("sub") || "";
-  const initialModeParam =
-    searchParams.get("mode") === "without_material" ? "without_material" : "with_material";
+  const urlStepParam = searchParams.get("step");
+  const urlModeParam = searchParams.get("mode");
+  const urlTierParam = searchParams.get("tier");
+
+  const resolvedUrlStep =
+    urlStepParam === "tier" ? "choose_tier" : urlStepParam === "details" ? "details" : "choose_package";
+  const resolvedUrlMode =
+    urlModeParam === "without_material"
+      ? "without_material"
+      : urlModeParam === "customize"
+      ? "customize"
+      : "with_material";
 
   const [selectedServiceId, setSelectedServiceId] = useState(initialServiceId);
-  const [packageMode, setPackageMode] = useState(initialModeParam);
+  const [packageMode, setPackageMode] = useState(resolvedUrlMode);
+  const [selectedTierId, setSelectedTierId] = useState(urlTierParam || "premium");
+  // Progressive wizard stage: "choose_package" | "choose_tier" | "details"
+  const [wizardStep, setWizardStep] = useState(resolvedUrlStep);
+  const [showMaterialModal, setShowMaterialModal] = useState(false);
+  const [activeMaterialIdx, setActiveMaterialIdx] = useState(0);
 
   useEffect(() => {
     const nextId = routeServiceId || searchParams.get("service");
     if (nextId && nextId !== selectedServiceId) {
       setSelectedServiceId(nextId);
+      setShowMaterialModal(false);
+      setActiveMaterialIdx(0);
+    }
+    const nextStepParam = searchParams.get("step");
+    const nextModeParam = searchParams.get("mode");
+    const nextTierParam = searchParams.get("tier");
+
+    const mappedStep =
+      nextStepParam === "tier" ? "choose_tier" : nextStepParam === "details" ? "details" : "choose_package";
+    setWizardStep(mappedStep);
+
+    if (nextModeParam === "without_material" || nextModeParam === "customize" || nextModeParam === "with_material") {
+      setPackageMode(nextModeParam);
+    }
+    if (nextTierParam) {
+      setSelectedTierId(nextTierParam);
     }
   }, [routeServiceId, searchParams, selectedServiceId]);
 
@@ -172,35 +206,133 @@ export default function ServiceBooking() {
     materialGroups.forEach((group) => {
       if (group.options.length > 0) {
         const first = group.options[0];
-        defaults[group.id] = {
-          groupLabel: group.label,
-          choiceLabel: first.choiceLabel,
-          spec: first.spec,
-        };
+        defaults[group.id] = [
+          {
+            groupId: group.id,
+            groupLabel: group.label,
+            choiceLabel: first.choiceLabel,
+            spec: first.spec,
+          },
+        ];
+      } else {
+        defaults[group.id] = [];
       }
     });
     setSelectedMaterials(defaults);
   }, [selectedServiceId, materialGroups]);
 
-  const handleSelectMaterial = (group, choice) => {
-    setSelectedMaterials((prev) => ({
-      ...prev,
-      [group.id]: {
-        groupLabel: group.label,
-        ...choice,
-      },
-    }));
+  const handleToggleMaterial = (group, choice) => {
+    setSelectedMaterials((prev) => {
+      const currentList = Array.isArray(prev[group.id]) ? prev[group.id] : [];
+      const exists = currentList.some((item) => item.choiceLabel === choice.choiceLabel);
+      const nextList = exists
+        ? currentList.filter((item) => item.choiceLabel !== choice.choiceLabel)
+        : [
+            ...currentList,
+            {
+              groupId: group.id,
+              groupLabel: group.label,
+              ...choice,
+            },
+          ];
+      return {
+        ...prev,
+        [group.id]: nextList,
+      };
+    });
+  };
+
+  const handleRemoveMaterialItem = (groupId, choiceLabel) => {
+    setSelectedMaterials((prev) => {
+      const currentList = Array.isArray(prev[groupId]) ? prev[groupId] : [];
+      return {
+        ...prev,
+        [groupId]: currentList.filter((item) => item.choiceLabel !== choiceLabel),
+      };
+    });
   };
 
   const selectedMaterialsList = useMemo(
-    () => Object.values(selectedMaterials).filter((m) => m?.choiceLabel),
+    () => Object.values(selectedMaterials).flat().filter((m) => m?.choiceLabel),
     [selectedMaterials]
   );
+
+  useEffect(() => {
+    if (!showMaterialModal) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overscrollBehavior = "none";
+
+    window.__buildcity_modal_back_handler = () => {
+      setShowMaterialModal(false);
+      return true;
+    };
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+      if (window.__buildcity_modal_back_handler) {
+        delete window.__buildcity_modal_back_handler;
+      }
+    };
+  }, [showMaterialModal]);
+
+  const goToStep = (nextStep, nextMode = packageMode, nextTier = selectedTierId) => {
+    setWizardStep(nextStep);
+    if (nextMode) setPackageMode(nextMode);
+    if (nextTier) setSelectedTierId(nextTier);
+
+    const params = new URLSearchParams();
+    if (nextStep === "choose_tier") {
+      params.set("step", "tier");
+      params.set("mode", "with_material");
+    } else if (nextStep === "details") {
+      params.set("step", "details");
+      params.set("mode", nextMode);
+      if (nextMode === "with_material" && nextTier) {
+        params.set("tier", nextTier);
+      }
+    }
+    const qs = params.toString();
+    navigate(`/services/${service.id}${qs ? `?${qs}` : ""}`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const handleServiceSwitch = (nextId) => {
     setSelectedServiceId(nextId);
     setBookingSuccess(null);
+    setWizardStep("choose_package");
+    setShowMaterialModal(false);
+    setActiveMaterialIdx(0);
     navigate(`/services/${nextId}`);
+  };
+
+  const tierPackages = useMemo(() => getServiceTierPackages(service), [service]);
+  const activeTier = useMemo(
+    () => tierPackages.find((t) => t.id === selectedTierId) || tierPackages[1] || tierPackages[0],
+    [tierPackages, selectedTierId]
+  );
+
+  const handleChoosePackage = (mode) => {
+    setPackageMode(mode);
+    if (mode === "with_material") {
+      goToStep("choose_tier", "with_material", selectedTierId);
+    } else if (mode === "customize" && materialGroups.length > 0) {
+      setActiveMaterialIdx(0);
+      setShowMaterialModal(true);
+    } else {
+      goToStep("details", mode);
+    }
   };
 
   const handleVaranasiAreaChange = (areaId) => {
@@ -223,7 +355,11 @@ export default function ServiceBooking() {
 
   // Pricing calculations
   const ratePerSqFt =
-    packageMode === "with_material" ? service.withMaterialRate : service.withoutMaterialRate;
+    packageMode === "with_material"
+      ? activeTier?.rate || service.withMaterialRate
+      : packageMode === "customize"
+      ? service.withMaterialRate
+      : service.withoutMaterialRate;
   const estimatedCost = useMemo(() => {
     const area = Number(areaSqFt) || 0;
     return Math.round(area * ratePerSqFt);
@@ -277,15 +413,21 @@ export default function ServiceBooking() {
       serviceId: service.id,
       serviceName: service.name,
       packageMode,
+      packageTier: packageMode === "with_material" ? activeTier?.name : null,
       packageTitle:
-        packageMode === "with_material" ? service.withMaterialTitle : service.withoutMaterialTitle,
+        packageMode === "with_material"
+          ? `With Material (${activeTier?.name || "Premium"})`
+          : packageMode === "customize"
+          ? "Customize Material Package"
+          : service.withoutMaterialTitle,
       areaSqFt: Number(areaSqFt),
       ratePerSqFt,
       estimatedCost,
       propertyType,
       floors,
       subServicesSelected: selectedSubServices,
-      selectedMaterials: packageMode === "with_material" ? selectedMaterialsList : [],
+      selectedMaterials: packageMode === "customize" ? selectedMaterialsList : [],
+      tierCategorySpecs: packageMode === "with_material" ? activeTier?.categorySpecs || [] : [],
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
       siteAddress: siteAddress.trim(),
@@ -324,13 +466,19 @@ export default function ServiceBooking() {
     const materialsText =
       bookingSuccess.selectedMaterials?.length > 0
         ? bookingSuccess.selectedMaterials
-            .map((m) => `${m.groupLabel}: ${m.choiceLabel}${m.source === "store" ? " (In Store)" : ""}`)
+            .map((m) => `${m.groupLabel}: ${m.choiceLabel}`)
             .join("; ")
         : null;
+    const pkgLine =
+      bookingSuccess.packageMode === "with_material"
+        ? `With Material (${bookingSuccess.packageTier || "Premium"})`
+        : bookingSuccess.packageMode === "customize"
+        ? "Customize Material Package"
+        : "Labour Only";
     const lines = [
       `*BuildCity Varanasi Service Booking (${bookingSuccess.id})*`,
       `Service: ${bookingSuccess.serviceName}`,
-      `Package: ${bookingSuccess.packageMode === "with_material" ? "With Material" : "Labour Only"} (₹${bookingSuccess.ratePerSqFt}/${service.unit})`,
+      `Package: ${pkgLine} (₹${bookingSuccess.ratePerSqFt}/${service.unit})`,
       `Scope: ${bookingSuccess.subServicesSelected.join(", ")}`,
       materialsText ? `Materials: ${materialsText}` : null,
       `Property: ${bookingSuccess.propertyType.toUpperCase()} | ${bookingSuccess.floors} | ${bookingSuccess.areaSqFt} sq.ft`,
@@ -345,6 +493,9 @@ export default function ServiceBooking() {
     ].filter(Boolean);
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
   }, [bookingSuccess, service.unit]);
+
+  const currentMaterialGroup = materialGroups[activeMaterialIdx] || null;
+  const isLastMaterialStep = activeMaterialIdx >= materialGroups.length - 1;
 
   return (
     <div
@@ -403,7 +554,7 @@ export default function ServiceBooking() {
         )}
 
         {bookingSuccess ? (
-          /* Confirmation Success Screen */
+          /* STAGE 3: Confirmation Success Screen */
           <div className="bc-pop-in max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 ring-1 ring-slate-200/80 text-center space-y-6">
             <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white">
@@ -437,9 +588,7 @@ export default function ServiceBooking() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 font-medium">Execution Package</span>
                 <span className="font-semibold text-brand-600">
-                  {bookingSuccess.packageMode === "with_material"
-                    ? "With material (turnkey)"
-                    : "Labour only"}
+                  {bookingSuccess.packageTitle}
                 </span>
               </div>
               {bookingSuccess.subServicesSelected?.length > 0 && (
@@ -534,247 +683,348 @@ export default function ServiceBooking() {
               </Link>
               <button
                 type="button"
-                onClick={() => setBookingSuccess(null)}
+                onClick={() => {
+                  setBookingSuccess(null);
+                  goToStep("choose_package");
+                }}
                 className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
               >
-                Edit / New Booking
+                New Booking
               </button>
             </div>
           </div>
-        ) : (
-          /* Main Systematic Full-Page Booking Flow */
-          <form onSubmit={handleBookNow} className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left Column: 3 Systematic Steps (7 cols) */}
-            <div className="lg:col-span-7 space-y-6">
-              {/* STEP 1: Service Overview & Package Mode */}
-              <section className="bg-white rounded-2xl p-5 sm:p-7 ring-1 ring-slate-200/80 space-y-5">
-                <div className="flex items-start justify-between flex-wrap gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div
-                      className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-xs border border-slate-200/80 shrink-0"
-                      style={{ backgroundColor: service.bg }}
-                    >
-                      {renderServiceLogo(service.id, "w-8 h-8") || service.icon}
+        ) : wizardStep === "choose_package" ? (
+          /* STAGE 1: Clean First Screen — With Material, Without Material, and Customize */
+          <section className="max-w-5xl mx-auto bg-white rounded-3xl p-5 sm:p-8 ring-1 ring-slate-200/80 shadow-sm space-y-6">
+            <div className="flex items-center gap-4">
+              <div
+                className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shadow-xs border border-slate-200/80 shrink-0"
+                style={{ backgroundColor: service.bg }}
+              >
+                {renderServiceLogo(service.id, "w-9 h-9") || service.icon}
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 bg-orange-50 px-2.5 py-0.5 rounded-full mb-1">
+                  Step 1 · Choose Package Type
+                </span>
+                <h1 className="text-xl sm:text-2xl font-bold text-navy-950 tracking-tight leading-tight">
+                  {service.name}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                  {service.subtitle} · Serving Varanasi
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 1. With Material Card */}
+              <button
+                type="button"
+                onClick={() => handleChoosePackage("with_material")}
+                className="group text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-brand-500 bg-white hover:bg-orange-50/30 transition-all flex flex-col justify-between gap-5 cursor-pointer active:scale-[0.99]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-orange-50 text-brand-600 flex items-center justify-center shrink-0">
+                      <PackageIcon className="h-5 w-5" />
                     </div>
                     <div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 bg-orange-50 px-2 py-0.5 rounded-full mb-1">
-                        Step 1 · Package Selection
-                      </span>
-                      <h1 className="text-xl sm:text-2xl font-bold text-navy-950 tracking-tight leading-tight">
-                        {service.name}
-                      </h1>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">
-                        {service.subtitle} · Varanasi ({selectedAreaObj.name})
+                      <span className="text-base font-bold text-navy-950 block">With Material</span>
+                      <span className="text-[11px] text-slate-500">Basic · Premium · Luxury · Super Luxury</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block">Starts at</span>
+                    <span className="text-base font-bold text-brand-600 tabular-nums">
+                      ₹{service.withMaterialRate.toLocaleString("en-IN")} / {service.unit}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-brand-600 group-hover:bg-brand-700 text-white text-xs font-semibold transition-colors">
+                    <span>Select</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </button>
+
+              {/* 2. Without Material (Labour Only) Card */}
+              <button
+                type="button"
+                onClick={() => handleChoosePackage("without_material")}
+                className="group text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-navy-950 bg-white hover:bg-slate-50/70 transition-all flex flex-col justify-between gap-5 cursor-pointer active:scale-[0.99]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-navy-900 flex items-center justify-center shrink-0">
+                      <HardHatIcon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <span className="text-base font-bold text-navy-950 block">Without Material</span>
+                      <span className="text-[11px] text-slate-500">Labour Rate Only</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block">Labour Rate</span>
+                    <span className="text-base font-bold text-navy-950 tabular-nums">
+                      ₹{service.withoutMaterialRate.toLocaleString("en-IN")} / {service.unit}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-navy-950 group-hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+                    <span>Select</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </button>
+
+              {/* 3. Customize Card */}
+              <button
+                type="button"
+                onClick={() => handleChoosePackage("customize")}
+                className="group text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-emerald-600 bg-white hover:bg-emerald-50/30 transition-all flex flex-col justify-between gap-5 cursor-pointer active:scale-[0.99]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <PlusIcon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <span className="text-base font-bold text-navy-950 block">Customize</span>
+                      <span className="text-[11px] text-slate-500">Choose Your Own Brands</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block">Base Rate</span>
+                    <span className="text-base font-bold text-emerald-700 tabular-nums">
+                      ₹{service.withMaterialRate.toLocaleString("en-IN")}+ / {service.unit}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 group-hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+                    <span>Select</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-1">
+              <ShieldCheckIcon className="h-4 w-4 text-emerald-600" />
+              <span>Free Varanasi site inspection · ₹0 token advance</span>
+            </div>
+          </section>
+        ) : wizardStep === "choose_tier" ? (
+          /* STAGE 1B: With Material — Basic / Premium / Luxury / Super Luxury + Category Details */
+          <section className="max-w-5xl mx-auto space-y-5">
+            <div className="bg-white rounded-3xl p-5 sm:p-7 ring-1 ring-slate-200/80 shadow-sm space-y-5">
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => goToStep("choose_package")}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    ← Back
+                  </button>
+                  <div>
+                    <span className="text-[11px] font-semibold text-brand-700 bg-orange-50 px-2.5 py-0.5 rounded-full">
+                      With Material · Choose Tier
+                    </span>
+                    <h1 className="text-lg sm:text-xl font-bold text-navy-950 mt-1">
+                      {service.name}
+                    </h1>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleChoosePackage("customize")}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer"
+                >
+                  Customize →
+                </button>
+              </div>
+
+              {/* 4 Package Tier Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {tierPackages.map((tier) => {
+                  const isSelected = activeTier?.id === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      onClick={() => setSelectedTierId(tier.id)}
+                      className={`p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-2.5 cursor-pointer ${
+                        isSelected
+                          ? "border-brand-500 bg-orange-50/40 ring-2 ring-brand-500/20 shadow-xs"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-navy-950">{tier.name}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isSelected
+                              ? "bg-brand-600 text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {tier.badge}
+                        </span>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between">
+                        <span className="text-[11px] text-slate-400">Rate</span>
+                        <span className="text-base font-bold text-brand-600 tabular-nums">
+                          ₹{tier.rate.toLocaleString("en-IN")}/{service.unit}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Category-by-Category Material Details for Selected Tier */}
+              {activeTier && (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-navy-950">
+                        {activeTier.name} Package — Material Details by Category
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        All brands &amp; grades included at ₹{activeTier.rate.toLocaleString("en-IN")}/{service.unit}.
                       </p>
                     </div>
+                    <span className="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-semibold text-navy-950">
+                      {activeTier.categorySpecs.length} Categories Included
+                    </span>
                   </div>
-                </div>
 
-                {/* With Material vs Labour Only */}
-                <div className="space-y-2 pt-2 border-t border-slate-100">
-                  <label className="text-sm font-semibold text-slate-800 block">
-                    Choose Execution Package
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div
-                      onClick={() => setPackageMode("with_material")}
-                      className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                        packageMode === "with_material"
-                          ? "border-brand-500 bg-orange-50/40 shadow-xs ring-1 ring-brand-500/20"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-bold text-navy-950 flex items-center gap-1.5">
-                            <PackageIcon className="h-4 w-4 text-brand-600" /> With Material
-                          </span>
-                          <span
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              packageMode === "with_material"
-                                ? "border-brand-600 bg-brand-600"
-                                : "border-slate-300"
-                            }`}
-                          >
-                            {packageMode === "with_material" && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                            )}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 font-medium leading-relaxed">
-                          {service.withMaterialDesc}
-                        </p>
-                      </div>
-                      <div className="mt-3 pt-2 border-t border-orange-200/40 flex items-center justify-between">
-                        <span className="text-xs text-slate-500">Turnkey Rate</span>
-                        <span className="text-xs font-bold text-brand-600 tabular-nums">
-                          ₹{service.withMaterialRate.toLocaleString("en-IN")} / {service.unit}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {activeTier.categorySpecs.map((spec, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white rounded-xl p-3.5 border border-slate-200/80 space-y-1"
+                      >
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-brand-700 block">
+                          {spec.category}
                         </span>
-                      </div>
-                    </div>
-
-                    <div
-                      onClick={() => setPackageMode("without_material")}
-                      className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                        packageMode === "without_material"
-                          ? "border-brand-500 bg-orange-50/40 shadow-xs ring-1 ring-brand-500/20"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-bold text-navy-950 flex items-center gap-1.5">
-                            <HardHatIcon className="h-4 w-4 text-slate-600" /> Labour Only
-                          </span>
-                          <span
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              packageMode === "without_material"
-                                ? "border-brand-600 bg-brand-600"
-                                : "border-slate-300"
-                            }`}
-                          >
-                            {packageMode === "without_material" && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                            )}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 font-medium leading-relaxed">
-                          {service.withoutMaterialDesc}
-                        </p>
-                      </div>
-                      <div className="mt-3 pt-2 border-t border-orange-200/40 flex items-center justify-between">
-                        <span className="text-xs text-slate-500">Labour Rate</span>
-                        <span className="text-xs font-bold text-navy-950 tabular-nums">
-                          ₹{service.withoutMaterialRate.toLocaleString("en-IN")} / {service.unit}
+                        <span className="text-xs font-bold text-navy-950 block leading-snug">
+                          {spec.brand}
                         </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Highlights */}
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/70">
-                  <span className="text-xs font-semibold text-slate-600 block mb-2.5">
-                    Included in{" "}
-                    {packageMode === "with_material"
-                      ? service.withMaterialTitle
-                      : service.withoutMaterialTitle}
-                    :
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {(packageMode === "with_material"
-                      ? service.highlightsWith
-                      : service.highlightsWithout
-                    )?.map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2 text-xs font-medium text-slate-700">
-                        <CheckIcon className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" strokeWidth={2.4} />
-                        <span className="leading-snug">{item}</span>
+                        <span className="text-[11px] text-slate-500 block">{spec.spec}</span>
                       </div>
                     ))}
                   </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep("details", "with_material", activeTier.id)}
+                      className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>Continue with {activeTier.name} (₹{activeTier.rate.toLocaleString("en-IN")}/{service.unit})</span>
+                      <ArrowRightIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
+          /* STAGE 2: Project Scope, Varanasi Details & Total Estimate Page */
+          <form onSubmit={handleBookNow} className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            {/* Left Column: Details (7 cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* Selected Package & Materials Summary Bar */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 ring-1 ring-slate-200/80 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => goToStep("choose_package")}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      ← Change Package
+                    </button>
+                    <span className="text-xs font-bold text-navy-950">
+                      {packageMode === "with_material"
+                        ? `With Material · ${activeTier?.name || "Premium"}`
+                        : packageMode === "customize"
+                        ? "Customize Material Package"
+                        : "Labour Only"}
+                    </span>
+                  </div>
+
+                  {packageMode === "with_material" && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep("choose_tier", "with_material", selectedTierId)}
+                      className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-brand-700 text-xs font-semibold cursor-pointer"
+                    >
+                      Change Tier ({activeTier?.name})
+                    </button>
+                  )}
+
+                  {packageMode === "customize" && materialGroups.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveMaterialIdx(0);
+                        setShowMaterialModal(true);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer"
+                    >
+                      Edit Chosen Materials ({selectedMaterialsList.length})
+                    </button>
+                  )}
                 </div>
 
-                {/* Choose Best Materials (Shown when With Material is selected) */}
-                {packageMode === "with_material" && materialGroups.length > 0 && (
-                  <div className="pt-3 border-t border-slate-100 space-y-4">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div>
-                        <h3 className="text-sm font-bold text-navy-950">
-                          Choose Best Materials &amp; Brands
-                        </h3>
-                        <p className="text-[11px] text-slate-500">
-                          Pick your preferred top-tier brand for each material category.
-                        </p>
-                      </div>
-                      <span className="text-[11px] font-semibold text-brand-700 bg-orange-50 px-2.5 py-1 rounded-full">
-                        {selectedMaterialsList.length} selected
+                {packageMode === "customize" && selectedMaterialsList.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+                    {selectedMaterialsList.map((m, idx) => (
+                      <span
+                        key={`${m.groupId}-${m.choiceLabel}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-navy-950"
+                      >
+                        <span>
+                          <strong className="text-slate-500">{m.groupLabel.split(" ")[0]}:</strong>{" "}
+                          {m.choiceLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMaterialItem(m.groupId, m.choiceLabel)}
+                          className="text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer"
+                          aria-label={`Remove ${m.choiceLabel}`}
+                        >
+                          ×
+                        </button>
                       </span>
-                    </div>
-
-                    <div className="space-y-3.5">
-                      {materialGroups.map((group) => {
-                        const current = selectedMaterials[group.id];
-
-                        return (
-                          <div
-                            key={group.id}
-                            className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-navy-950">
-                                {group.label}
-                              </span>
-                              {current?.choiceLabel && (
-                                <span className="text-[11px] font-semibold text-brand-600 truncate max-w-[55%]">
-                                  {current.choiceLabel}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {group.options.map((opt) => {
-                                const isSelected = current?.choiceLabel === opt.choiceLabel;
-                                return (
-                                  <button
-                                    key={opt.key}
-                                    type="button"
-                                    onClick={() =>
-                                      handleSelectMaterial(group, {
-                                        choiceLabel: opt.choiceLabel,
-                                        spec: opt.spec,
-                                      })
-                                    }
-                                    className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
-                                      isSelected
-                                        ? "border-brand-500 bg-white ring-2 ring-brand-500/20 shadow-xs"
-                                        : "border-slate-200 bg-white hover:border-slate-300"
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                      {opt.image ? (
-                                        <img
-                                          src={opt.image}
-                                          alt={opt.choiceLabel}
-                                          className="w-8 h-8 rounded-lg object-cover bg-slate-100 shrink-0"
-                                          loading="lazy"
-                                        />
-                                      ) : null}
-                                      <div className="min-w-0">
-                                        <span className="text-xs font-semibold text-navy-950 block truncate">
-                                          {opt.choiceLabel}
-                                        </span>
-                                        {opt.spec && (
-                                          <span className="text-[11px] text-slate-500 block truncate">
-                                            {opt.spec}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                    <span
-                                      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                        isSelected
-                                          ? "border-brand-600 bg-brand-600"
-                                          : "border-slate-300"
-                                      }`}
-                                    >
-                                      {isSelected && (
-                                        <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                                      )}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    ))}
                   </div>
                 )}
-              </section>
 
-              {/* STEP 2: Scope & Project Estimator */}
+                {packageMode === "with_material" && activeTier?.categorySpecs?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+                    {activeTier.categorySpecs.map((spec, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-orange-50/70 border border-orange-200/60 text-[11px] font-medium text-navy-950"
+                      >
+                        <strong className="text-brand-700">{spec.category}:</strong> {spec.brand}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Scope & Project Estimator */}
               <section className="bg-white rounded-2xl p-5 sm:p-7 ring-1 ring-slate-200/80 space-y-5">
                 <div>
                   <span className="inline-flex items-center text-[11px] font-semibold text-brand-700 bg-orange-50 px-2 py-0.5 rounded-full mb-1">
@@ -930,12 +1180,12 @@ export default function ServiceBooking() {
                 </div>
               </section>
 
-              {/* STEP 3: Varanasi Site & Contact Details */}
+              {/* Varanasi Site & Contact Details */}
               <section className="bg-white rounded-2xl p-5 sm:p-7 ring-1 ring-slate-200/80 space-y-5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <span className="inline-flex items-center text-[11px] font-semibold text-brand-700 bg-orange-50 px-2 py-0.5 rounded-full mb-1">
-                      Step 3 · Varanasi Site Details
+                      Varanasi Site Details
                     </span>
                     <h2 className="text-base sm:text-lg font-bold text-navy-950 tracking-tight flex items-center gap-2">
                       <PinIcon className="h-[18px] w-[18px] text-brand-600" /> Varanasi Location &amp; Inspection
@@ -980,7 +1230,7 @@ export default function ServiceBooking() {
                   </div>
                 </div>
 
-                {/* Road / Gali Width (Crucial for Varanasi material delivery) */}
+                {/* Road / Gali Width */}
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-slate-700 block">
                     Road / Gali Width at Site
@@ -1135,15 +1385,15 @@ export default function ServiceBooking() {
               </section>
             </div>
 
-            {/* Right Column: Sticky Varanasi Estimate & Book CTA (5 cols) */}
+            {/* Right Column: Sticky Total Estimate & Book CTA (5 cols) */}
             <aside className="lg:col-span-5 sticky top-24 space-y-4">
               <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-lg border border-slate-200/90 space-y-5">
                 <div className="border-b border-slate-100 pb-3 flex items-start justify-between gap-2">
                   <div>
                     <span className="text-xs font-semibold text-brand-700 block">
-                      Varanasi Estimate Summary
+                      Total Varanasi Estimate
                     </span>
-                    <h3 className="text-lg font-bold text-navy-950">Project &amp; Budget</h3>
+                    <h3 className="text-lg font-bold text-navy-950">Project &amp; Budget Summary</h3>
                   </div>
                   <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-navy-950 text-[11px] font-semibold">
                     {selectedAreaObj.name}
@@ -1158,7 +1408,11 @@ export default function ServiceBooking() {
                   <div className="flex justify-between items-center text-slate-600">
                     <span>Package</span>
                     <span className="font-bold text-navy-950">
-                      {packageMode === "with_material" ? "With material" : "Labour only"}
+                      {packageMode === "with_material"
+                        ? `With material (${activeTier?.name || "Premium"})`
+                        : packageMode === "customize"
+                        ? "Customize"
+                        : "Labour only"}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
@@ -1180,10 +1434,10 @@ export default function ServiceBooking() {
                     </span>
                   </div>
 
-                  {packageMode === "with_material" && selectedMaterialsList.length > 0 && (
+                  {packageMode === "customize" && selectedMaterialsList.length > 0 && (
                     <div className="pt-2 border-t border-slate-100 space-y-1.5">
                       <span className="text-[11px] font-semibold text-slate-500 block">
-                        Selected Materials
+                        Selected Custom Materials
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {selectedMaterialsList.map((m, idx) => (
@@ -1259,6 +1513,215 @@ export default function ServiceBooking() {
           </form>
         )}
       </main>
+
+      {/* Step-by-Step Material Selection Popup (Only opens when With Material is chosen) */}
+      {showMaterialModal && currentMaterialGroup && (
+        <div
+          className="bc-fade-in fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs overscroll-contain touch-none"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose Materials"
+          onClick={() => setShowMaterialModal(false)}
+        >
+          <div
+            className="bc-sheet-up bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl relative h-[84vh] sm:h-[640px] max-h-[90vh] flex flex-col gap-3.5 overflow-hidden touch-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 pr-8 shrink-0">
+              <div>
+                <span className="inline-flex items-center text-[11px] font-semibold text-brand-700 bg-orange-50 px-2.5 py-0.5 rounded-full mb-1">
+                  Material {activeMaterialIdx + 1} of {materialGroups.length} · Multi-select
+                </span>
+                <h2 className="text-lg font-bold text-navy-950 leading-tight">
+                  {currentMaterialGroup.label}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tap one or more products/brands to add for {service.name}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMaterialModal(false)}
+                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer"
+                aria-label="Close"
+              >
+                <CloseIcon className="h-4 w-4" strokeWidth={2.2} />
+              </button>
+            </div>
+
+            {/* Progress Tabs for Each Material Category */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 shrink-0">
+              {materialGroups.map((grp, idx) => {
+                const isActive = idx === activeMaterialIdx;
+                const grpCount = (selectedMaterials[grp.id] || []).length;
+                return (
+                  <button
+                    key={grp.id}
+                    type="button"
+                    onClick={() => setActiveMaterialIdx(idx)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                      isActive
+                        ? "bg-navy-950 text-white"
+                        : grpCount > 0
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    <span>
+                      {idx + 1}. {grp.label.split(" (")[0]}
+                      {grpCount > 0 ? ` (${grpCount})` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Product / Brand Options Grid for Current Material (Scrollable fixed area) */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {currentMaterialGroup.options.map((opt) => {
+                const currentList = Array.isArray(selectedMaterials[currentMaterialGroup.id])
+                  ? selectedMaterials[currentMaterialGroup.id]
+                  : [];
+                const isSelected = currentList.some((item) => item.choiceLabel === opt.choiceLabel);
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() =>
+                      handleToggleMaterial(currentMaterialGroup, {
+                        choiceLabel: opt.choiceLabel,
+                        spec: opt.spec,
+                      })
+                    }
+                    className={`p-3 rounded-2xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
+                      isSelected
+                        ? "border-brand-500 bg-orange-50/40 ring-2 ring-brand-500/20 shadow-xs"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {opt.image ? (
+                        <img
+                          src={opt.image}
+                          alt={opt.choiceLabel}
+                          className="w-9 h-9 rounded-lg object-cover bg-slate-100 shrink-0"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                          <PackageIcon className="h-4 w-4 text-slate-500" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-navy-950 block truncate">
+                          {opt.choiceLabel}
+                        </span>
+                        {opt.spec && (
+                          <span className="text-[11px] text-slate-500 block truncate">
+                            {opt.spec}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 flex items-center gap-1 ${
+                        isSelected
+                          ? "bg-brand-600 text-white"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {isSelected ? (
+                        <>
+                          <CheckIcon className="h-3 w-3" strokeWidth={2.5} />
+                          <span>Added</span>
+                        </>
+                      ) : (
+                        "+ Add"
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+              </div>
+            </div>
+
+            {/* Live Added Materials Tray */}
+            {selectedMaterialsList.length > 0 && (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 shrink-0">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-navy-950">
+                    Added to Service ({selectedMaterialsList.length})
+                  </span>
+                  <span className="text-[11px] text-slate-500">Tap × to remove</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto no-scrollbar">
+                  {selectedMaterialsList.map((m, idx) => (
+                    <span
+                      key={`${m.groupId}-${m.choiceLabel}-${idx}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-navy-950"
+                    >
+                      <span>{m.choiceLabel}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMaterialItem(m.groupId, m.choiceLabel)}
+                        className="text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer"
+                        aria-label={`Remove ${m.choiceLabel}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Modal Footer Navigation */}
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeMaterialIdx > 0) {
+                    setActiveMaterialIdx((i) => i - 1);
+                  } else {
+                    setShowMaterialModal(false);
+                  }
+                }}
+                className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                {activeMaterialIdx > 0 ? "← Previous" : "Cancel"}
+              </button>
+
+              {!isLastMaterialStep ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveMaterialIdx((i) => i + 1)}
+                  className="flex-1 py-3 px-5 rounded-xl bg-navy-950 hover:bg-brand-600 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>Next Material</span>
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMaterialModal(false);
+                    goToStep("details", "customize");
+                  }}
+                  className="flex-1 py-3 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>
+                    Continue with {selectedMaterialsList.length} Material{selectedMaterialsList.length === 1 ? "" : "s"}
+                  </span>
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

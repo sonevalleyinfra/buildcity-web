@@ -11,6 +11,7 @@ import { Capacitor } from "@capacitor/core";
 import { useRegion } from "../../context/RegionContext";
 import { useAdmin } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
+import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const CATEGORY_LABELS = {
   cement: "Cement",
@@ -48,7 +49,7 @@ const PAGE_SIZE = 9;
 export default function CategoryListing() {
   const { slug } = useParams();
   const { region } = useRegion();
-  const { products = [] } = useAdmin();
+  const { products = [], subCategories = [] } = useAdmin();
   const label = CATEGORY_LABELS[slug] || slug || "Products";
 
   const allProducts = useMemo(() => {
@@ -70,12 +71,18 @@ export default function CategoryListing() {
 
       const key = (p.masterProductId || p.name || p.id).toLowerCase().trim();
       const itemPrice = Math.round(Number(p.price || 100));
+      const resolvedSub =
+        p.subCategoryName ||
+        p.masterProduct?.subCategoryName ||
+        inferSubCategoryName(p.categoryName || label, p) ||
+        "";
 
       if (!map.has(key)) {
         map.set(key, {
           id: p.id,
           name: p.name,
           brand: p.brand || "Generic",
+          subCategoryName: resolvedSub,
           img: cleanProductImage(p, slugLower, p.name) || CATEGORY_IMAGES[slugLower] || "/categories/cement.png",
           mrp: Math.round(itemPrice * 1.15),
           price: itemPrice,
@@ -95,14 +102,33 @@ export default function CategoryListing() {
     });
 
     return Array.from(map.values());
-  }, [slug, products]);
+  }, [slug, products, label]);
   const brands = BRAND_POOL[slug] || [];
 
   const [selectedBrands, setSelectedBrands] = useState([]);
+  const [selectedSubCategory, setSelectedSubCategory] = useState("All");
   const [selectedPrice, setSelectedPrice] = useState(null);
   const [sortBy, setSortBy] = useState("popularity");
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+
+  const availableSubCategories = useMemo(() => {
+    const base = getSubCategoriesForCategory(label, subCategories);
+    const seen = new Set(base.map((n) => n.toLowerCase()));
+    const combined = [...base];
+    allProducts.forEach((p) => {
+      if (p.subCategoryName && !seen.has(p.subCategoryName.toLowerCase())) {
+        seen.add(p.subCategoryName.toLowerCase());
+        combined.push(p.subCategoryName);
+      }
+    });
+    return combined.map((name) => ({
+      name,
+      count: allProducts.filter(
+        (p) => (p.subCategoryName || "").toLowerCase() === name.toLowerCase()
+      ).length,
+    }));
+  }, [label, subCategories, allProducts]);
 
   const toggleBrand = (b) => {
     setPage(1);
@@ -113,12 +139,17 @@ export default function CategoryListing() {
 
   const clearFilters = () => {
     setSelectedBrands([]);
+    setSelectedSubCategory("All");
     setSelectedPrice(null);
     setPage(1);
   };
 
   const filtered = useMemo(() => {
     let list = allProducts;
+    if (selectedSubCategory && selectedSubCategory !== "All") {
+      const targetSub = selectedSubCategory.toLowerCase().trim();
+      list = list.filter((p) => (p.subCategoryName || "").toLowerCase().trim() === targetSub);
+    }
     if (selectedBrands.length) {
       list = list.filter((p) => selectedBrands.includes(p.brand));
     }
@@ -206,9 +237,57 @@ export default function CategoryListing() {
               </select>
             </div>
 
+            {/* Subcategory filter pills */}
+            {availableSubCategories.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSubCategory("All");
+                    setPage(1);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    selectedSubCategory === "All"
+                      ? "bg-navy-950 text-white shadow-xs"
+                      : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  All ({allProducts.length})
+                </button>
+                {availableSubCategories.map((sub) => {
+                  const isActive = selectedSubCategory.toLowerCase() === sub.name.toLowerCase();
+                  return (
+                    <button
+                      key={sub.name}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubCategory(sub.name);
+                        setPage(1);
+                      }}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                        isActive
+                          ? "bg-brand-600 text-white shadow-xs"
+                          : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      {sub.name} {sub.count > 0 ? `(${sub.count})` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Selected active filters ke chips */}
-            {(selectedBrands.length > 0 || selectedPrice) && (
+            {(selectedBrands.length > 0 || selectedPrice || selectedSubCategory !== "All") && (
               <div className="flex flex-wrap gap-2 mb-4">
+                {selectedSubCategory !== "All" && (
+                  <button
+                    onClick={() => setSelectedSubCategory("All")}
+                    className="flex h-8 items-center gap-1.5 text-xs bg-orange-50 ring-1 ring-orange-200 text-brand-700 font-semibold rounded-full px-3 hover:bg-orange-100 cursor-pointer"
+                  >
+                    {selectedSubCategory} <span>×</span>
+                  </button>
+                )}
                 {selectedBrands.map((b) => (
                   <button
                     key={b}

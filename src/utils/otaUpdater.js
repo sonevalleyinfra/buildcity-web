@@ -6,11 +6,12 @@ import { isVendorApp } from "../config/appMode";
 let isChecking = false;
 
 /**
- * Initializes and manages Over-The-Air (OTA) updates for the Vendor/Partner app.
+ * Initializes and manages Over-The-Air (OTA) updates for both
+ * BuildCity (Customer) and BuildCity Partner (Vendor) Android apps.
  * Runs in the background without blocking UI rendering or user interaction.
  */
-export async function initVendorOtaUpdates() {
-  if (!Capacitor.isNativePlatform() || !isVendorApp) return;
+export async function initOtaUpdates() {
+  if (!Capacitor.isNativePlatform()) return;
 
   try {
     const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
@@ -21,7 +22,7 @@ export async function initVendorOtaUpdates() {
     // 2. Initial background check for new updates
     await checkForUpdates(CapacitorUpdater);
 
-    // 3. Check for updates on app resume (when vendor switches back to the app)
+    // 3. Check for updates on app resume (when user switches back to the app)
     App.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
         checkForUpdates(CapacitorUpdater).catch(() => {});
@@ -32,12 +33,13 @@ export async function initVendorOtaUpdates() {
   }
 }
 
+export const initVendorOtaUpdates = initOtaUpdates;
+
 async function checkForUpdates(CapacitorUpdater) {
   if (isChecking) return;
   isChecking = true;
 
   try {
-    // Check currently active bundle version
     let currentVersion = "builtin";
     try {
       const current = await CapacitorUpdater.current();
@@ -46,13 +48,21 @@ async function checkForUpdates(CapacitorUpdater) {
       }
     } catch {}
 
-    // Check with server endpoint for latest available bundle
-    const response = await fetch(`${WEB_URL}/api/ota-vendor`, {
+    let nativeVersion = "1.2";
+    try {
+      const info = await App.getInfo();
+      if (info?.version) {
+        nativeVersion = info.version;
+      }
+    } catch {}
+
+    const endpoint = isVendorApp ? "/api/ota-vendor" : "/api/ota-customer";
+    const response = await fetch(`${WEB_URL}${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         version_name: currentVersion,
-        version_build: "1.2",
+        version_build: nativeVersion,
       }),
       cache: "no-store",
     }).catch(() => null);
@@ -67,7 +77,6 @@ async function checkForUpdates(CapacitorUpdater) {
     if (data.url && data.version && data.version !== currentVersion) {
       console.log(`[OTA] New bundle found (${data.version}). Downloading in background...`);
 
-      // Download and extract zip silently
       const bundle = await CapacitorUpdater.download({
         url: data.url,
         version: data.version,
@@ -75,8 +84,7 @@ async function checkForUpdates(CapacitorUpdater) {
       });
 
       if (bundle && bundle.id) {
-        console.log(`[OTA] Bundle ${data.version} downloaded successfully. Queued for next app launch/resume.`);
-        // Set this bundle to activate on next app restart or background transition
+        console.log(`[OTA] Bundle ${data.version} downloaded. Queued for next launch/resume.`);
         await CapacitorUpdater.next({ id: bundle.id }).catch(() => {});
       }
     }

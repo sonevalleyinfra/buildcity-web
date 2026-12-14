@@ -18,6 +18,9 @@
       "backgroundColor": "#0A192F",
       "style": "DARK",
       "overlaysWebView": false
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false
     }
   }
 }

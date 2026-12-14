@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
@@ -37,11 +37,18 @@ import { isVendorApp } from "./config/appMode";
 function NativeBackButtonHandler() {
   const navigate = useNavigate();
   const location = useLocation();
+  const pathnameRef = useRef(location.pathname);
+  const navigateRef = useRef(navigate);
+
+  pathnameRef.current = location.pathname;
+  navigateRef.current = navigate;
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
-    let sub;
+    let cancelled = false;
+    let sub = null;
+
     CapApp.addListener("backButton", ({ canGoBack }) => {
       // 0. If any modal (e.g. Image Zoom) is open, close modal first
       if (typeof window.__buildcity_modal_back_handler === "function") {
@@ -54,22 +61,28 @@ function NativeBackButtonHandler() {
         if (handled) return;
       }
 
+      const currentPath = pathnameRef.current;
       const exitRoutes = ["/", "/login", "/vendor/login", "/vendor/dashboard"];
-      if (exitRoutes.includes(location.pathname)) {
+      if (exitRoutes.includes(currentPath)) {
         CapApp.exitApp();
-      } else if (canGoBack) {
-        navigate(-1);
+      } else if (canGoBack || window.history.length > 1) {
+        navigateRef.current(-1);
       } else {
-        CapApp.exitApp();
+        navigateRef.current(isVendorApp ? "/vendor/dashboard" : "/", { replace: true });
       }
     }).then((s) => {
-      sub = s;
+      if (cancelled) {
+        s.remove();
+      } else {
+        sub = s;
+      }
     });
 
     return () => {
+      cancelled = true;
       if (sub) sub.remove();
     };
-  }, [location.pathname, navigate]);
+  }, []);
 
   return null;
 }

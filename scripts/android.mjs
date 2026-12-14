@@ -47,13 +47,7 @@ const APPS = {
           }),
       plugins: {
         CapacitorUpdater: {
-          autoUpdate: true,
-          updateUrl: "https://www.buildcity.in/api/ota-vendor",
-          statsUrl: "",
-          channelUrl: "",
-          appReadyTimeout: 10000,
-          autoDeleteFailed: true,
-          autoDeletePrevious: true,
+          autoUpdate: false,
           resetWhenUpdate: false, // PRESERVES localStorage across OTA updates!
         },
       },
@@ -93,9 +87,6 @@ run("npx cap sync android");
 const assetConfigPath = "android/app/src/main/assets/capacitor.config.json";
 const baseConfig = JSON.parse(readFileSync(assetConfigPath, "utf8"));
 const appConfig = merge(baseConfig, target.config({ bundled }));
-if (app === "customer" && appConfig.plugins?.CapacitorUpdater) {
-  delete appConfig.plugins.CapacitorUpdater;
-}
 writeFileSync(assetConfigPath, JSON.stringify(appConfig, null, 2) + "\n");
 
 console.log(`

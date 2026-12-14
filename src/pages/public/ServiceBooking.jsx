@@ -194,9 +194,14 @@ export default function ServiceBooking() {
 
   useEffect(() => {
     const nextId = routeServiceId || searchParams.get("service");
-    if (nextId && nextId !== selectedServiceId) {
-      setSelectedServiceId(nextId);
-      setActiveMaterialIdx(0);
+    if (nextId) {
+      setSelectedServiceId((prev) => {
+        if (nextId !== prev) {
+          setActiveMaterialIdx(0);
+          return nextId;
+        }
+        return prev;
+      });
     }
     const nextStepParam = searchParams.get("step");
     const nextModeParam = searchParams.get("mode");
@@ -218,7 +223,7 @@ export default function ServiceBooking() {
     if (nextTierParam) {
       setSelectedTierId(nextTierParam);
     }
-  }, [routeServiceId, searchParams, selectedServiceId]);
+  }, [routeServiceId, searchParams]);
 
   const service = useMemo(() => getServiceById(selectedServiceId), [selectedServiceId]);
   const showVdaField = service.id === "construction" || service.id === "architect";
@@ -413,9 +418,7 @@ export default function ServiceBooking() {
   };
 
   const handleServiceSwitch = (nextId) => {
-    setSelectedServiceId(nextId);
     setBookingSuccess(null);
-    setWizardStep("choose_package");
     setActiveMaterialIdx(0);
     navigate(`/services/${nextId}`);
   };
@@ -643,7 +646,7 @@ export default function ServiceBooking() {
                   key={item.id}
                   type="button"
                   onClick={() => handleServiceSwitch(item.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors duration-150 flex items-center gap-2 cursor-pointer shrink-0 border ${
                     active
                       ? "bg-orange-50 text-brand-700 border-brand-400 shadow-2xs"
                       : "bg-white text-slate-700 border-slate-200/80 hover:bg-slate-50"
@@ -797,54 +800,41 @@ export default function ServiceBooking() {
             </div>
           </div>
         ) : wizardStep === "choose_package" ? (
-          /* STAGE 1: Compact, Light & Mobile-Friendly Package Selection */
-          <section className="max-w-5xl mx-auto bg-white rounded-3xl p-4 sm:p-7 ring-1 ring-slate-200/70 shadow-sm space-y-5">
-            {/* Compact Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-3.5">
-                <div
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl border border-slate-200/70 shrink-0"
-                  style={{ backgroundColor: service.bg }}
-                >
-                  {renderServiceLogo(service.id, "w-7 h-7 sm:w-8 sm:h-8") || service.icon}
-                </div>
-                <div>
-                  <span className="inline-flex items-center text-[10px] sm:text-[11px] font-semibold text-brand-700 bg-orange-50 px-2.5 py-0.5 rounded-full mb-1">
-                    Step 1 · Choose Package
-                  </span>
-                  <h1 className="text-lg sm:text-2xl font-bold text-navy-950 tracking-tight leading-tight">
-                    {service.name}
-                  </h1>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {service.subtitle} · Varanasi
-                  </p>
-                </div>
+          /* STAGE 1: Clean, Minimal & Improved Package Cards */
+          <section className="max-w-5xl mx-auto bg-white rounded-3xl p-4 sm:p-6 ring-1 ring-slate-200/70 shadow-sm space-y-5">
+            {/* Minimal Header */}
+            <div className="flex items-center gap-3 pb-3.5 border-b border-slate-100">
+              <div
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-xl border border-slate-200/70 shrink-0"
+                style={{ backgroundColor: service.bg }}
+              >
+                {renderServiceLogo(service.id, "w-6 h-6 sm:w-7 sm:h-7") || service.icon}
               </div>
-
-              <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/60">
-                <span className="px-2 py-0.5 rounded-md bg-orange-100 text-brand-700 font-semibold">1. Package</span>
-                <span className="text-slate-300">→</span>
-                <span className="text-slate-500">2. Tier / Brands</span>
-                <span className="text-slate-300">→</span>
-                <span className="text-slate-500">3. Estimate</span>
-              </div>
+              <h1 className="text-lg sm:text-xl font-bold text-navy-950 tracking-tight leading-tight">
+                {service.name}
+              </h1>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
               {/* 1. With Material Card */}
               <button
                 type="button"
                 onClick={() => handleChoosePackage("with_material")}
-                className="group text-left p-3.5 sm:p-4 rounded-2xl border border-orange-200/80 hover:border-brand-400 bg-orange-50/20 hover:bg-orange-50/50 hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer active:scale-[0.99]"
+                className="group text-left p-3 sm:p-3.5 rounded-2xl border border-orange-200/80 hover:border-brand-400 bg-gradient-to-b from-orange-50/30 to-white hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3 cursor-pointer active:scale-[0.99]"
               >
-                <div className="flex items-center gap-3.5">
-                  <img
-                    src="/images/services/pkg-with-material.jpg"
-                    alt="With Material"
-                    className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl object-cover border border-orange-100 shrink-0"
-                  />
+                <div className="flex md:flex-col items-center md:items-stretch gap-3.5 md:gap-3">
+                  <div className="relative w-20 h-20 md:w-full md:h-28 rounded-xl overflow-hidden bg-orange-50 border border-orange-100/80 shrink-0">
+                    <img
+                      src="/images/services/pkg-with-material.jpg"
+                      alt="With Material"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <span className="hidden md:inline-block absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-brand-700 text-[10px] font-bold shadow-xs">
+                      Popular
+                    </span>
+                  </div>
                   <div className="min-w-0">
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-orange-100 text-brand-700 text-[10px] font-semibold mb-1">
+                    <span className="md:hidden inline-block px-2 py-0.5 rounded-full bg-orange-100 text-brand-700 text-[10px] font-semibold mb-0.5">
                       Popular
                     </span>
                     <span className="text-sm sm:text-base font-bold text-navy-950 block leading-snug">
@@ -874,16 +864,21 @@ export default function ServiceBooking() {
               <button
                 type="button"
                 onClick={() => handleChoosePackage("without_material")}
-                className="group text-left p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white hover:bg-slate-50/70 hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer active:scale-[0.99]"
+                className="group text-left p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3 cursor-pointer active:scale-[0.99]"
               >
-                <div className="flex items-center gap-3.5">
-                  <img
-                    src="/images/services/pkg-without-material.jpg"
-                    alt="Without Material"
-                    className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl object-cover border border-slate-200/70 shrink-0"
-                  />
+                <div className="flex md:flex-col items-center md:items-stretch gap-3.5 md:gap-3">
+                  <div className="relative w-20 h-20 md:w-full md:h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 shrink-0">
+                    <img
+                      src="/images/services/pkg-without-material.jpg"
+                      alt="Without Material"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <span className="hidden md:inline-block absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-slate-800 text-[10px] font-bold shadow-xs">
+                      Labour Only
+                    </span>
+                  </div>
                   <div className="min-w-0">
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold mb-1">
+                    <span className="md:hidden inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold mb-0.5">
                       Labour Only
                     </span>
                     <span className="text-sm sm:text-base font-bold text-navy-950 block leading-snug">
@@ -913,16 +908,21 @@ export default function ServiceBooking() {
               <button
                 type="button"
                 onClick={() => handleChoosePackage("customize")}
-                className="group text-left p-3.5 sm:p-4 rounded-2xl border border-emerald-200/80 hover:border-emerald-500 bg-emerald-50/20 hover:bg-emerald-50/50 hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer active:scale-[0.99]"
+                className="group text-left p-3 sm:p-3.5 rounded-2xl border border-emerald-200/80 hover:border-emerald-500 bg-gradient-to-b from-emerald-50/30 to-white hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3 cursor-pointer active:scale-[0.99]"
               >
-                <div className="flex items-center gap-3.5">
-                  <img
-                    src="/images/services/pkg-customize.jpg"
-                    alt="Customize Brands"
-                    className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl object-cover border border-emerald-100 shrink-0"
-                  />
+                <div className="flex md:flex-col items-center md:items-stretch gap-3.5 md:gap-3">
+                  <div className="relative w-20 h-20 md:w-full md:h-28 rounded-xl overflow-hidden bg-emerald-50 border border-emerald-100/80 shrink-0">
+                    <img
+                      src="/images/services/pkg-customize.jpg"
+                      alt="Customize Brands"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <span className="hidden md:inline-block absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-emerald-700 text-[10px] font-bold shadow-xs">
+                      Custom
+                    </span>
+                  </div>
                   <div className="min-w-0">
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold mb-1">
+                    <span className="md:hidden inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold mb-0.5">
                       Custom
                     </span>
                     <span className="text-sm sm:text-base font-bold text-navy-950 block leading-snug">
@@ -951,7 +951,7 @@ export default function ServiceBooking() {
 
             <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-1">
               <ShieldCheckIcon className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>Free Varanasi site visit · ₹0 advance</span>
+              <span>Free site visit · ₹0 advance</span>
             </div>
           </section>
         ) : wizardStep === "choose_tier" ? (

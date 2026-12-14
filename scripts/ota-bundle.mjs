@@ -11,11 +11,11 @@ import { join, relative } from "node:path";
 import { zipSync } from "fflate";
 
 const DIST = "dist";
-const OUT_DIR = join(DIST, "ota", "vendor");
-const PUBLIC_BASE = "https://www.buildcity.in/ota/vendor";
-
-// Oldest vendor app (android versionName) that can run this web bundle.
-const MIN_NATIVE_VERSION = "1.1";
+const CHANNELS = [
+  { name: "vendor", minNativeVersion: "1.1" },
+  { name: "customer", minNativeVersion: "1.2" },
+];
+const PUBLIC_ROOT = "https://www.buildcity.in/ota";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const sha = (() => {
@@ -48,11 +48,14 @@ if (!files["index.html"]) {
 const zip = zipSync(files, { level: 9 });
 const checksum = createHash("sha256").update(zip).digest("hex");
 
-mkdirSync(OUT_DIR, { recursive: true });
-writeFileSync(join(OUT_DIR, `${version}.zip`), zip);
-writeFileSync(
-  join(OUT_DIR, "latest.json"),
-  JSON.stringify({ version, url: `${PUBLIC_BASE}/${version}.zip`, checksum, minNativeVersion: MIN_NATIVE_VERSION }, null, 2) + "\n"
-);
-
-console.log(`ota-bundle: vendor ${version} (${(zip.length / 1024 / 1024).toFixed(2)} MB, ${Object.keys(files).length} files)`);
+for (const ch of CHANNELS) {
+  const outDir = join(DIST, "ota", ch.name);
+  const url = `${PUBLIC_ROOT}/${ch.name}/${version}.zip`;
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, `${version}.zip`), zip);
+  writeFileSync(
+    join(outDir, "latest.json"),
+    JSON.stringify({ version, url, checksum, minNativeVersion: ch.minNativeVersion }, null, 2) + "\n"
+  );
+  console.log(`ota-bundle: ${ch.name} ${version} (${(zip.length / 1024 / 1024).toFixed(2)} MB, ${Object.keys(files).length} files)`);
+}

@@ -1,6 +1,4 @@
-// OTA update check for customer app has been permanently disabled.
-// All customer apps now run natively and never auto-downgrade from server bundles.
-export default async function handler(req, res) {
-  res.setHeader("Cache-Control", "no-store");
-  return res.status(200).json({ kind: "up_to_date", message: "OTA updates disabled for Customer app" });
-}
+// Over-the-air update check for the BuildCity Customer Android app (@capgo/capacitor-updater, self-hosted).
+import { createOtaHandler } from "./_ota-handler.js";
+
+export default createOtaHandler("https://www.buildcity.in/ota/customer/latest.json");

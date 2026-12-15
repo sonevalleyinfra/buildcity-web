@@ -3465,7 +3465,7 @@ export default function AdminDashboard() {
                       />
                       <div className="flex flex-wrap gap-1.5 mt-1.5">
                         <span className="text-[11px] text-slate-400 font-bold self-center">Shortcuts:</span>
-                        {["/categories", "/categories?cat=Cement", "/categories?cat=Paints", "/categories?cat=Steel", "/categories?cat=Plumbing"].map((path) => (
+                        {["/services/construction", "/categories", "/categories?cat=Cement", "/categories?cat=Paints", "/categories?cat=Steel", "/categories?cat=Plumbing"].map((path) => (
                           <button
                             key={path}
                             type="button"
@@ -3974,19 +3974,19 @@ export default function AdminDashboard() {
 
       {/* EDIT MODAL: BANNER */}
       {editingBanner && (
-        <div className="bc-fade-in fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bc-pop-in bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
+        <div className="bc-fade-in fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bc-pop-in bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-bold text-navy-900 text-base">Edit Homepage Banner</h3>
               <button onClick={() => setEditingBanner(null)} className="text-slate-400 hover:text-navy-900 text-lg leading-none cursor-pointer"><CloseIcon className="h-4 w-4" /></button>
             </div>
             <form onSubmit={handleUpdateBannerSubmit} className="space-y-4">
               {/* Image Preview */}
-              <div className="aspect-[16/8] rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+              <div className="aspect-[5/2] rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
                 <img
                   src={editingBanner.imageUrl}
                   alt="Banner Preview"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                   onError={(e) => {
                     e.target.src = "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791020539/banner_5.png.png";
                   }}
@@ -4034,7 +4034,7 @@ export default function AdminDashboard() {
                   className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-medium"
                 />
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
-                  {["/categories", "/categories?cat=Cement", "/categories?cat=Paints", "/categories?cat=Steel"].map((path) => (
+                  {["/services/construction", "/categories", "/categories?cat=Cement", "/categories?cat=Paints", "/categories?cat=Steel"].map((path) => (
                     <button
                       key={path}
                       type="button"

@@ -4,6 +4,7 @@ import { authFetch } from "../config/authFetch";
 import { API_BASE_URL } from "../config/api";
 import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
 import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
+import { masterFieldsForListing } from "../utils/masterEdit";
 import { resolveTmt, lowestSize, unitWord, readSizeRates } from "../utils/steelPricing";
 
 // TMT listing: attach the resolved sizes and rates, and let unit and headline price follow them (docs/rules.md section 6)
@@ -809,7 +810,7 @@ export function AdminProvider({ children }) {
             isActive: sc.isActive !== false,
           });
         };
-        (bootstrapRes?.subCategories || []).forEach((sc) =>
+        (syncRes.subCategories || []).forEach((sc) =>
           pushSub(sc, deduplicated.find((c) => c.id === sc.categoryId))
         );
         deduplicated.forEach((cat) => {
@@ -955,7 +956,7 @@ export function AdminProvider({ children }) {
             price: Number(l.price) || 100,
             mrp: resolvedMrp,
             stockQty: l.stockQty !== undefined && l.stockQty !== null ? Number(l.stockQty) : (l.masterProduct?.stockQty !== undefined && l.masterProduct?.stockQty !== null ? Number(l.masterProduct.stockQty) : 100),
-            imageUrl: (l.imageUrl && !l.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || (l.masterProduct?.imageUrl && !l.masterProduct.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || "",
+            imageUrl: [l.imageUrl, l.masterProduct?.imageUrl].find((u) => u && !u.includes("photo-1589939705384-5185137a7f0f")) || "",
             images: Array.isArray(l.images) && l.images.length > 0
               ? l.images.filter((img) => !String(img).includes("photo-1589939705384-5185137a7f0f"))
               : (l.imageUrl || l.masterProduct?.imageUrl || "")
@@ -968,8 +969,7 @@ export function AdminProvider({ children }) {
             addedBy: l.addedBy || "Vendor",
           };
           const recentMaster = l.masterProductId ? getRecentEdit(l.masterProductId) : null;
-          const recent = getRecentEdit(l.id) || recentMaster;
-          if (recent) item = { ...item, ...recent };
+          item = { ...item, ...masterFieldsForListing(recentMaster), ...getRecentEdit(l.id) };
           const masterCp = readSizeRates(recentMaster?.customPacks)
             ? recentMaster.customPacks
             : l.masterProduct?.customPacks || masterRes?.find?.((m) => m.id === l.masterProductId)?.customPacks;
@@ -2318,19 +2318,8 @@ export function AdminProvider({ children }) {
           }
           const item = {
             ...p,
-            ...(updates.imageUrl ? { imageUrl: updates.imageUrl } : {}),
-            ...(updates.images ? { images: updates.images } : updates.imageUrl ? { images: updates.imageUrl.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
-            ...(updates.name ? { name: updates.name } : {}),
-            ...(updates.brand ? { brand: updates.brand } : {}),
-            ...(updates.categoryId ? { categoryId: updates.categoryId } : {}),
-            ...(updates.categoryName ? { categoryName: updates.categoryName } : {}),
-            ...(updates.subCategoryId !== undefined ? { subCategoryId: updates.subCategoryId } : {}),
-            ...(updates.subCategoryName !== undefined ? { subCategoryName: updates.subCategoryName } : {}),
-            ...(updates.type ? { type: updates.type } : {}),
-            ...(updates.grade ? { grade: updates.grade } : {}),
-            ...(updates.unit ? { unit: updates.unit } : {}),
+            ...masterFieldsForListing(updates),
             ...(updates.customPacks !== undefined ? { customPacks: mergedCp } : {}),
-            ...(updates.description !== undefined ? { description: updates.description } : {}),
             // NOTE: Master product edit only updates suggestedPrice reference; vendors retain their individual selling prices (p.price)
             ...(!isNaN(targetPrice) && targetPrice > 0 ? { suggestedPrice: targetPrice } : {}),
           };

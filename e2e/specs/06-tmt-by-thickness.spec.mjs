@@ -100,6 +100,13 @@ test("vendor sets a rate for each thickness, a bulk discount and delivery by wei
   await form.getByLabel("Delivery charge below the limit").fill("600");
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText(`${NAME} will go live once`)).toBeVisible();
+
+  // Still there after a reload: it now comes from the server's sync, not from what this page remembers
+  await page.evaluate(() => localStorage.removeItem("buildcity_admin_products"));
+  await page.reload();
+  await page.getByRole("button", { name: "Products", exact: true }).locator("visible=true").first().click();
+  await expect(page.getByText("In review").locator("visible=true").first()).toBeVisible();
+  await expect(page.getByText(NAME).locator("visible=true").first()).toBeVisible();
 });
 
 test("DR sees the rates and approves", async ({ page }) => {

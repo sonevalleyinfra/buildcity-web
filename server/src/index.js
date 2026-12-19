@@ -57,6 +57,7 @@ const {
   validateMasterSizeRates,
   validateListingSizeRates,
 } = require("./steelPricing");
+const { parseCartId, packPrice, samePrice } = require("./packs");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -5040,7 +5041,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     }
 
     // 2. Batch query all cart products at once in 1 single fast database call!
-    const itemIds = items.map((i) => i.id || i.productId).filter((v) => typeof v === "string");
+    const itemIds = items.map((i) => i.id || i.productId).filter((v) => typeof v === "string").map((v) => parseCartId(v).listingId);
     const itemNames = items.map((i) => String(i.name || i.productName || "").trim()).filter(Boolean);
 
     const liveProducts = await prisma.vendorProduct.findMany({
@@ -5074,8 +5075,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         throw new ClientError(`Invalid quantity for product: ${prodName || "Item"}`);
       }
 
-      const pId = item.id || item.productId;
-      let liveVp = liveProducts.find((p) => p.id === pId);
+      const { listingId, diameter, packUnits } = parseCartId(item.id || item.productId);
+      let liveVp = liveProducts.find((p) => p.id === listingId);
       if (!liveVp && prodName) {
         liveVp = liveProducts.find((p) => p.name.toLowerCase() === prodName.toLowerCase());
       }
@@ -5117,15 +5118,44 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         throw new ClientError(`Invalid product price for ${liveVp.name}`);
       }
 
-      const itemTotal = itemQty * verifiedPrice;
-      stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + itemQty);
+      // Rates by diameter from before TMT sizes are not charged here: refuse rather than charge another amount
+      if (
+        diameter && liveVp.customPacks?.mmPricingEnabled &&
+        (!samePrice(verifiedPrice, item.price) || !liveVp.name.toLowerCase().includes(diameter))
+      ) {
+        throw new ClientError(`${liveVp.name} (${diameter}) can't be ordered online right now. Please remove it from your cart.`);
+      }
+
+      // A pack is ordered as its units, at the vendor's price for the pack
+      let units = itemQty;
+      let itemTotal = itemQty * verifiedPrice;
+      if (packUnits) {
+        const price = packPrice(liveVp, packUnits, item.price);
+        if (price === null) {
+          throw new ClientError(`${liveVp.name}: the pack of ${packUnits} is no longer sold. Please remove it from your cart.`);
+        }
+        units = itemQty * packUnits;
+        if (units > 10000) {
+          throw new ClientError(`Invalid quantity for product: ${prodName || "Item"}`);
+        }
+        if (item.price !== undefined && !samePrice(price, item.price)) {
+          throw new ClientError(
+            `${liveVp.name}: the pack of ${packUnits} now costs ₹${price.toLocaleString("en-IN")}. Please remove it from your cart and add it again.`,
+            409
+          );
+        }
+        itemTotal = itemQty * price;
+      }
+      stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + units);
 
       validatedItems.push({
         vendorProductId: liveVp.id,
         productName: liveVp.name || prodName,
-        priceAtPurchase: verifiedPrice,
-        quantity: itemQty,
+        priceAtPurchase: packUnits ? itemTotal / units : verifiedPrice,
+        quantity: units,
         totalPrice: itemTotal,
+        packUnits,
+        unit: liveVp.unit,
         vendorId: liveVp.vendorId,
         vendor: liveVp.vendor,
       });
@@ -5144,11 +5174,12 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       vi.sellUnit = vi.tmt.sellBy;
     });
     for (const [vpId, qty] of stockRequested) {
-      const vi = tmtItems.find((t) => t.vendorProductId === vpId);
+      const vi = validatedItems.find((t) => t.vendorProductId === vpId && (t.tmt || t.packUnits));
       if (!vi) continue;
       const vp = liveProducts.find((p) => p.id === vpId);
       if (qty > Number(vp.stockQty || 0)) {
-        throw new ClientError(`Only ${formatQty(vi.tmt.sellBy, vp.stockQty)} of ${vp.name} left in stock. Please reduce the quantity.`);
+        const left = vi.tmt ? formatQty(vi.tmt.sellBy, vp.stockQty) : `${vp.stockQty} (${vi.unit || "units"})`;
+        throw new ClientError(`Only ${left} of ${vp.name} left in stock. Please reduce the quantity.`);
       }
     }
     // Steel rates move daily: never charge a rate or delivery other than the one the customer saw

@@ -343,6 +343,8 @@ export function OrderProvider({ children }) {
         return {
           ...matchedItem,
           ...si,
+          // Rate per unit as ordered: the cart line of a pack carries the price of the whole pack
+          price: Number(si.priceAtPurchase ?? matchedItem?.price) || 0,
           imageUrl: resolvedImg,
           image: resolvedImg,
           img: resolvedImg,

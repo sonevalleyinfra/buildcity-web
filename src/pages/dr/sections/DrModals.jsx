@@ -1,5 +1,7 @@
 import { CloseIcon } from "../../vendor/ui/icons";
 import { Spinner } from "../../vendor/ui/primitives";
+import TmtRateForm from "../../../components/tmt/TmtRateForm";
+import { draftForMaster } from "../../../components/tmt/tmtDraft";
 
 export default function DrModals({
   districtName,
@@ -190,7 +192,13 @@ export default function DrModals({
                 <select
                   required
                   value={productForm.masterProductId}
-                  onChange={(e) => setProductForm({ ...productForm, masterProductId: e.target.value })}
+                  onChange={(e) =>
+                    setProductForm({
+                      ...productForm,
+                      masterProductId: e.target.value,
+                      tmtDraft: draftForMaster((masterProducts || []).find((p) => String(p.id) === e.target.value)),
+                    })
+                  }
                   className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-brand-500"
                 >
                   <option value="">-- Choose Product --</option>
@@ -234,6 +242,9 @@ export default function DrModals({
                 </select>
               </div>
 
+              {productForm.tmtDraft ? (
+                <TmtRateForm value={productForm.tmtDraft} onChange={(tmtDraft) => setProductForm((f) => ({ ...f, tmtDraft }))} />
+              ) : (
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -263,6 +274,7 @@ export default function DrModals({
                   />
                 </div>
               </div>
+              )}
 
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-3.5">
                 <button

@@ -7,6 +7,11 @@ import { useNotifications } from "../../context/NotificationContext";
 import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
 import { cleanProductImage } from "../../utils/productImage";
 import { getCategorySpec } from "../../utils/categoryAttributes";
+import { readSizeRates, unitWord, validateMasterSizeRates } from "../../utils/steelPricing";
+import TmtSizeEditor from "../../components/tmt/TmtSizeEditor";
+import { emptySizeRates } from "../../components/tmt/tmtDraft";
+import { orderQtyText } from "../../utils/tmtCart";
+import TmtRateSummary from "../../components/tmt/TmtRateSummary";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import WalletSettingsTab from "./WalletSettingsTab";
 import AdminShell from "./AdminShell";
@@ -51,6 +56,35 @@ const STATUS_STYLE = {
   Pending: "bg-amber-50 text-amber-700 border border-amber-200/80 font-bold",
   Cancelled: "bg-rose-50 text-rose-700 border border-rose-200/80 font-bold",
 };
+
+// Checks the TMT sizes before saving and fills in the unit and headline price that follow from them
+const withCheckedSizes = (product) => {
+  const draft = readSizeRates(product.customPacks);
+  if (!draft) return { product };
+  const { value, error } = validateMasterSizeRates(draft);
+  if (error) return { error };
+  return {
+    product: {
+      ...product,
+      customPacks: { ...product.customPacks, sizeRates: value },
+      unit: unitWord(value.sellBy),
+      suggestedPrice: Math.min(...value.sizes.map((s) => s.rate)),
+    },
+  };
+};
+
+// Steel that isn't sold by thickness (binding wire, angles) keeps the normal unit and price
+function PriceByThicknessToggle({ checked, onChange }) {
+  return (
+    <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 cursor-pointer">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-600" />
+      <span>
+        <span className="block text-xs font-bold text-navy-900">TMT bars, priced by thickness</span>
+        <span className="block text-[11px] text-slate-500">Turn off for other steel such as binding wire or angles.</span>
+      </span>
+    </label>
+  );
+}
 
 // Super Admin Dashboard component — Master Control Center for platform operations
 // Admin yahan se DRs assign karta hai, Vendors approve/suspend karta hai, Master products manage karta hai, aur Categories/Regions configure karta hai.
@@ -717,6 +751,11 @@ export default function AdminDashboard() {
       return;
     }
     if (isSubmittingProduct) return;
+    const checked = withCheckedSizes({ ...productForm, suggestedPrice: productForm.price || productForm.suggestedPrice });
+    if (checked.error) {
+      showAlert({ title: "Check the thickness list", message: checked.error, type: "warning" });
+      return;
+    }
 
     setIsSubmittingProduct(true);
     try {
@@ -728,9 +767,9 @@ export default function AdminDashboard() {
         brand: productForm.brand.trim() || "Generic",
         type: productForm.type.trim() || "Standard",
         grade: (productForm.grade || "").trim() || "Standard Grade",
-        unit: (productForm.unit || "").trim() || "50kg Bag",
-        customPacks: productForm.customPacks || null,
-        suggestedPrice: Number(productForm.price || productForm.suggestedPrice) || 100,
+        unit: (checked.product.unit || "").trim() || "50kg Bag",
+        customPacks: checked.product.customPacks || null,
+        suggestedPrice: Number(checked.product.suggestedPrice) || 100,
         imageUrl: productForm.imageUrl || "",
         description: productForm.description?.trim() || null,
         addedBy: "Admin",
@@ -799,13 +838,18 @@ export default function AdminDashboard() {
   const handleUpdateProductSubmit = async (e) => {
     e.preventDefault();
     if (!editingProduct) return;
+    const checked = withCheckedSizes(editingProduct);
+    if (checked.error) {
+      showAlert({ title: "Check the thickness list", message: checked.error, type: "warning" });
+      return;
+    }
 
     // Saari images (upto 6) ko clean karke combine karte hai
     const finalImgs = editingImages.map((s) => (s || "").trim()).filter(Boolean);
     const finalImageUrl = finalImgs.join(", ") || editingProduct.imageUrl || "";
 
     const prodToSave = {
-      ...editingProduct,
+      ...checked.product,
       imageUrl: finalImageUrl,
       images: finalImgs,
       description: editingProduct.description !== undefined ? (editingProduct.description?.trim() || null) : undefined,
@@ -1954,7 +1998,11 @@ export default function AdminDashboard() {
                             brand: productForm.brand || (spec.brandPresets ? spec.brandPresets[0] : ""),
                             type: productForm.type || (spec.typePresets ? spec.typePresets[0] : ""),
                             grade: productForm.grade || (spec.gradePresets ? spec.gradePresets[0] : ""),
-                            customPacks: spec.availablePackSizes ? { availablePackSizes: [...spec.availablePackSizes] } : null,
+                            customPacks: spec.availablePackSizes
+                              ? { availablePackSizes: [...spec.availablePackSizes] }
+                              : spec.sizePricing
+                              ? { sizeRates: emptySizeRates() }
+                              : null,
                           });
                         }}
                         className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-medium"
@@ -2135,31 +2183,18 @@ export default function AdminDashboard() {
                     </div>
                   )}
 
-                  {activeSpec.diameters && (
-                    <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-xs font-bold text-blue-950">
-                          TMT Rebar Diameters (Click to append to Product Title)
-                        </label>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {activeSpec.diameters.map((dia) => (
-                          <button
-                            key={dia}
-                            type="button"
-                            onClick={() => {
-                              let name = productForm.name;
-                              if (!name.includes(dia)) {
-                                name = name ? `${name} (${dia})` : `TMT Rebar (${dia})`;
-                              }
-                              setProductForm((f) => ({ ...f, name, customPacks: { ...f.customPacks, diameter: dia } }));
-                            }}
-                            className="text-xs px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-blue-100 text-blue-900 font-bold cursor-pointer transition-all active:scale-95"
-                          >
-                            + {dia}
-                          </button>
-                        ))}
-                      </div>
+                  {activeSpec.sizePricing && (
+                    <div className="space-y-2">
+                      <PriceByThicknessToggle
+                        checked={Boolean(productForm.customPacks?.sizeRates)}
+                        onChange={(on) => setProductForm((f) => ({ ...f, customPacks: on ? { ...f.customPacks, sizeRates: emptySizeRates() } : null }))}
+                      />
+                      {productForm.customPacks?.sizeRates && (
+                        <TmtSizeEditor
+                          value={productForm.customPacks.sizeRates}
+                          onChange={(sizeRates) => setProductForm((f) => ({ ...f, customPacks: { ...f.customPacks, sizeRates } }))}
+                        />
+                      )}
                     </div>
                   )}
 
@@ -2220,6 +2255,7 @@ export default function AdminDashboard() {
                   )}
 
                   {/* Unit Packaging, Suggested Price, Stock Quantity */}
+                  {!productForm.customPacks?.sizeRates && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <div className="flex items-center justify-between mb-1">
@@ -2267,6 +2303,7 @@ export default function AdminDashboard() {
                       <input type="number" placeholder="e.g. 100" value={productForm.stockQty || ""} onChange={(e) => setProductForm({ ...productForm, stockQty: e.target.value })} className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold" />
                     </div>
                   </div>
+                  )}
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -2456,7 +2493,12 @@ export default function AdminDashboard() {
                                 {p.customPacks.availablePackSizes.length} Pack Sizes
                               </span>
                             )}
-                            {p.customPacks?.diameter && (
+                            {p.customPacks?.sizeRates && (
+                              <span className="bg-blue-50 text-blue-700 text-[11px] font-bold px-1.5 py-0.5 rounded border border-blue-200 inline-block tabular-nums">
+                                {p.customPacks.sizeRates.sizes.map((s) => s.mm).join(", ")} mm
+                              </span>
+                            )}
+                            {p.customPacks?.diameter && !p.customPacks?.sizeRates && (
                               <span className="bg-blue-50 text-blue-700 text-[11px] font-bold px-1.5 py-0.5 rounded border border-blue-200 inline-block">
                                 {p.customPacks.diameter}
                               </span>
@@ -2469,6 +2511,7 @@ export default function AdminDashboard() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
+                          {p.customPacks?.sizeRates && <span className="text-[11px] text-slate-500">From </span>}
                           <span className="font-semibold text-navy-950 text-sm tabular-nums">₹{Number(p.suggestedPrice || p.price || 0).toLocaleString("en-IN")}</span>
                           <span className="text-[11px] text-slate-500"> /{p.unit}</span>
                         </td>
@@ -2581,7 +2624,9 @@ export default function AdminDashboard() {
                           <td className="py-3.5 px-4 text-slate-600">
                             {p.categoryName || "Category"} · {p.brand} ({p.grade})
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-navy-900">₹{p.price}</td>
+                          <td className="py-3.5 px-4 font-semibold text-navy-900">
+                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : `₹${p.price}`}
+                          </td>
                           <td className="py-3.5 px-4 font-bold text-slate-700">{p.stockQty} {p.unit || "units"}</td>
                           <td className="py-3.5 px-4">
                             <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${stBadge}`}>
@@ -2765,7 +2810,7 @@ export default function AdminDashboard() {
                                     <div key={idx} className="text-[11px] pb-1.5 border-b border-slate-100 last:border-0 last:pb-0">
                                       <div className="flex items-baseline gap-1">
                                         <span className="font-bold text-slate-800">• {it.productName || it.name}</span>
-                                        <span className="text-slate-500 font-medium whitespace-nowrap">x{it.quantity || it.qty || 1} (₹{it.priceAtPurchase || it.price || 0})</span>
+                                        <span className="text-slate-500 font-medium whitespace-nowrap">{orderQtyText(it, `x${it.quantity || it.qty || 1}`)} (₹{it.priceAtPurchase || it.price || 0})</span>
                                       </div>
                                       <div className="mt-1 ml-2.5 flex items-center gap-1.5">
                                         <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
@@ -4455,6 +4500,33 @@ export default function AdminDashboard() {
                   </div>
                 )}
 
+                {editSpec.sizePricing && (
+                  <div className="space-y-2">
+                    {!readSizeRates(masterProducts.find((m) => m.id === editingProduct.id)?.customPacks) && (
+                      <PriceByThicknessToggle
+                        checked={Boolean(editingProduct.customPacks?.sizeRates)}
+                        onChange={(on) =>
+                          setEditingProduct((p) => {
+                            const { sizeRates: _removed, ...rest } = p.customPacks || {};
+                            return { ...p, customPacks: on ? { ...rest, sizeRates: emptySizeRates() } : rest };
+                          })
+                        }
+                      />
+                    )}
+                    {editingProduct.customPacks?.sizeRates && (
+                      <TmtSizeEditor
+                        value={editingProduct.customPacks.sizeRates}
+                        onChange={(sizeRates) => setEditingProduct((p) => ({ ...p, customPacks: { ...p.customPacks, sizeRates } }))}
+                        sellByLocked={
+                          Boolean(readSizeRates(masterProducts.find((m) => m.id === editingProduct.id)?.customPacks)) &&
+                          products.some((p) => p.masterProductId === editingProduct.id)
+                        }
+                      />
+                    )}
+                  </div>
+                )}
+
+                {!editingProduct.customPacks?.sizeRates && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-navy-900 mb-1">Suggested Price (₹) *</label>
@@ -4491,6 +4563,7 @@ export default function AdminDashboard() {
                     )}
                   </div>
                 </div>
+                )}
                 <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-bold text-navy-900">

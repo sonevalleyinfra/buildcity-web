@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
-import { realMrp } from "../../utils/priceDisplay";
+import { realMrp, rupees } from "../../utils/priceDisplay";
 import EmptyState from "../../components/ui/EmptyState";
 import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, MinusIcon, PinIcon, PlusIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
@@ -13,6 +13,10 @@ import { useAuth } from "../../context/AuthContext";
 import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
 import { cleanProductImage } from "../../utils/productImage";
+import { formatQty } from "../../utils/steelPricing";
+import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
+import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
+import TmtQtyInput from "../../components/tmt/TmtQtyInput";
 
 const AVAILABLE_COUPONS = [
   { code: "BUILDCITY100", title: "Flat ₹100 OFF", minOrder: 1000, discountAmount: 100, expiryDate: "2026-12-31", isActive: true, desc: "Valid on orders above ₹1,000" },
@@ -24,6 +28,8 @@ export default function Cart() {
   const { user } = useAuth();
   const { 
     items, 
+    tmtVendors,
+    syncTmtRates,
     updateQty, 
     removeItem, 
     subtotal, 
@@ -46,6 +52,11 @@ export default function Cart() {
       fetchWalletSettings();
     }
   }, [fetchWalletSettings]);
+
+  // Steel rates change often: always show the vendor's current ones
+  useEffect(() => {
+    syncTmtRates(products);
+  }, [products, items, syncTmtRates]);
 
   // Database se aane wale coupons ka state
   const [dbCoupons, setDbCoupons] = useState(adminCoupons);
@@ -91,6 +102,12 @@ export default function Cart() {
         return;
       }
 
+      // TMT thickness the vendor no longer sells
+      if (isTmtItem(item) && item.sizeUnavailable) {
+        set.add(item.id);
+        return;
+      }
+
       // Vendor suspend toh nahi hai uska check
       const matchedVendor = vendors.find(
         (v) => v.id === item.vendorId || (v.shopName && item.vendorName && v.shopName.toLowerCase() === item.vendorName.toLowerCase())
@@ -114,6 +131,8 @@ export default function Cart() {
           matchedProd.vendor?.status === "SUSPENDED" ||
           matchedProd.vendorStatus === "SUSPENDED" ||
           matchedProd.isActive === false ||
+          // Added before this product was priced by thickness: checkout needs a thickness
+          (matchedProd.tmt && !isTmtItem(item)) ||
           (matchedProd.stockQty !== undefined && Number(matchedProd.stockQty) <= 0)
         ) {
           set.add(item.id);
@@ -281,13 +300,16 @@ export default function Cart() {
   const baseDeliveryFee = Number(region?.baseDeliveryCharge) || 49;
   const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = walletSettings?.freeDeliveryEnabled !== false;
-  const isFreeDelivery = isFreeDeliveryProgramActive && subtotal >= freeDeliveryThreshold;
-  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - subtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((subtotal / freeDeliveryThreshold) * 100));
-  const deliveryCharge = isFreeDelivery ? 0 : baseDeliveryFee;
+  // TMT has its own weight-based charge and stays out of the free-delivery offer
+  const delivery = cartDelivery({ items, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
+  const showFreeDeliveryOffer = isFreeDeliveryProgramActive && delivery.hasOtherVendors;
+  const isFreeDelivery = delivery.isFree && delivery.hasOtherVendors;
+  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
+  const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
+  const deliveryCharge = delivery.charge;
   const couponDiscount = appliedCoupon ? Number(appliedCoupon.discountAmount) || 0 : 0;
-  const total = Math.max(0, subtotal + deliveryCharge - couponDiscount);
-  const mrpDiscount = Math.max(0, Number(mrpTotal || 0) - Number(subtotal || 0));
+  const total = Math.round(Math.max(0, subtotal + deliveryCharge - couponDiscount));
+  const mrpDiscount = Math.max(0, Math.round((Number(mrpTotal || 0) - Number(subtotal || 0)) * 100) / 100);
   const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee : 0);
 
   if (items.length === 0) {
@@ -383,9 +405,16 @@ export default function Cart() {
               );
               const rawMrp = Number(item.mrp || matchedProd?.mrp);
               const unitMrp = realMrp(itemPrice, rawMrp) || itemPrice; // only a real MRP, never an invented one
-              const itemTotal = itemPrice * item.qty;
-              const itemMrpTotal = unitMrp * item.qty;
-              const itemSavings = itemMrpTotal - itemTotal;
+              const isTmt = isTmtItem(item);
+              const rupeesAndPaise = (n) => Math.round(n * 100) / 100;
+              const itemTotal = rupeesAndPaise(itemPrice * item.qty);
+              const itemMrpTotal = rupeesAndPaise(unitMrp * item.qty);
+              const itemSavings = rupeesAndPaise(itemMrpTotal - itemTotal);
+              const productLink = `/product/${isTmt ? item.productId : item.id}`;
+              const stockLeft = isTmt && matchedProd
+                ? maxTmtQty(item.tmt, matchedProd.stockQty) -
+                  items.reduce((sum, i) => sum + (i.productId === item.productId && i.id !== item.id ? Number(i.qty) || 0 : 0), 0)
+                : Infinity;
 
               return (
                 <div
@@ -394,7 +423,7 @@ export default function Cart() {
                     isItemUnavailable ? "ring-1 ring-rose-300" : "ring-1 ring-slate-200/80"
                   }`}
                 >
-                  <Link to={`/product/${item.id}`} className="h-[72px] w-[72px] sm:h-20 sm:w-20 shrink-0 rounded-xl overflow-hidden bg-white ring-1 ring-slate-100 relative">
+                  <Link to={productLink} className="h-[72px] w-[72px] sm:h-20 sm:w-20 shrink-0 rounded-xl overflow-hidden bg-white ring-1 ring-slate-100 relative">
                     <img
                       src={cleanProductImage(item)}
                       alt={item.name}
@@ -409,7 +438,7 @@ export default function Cart() {
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-1.5 w-full min-w-0">
-                        <Link to={`/product/${item.id}`} className="text-sm font-medium text-navy-950 line-clamp-2 leading-snug hover:text-brand-700 transition-colors flex-1 min-w-0 pr-1">
+                        <Link to={productLink} className="text-sm font-medium text-navy-950 line-clamp-2 leading-snug hover:text-brand-700 transition-colors flex-1 min-w-0 pr-1">
                           {item.name}
                         </Link>
                         <button
@@ -428,6 +457,23 @@ export default function Cart() {
                           </span>
                         )}
                       </div>
+                      {isTmt && !isItemUnavailable && (
+                        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                          ₹{rupees(itemPrice)} / {item.unit}
+                          {item.tmt.sellBy === "PIECE" && ` · ${item.kg.toLocaleString("en-IN")} kg`}
+                          {item.pct > 0 && <span className="font-medium text-emerald-700"> · {item.pct}% bulk discount</span>}
+                          {item.nextStep && (
+                            <span className="block">
+                              Add {Number((item.nextStep.minKg - item.listingKg).toFixed(2)).toLocaleString("en-IN")} kg more of this brand for {item.nextStep.pct}% off
+                            </span>
+                          )}
+                        </p>
+                      )}
+                      {isTmt && !isItemUnavailable && item.qty > stockLeft && (
+                        <p className="mt-0.5 text-xs font-medium text-amber-700 tabular-nums">
+                          {stockLeft > 0 ? `Only ${formatQty(item.tmt.sellBy, stockLeft)} left in stock` : "Not enough stock for this thickness too"}
+                        </p>
+                      )}
                       {isItemUnavailable && (
                         <div className="mt-1">
                           <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700">
@@ -437,8 +483,19 @@ export default function Cart() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between mt-2.5 sm:mt-3 gap-2 w-full min-w-0">
+                    <div className="flex flex-wrap items-center justify-between mt-2.5 sm:mt-3 gap-2 w-full min-w-0">
                       {/* Quantity change karne ke buttons */}
+                      {isTmt ? (
+                        <TmtQtyInput
+                          size="sm"
+                          value={item.qty}
+                          max={Number.isFinite(stockLeft) ? Math.max(stockLeft, 1) : 50000}
+                          perKg={item.tmt.sellBy !== "PIECE"}
+                          label={`${item.name} quantity`}
+                          disabled={isItemUnavailable}
+                          onChange={(q) => updateQty(item.id, q)}
+                        />
+                      ) : (
                       <div className="flex items-center rounded-xl ring-1 ring-slate-200 bg-white shrink-0">
                         <button
                           onClick={() => updateQty(item.id, item.qty - 1)}
@@ -461,9 +518,10 @@ export default function Cart() {
                           <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
                         </button>
                       </div>
+                      )}
 
                       {/* Pricing aur MRP savings calculation */}
-                      <div className="text-right shrink-0">
+                      <div className="ml-auto text-right shrink-0">
                         <div className="flex items-baseline justify-end gap-1 sm:gap-1.5">
                           <span className="text-[15px] sm:text-base font-semibold text-navy-950 tabular-nums">
                             ₹{itemTotal.toLocaleString("en-IN")}
@@ -588,8 +646,10 @@ export default function Cart() {
               )}
             </div>
 
+            <TmtDeliveryNote vendors={tmtVendors} />
+
             {/* Free Delivery Threshold Goal Tracker */}
-            {isFreeDeliveryProgramActive && (
+            {showFreeDeliveryOffer && (
               <div className={`rounded-2xl p-4 transition-colors ${
                 isFreeDelivery ? "bg-emerald-50 ring-1 ring-inset ring-emerald-600/15 text-emerald-950" : "bg-white ring-1 ring-slate-200/80 text-slate-800"
               }`}>
@@ -621,7 +681,7 @@ export default function Cart() {
                   </>
                 ) : (
                   <p className="text-[13px] text-emerald-800 tabular-nums">
-                    The ₹{baseDeliveryFee} district delivery fee is waived for this order.
+                    The ₹{baseDeliveryFee} district delivery fee is waived{tmtVendors.length > 0 ? " for your other materials" : " for this order"}.
                   </p>
                 )}
               </div>
@@ -656,7 +716,8 @@ export default function Cart() {
                 <div className="flex justify-between items-center text-slate-600 gap-2">
                   <div className="flex flex-col">
                     <span className="truncate">Delivery fee</span>
-                    {isFreeDeliveryProgramActive && !isFreeDelivery && (
+                    {tmtVendors.length > 0 && <span className="text-xs text-slate-400">TMT delivery goes by weight</span>}
+                    {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                       <span className="text-xs text-slate-400">
                         Free above ₹{freeDeliveryThreshold.toLocaleString("en-IN")}
                       </span>
@@ -665,13 +726,13 @@ export default function Cart() {
                   <div className="text-right shrink-0">
                     {deliveryCharge === 0 ? (
                       <div className="flex items-center gap-1.5 justify-end">
-                        <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee}</span>
+                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee}</span>}
                         <span className="text-emerald-700 font-semibold text-sm">
                           Free
                         </span>
                       </div>
                     ) : (
-                      <span className="tabular-nums">₹{deliveryCharge}</span>
+                      <span className="tabular-nums">₹{deliveryCharge.toLocaleString("en-IN")}</span>
                     )}
                   </div>
                 </div>

@@ -20,3 +20,9 @@ export function countLabel(n, singular, plural = `${singular}s`) {
   const count = Number(n) || 0;
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+// "62.50" or "1,880": Indian digit grouping, paise as two digits only when there are any
+export const rupees = (n) => {
+  const value = Number(n) || 0;
+  return value.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
+};

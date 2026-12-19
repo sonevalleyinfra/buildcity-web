@@ -1,9 +1,11 @@
 import { authFetch } from "../config/authFetch";
-import { createContext, useContext, useEffect, useState, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useRegion } from "./RegionContext";
 import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
+import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
+import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
 
 // Customer cart ka state, database sync aur district pricing ka context
 const CartContext = createContext(null);
@@ -11,7 +13,9 @@ const CartContext = createContext(null);
 export function CartProvider({ children }) {
   const { user } = useAuth();
   const { region } = useRegion();
-  const [items, setItems] = useState([]);
+  const [savedItems, setItems] = useState([]);
+  // TMT lines are priced together on every change, because discount and delivery depend on total weight
+  const { items, tmtVendors } = useMemo(() => priceCartItems(savedItems), [savedItems]);
   const [lastAddedAt, setLastAddedAt] = useState(0);
   const isInitialCloudSyncDone = useRef(false);
 
@@ -182,9 +186,9 @@ export function CartProvider({ children }) {
   useEffect(() => {
     if (!isInitialCloudSyncDone.current) return;
 
-    if (cartStorageKey && Array.isArray(items)) {
+    if (cartStorageKey && Array.isArray(savedItems)) {
       try {
-        localStorage.setItem(cartStorageKey, JSON.stringify(items));
+        localStorage.setItem(cartStorageKey, JSON.stringify(savedItems));
       } catch {}
 
       // Logged in user ke cart ko debounce ke sath database me save karo
@@ -195,7 +199,7 @@ export function CartProvider({ children }) {
             authFetch(`${API_BASE_URL}/api/v1/cart`, {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ items }),
+              body: JSON.stringify({ items: savedItems }),
             }).then(r => r.json()).then(data => {
               if (data && data.invalidSession) {
                 // Purana ya invalid token mile toh safai karo
@@ -208,7 +212,7 @@ export function CartProvider({ children }) {
         }
       }
     }
-  }, [items, cartStorageKey, user]);
+  }, [savedItems, cartStorageKey, user]);
 
   // Cart me product add karne ka function - district factor ke hisab se price lagao
   const addItem = (product, qty = 1) => {
@@ -240,6 +244,32 @@ export function CartProvider({ children }) {
       ];
     });
   };
+
+  // TMT: one cart line per thickness, qty in kg or bars. Adding the same thickness again adds to its line.
+  const addTmt = (product, mm, qty) => {
+    setLastAddedAt(Date.now());
+    const place = { addedRegionId: region?.id || "varanasi", addedRegionName: region?.name || "Varanasi" };
+    setItems((prev) => {
+      const id = tmtLineId(product.id, mm);
+      const existing = prev.find((i) => i.id === id);
+      const line = { ...makeTmtCartItem(product, mm, (existing ? Number(existing.qty) || 0 : 0) + qty), ...place };
+      return existing ? prev.map((i) => (i.id === id ? line : i)) : [...prev, line];
+    });
+  };
+
+  // Steel rates move often: keep the saved TMT rates in step with the live listings
+  const syncTmtRates = useCallback((products) => {
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((i) => {
+        const live = isTmtItem(i) ? products.find((p) => p.id === i.productId)?.tmt : null;
+        if (!live || JSON.stringify(live) === JSON.stringify(i.tmt)) return i;
+        changed = true;
+        return { ...i, tmt: live };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
 
   const removeItem = (id) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
@@ -341,7 +371,7 @@ export function CartProvider({ children }) {
     const removedItems = [];
     const updatedItems = [];
 
-    items.forEach((i) => {
+    savedItems.forEach((i) => {
       // Naye district ke approved vendor ka matching product dhundo
       const matchingListing = Array.isArray(listings)
         ? listings.find((l) => {
@@ -362,7 +392,25 @@ export function CartProvider({ children }) {
           })
         : null;
 
-      if (matchingListing) {
+      if (matchingListing && isTmtItem(i)) {
+        // Same thickness from the new district's vendor, at that vendor's rates
+        const l = matchingListing;
+        const tmt = l.tmt || resolveTmt(l.masterProduct?.customPacks || { sizeRates: i.tmt }, l.customPacks);
+        if (findSize(tmt, i.sizeMm)) {
+          updatedItems.push({
+            ...i,
+            id: tmtLineId(l.id, i.sizeMm),
+            productId: l.id,
+            tmt,
+            vendorId: l.vendorId || i.vendorId,
+            vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
+            addedRegionId: activeRegion.id,
+            addedRegionName: activeRegion.name,
+          });
+        } else {
+          removedItems.push(i.name);
+        }
+      } else if (matchingListing) {
         const newPrice = Number(matchingListing.price) || i.price;
         updatedItems.push({
           ...i,
@@ -384,20 +432,24 @@ export function CartProvider({ children }) {
     };
   };
 
-  const count = items.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
-  const total = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0);
+  // 700 kg of one thickness is one item, not 700
+  const count = items.reduce((sum, item) => sum + (isTmtItem(item) ? 1 : Number(item.qty) || 1), 0);
+  const total = round2(items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0));
   const subtotal = total;
-  const mrpTotal = items.reduce((sum, item) => {
+  const mrpTotal = round2(items.reduce((sum, item) => {
     const itemPrice = Number(item.price) || 0;
     const itemMrp = Number(item.mrp) > itemPrice ? Number(item.mrp) : itemPrice;
     return sum + itemMrp * (Number(item.qty) || 1);
-  }, 0);
+  }, 0));
 
   return (
     <CartContext.Provider
       value={{
         items,
+        tmtVendors,
         addItem,
+        addTmt,
+        syncTmtRates,
         buyNow,
         removeItem,
         updateQty,

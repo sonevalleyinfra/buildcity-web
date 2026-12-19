@@ -7,6 +7,7 @@ import OverviewTab from "./sections/OverviewTab";
 import ProfileTab from "./sections/ProfileTab";
 import CatalogSheet from "./sections/CatalogSheet";
 import EditListingSheet from "./sections/EditListingSheet";
+import TmtListingSheet from "./sections/TmtListingSheet";
 import NewOrderToast from "./sections/NewOrderToast";
 import useVendorIdentity from "./hooks/useVendorIdentity";
 import useVendorOrders from "./hooks/useVendorOrders";
@@ -36,6 +37,7 @@ export default function VendorDashboard() {
     categories = [],
     assignMasterProductToVendor,
     updateVendorProductListing,
+    saveTmtListing,
   } = useAdmin();
   const { orders = [], fetchVendorOrders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary } = useOrders();
 
@@ -85,7 +87,7 @@ export default function VendorDashboard() {
         addedBy: `Vendor (${shopName})`,
       }),
   });
-  const editor = useListingEditor({ updateVendorProductListing, showAlert });
+  const editor = useListingEditor({ updateVendorProductListing, saveTmtListing, showAlert });
   const productView = useVendorProducts({ products, categories, vendorId, vendor, user, shopName, ownerName });
   const { vendorProducts } = productView;
   const { stats } = feed;
@@ -204,7 +206,20 @@ export default function VendorDashboard() {
             isSubmitting={catalog.isSubmitting}
           />
 
-          {editor.editingProduct && (
+          {editor.editingProduct?.tmtDraft && (
+            <TmtListingSheet
+              key={editor.editingProduct.id}
+              product={editor.editingProduct}
+              draft={editor.editingProduct.tmtDraft}
+              image={imageFor(editor.editingProduct)}
+              onChange={editor.onTmtChange}
+              onClose={editor.close}
+              onSubmit={editor.saveTmt}
+              isSaving={editor.isSaving}
+            />
+          )}
+
+          {editor.editingProduct && !editor.editingProduct.tmtDraft && (
             <EditListingSheet
               key={editor.editingProduct.id}
               product={editor.editingProduct}

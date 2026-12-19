@@ -90,6 +90,8 @@ export default function CategoryListing() {
           reviews: 42,
           vendorName: p.vendorName,
           vendorId: p.vendorId,
+          tmt: p.tmt,
+          stockQty: p.tmt ? p.stockQty : undefined,
         });
       } else {
         const existing = map.get(key);
@@ -97,6 +99,10 @@ export default function CategoryListing() {
           existing.price = itemPrice;
           existing.mrp = Math.round(itemPrice * 1.15);
           existing.id = p.id;
+          existing.tmt = p.tmt;
+          existing.stockQty = p.tmt ? p.stockQty : undefined;
+          existing.vendorId = p.vendorId;
+          existing.vendorName = p.vendorName;
         }
       }
     });

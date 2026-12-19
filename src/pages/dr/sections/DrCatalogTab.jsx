@@ -17,6 +17,8 @@ import {
   Spinner,
 } from "../../vendor/ui/primitives";
 import { inr, cx } from "../../vendor/ui/format";
+import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
+import { formatQty } from "../../../utils/steelPricing";
 
 const CATALOG_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -179,17 +181,19 @@ export default function DrCatalogTab({
                       </div>
 
                       <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
+                        {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : (
                         <div>
                           <span className="font-bold text-slate-900 text-sm">{inr(p.price)}</span>
                           <span className="text-slate-500"> / {p.unit || "Unit"}</span>
                         </div>
+                        )}
                         <span
                           className={cx(
                             "rounded-md px-2 py-0.5 font-semibold",
                             Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                           )}
                         >
-                          {p.stockQty} in stock
+                          {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock
                         </span>
                       </div>
 
@@ -303,8 +307,12 @@ export default function DrCatalogTab({
                             </td>
                             <td className="py-3.5 px-4 font-medium text-slate-900 whitespace-nowrap">{p.vendorName}</td>
                             <td className="py-3.5 px-4 tabular-nums">
-                              <p className="text-sm font-bold text-slate-900">{inr(p.price)}</p>
-                              <p className="text-[11px] text-slate-500">per {p.unit || "Unit"}</p>
+                              {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : (
+                                <>
+                                  <p className="text-sm font-bold text-slate-900">{inr(p.price)}</p>
+                                  <p className="text-[11px] text-slate-500">per {p.unit || "Unit"}</p>
+                                </>
+                              )}
                             </td>
                             <td className="py-3.5 px-4">
                               <span
@@ -313,7 +321,7 @@ export default function DrCatalogTab({
                                   Number(p.stockQty) > 0 ? "text-emerald-700" : "text-rose-600"
                                 )}
                               >
-                                {Number(p.stockQty) > 0 ? `${Number(p.stockQty).toLocaleString("en-IN")} in stock` : "Out of stock"}
+                                {Number(p.stockQty) > 0 ? `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : Number(p.stockQty).toLocaleString("en-IN")} in stock` : "Out of stock"}
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-right">

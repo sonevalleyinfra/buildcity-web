@@ -15,6 +15,8 @@ import {
 } from "../../vendor/ui/primitives";
 import { inr, cx } from "../../vendor/ui/format";
 import { cleanProductImage } from "../../../utils/productImage";
+import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
+import { formatQty } from "../../../utils/steelPricing";
 
 const APPROVAL_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -152,19 +154,21 @@ export default function DrApprovalsTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
+                    {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : (
                     <div>
                       <span className="text-slate-500">Selling Price: </span>
                       <span className="font-bold text-slate-900">{inr(p.price)}</span>
                       <span className="text-slate-400"> / {p.unit || "unit"}</span>
                     </div>
+                    )}
                     <span
                       className={cx(
-                        "rounded-md px-2 py-0.5 font-semibold",
+                        "shrink-0 rounded-md px-2 py-0.5 font-semibold",
                         Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                       )}
                     >
-                      {p.stockQty} in stock
+                      {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock
                     </span>
                   </div>
 
@@ -269,10 +273,10 @@ export default function DrApprovalsTab({
                           {p.categoryName || "Category"} · {p.brand} ({p.grade})
                         </td>
                         <td className="py-3.5 px-4 font-bold tabular-nums text-slate-900">
-                          {inr(p.price)}
+                          {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : inr(p.price)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-700">
-                          {p.stockQty} {p.unit || "units"}
+                          {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${p.stockQty} ${p.unit || "units"}`}
                         </td>
                         <td className="py-3.5 px-4">
                           <StatusPill status={st} />

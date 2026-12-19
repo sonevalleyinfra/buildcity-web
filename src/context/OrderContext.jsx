@@ -269,7 +269,7 @@ export function OrderProvider({ children }) {
   // Order place karna - poore cart ki EK hi request jaati hai. Server saare items pehle check karta hai aur
   // har vendor ka alag order ek hi transaction me banata hai, isliye ya to saare orders bante hain ya ek bhi nahi.
   // idempotencyKey retry pe same rehni chahiye, taaki response kho jaane par dubara dabane se duplicate order na bane.
-  const placeOrder = async ({ items, address, total, customerId, districtName, regionId, deliveryFee = 49, couponCode = null, discountAmount = 0, useWallet = false, walletDiscount = 0, idempotencyKey = null }) => {
+  const placeOrder = async ({ items, address, total, customerId, districtName, regionId, deliveryFee = 49, couponCode = null, discountAmount = 0, useWallet = false, walletDiscount = 0, idempotencyKey = null, tmtDelivery }) => {
     // Items ko vendor details aur image data ke sath format karo
     const formattedItems = (items || []).map((it) => {
       const resolvedImg = it.imageUrl || it.image || it.img || (Array.isArray(it.images) && it.images.length > 0 ? it.images[0] : null) || it.vendorProduct?.imageUrl || null;
@@ -279,6 +279,8 @@ export function OrderProvider({ children }) {
         name: it.name || it.productName || "Material Item",
         quantity: Number(it.quantity || it.qty) || 1,
         price: Number(it.price) || 100,
+        // TMT: the thickness decides the rate on the server
+        ...(it.sizeMm ? { sizeMm: it.sizeMm } : {}),
         vendorId: it.vendorId,
         vendorName: it.vendorName || "District Vendor",
         imageUrl: resolvedImg,
@@ -312,6 +314,8 @@ export function OrderProvider({ children }) {
           address: address || { street: "Main Delivery Address", city: districtName || "Varanasi", state: "Uttar Pradesh", pincode: "221001" },
           items: formattedItems,
           idempotencyKey: requestKey,
+          // The TMT delivery shown to the customer; the server refuses the order if its own figure differs
+          ...(tmtDelivery !== undefined ? { tmtDelivery } : {}),
         }),
       });
 

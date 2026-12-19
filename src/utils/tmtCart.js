@@ -1,0 +1,95 @@
+// TMT lines in the customer's cart: one line per thickness, always priced together because
+// the bulk discount and the delivery charge depend on the total weight (docs/rules.md section 6).
+import { deliveryCharge, formatQty, MAX_TMT_KG_QTY, nextSlab, priceTmtLines, round2, unitWord } from "./steelPricing.js";
+
+export const isTmtItem = (item) => Boolean(item && item.sizeMm && item.tmt);
+
+// The line id is unique per thickness; productId is the real listing id that checkout needs
+export const tmtLineId = (listingId, mm) => `${listingId}::${mm}`;
+
+export const maxTmtQty = (tmt, stockQty) =>
+  Math.min(tmt.sellBy === "PIECE" ? 10000 : MAX_TMT_KG_QTY, Math.max(0, Math.floor(Number(stockQty) || 0)));
+
+export function makeTmtCartItem(product, mm, qty) {
+  return {
+    id: tmtLineId(product.id, mm),
+    productId: product.id,
+    masterProductId: product.masterProductId || null,
+    name: `${product.name} (${mm} mm)`,
+    baseName: product.name,
+    brand: product.brand,
+    img: product.images?.[0] || product.img || product.imageUrl || "",
+    category: product.category || product.categoryName || "",
+    unit: unitWord(product.tmt.sellBy),
+    vendorId: product.vendorId,
+    vendorName: product.vendorName,
+    sizeMm: Number(mm),
+    tmt: product.tmt,
+    qty,
+  };
+}
+
+// Fills in the discounted price, weight and MRP of every TMT line. Other items come back untouched.
+export function priceCartItems(items) {
+  const tmtItems = items.filter(isTmtItem);
+  if (tmtItems.length === 0) return { items, tmtVendors: [] };
+  const priced = priceTmtLines(
+    tmtItems.map((i) => ({ listingId: i.productId, vendorId: i.vendorId, mm: i.sizeMm, qty: Number(i.qty) || 0, tmt: i.tmt }))
+  );
+  const byId = new Map(tmtItems.map((item, index) => [item.id, priced.lines[index]]));
+  const pricedItems = items.map((item) => {
+    const line = byId.get(item.id);
+    if (!line) return item;
+    const kg = priced.listingKg[item.productId] || 0;
+    return {
+      ...item,
+      price: line.unitRate,
+      basePrice: line.size?.rate || 0,
+      mrp: line.size?.mrp || 0,
+      kg: line.kg,
+      pct: line.pct,
+      listingKg: kg,
+      nextStep: line.size ? nextSlab(item.tmt.slabs, kg) : null,
+      // The vendor switched this thickness off, or the admin removed it
+      sizeUnavailable: !line.size,
+    };
+  });
+  const tmtVendors = Object.entries(priced.vendors).map(([vendorId, v]) => ({
+    vendorId,
+    vendorName: tmtItems.find((i) => i.vendorId === vendorId)?.vendorName || "",
+    kg: v.kg,
+    charge: v.charge,
+    next: cheaperDelivery(v),
+  }));
+  return { items: pricedItems, tmtVendors };
+}
+
+// The nearest weight at which this vendor's TMT delivery gets cheaper, or null
+export function cheaperDelivery({ kg, charge, rules }) {
+  const limits = [...new Set(rules.map((r) => Number(r.limitKg)))].filter((l) => l > kg).sort((a, b) => a - b);
+  for (const limit of limits) {
+    const next = Math.max(...rules.map((r) => deliveryCharge(r, limit)));
+    if (next < charge) return { addKg: round2(limit - kg), charge: next };
+  }
+  return null;
+}
+
+// What the customer pays for delivery. TMT is charged per vendor by weight and stays out of the free-delivery offer,
+// in both directions: its value doesn't count, and the offer doesn't make it free.
+export function cartDelivery({ items, tmtVendors, baseFee, freeEnabled, threshold }) {
+  const tmtVendorIds = new Set(tmtVendors.map((v) => v.vendorId));
+  const otherSubtotal = round2(items.filter((i) => !isTmtItem(i)).reduce((sum, i) => sum + (Number(i.price) || 0) * (Number(i.qty) || 1), 0));
+  const hasOtherVendors = items.some((i) => !isTmtItem(i) && !tmtVendorIds.has(i.vendorId));
+  const isFree = freeEnabled && otherSubtotal >= threshold;
+  const tmtCharge = tmtVendors.reduce((sum, v) => sum + v.charge, 0);
+  const otherCharge = hasOtherVendors && !isFree ? baseFee : 0;
+  return { tmtCharge, otherCharge, charge: tmtCharge + otherCharge, hasOtherVendors, isFree, otherSubtotal };
+}
+
+export const itemQtyText = (item) => (isTmtItem(item) ? formatQty(item.tmt.sellBy, item.qty) : `${item.qty || item.quantity || 1}`);
+
+// Quantity on a placed order or return: "700 kg" or "45 bars" for TMT, otherwise whatever that screen normally shows
+export const orderQtyText = (item, fallback) => (item.sellUnit ? formatQty(item.sellUnit, item.quantity ?? item.qty) : fallback);
+
+// Whole bars needed to reach a weight
+export const barsFor = (kg, kgPerBar) => Math.ceil(round2(kg / kgPerBar));

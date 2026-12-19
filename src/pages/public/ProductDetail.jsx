@@ -15,6 +15,8 @@ import { authFetch } from "../../config/authFetch";
 import { API_BASE_URL } from "../../config/api";
 import { generateProductPacks, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
 import { getCategorySpec } from "../../utils/categoryAttributes";
+import { formatQty, resolveTmt, sellableSizes, unitWord } from "../../utils/steelPricing";
+import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
 
 
 
@@ -202,10 +204,13 @@ export default function ProductDetail() {
         : (realProd.masterProduct?.mrp ? Number(realProd.masterProduct.mrp) : 0);
 
       const extractedImages = getProductImages(realProd);
+      const tmt = realProd.tmt || resolveTmt(realProd.masterProduct?.customPacks, realProd.customPacks);
       const isSuspended =
         realProd.isVendorSuspended === true ||
         realProd.vendor?.status === "SUSPENDED" ||
-        realProd.isActive === false;
+        realProd.isActive === false ||
+        // TMT without rates yet can't be ordered
+        Boolean(tmt && !tmt.ready);
       const resolvedCategory =
         (typeof realProd.category === "string" ? realProd.category : realProd.category?.name) ||
         realProd.categoryName ||
@@ -221,6 +226,8 @@ export default function ProductDetail() {
 
       return {
         id: realProd.id,
+        masterProductId: realProd.masterProductId,
+        tmt,
         name: realProd.name,
         brand: realProd.brand || "Generic",
         category: resolvedCategory || "Material",
@@ -240,8 +247,9 @@ export default function ProductDetail() {
         reviews: 0,
         inStock: resolvedStockQty > 0 && !isSuspended && isDeliverable,
         stockQty: resolvedStockQty,
-        unit: realProd.unit || "Unit",
+        unit: tmt ? unitWord(tmt.sellBy) : realProd.unit || "Unit",
         customPacks: (() => {
+          if (tmt) return null;
           let cp = realProd.customPacks || realProd.custom_packs;
           if (typeof cp === "string") {
             try { cp = JSON.parse(cp); } catch {}
@@ -261,6 +269,7 @@ export default function ProductDetail() {
           return null;
         })(),
         bulkEnabled: (() => {
+          if (tmt) return false;
           if (realProd.bulkEnabled !== undefined) return Boolean(realProd.bulkEnabled);
           if (realProd.bulk_enabled !== undefined) return Boolean(realProd.bulk_enabled);
           let cp = realProd.customPacks || realProd.custom_packs;
@@ -277,6 +286,7 @@ export default function ProductDetail() {
           return false;
         })(),
         mmPricingEnabled: (() => {
+          if (tmt) return false;
           if (realProd.mmPricingEnabled !== undefined) return Boolean(realProd.mmPricingEnabled);
           if (realProd.diameterPricingEnabled !== undefined) return Boolean(realProd.diameterPricingEnabled);
           let cp = realProd.customPacks || realProd.custom_packs;
@@ -318,14 +328,19 @@ export default function ProductDetail() {
           { label: "Brand", value: realProd.brand || "Generic" },
           ...(realProd.type ? [{ label: catSpec.typeLabel || "Product Type", value: realProd.type }] : []),
           ...(realProd.grade ? [{ label: catSpec.gradeLabel || "Grade / Specification", value: realProd.grade }] : []),
-          { label: catSpec.unitLabel || "Packaging Unit", value: realProd.unit || "Unit" },
+          ...(tmt
+            ? [
+                { label: "Thicknesses", value: sellableSizes(tmt).map((s) => `${s.mm} mm`).join(", ") || "Not available" },
+                { label: "Bar length", value: `${tmt.barLengthM} m` },
+              ]
+            : [{ label: catSpec.unitLabel || "Packaging Unit", value: realProd.unit || "Unit" }]),
           ...(realProd.customPacks?.diameter ? [{ label: "Rebar Diameter", value: realProd.customPacks.diameter }] : []),
           ...(realProd.customPacks?.tileSize ? [{ label: "Tile Dimensions", value: realProd.customPacks.tileSize }] : []),
           ...(realProd.customPacks?.pipeSize ? [{ label: "Pipe Bore / Size", value: realProd.customPacks.pipeSize }] : []),
           ...(realProd.customPacks?.availablePackSizes && Array.isArray(realProd.customPacks.availablePackSizes)
             ? [{ label: "Available Pack Sizes", value: realProd.customPacks.availablePackSizes.join(", ") }]
             : []),
-          { label: "Available Stock", value: `${resolvedStockQty} units` },
+          { label: "Available Stock", value: tmt ? formatQty(tmt.sellBy, resolvedStockQty) : `${resolvedStockQty} units` },
         ],
         reviewsList: [],
       };
@@ -747,6 +762,11 @@ export default function ProductDetail() {
     setTimeout(() => setJustAdded(false), 1500);
   };
 
+  const canBuyTmt = Boolean(product?.tmt && product.isDeliverable && !isVendorSuspended);
+  const handleBuyTmtNow = (line) => {
+    navigate("/checkout", { state: { directItem: { ...line, addedRegionId: region?.id || null, addedRegionName: region?.name || null } } });
+  };
+
   const handleBuyNow = () => {
     if (!product?.isDeliverable) return;
     const isCustomPack = selectedPack && selectedPack.qty > 1;
@@ -960,7 +980,9 @@ export default function ProductDetail() {
               </span>
             </a>
 
+            {!canBuyTmt && (
             <div className="flex items-baseline gap-2.5 mb-1">
+              {product.tmt && <span className="text-sm text-slate-500">From</span>}
               <span className="text-3xl font-semibold text-navy-950 tracking-tight tabular-nums">
                 ₹{Number(currentPrice || 0).toLocaleString("en-IN")}
               </span>
@@ -976,6 +998,7 @@ export default function ProductDetail() {
                 </span>
               )}
             </div>
+            )}
 
             <div className="mb-5">
               {!product?.isDeliverable ? (
@@ -991,7 +1014,7 @@ export default function ProductDetail() {
                 <div className="space-y-1">
                   <span className="text-sm text-emerald-700 flex items-center gap-1.5">
                     <TruckIcon className="h-4 w-4 shrink-0" />
-                    In stock · Site delivery in {region?.name || "your area"}
+                    {product.tmt && product.stockQty <= 0 ? "Out of stock" : "In stock"} · Site delivery in {region?.name || "your area"}
                   </span>
                   {product?.switchedVendor && (
                     <p className="text-xs text-slate-500">
@@ -1001,6 +1024,8 @@ export default function ProductDetail() {
                 </div>
               )}
             </div>
+
+            {canBuyTmt && <TmtBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />}
 
             {/* Steel Rebar MM-Wise Diameter Selector (ONLY if vendor turned mm pricing ON) */}
             {isSteelProduct && isMmPricingOn && (
@@ -1112,6 +1137,8 @@ export default function ProductDetail() {
             )}
 
             {/* Quantity select karne ka counter */}
+            {!canBuyTmt && (
+            <>
             <div className="flex items-center gap-4 mb-5">
               <span className="text-sm text-slate-600">Quantity</span>
               <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
@@ -1197,6 +1224,9 @@ export default function ProductDetail() {
               )}
             </div>
 
+            </>
+            )}
+
             {/* Product ka description */}
             <div className="mb-6 bg-white p-4 sm:p-5 rounded-2xl ring-1 ring-slate-200/80">
               <h3 className="text-sm font-semibold text-navy-950 mb-1.5">Description</h3>
@@ -1213,7 +1243,7 @@ export default function ProductDetail() {
                   <div key={s.label} data-row={i} className="flex gap-3 text-sm px-4 py-2.5">
                     <dt className="w-2/5 sm:w-1/3 shrink-0 text-slate-500">{s.label}</dt>
                     <dd className="flex-1 min-w-0 break-words text-navy-950 font-medium">
-                      {s.label === "Available Stock" && selectedPack?.stock !== undefined ? `${selectedPack.stock} units` : s.value}
+                      {s.label === "Available Stock" && !product.tmt && selectedPack?.stock !== undefined ? `${selectedPack.stock} units` : s.value}
                     </dd>
                   </div>
                 ))}

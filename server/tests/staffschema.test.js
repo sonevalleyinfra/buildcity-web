@@ -200,7 +200,7 @@ const TABLES = ["regions", "users", "vendors", "district_representatives", "orde
 async function snapshot(db) {
   const out = {};
   for (const t of TABLES) {
-    out[t] = (await db.$queryRawUnsafe(`SELECT (to_jsonb(t) - 'disabled_at')::text AS j FROM ${t} t ORDER BY id`)).map((r) => r.j);
+    out[t] = (await db.$queryRawUnsafe(`SELECT (to_jsonb(t) - 'disabled_at' - '{size_mm,sell_unit,weight_kg}'::text[])::text AS j FROM ${t} t ORDER BY id`)).map((r) => r.j);
   }
   return out;
 }
@@ -258,6 +258,8 @@ async function processTests() {
       ok(cols.length === 2 && cols.every((c) => c.type === "timestamp(3) without time zone" && c.attnotnull === false), "boot 1: nullable TIMESTAMP(3) disabled_at on vendors and DRs", cols);
       const after = await snapshot(db);
       ok(JSON.stringify(after) === JSON.stringify(before), "boot 1: every seeded row survives with identical values", { before, after });
+      const filled = await db.$queryRawUnsafe("SELECT id FROM order_items WHERE size_mm IS NOT NULL OR sell_unit IS NOT NULL OR weight_kg IS NOT NULL");
+      ok(filled.length === 0, "boot 1: the new TMT columns stay empty on old order items", filled);
       const nulls = await db.$queryRawUnsafe("SELECT (SELECT count(*) FROM vendors WHERE disabled_at IS NOT NULL) + (SELECT count(*) FROM district_representatives WHERE disabled_at IS NOT NULL) AS n");
       ok(Number(nulls[0].n) === 0, "boot 1: existing rows stay live (disabled_at NULL)", nulls);
       ok(JSON.stringify(await indexes(db)) === JSON.stringify(["district_representatives_phone_live_key"]), "boot 1: DR index built, vendors index absent", await indexes(db));

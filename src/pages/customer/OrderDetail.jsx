@@ -5,7 +5,9 @@ import MobileHeader from "../../components/ui/MobileHeader";
 import { CheckIcon, ClockIcon, CloseIcon, PinIcon } from "../../components/ui/Icons";
 import { useOrders } from "../../context/OrderContext";
 import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
+import { orderQtyText } from "../../utils/tmtCart";
 import { cleanProductImage } from "../../utils/productImage";
+import { rupees } from "../../utils/priceDisplay";
 
 const STATUS_MAP = {
   PENDING: { label: "Pending", color: "bg-amber-50 text-amber-800 ring-amber-600/20", accent: "bg-amber-500", text: "text-amber-700" },
@@ -193,7 +195,7 @@ export default function OrderDetail() {
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-medium text-navy-950">{itemName}</p>
                     <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {itemQty} × ₹{itemPrice.toLocaleString("en-IN")}
+                      {orderQtyText(item, itemQty)} × ₹{rupees(itemPrice)}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-navy-950 tabular-nums">₹{itemTotal.toLocaleString("en-IN")}</span>

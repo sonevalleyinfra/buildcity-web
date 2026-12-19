@@ -4,7 +4,8 @@ import { useCart } from "../context/CartContext";
 import { useAdmin } from "../context/AdminContext";
 import { cleanProductImage } from "../utils/productImage";
 import { MinusIcon, PlusIcon } from "./ui/Icons";
-import { discountPercent, realMrp } from "../utils/priceDisplay";
+import { discountPercent, realMrp, rupees } from "../utils/priceDisplay";
+import { lowestSize, unitWord } from "../utils/steelPricing";
 
 export default function ProductCard({ product, className = "" }) {
   const { items, addItem, updateQty, removeItem } = useCart();
@@ -26,15 +27,21 @@ export default function ProductCard({ product, className = "" }) {
     product.vendorStatus === "SUSPENDED" ||
     (matchedVendor && matchedVendor.status === "SUSPENDED");
 
+  // TMT is bought by thickness on its own page; the card shows the cheapest size
+  const { tmt } = product;
+  const fromSize = tmt ? lowestSize(tmt) : null;
+
   const isUnavailable =
+    (tmt && !fromSize) ||
     isVendorSuspended ||
     product.isActive === false ||
     product.inStock === false ||
     (product.stockQty !== undefined && Number(product.stockQty) <= 0);
 
   // Price, discount aur bachat ka calculation
-  const price = Number(product.price || product.suggestedPrice || 100);
-  const rawMrp = Number(product.mrp || product.masterProduct?.mrp || 0);
+  const price = fromSize ? fromSize.rate : Number(product.price || product.suggestedPrice || 100);
+  const rawMrp = fromSize ? fromSize.mrp : Number(product.mrp || product.masterProduct?.mrp || 0);
+  const unit = tmt ? unitWord(tmt.sellBy) : product.unit;
   const mrp = realMrp(price, rawMrp);
   const discountPct = discountPercent(price, rawMrp);
 
@@ -118,10 +125,11 @@ export default function ProductCard({ product, className = "" }) {
       {/* Price + add */}
       <div className="flex flex-1 flex-col justify-end gap-2.5 px-3 pb-3 pt-2">
         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          {fromSize && <span className="text-xs text-slate-500">From</span>}
           <span className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">
-            ₹{Number(price || 0).toLocaleString("en-IN")}
+            ₹{rupees(price)}
           </span>
-          {product.unit && <span className="text-xs text-slate-500">/ {product.unit}</span>}
+          {unit && <span className="text-xs text-slate-500">/ {unit}</span>}
           {mrp > price && (
             <span className="w-full text-xs text-slate-400 line-through tabular-nums sm:w-auto" aria-label={`MRP ₹${mrp}`}>
               ₹{Number(mrp || 0).toLocaleString("en-IN")}
@@ -136,6 +144,14 @@ export default function ProductCard({ product, className = "" }) {
           >
             Unavailable
           </div>
+        ) : tmt ? (
+          <Link
+            to={`/product/${product.id}`}
+            aria-label={`Choose a thickness of ${product.name}`}
+            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-[13px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
+          >
+            Choose size
+          </Link>
         ) : qty > 0 ? (
           <div className="flex h-9 select-none items-center justify-between rounded-xl bg-brand-600 p-0.5 text-white" aria-label={`${qty} in cart`}>
             <button

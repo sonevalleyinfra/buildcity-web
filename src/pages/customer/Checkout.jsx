@@ -14,11 +14,14 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { formatShortId } from "../../utils/formatId";
+import { cartDelivery, isTmtItem, itemQtyText, priceCartItems } from "../../utils/tmtCart";
+import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
+import { rupees } from "../../utils/priceDisplay";
 
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, tmtVendors: cartTmtVendors, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -26,36 +29,41 @@ export default function Checkout() {
   const location = useLocation();
   const directItem = location.state?.directItem;
 
+  const { user, updateProfile } = useAuth();
+  const { products = [], vendors = [], coupons = [], walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useAdmin() || {};
+
+  // Steel rates change often: always show the vendor's current ones
+  useEffect(() => {
+    syncTmtRates(products);
+  }, [products, items, syncTmtRates]);
+
   // Agar user "Buy Now" se aaya hai toh sirf directItem lo, warna regular cart items lo
-  const checkoutItems = useMemo(() => {
+  const { items: checkoutItems, tmtVendors } = useMemo(() => {
     if (directItem) {
-      return [{
-        ...directItem,
-        qty: directItem.qty || directItem.quantity || 1,
-        quantity: directItem.qty || directItem.quantity || 1,
-      }];
+      const qty = directItem.qty || directItem.quantity || 1;
+      const item = { ...directItem, qty, quantity: qty };
+      const liveTmt = isTmtItem(item) ? products.find((p) => p.id === item.productId)?.tmt : null;
+      return priceCartItems([liveTmt ? { ...item, tmt: liveTmt } : item]);
     }
-    return items;
-  }, [directItem, items]);
+    return { items, tmtVendors: cartTmtVendors };
+  }, [directItem, items, cartTmtVendors, products]);
 
   const checkoutSubtotal = useMemo(() => {
     if (directItem) {
-      const q = Number(directItem.qty || directItem.quantity || 1);
-      return Number(directItem.price || 0) * q;
+      const [item] = checkoutItems;
+      return Math.round(Number(item.price || 0) * Number(item.qty) * 100) / 100;
     }
     return subtotal;
-  }, [directItem, subtotal]);
+  }, [directItem, checkoutItems, subtotal]);
 
   const checkoutMrpTotal = useMemo(() => {
     if (directItem) {
-      const q = Number(directItem.qty || directItem.quantity || 1);
-      return Number(directItem.mrp || directItem.price || 0) * q;
+      const [item] = checkoutItems;
+      return Math.round(Number(item.mrp || item.price || 0) * Number(item.qty) * 100) / 100;
     }
     return mrpTotal;
-  }, [directItem, mrpTotal]);
+  }, [directItem, checkoutItems, mrpTotal]);
 
-  const { user, updateProfile } = useAuth();
-  const { products = [], vendors = [], coupons = [], walletSettings: adminWalletSettings, fetchWalletSettings } = useAdmin() || {};
 
   useEffect(() => {
     if (fetchWalletSettings) {
@@ -225,10 +233,13 @@ export default function Checkout() {
   const activeWalletSettings = walletData?.settings || adminWalletSettings || {};
   const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = activeWalletSettings.freeDeliveryEnabled !== false;
-  const isFreeDelivery = isFreeDeliveryProgramActive && checkoutSubtotal >= freeDeliveryThreshold;
-  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - checkoutSubtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((checkoutSubtotal / freeDeliveryThreshold) * 100));
-  const deliveryCharge = isFreeDelivery ? 0 : baseDeliveryFee;
+  // TMT has its own weight-based charge and stays out of the free-delivery offer
+  const delivery = cartDelivery({ items: checkoutItems, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
+  const showFreeDeliveryOffer = isFreeDeliveryProgramActive && delivery.hasOtherVendors;
+  const isFreeDelivery = delivery.isFree && delivery.hasOtherVendors;
+  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
+  const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
+  const deliveryCharge = delivery.charge;
 
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon) return 0;
@@ -256,7 +267,7 @@ export default function Checkout() {
   }
 
   const appliedWalletDiscount = useWallet ? maxWalletApplicable : 0;
-  const total = Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount - appliedWalletDiscount);
+  const total = Math.round(Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount - appliedWalletDiscount));
   const hasDeliverableAddress = dbAddresses.some((a) => isDeliverableInRegion(a, region?.name));
   const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && isDeliverableInRegion(a, region?.name));
 
@@ -421,7 +432,7 @@ export default function Checkout() {
 
     // Check karo ki koi item suspended vendor ka ya inactive toh nahi hai
     const hasSuspendedItems = checkoutItems.some((item) => {
-      if (item.isVendorSuspended === true || item.inStock === false) return true;
+      if (item.isVendorSuspended === true || item.inStock === false || item.sizeUnavailable) return true;
       const matchedVendor = vendors.find(
         (v) => v.id === item.vendorId || (v.shopName && item.vendorName && v.shopName.toLowerCase() === item.vendorName.toLowerCase())
       );
@@ -452,7 +463,8 @@ export default function Checkout() {
     setPlacing(true);
 
     const orderItems = checkoutItems.map((i) => {
-      const pId = i.id || i.productId;
+      // A TMT line's id carries the thickness; the listing's real id is productId
+      const pId = isTmtItem(i) ? i.productId : i.id || i.productId;
       const cleanName = (i.name || i.productName || "").trim().toLowerCase();
 
       // Agar vendorId missing hai toh product catalog me dhundo
@@ -484,6 +496,7 @@ export default function Checkout() {
         name: i.name || i.productName || "Material Item",
         quantity: i.qty || i.quantity || 1,
         price: i.price || 100,
+        ...(isTmtItem(i) ? { sizeMm: i.sizeMm } : {}),
         img: i.img || i.imageUrl,
         vendorId: resolvedVendorId,
         vendorName: resolvedVendorName,
@@ -496,7 +509,8 @@ export default function Checkout() {
     const couponForOrder = appliedCoupon && couponDiscount > 0 ? appliedCoupon.code : null;
     const walletForOrder = useWallet && appliedWalletDiscount > 0 ? appliedWalletDiscount : 0;
     const idempotencyKey = getOrderKey(JSON.stringify({
-      items: orderItems.map((i) => [i.id, i.quantity]),
+      items: orderItems.map((i) => (i.sizeMm ? [i.id, i.quantity, i.sizeMm, i.price] : [i.id, i.quantity])),
+      ...(tmtVendors.length > 0 ? { tmtDelivery: delivery.tmtCharge } : {}),
       address: targetAddr?.id || targetAddr?.street || "",
       region: activeRegionId,
       coupon: couponForOrder,
@@ -512,6 +526,7 @@ export default function Checkout() {
           address: targetAddr,
           total,
           deliveryFee: deliveryCharge,
+          ...(tmtVendors.length > 0 ? { tmtDelivery: delivery.tmtCharge } : {}),
           districtName: activeRegionName,
           regionId: activeRegionId,
           couponCode: appliedCoupon && couponDiscount > 0 ? appliedCoupon.code : null,
@@ -561,6 +576,9 @@ export default function Checkout() {
         navigate("/login?redirect=/checkout", { state: location.state });
         return;
       }
+
+      // Rates moved since they were shown: load the new ones so the next try shows the right total
+      if (lowerMsg.includes("rates have changed")) fetchCloudData?.();
 
       const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network");
       const displayMsg = isNetworkIssue
@@ -861,13 +879,15 @@ export default function Checkout() {
                       className="h-12 w-12 rounded-lg object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-navy-900 line-clamp-1">
+                      <p className={`text-sm text-navy-900 ${isTmtItem(item) ? "" : "line-clamp-1"}`}>
                         {item.name}
                       </p>
-                      <p className="text-xs text-slate-400">Qty: {item.qty || item.quantity || 1}</p>
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        {isTmtItem(item) ? `${itemQtyText(item)} × ₹${rupees(item.price)}${item.pct > 0 ? ` (${item.pct}% bulk discount)` : ""}` : `Qty: ${itemQtyText(item)}`}
+                      </p>
                     </div>
                     <span className="text-sm font-semibold text-navy-900">
-                      ₹{((item.price || 0) * (item.qty || item.quantity || 1)).toLocaleString("en-IN")}
+                      ₹{(Math.round((item.price || 0) * (item.qty || item.quantity || 1) * 100) / 100).toLocaleString("en-IN")}
                     </span>
                   </div>
                 ))}
@@ -913,8 +933,10 @@ export default function Checkout() {
               </div>
             )}
 
+            {tmtVendors.length > 0 && <div className="mb-3"><TmtDeliveryNote vendors={tmtVendors} /></div>}
+
             {/* Free Delivery Threshold Goal Tracker */}
-            {isFreeDeliveryProgramActive && (
+            {showFreeDeliveryOffer && (
               <div className={`rounded-xl p-3 border mb-3 transition-all ${
                 isFreeDelivery 
                   ? "bg-gradient-to-r from-emerald-50 to-teal-50/50 border-emerald-200 text-emerald-950 shadow-2xs" 
@@ -961,7 +983,7 @@ export default function Checkout() {
               </div>
               <div className="flex justify-between text-success">
                 <span>Discount</span>
-                <span>− ₹{(checkoutMrpTotal - checkoutSubtotal).toLocaleString("en-IN")}</span>
+                <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
               </div>
               {appliedCoupon && couponDiscount > 0 && (
                 <div className="flex justify-between items-center text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200">
@@ -978,7 +1000,8 @@ export default function Checkout() {
               <div className="flex justify-between items-center text-slate-500">
                 <div className="flex flex-col">
                   <span>Delivery Fee</span>
-                  {isFreeDeliveryProgramActive && !isFreeDelivery && (
+                  {tmtVendors.length > 0 && <span className="text-[11px] text-slate-400 font-normal">TMT delivery goes by weight</span>}
+                  {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                     <span className="text-[10px] text-slate-400 font-normal">
                       Free above ₹{freeDeliveryThreshold.toLocaleString("en-IN")}
                     </span>
@@ -987,13 +1010,13 @@ export default function Checkout() {
                 <div className="text-right shrink-0">
                   {deliveryCharge === 0 ? (
                     <div className="flex items-center gap-1.5 justify-end">
-                      <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee}</span>
+                      {isFreeDelivery && <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee}</span>}
                       <span className="text-emerald-700 font-semibold text-xs bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
                         FREE
                       </span>
                     </div>
                   ) : (
-                    <span className="font-bold tabular-nums">₹{deliveryCharge}</span>
+                    <span className="font-bold tabular-nums">₹{deliveryCharge.toLocaleString("en-IN")}</span>
                   )}
                 </div>
               </div>

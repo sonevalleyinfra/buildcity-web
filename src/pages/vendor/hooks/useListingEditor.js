@@ -1,12 +1,18 @@
 import { useState } from "react";
 import { withMrp, withDiscount, withPrice, discountFor } from "../utils/pricing";
 import { getDefaultPacksForProduct, getDefaultMmRates, STEEL_DIAMETERS } from "../../../utils/productPacks";
+import { checkTmtDraft, makeTmtDraft } from "../../../components/tmt/tmtDraft";
 
 /** "Edit listing" sheet: the listing being edited, MRP ⇄ discount ⇄ price sync, stock, and save. */
-export default function useListingEditor({ updateVendorProductListing, showAlert }) {
+export default function useListingEditor({ updateVendorProductListing, saveTmtListing, showAlert }) {
   const [editingProduct, setEditingProduct] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const open = (p) => {
+    if (p.tmt) {
+      setEditingProduct({ ...p, tmtDraft: makeTmtDraft(p.tmt, p.stockQty) });
+      return;
+    }
     const price = Number(p.price) || 100;
     const mrp = Number(p.mrp || p.masterProduct?.mrp || p.masterProduct?.suggestedPrice || Math.round(price * 1.2));
     let customPacks = p.customPacks || p.custom_packs || null;
@@ -72,6 +78,27 @@ export default function useListingEditor({ updateVendorProductListing, showAlert
       mmPricingEnabled: isMmOn,
       mmRates: mergedMmRates,
     });
+  };
+
+  // TMT rates are what customers get charged, so the sheet stays open until the server has saved them
+  const saveTmt = async (e) => {
+    e.preventDefault();
+    if (!editingProduct?.tmtDraft || isSaving) return;
+    const { value, error } = checkTmtDraft(editingProduct.tmtDraft);
+    if (error) {
+      showAlert({ title: "Check your rates", message: error, type: "warning" });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await saveTmtListing(editingProduct.id, { sizeRates: value.sizeRates, stockQty: value.stockQty });
+      setEditingProduct(null);
+      showAlert({ title: "Rates saved", message: "Customers now see your new rates.", type: "success", buttonText: "Done" });
+    } catch (err) {
+      showAlert({ title: "Couldn't save the rates", message: err.message || "Please try again.", type: "warning" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Close first and confirm, then save in the background
@@ -144,6 +171,9 @@ export default function useListingEditor({ updateVendorProductListing, showAlert
     open,
     close: () => setEditingProduct(null),
     save,
+    saveTmt,
+    isSaving,
+    onTmtChange: (tmtDraft) => setEditingProduct((p) => (p ? { ...p, tmtDraft } : p)),
     onMrpChange: (v) => {
       const cleaned = typeof v === "string" ? v.replace(/^0+(?=\d)/, "") : v;
       setEditingProduct((p) => {

@@ -4,6 +4,8 @@ import { SearchIcon } from "../../vendor/ui/icons";
 import { RotateCcwIcon } from "../DrShell";
 import { Card, StatusBadge, EmptyState, Spinner } from "../../vendor/ui/primitives";
 import { cx } from "../../vendor/ui/format";
+import { orderQtyText } from "../../../utils/tmtCart";
+import { formatQty, unitWord } from "../../../utils/steelPricing";
 
 const toExact = (num) => Number(num || 0);
 
@@ -415,15 +417,15 @@ export default function DrReturnsTab({
                       <p className="text-sm font-semibold text-slate-900">{item.productName || item.name}</p>
                       <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 font-medium">
                         <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-semibold text-sky-800">
-                          Delivered: {item.orderedQty} Units
+                          Delivered: {orderQtyText(item, `${item.orderedQty} Units`)}
                         </span>
                         <span>
-                          Rate: <strong className="text-slate-900">{inr(item.unitPrice)}</strong> / unit
+                          Rate: <strong className="text-slate-900">{inr(item.unitPrice)}</strong> / {item.sellUnit ? unitWord(item.sellUnit) : "unit"}
                         </span>
                         {item.vendorName && <span className="text-brand-700">Vendor: {item.vendorName}</span>}
                         {item.alreadyRetQty > 0 && (
                           <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                            Already Returned: {item.alreadyRetQty}
+                            Already Returned: {item.sellUnit ? formatQty(item.sellUnit, item.alreadyRetQty) : item.alreadyRetQty}
                           </span>
                         )}
                       </div>
@@ -446,7 +448,7 @@ export default function DrReturnsTab({
                           max={item.maxReturnable}
                           value={item.selectedQty}
                           onChange={(e) => handleReturnQtyChange(item.key, e.target.value, item.maxReturnable)}
-                          className="w-14 rounded-lg border border-slate-200 bg-white py-1.5 text-center text-xs font-bold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
+                          className="w-16 rounded-lg border border-slate-200 bg-white py-1.5 text-center text-xs font-bold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
                         />
                         <button
                           type="button"
@@ -464,7 +466,7 @@ export default function DrReturnsTab({
                         onClick={() => handleReturnQtyChange(item.key, item.maxReturnable, item.maxReturnable)}
                         className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 cursor-pointer disabled:opacity-40"
                       >
-                        All ({item.maxReturnable})
+                        All ({item.sellUnit ? formatQty(item.sellUnit, item.maxReturnable) : item.maxReturnable})
                       </button>
 
                       {item.selectedQty > 0 && (
@@ -781,9 +783,9 @@ export default function DrReturnsTab({
                     <div className="space-y-1 rounded-lg bg-white p-2.5 border border-slate-200/80 text-xs">
                       {rItems.map((ri, i) => (
                         <div key={i} className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-slate-800 truncate">{ri.productName}</span>
+                          <span className={`font-medium text-slate-800 ${ri.sellUnit ? "" : "truncate"}`}>{ri.productName}</span>
                           <span className="shrink-0 font-semibold text-emerald-700 tabular-nums">
-                            Qty: {ri.quantity} @ {inr(ri.price)}
+                            Qty: {orderQtyText(ri, ri.quantity)} @ {inr(ri.price)}
                           </span>
                         </div>
                       ))}
@@ -839,7 +841,7 @@ export default function DrReturnsTab({
                               <div key={i} className="text-[11px]">
                                 <span className="font-semibold text-slate-900">· {ri.productName}</span>
                                 <span className="ml-1.5 font-bold text-emerald-700">
-                                  Returned: {ri.quantity} {ri.orderedQuantity ? `(of ${ri.orderedQuantity})` : ""}
+                                  Returned: {orderQtyText(ri, ri.quantity)} {ri.orderedQuantity ? `(of ${ri.orderedQuantity})` : ""}
                                 </span>
                                 <span className="ml-1 text-slate-400">@ {inr(ri.price)}</span>
                               </div>

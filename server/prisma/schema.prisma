@@ -347,6 +347,10 @@ model OrderItem {
   sgstAmount      Decimal       @default(0.00)
   quantity        Int
   totalPrice      Decimal
+  // TMT bars only: thickness, "KG" or "PIECE", and the weight of the line
+  sizeMm          Float?        @map("size_mm")
+  sellUnit        String?       @map("sell_unit")
+  weightKg        Float?        @map("weight_kg")
 
   @@index([orderId])
   @@index([vendorId])

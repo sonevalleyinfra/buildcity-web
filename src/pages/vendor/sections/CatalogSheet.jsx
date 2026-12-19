@@ -4,9 +4,12 @@ import { CheckIcon, SearchIcon } from "../ui/icons";
 import { Sheet, SearchField, Chip, ChipRow, Button, Field, EmptyState, Spinner } from "../ui/primitives";
 import { cx, inr } from "../ui/format";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
+import TmtRateForm from "../../../components/tmt/TmtRateForm";
 
 function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
   const {
+    tmtDraft,
+    onTmtChange,
     mrp,
     discountPct,
     sellingPrice,
@@ -37,6 +40,8 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
       ref={formRef}
       className="vd-page space-y-4 border-t border-brand-100 bg-brand-50/50 px-4 py-4 sm:px-5"
     >
+      {tmtDraft ? <TmtRateForm value={tmtDraft} onChange={onTmtChange} /> : (
+      <>
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="MRP"
@@ -176,6 +181,8 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
           </div>
         )}
       </div>
+      </>
+      )}
 
       <div className="flex gap-2">
         <Button variant="secondary" onClick={onCancel} className="flex-1 sm:flex-none">
@@ -254,7 +261,9 @@ export default function CatalogSheet({
                       {mp.brand ? meta.slice(String(mp.brand).length) : meta}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      MRP <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
+                      {mp.customPacks?.sizeRates ? "Suggested from " : "MRP "}
+                      <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
+                      {mp.customPacks?.sizeRates && ` / ${mp.unit}`}
                     </p>
                   </div>
                   {inStore ? (

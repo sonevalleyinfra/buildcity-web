@@ -6,6 +6,7 @@ import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
 import { finishCartLoad, mergeCarts } from "../utils/cartMerge";
+import { generateProductPacks } from "../utils/productPacks";
 import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
 
 const readCart = (key) => {
@@ -312,7 +313,7 @@ export function CartProvider({ children }) {
             const matchProduct =
               (l.masterProductId && i.masterProductId && l.masterProductId === i.masterProductId) ||
               (l.id && i.id && l.id === i.id) ||
-              (l.name && i.name && l.name.toLowerCase().trim() === i.name.toLowerCase().trim());
+              (l.name && i.name && l.name.toLowerCase().trim() === String(i.baseName || i.name).toLowerCase().trim());
 
             const listingRegionName = l.vendor?.region?.name || l.regionName || "";
             const listingRegionId = l.vendor?.region?.id || l.regionId || "";
@@ -335,6 +336,28 @@ export function CartProvider({ children }) {
             id: tmtLineId(l.id, i.sizeMm),
             productId: l.id,
             tmt,
+            vendorId: l.vendorId || i.vendorId,
+            vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
+            addedRegionId: activeRegion.id,
+            addedRegionName: activeRegion.name,
+          });
+        } else {
+          removedItems.push(i.name);
+        }
+      } else if (matchingListing && Number(i.packQty) > 1) {
+        // The same pack from the new district's vendor, at that vendor's pack price
+        const l = matchingListing;
+        const pack = generateProductPacks(l).find((p) => p.qty === Number(i.packQty));
+        if (pack) {
+          updatedItems.push({
+            ...i,
+            id: `${l.id}-pack-${pack.qty}`,
+            productId: l.id,
+            name: `${i.baseName || l.name} (${pack.label})`,
+            packLabel: pack.label,
+            price: pack.price,
+            basePrice: pack.price,
+            mrp: pack.mrp,
             vendorId: l.vendorId || i.vendorId,
             vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
             addedRegionId: activeRegion.id,

@@ -11,6 +11,7 @@ import { readSizeRates, unitWord, validateMasterSizeRates } from "../../utils/st
 import TmtSizeEditor from "../../components/tmt/TmtSizeEditor";
 import { emptySizeRates } from "../../components/tmt/tmtDraft";
 import { orderQtyText } from "../../utils/tmtCart";
+import { rupees } from "../../utils/priceDisplay";
 import TmtRateSummary from "../../components/tmt/TmtRateSummary";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import WalletSettingsTab from "./WalletSettingsTab";
@@ -2810,7 +2811,7 @@ export default function AdminDashboard() {
                                     <div key={idx} className="text-[11px] pb-1.5 border-b border-slate-100 last:border-0 last:pb-0">
                                       <div className="flex items-baseline gap-1">
                                         <span className="font-bold text-slate-800">• {it.productName || it.name}</span>
-                                        <span className="text-slate-500 font-medium whitespace-nowrap">{orderQtyText(it, `x${it.quantity || it.qty || 1}`)} (₹{it.priceAtPurchase || it.price || 0})</span>
+                                        <span className="text-slate-500 font-medium whitespace-nowrap">{orderQtyText(it, `x${it.quantity || it.qty || 1}`)} (₹{rupees(it.priceAtPurchase || it.price || 0)})</span>
                                       </div>
                                       <div className="mt-1 ml-2.5 flex items-center gap-1.5">
                                         <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">

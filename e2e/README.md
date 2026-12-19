@@ -42,6 +42,7 @@ those hosts. Do not weaken either.
 5. `05-wallet`: wallet card and passbook equal the `/api/v1/wallet` ledger, cashback entry when the settings call for it, order delivered with the return.
 6. `06-tmt-by-thickness`: a per-kg TMT brand is added through the API, the vendor sets rates, a bulk step and delivery in the app, the DR approves, the customer orders 700 kg in two thicknesses (₹600 delivery) and then 1,000 kg (2% off, free delivery), and the vendor sees the thicknesses and totals.
 7. `07-cart-while-loading`: the server's cart is held back; a product added, its quantity changed and the product removed meanwhile all survive, on screen and on the server.
+8. `08-bulk-packs`: the customer orders a pack of 5 and plain binding wire; the order holds 5 bags at the pack price.
 
 CI: `.github/workflows/e2e-local.yml` (check `e2e-local`). Trace is kept on failure only; the HTML report is an
 artifact for 7 days (staging/test data only).

@@ -410,7 +410,7 @@ export default function Cart() {
               const itemTotal = rupeesAndPaise(itemPrice * item.qty);
               const itemMrpTotal = rupeesAndPaise(unitMrp * item.qty);
               const itemSavings = rupeesAndPaise(itemMrpTotal - itemTotal);
-              const productLink = `/product/${isTmt ? item.productId : item.id}`;
+              const productLink = `/product/${isTmt ? item.productId : item.id.replace(/(-\d+mm)?(-pack-\d+)?$/, "")}`;
               const stockLeft = isTmt && matchedProd
                 ? maxTmtQty(item.tmt, matchedProd.stockQty) -
                   items.reduce((sum, i) => sum + (i.productId === item.productId && i.id !== item.id ? Number(i.qty) || 0 : 0), 0)

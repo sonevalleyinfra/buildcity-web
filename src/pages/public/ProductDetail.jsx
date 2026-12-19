@@ -431,6 +431,8 @@ export default function ProductDetail() {
 
   // 3. Dynamic price based on selected diameter for steel products (ONLY if vendor turned mm pricing ON)
   const isMmPricingOn = Boolean(product?.mmPricingEnabled === true || product?.hasDiameterPricing === true || product?.diameterPricingEnabled === true);
+  // Only a diameter the customer could actually pick goes into the cart
+  const chosenDiameter = isSteelProduct && isMmPricingOn ? selectedDiameter : null;
 
   const diameterAdjustedProduct = useMemo(() => {
     if (!product) return null;
@@ -732,18 +734,21 @@ export default function ProductDetail() {
     const effectiveMrp = selectedPack ? selectedPack.mrp : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : product.mrp);
 
     let baseName = product.name;
-    if (isSteelProduct && selectedDiameter && !baseName.toLowerCase().includes(selectedDiameter.toLowerCase())) {
-      baseName = `${baseName} (${selectedDiameter})`;
+    if (chosenDiameter && !baseName.toLowerCase().includes(chosenDiameter.toLowerCase())) {
+      baseName = `${baseName} (${chosenDiameter})`;
     }
     const finalName = isCustomPack ? `${baseName} (${selectedPack.label})` : baseName;
-    const finalId = isSteelProduct
-      ? `${product.id}-${selectedDiameter}${isCustomPack ? `-pack-${selectedPack.qty}` : ""}`
+    const finalId = chosenDiameter
+      ? `${product.id}-${chosenDiameter}${isCustomPack ? `-pack-${selectedPack.qty}` : ""}`
       : (isCustomPack ? `${product.id}-pack-${selectedPack.qty}` : product.id);
 
     addItem(
       {
         id: finalId,
+        productId: product.id,
         name: finalName,
+        // Finds the same pack when the customer switches district
+        ...(isCustomPack ? { baseName, masterProductId: product.masterProductId || null } : {}),
         brand: product.brand,
         img: product.images?.[0] || product.image,
         price: effectivePrice,
@@ -754,7 +759,7 @@ export default function ProductDetail() {
         unit: selectedPack ? selectedPack.unitName : product.unit,
         vendorId: product.vendorId,
         vendorName: product.vendorName,
-        diameter: isSteelProduct ? selectedDiameter : undefined,
+        diameter: chosenDiameter || undefined,
       },
       qty
     );
@@ -774,12 +779,12 @@ export default function ProductDetail() {
     const effectiveMrp = selectedPack ? selectedPack.mrp : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : product.mrp);
 
     let baseName = product.name;
-    if (isSteelProduct && selectedDiameter && !baseName.toLowerCase().includes(selectedDiameter.toLowerCase())) {
-      baseName = `${baseName} (${selectedDiameter})`;
+    if (chosenDiameter && !baseName.toLowerCase().includes(chosenDiameter.toLowerCase())) {
+      baseName = `${baseName} (${chosenDiameter})`;
     }
     const finalName = isCustomPack ? `${baseName} (${selectedPack.label})` : baseName;
-    const finalId = isSteelProduct
-      ? `${product.id}-${selectedDiameter}${isCustomPack ? `-pack-${selectedPack.qty}` : ""}`
+    const finalId = chosenDiameter
+      ? `${product.id}-${chosenDiameter}${isCustomPack ? `-pack-${selectedPack.qty}` : ""}`
       : (isCustomPack ? `${product.id}-pack-${selectedPack.qty}` : product.id);
 
     const directItem = {
@@ -799,7 +804,7 @@ export default function ProductDetail() {
       qty: qty,
       addedRegionId: region?.id || null,
       addedRegionName: region?.name || null,
-      diameter: isSteelProduct ? selectedDiameter : undefined,
+      diameter: chosenDiameter || undefined,
     };
     // Cart ke purane items ko touch kiye bina direct checkout me bhejte hain
     navigate("/checkout", { state: { directItem } });

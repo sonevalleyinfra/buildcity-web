@@ -17,6 +17,12 @@ Status: items marked **(PR #32)** are in the open PR "e2e-staging and preview-is
 
 Every non-prod host (PR previews, staging) proxies `/api/v1` to `api-staging.buildcity.cloud`, never prod (`vercel.json`). The API refuses to boot if `APP_ENV` and the DB marker disagree.
 
+## Access
+
+Staging and PR previews open without a Vercel account or login: Vercel Authentication is off for the project ([#97](https://github.com/sonevalleyinfra/buildcity-web/issues/97)). Share the link with any teammate. This is safe because staging is `noindex`, holds only anonymised data, accepts only test numbers, and never reaches the prod API.
+
+If a page still asks for a Vercel login, the setting has not been switched yet. The owner turns it off in Vercel: project `buildcity-web-part-2` → Settings → Deployment Protection → Vercel Authentication → Disabled. If unwanted traffic shows up later, add a shared password rather than turning the login back on.
+
 ## Flow
 
 1. Open a PR. `ci` (lint, build, server tests) and `e2e-local` (full stack on a throwaway Postgres) must pass.
@@ -32,7 +38,7 @@ Bots never run `promote.sh`, merge to `production`, or deploy.
    ```bash
    curl -fsS https://<preview-host>/api/v1/env
    ```
-   If it says `production`, stop and tell the owner. (Previews are behind Vercel login; use a logged-in browser or the automation bypass header.)
+   If it says `production`, stop and tell the owner.
 2. Log in with a test number: `10000` + 5 digits, any such number, OTP `654321`. Only `10000xxxxx` numbers can log in on non-prod, so no real person is ever messaged.
 3. Seeded partner accounts exist after a data refresh (passwords are held by the owner and in GitHub secrets, not here):
    - vendor `1000000001`

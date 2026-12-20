@@ -160,6 +160,7 @@ test("brands compared side by side, and the same load moved to another brand and
   await expect(page).toHaveURL(/\/mart\/tmt$/);
 
   await page.getByRole("button", { name: "Compare brands" }).click();
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/mart\/tmt$/);

@@ -190,6 +190,12 @@ export function CartProvider({ children }) {
     });
   };
 
+  // Puts these TMT lines in place of the ones in the cart; everything else stays
+  const replaceTmt = (lines) => {
+    const place = { addedRegionId: region?.id || "varanasi", addedRegionName: region?.name || "Varanasi" };
+    setItems((prev) => [...prev.filter((i) => !isTmtItem(i)), ...lines.map((line) => ({ ...line, ...place }))]);
+  };
+
   // Steel rates move often: keep the saved TMT rates in step with the live listings
   const syncTmtRates = useCallback((products) => {
     setItems((prev) => {
@@ -407,6 +413,7 @@ export function CartProvider({ children }) {
         tmtVendors,
         addItem,
         addTmt,
+        replaceTmt,
         syncTmtRates,
         buyNow,
         removeItem,

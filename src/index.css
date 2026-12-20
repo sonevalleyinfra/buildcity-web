@@ -274,6 +274,11 @@ textarea:focus-visible {
   transform-origin: top right;
 }
 
+/* The page stays put while a dialog covers it */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 /* Skeleton shimmer for loading placeholders */
 @keyframes bc-shimmer {
   from { background-position: -200% 0; }

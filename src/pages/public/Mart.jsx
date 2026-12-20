@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
@@ -10,6 +10,9 @@ import { AlertIcon, ChevronDownIcon, PinIcon, StoreIcon } from "../../components
 import SpecPicker from "../../components/mart/SpecPicker";
 import BrandRows from "../../components/mart/BrandRows";
 import RateBoard from "../../components/mart/RateBoard";
+import CompareSheet, { MAX_COMPARED } from "../../components/mart/CompareSheet";
+import OtherBrands from "../../components/mart/OtherBrands";
+import TmtGuide from "../../components/mart/TmtGuide";
 import { LoadBar, LoadPanel } from "../../components/mart/MartLoad";
 import useTmtMart from "../../components/mart/useTmtMart";
 import { MARTS } from "../../config/marts";
@@ -17,14 +20,15 @@ import { useAdmin } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
 import { countLabel, rupees } from "../../utils/priceDisplay";
 import { round2 } from "../../utils/steelPricing";
-import { isTmtItem } from "../../utils/tmtCart";
+import { isTmtItem, makeTmtCartItem } from "../../utils/tmtCart";
 import { tmtShortfalls } from "../../utils/martMinimum";
 import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
 
 // The load is the TMT part of the cart: there is no second basket
 function useLoad(listings, mart, districtName) {
-  const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, updateQty, removeItem } = useCart();
-  const lines = items.filter(isTmtItem).map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
+  const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, replaceTmt, updateQty, removeItem } = useCart();
+  const cartLines = items.filter(isTmtItem);
+  const lines = cartLines.map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
   const hasProblems = lines.some((i) => i.problem);
   // The cart holds another district's rates; only the cart page can move them over
   const otherDistrict = hasRegionMismatch ? cartRegionName : null;
@@ -32,6 +36,7 @@ function useLoad(listings, mart, districtName) {
   const delivery = tmtVendors.reduce((sum, v) => sum + v.charge, 0);
   const shortfalls = tmtShortfalls(tmtVendors, mart);
   return {
+    cartLines,
     lines,
     shops: tmtVendors,
     shortfalls,
@@ -50,6 +55,12 @@ function useLoad(listings, mart, districtName) {
       return product ? stockLeft(product, lines) : 0;
     },
     add: addTmt,
+    replaceWith: (product, newLines) => {
+      const replaced = newLines.map(({ mm, qty }) => makeTmtCartItem(product, mm, qty));
+      replaceTmt(replaced);
+      return replaced;
+    },
+    restore: replaceTmt,
     setQty: updateQty,
     remove: removeItem,
   };
@@ -67,6 +78,8 @@ function TmtMart() {
   const districtName = region?.name || "your district";
   const load = useLoad(listings, mart, districtName);
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   // Steel rates change often: always show the shop's current ones
   useEffect(() => {
@@ -93,6 +106,24 @@ function TmtMart() {
   const shops = [...new Map(listings.map((p) => [p.vendorId, p.vendorName])).entries()];
   const lowShops = hasBoard ? shops.map(([id, name]) => ({ id, name, kg: Math.floor(shopStockKg(listings, id)) })).filter((s) => s.kg < mart.minQty) : [];
   const offers = hasBoard ? compareBrands(shown, mm, mart.minQty) : [];
+
+  // The comparison is its own step in the history, so the phone's Back button closes it
+  const compareOptions = [...offers.map((o) => o.product), ...listings.filter((p) => !offers.some((o) => o.product.id === p.id))];
+  const compared = [...new Set((params.get("compare") || "").split(","))].map((id) => listings.find((p) => p.id === id)).filter(Boolean).slice(0, MAX_COMPARED);
+  const setCompared = (ids, options) => {
+    const next = new URLSearchParams(params);
+    next.set("compare", ids.join(","));
+    setParams(next, options);
+  };
+  const closeCompare = () => (location.state?.openedCompare ? navigate(-1) : choose("compare", null));
+  const compareButton = listings.length > 1 && (
+    <button
+      type="button" onClick={() => setCompared(compareOptions.slice(0, 2).map((p) => p.id), { state: { openedCompare: true } })}
+      className="inline-flex h-11 shrink-0 items-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-navy-950 transition-colors hover:bg-slate-50 active:scale-[0.98] cursor-pointer"
+    >
+      Compare brands
+    </button>
+  );
 
   const districtPicker = (
     <RegionPicker
@@ -133,15 +164,23 @@ function TmtMart() {
             </p>
           ))}
           <section className="space-y-2.5 lg:hidden" aria-label={`Brands in ${mm} mm`}>
-            <h2 className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">{countLabel(brandCount(offers.map((o) => o.product)), "brand")} in {mm} mm</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">{countLabel(brandCount(offers.map((o) => o.product)), "brand")} in {mm} mm</h2>
+              {compareButton}
+            </div>
             <BrandRows offers={offers} mm={mm} basisKg={mart.minQty} showShop={shops.length > 1} load={load} />
           </section>
           <section className="hidden space-y-2.5 lg:block" aria-label="Rate board">
             <RateBoard listings={shown} sizes={sizes} mm={mm} basisKg={mart.minQty} showShop={shops.length > 1} load={load} />
-            <p className="text-[13px] leading-snug text-slate-500 tabular-nums">
-              Rates are per kg. Click one to add it to your load.{shown.length > 1 ? ` The smaller figure is the extra cost on ${rupees(mart.minQty)} kg compared with the lowest, before delivery.` : ""}
-            </p>
+            <div className="flex items-start justify-between gap-6">
+              <p className="text-[13px] leading-snug text-slate-500 tabular-nums">
+                Rates are per kg. Click one to add it to your load.{shown.length > 1 ? ` The smaller figure is the extra cost on ${rupees(mart.minQty)} kg compared with the lowest, before delivery.` : ""}
+              </p>
+              {compareButton}
+            </div>
           </section>
+          <OtherBrands load={load} listings={listings} showShop={shops.length > 1} />
+          <TmtGuide sizes={sizesOf(listings)} />
         </div>
         <LoadPanel load={load} minQty={mart.minQty} />
       </div>
@@ -168,6 +207,12 @@ function TmtMart() {
         {content}
       </main>
 
+      {hasBoard && compared.length > 1 && (
+        <CompareSheet
+          products={compared} options={compareOptions} showShop={shops.length > 1}
+          onChange={(ids) => setCompared(ids, { replace: true, state: location.state })} onClose={closeCompare}
+        />
+      )}
       {hasBoard && <LoadBar load={load} minQty={mart.minQty} />}
       {!Capacitor.isNativePlatform() && <div className={hasBoard ? "hidden lg:block" : ""}><Footer /></div>}
     </div>

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveTmt } from "./steelPricing.js";
-import { makeTmtCartItem } from "./tmtCart.js";
-import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft, tmtListings } from "./martListings.js";
+import { makeTmtCartItem, priceCartItems } from "./tmtCart.js";
+import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, loadInOtherBrands, shopStockKg, sizesOf, stockLeft, tmtListings } from "./martListings.js";
 
 const BAR_KG = { 8: 4.74, 12: 10.66, 16: 18.96 };
 // rates: { mm: rate }
@@ -99,4 +99,25 @@ test("cart lines that can't be ordered as they stand", () => {
   assert.deepEqual(problem([{ ...steel, stockQty: 0 }]), { text: "Out of stock", canLower: false });
   assert.deepEqual(problem([]), { text: "Not on sale in Varanasi now", canLower: false }); // other district, or taken off sale
   assert.deepEqual(problem([steel], { ...cart[0], sizeUnavailable: true }), { text: "This thickness is no longer sold", canLower: false });
+});
+
+test("the same load in one other brand", () => {
+  const tata = listing("Tata", { 8: 72, 12: 69 });
+  const kamdhenu = listing("Kamdhenu", { 8: 64, 12: 62 }, { slabs: [{ minKg: 500, pct: 2 }] });
+  const jindal = listing("Jindal", { 8: 318, 12: 690 }, { sellBy: "PIECE" });
+  const no8mm = listing("No 8 mm", { 12: 50 });
+  const lowStock = listing("Low stock", { 8: 50, 12: 50 }, { stockQty: 499 });
+  const all = [tata, kamdhenu, jindal, no8mm, lowStock];
+  const { items } = priceCartItems([makeTmtCartItem(tata, 8, 200), makeTmtCartItem(tata, 12, 300)]);
+
+  const offers = loadInOtherBrands(items, 35700, all); // 200 x 72 + 300 x 69 + 600 delivery
+  assert.deepEqual(names(offers), ["Kamdhenu", "Jindal"]);
+  assert.deepEqual([offers[0].kg, offers[0].cost, offers[0].saving], [500, 31372, 4328]); // 2% off from 500 kg: 200 x 62.72 + 300 x 60.76 + 600
+  assert.deepEqual(offers[1].lines, [{ mm: 8, qty: 43 }, { mm: 12, qty: 29 }]); // whole bars, never less steel
+  assert.equal(offers[1].kg, 512.96);
+
+  // A mixed load can go to a brand that's already in it; two lines of one thickness become one
+  const mixed = priceCartItems([makeTmtCartItem(tata, 12, 300), makeTmtCartItem(jindal, 12, 20)]).items;
+  const toTata = loadInOtherBrands(mixed, 0, [tata])[0];
+  assert.deepEqual(toTata.lines, [{ mm: 12, qty: 514 }]); // 300 + 213.2 kg, rounded up
 });

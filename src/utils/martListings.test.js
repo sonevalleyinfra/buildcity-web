@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveTmt } from "./steelPricing.js";
 import { makeTmtCartItem } from "./tmtCart.js";
-import { brandCount, compareBrands, gradeName, gradesOf, shopStockKg, sizesOf, stockLeft, tmtListings } from "./martListings.js";
+import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft, tmtListings } from "./martListings.js";
 
 const BAR_KG = { 8: 4.74, 12: 10.66, 16: 18.96 };
 // rates: { mm: rate }
@@ -88,4 +88,15 @@ test("one brand from two shops counts once", () => {
   const shops = ["v1", "v2"].map((vendorId) => listing("Rungta", { 12: 58 }, { id: vendorId, vendorId, masterProductId: "m1" }));
   assert.equal(brandCount(shops), 1);
   assert.equal(brandCount([...shops, listing("Tata", { 12: 69 }, { masterProductId: "m2" })]), 2);
+});
+
+test("cart lines that can't be ordered as they stand", () => {
+  const steel = listing("A", { 8: 66, 12: 60 }, { stockQty: 500 });
+  const cart = [makeTmtCartItem(steel, 8, 200), makeTmtCartItem(steel, 12, 300)];
+  const problem = (listings, line = cart[0], items = cart) => lineProblem(line, items, listings, "Varanasi");
+  assert.equal(problem([steel]), null); // exactly all the stock
+  assert.deepEqual(problem([{ ...steel, stockQty: 450 }]), { text: "Only 450 kg in stock", canLower: true }); // both thicknesses together
+  assert.deepEqual(problem([{ ...steel, stockQty: 0 }]), { text: "Out of stock", canLower: false });
+  assert.deepEqual(problem([]), { text: "Not on sale in Varanasi now", canLower: false }); // other district, or taken off sale
+  assert.deepEqual(problem([steel], { ...cart[0], sizeUnavailable: true }), { text: "This thickness is no longer sold", canLower: false });
 });

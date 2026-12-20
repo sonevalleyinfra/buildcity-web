@@ -7,6 +7,7 @@ import { PRODUCT_NAME, STATE_DIR, runId } from "../state.mjs";
 const ALPHA = `E2E Alpha ${runId()}`; // by the kg
 const BETA = `E2E Beta ${runId()}`; // by the bar
 let admin;
+let alpha;
 
 const setMart = async (isActive) => {
   expect((await apiFetch("/api/v1/marts/tmt", { method: "PATCH", token: admin, body: { isActive, minQty: 500 } })).status).toBe(200);
@@ -34,8 +35,9 @@ test.beforeAll(async () => {
     expect(listing.status, JSON.stringify(listing.json)).toBe(201);
     const approved = await apiFetch(`/api/v1/vendor/listings/${listing.json.id}/status`, { method: "PATCH", token: admin, body: { approvalStatus: "APPROVED" } });
     expect(approved.status).toBe(200);
+    return listing.json.id;
   };
-  await addBrand(ALPHA, "KG", "Fe 550D (High Ductility)", { 8: 66, 12: 60 });
+  alpha = await addBrand(ALPHA, "KG", "Fe 550D (High Ductility)", { 8: 66, 12: 60 });
   await addBrand(BETA, "PIECE", "Fe 500", { 12: 650 });
 });
 
@@ -46,6 +48,9 @@ test("nothing points to the mart while it is off", async ({ page }) => {
   await page.goto("/categories?cat=Steel");
   await expect(page.locator('a[href*="/product/"]').filter({ hasText: ALPHA }).first()).toBeVisible();
   await expect(page.getByTestId("mart-card")).toHaveCount(0);
+  await page.locator('a[href*="/product/"]').filter({ hasText: ALPHA }).first().click();
+  await expect(page.getByRole("heading", { name: ALPHA })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Compare all TMT brands" })).toHaveCount(0);
   await page.goto("/mart/tmt");
   await expect(page.getByRole("heading", { name: "TMT Mart isn't open yet" })).toBeVisible();
 });
@@ -130,4 +135,49 @@ test("on a computer: a click on a rate adds it to the load beside the board", as
   await page.getByRole("link", { name: ALPHA }).first().click();
   await page.getByRole("link", { name: "Compare all TMT brands" }).click();
   await expect(page).toHaveURL(/\/mart\/tmt$/);
+});
+
+test("a load that can't be ordered any more says why, and how to go on", async ({ page }) => {
+  const setStock = async (stockQty) => {
+    expect((await apiFetch(`/api/v1/vendor/listings/${alpha}`, { method: "PATCH", token: admin, body: { stockQty } })).status).toBe(200);
+  };
+  await page.setViewportSize({ width: 360, height: 780 });
+  await autoPickRegion(page, REGION_NAME);
+  await page.goto("/mart/tmt");
+  const row = page.locator("li[data-testid=mart-brand]").filter({ hasText: ALPHA });
+  const load = page.getByTestId("mart-load-bar");
+  const review = load.getByRole("link", { name: "Review order" });
+  await row.getByRole("button", { name: /^Add 100 kg/ }).click();
+  await row.getByLabel(`${ALPHA} (12 mm) quantity`, { exact: true }).fill("700");
+  await expect(review).toBeVisible();
+
+  // The shop sells most of it to someone else
+  await setStock(600);
+  await page.reload();
+  await load.getByRole("button", { name: "Check load" }).click();
+  await expect(load.getByTestId("mart-line")).toContainText("Only 600 kg in stock");
+  await expect(review).toHaveCount(0);
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && r.request().postDataJSON()?.items?.[0]?.qty === 600);
+  await load.getByLabel(`${ALPHA} (12 mm) quantity in load`, { exact: true }).fill("600");
+  await expect(review).toBeVisible();
+  await saved;
+  await setStock(5000);
+
+  // The same cart, filled while another district was chosen
+  const moved = (items) => items.map((i) => ({ ...i, addedRegionId: "elsewhere", addedRegionName: "Jaunpur" }));
+  await page.route(
+    (url) => url.pathname === "/api/v1/cart",
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fulfill({ json: { success: true } });
+      const response = await route.fetch();
+      const json = await response.json();
+      return route.fulfill({ response, json: { ...json, cartItems: moved(json.cartItems) } });
+    }
+  );
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("buildcity_cart_")).forEach((k) => localStorage.removeItem(k)));
+  await page.reload();
+  await expect(load).toContainText(`Your cart has Jaunpur rates. Open it to change them to ${REGION_NAME} rates.`);
+  await expect(review).toHaveCount(0);
+  await load.getByRole("link", { name: "Open cart" }).click();
+  await expect(page.getByRole("button", { name: `Update prices for ${REGION_NAME}` })).toBeVisible();
 });

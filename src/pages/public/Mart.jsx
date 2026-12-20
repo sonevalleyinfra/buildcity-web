@@ -19,12 +19,15 @@ import { countLabel, rupees } from "../../utils/priceDisplay";
 import { round2 } from "../../utils/steelPricing";
 import { isTmtItem } from "../../utils/tmtCart";
 import { tmtShortfalls } from "../../utils/martMinimum";
-import { brandCount, compareBrands, gradeName, gradesOf, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
+import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
 
 // The load is the TMT part of the cart: there is no second basket
-function useLoad(listings, mart) {
-  const { items, tmtVendors, addTmt, updateQty, removeItem } = useCart();
-  const lines = items.filter(isTmtItem);
+function useLoad(listings, mart, districtName) {
+  const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, updateQty, removeItem } = useCart();
+  const lines = items.filter(isTmtItem).map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
+  const hasProblems = lines.some((i) => i.problem);
+  // The cart holds another district's rates; only the cart page can move them over
+  const otherDistrict = hasRegionMismatch ? cartRegionName : null;
   const goods = round2(lines.reduce((sum, i) => sum + i.price * i.qty, 0));
   const delivery = tmtVendors.reduce((sum, v) => sum + v.charge, 0);
   const shortfalls = tmtShortfalls(tmtVendors, mart);
@@ -36,10 +39,12 @@ function useLoad(listings, mart) {
     delivery,
     total: Math.round(goods + delivery),
     kg: round2(tmtVendors.reduce((sum, v) => sum + v.kg, 0)),
-    ready: lines.length > 0 && shortfalls.length === 0 && !lines.some((i) => i.sizeUnavailable),
+    districtName,
+    otherDistrict,
+    hasProblems,
+    ready: lines.length > 0 && shortfalls.length === 0 && !hasProblems && !otherDistrict,
     lineFor: (id) => lines.find((i) => i.id === id),
     leftOf: (product) => stockLeft(product, lines),
-    // A line from another district isn't on this board; the cart deals with those
     leftOfLine: (line) => {
       const product = listings.find((p) => p.id === line.productId);
       return product ? stockLeft(product, lines) : 0;
@@ -59,7 +64,8 @@ function TmtMart() {
   const { mart, listings, region, loading } = useTmtMart();
   const { products } = useAdmin();
   const { items, syncTmtRates } = useCart();
-  const load = useLoad(listings, mart);
+  const districtName = region?.name || "your district";
+  const load = useLoad(listings, mart, districtName);
   const [params, setParams] = useSearchParams();
 
   // Steel rates change often: always show the shop's current ones
@@ -82,7 +88,6 @@ function TmtMart() {
   const wanted = Number(params.get("mm"));
   const mm = sizes.includes(wanted) ? wanted : sizes.includes(12) ? 12 : sizes[0];
 
-  const districtName = region?.name || "your district";
   const isOpen = Boolean(mart?.isActive);
   const hasBoard = isOpen && listings.length > 0;
   const shops = [...new Map(listings.map((p) => [p.vendorId, p.vendorName])).entries()];
@@ -104,7 +109,11 @@ function TmtMart() {
 
   let content;
   if (loading && !hasBoard) content = <MartSkeleton />;
-  else if (!isOpen) {
+  else if (!mart) {
+    content = (
+      <EmptyState icon={AlertIcon} title={`${MARTS.tmt.name} couldn't be loaded`} description="Check your internet connection, then open this page again." actionLabel="See all steel" actionTo="/categories?cat=Steel" />
+    );
+  } else if (!isOpen) {
     content = (
       <EmptyState icon={StoreIcon} title={`${MARTS.tmt.name} isn't open yet`} description="You can still order steel from the Steel category." actionLabel="See all steel" actionTo="/categories?cat=Steel" />
     );
@@ -167,7 +176,7 @@ function TmtMart() {
 
 function MartSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Loading TMT rates">
+    <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading TMT rates">
       <div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => <div key={n} className="bc-skeleton h-[72px] w-[60px] shrink-0 rounded-xl" />)}</div>
       {[1, 2, 3].map((n) => <div key={n} className="bc-skeleton h-32 rounded-2xl" />)}
     </div>

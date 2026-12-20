@@ -47,7 +47,7 @@ export default function BrandRows({ offers, mm, basisKg, showShop, load }) {
                 <span className="ml-auto flex shrink-0 items-center">
                   <button
                     type="button" onClick={() => load.remove(line.id)} aria-label={`Remove ${line.name}`}
-                    className="flex h-11 w-9 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                   >
                     <TrashIcon className="h-[18px] w-[18px]" />
                   </button>
@@ -65,7 +65,7 @@ export default function BrandRows({ offers, mm, basisKg, showShop, load }) {
             </div>
             {!soldOut && left < addStep(tmt) && (
               <p className="mt-2 text-[13px] font-medium text-amber-700 tabular-nums">
-                {left < 1 ? "All the available stock is in your load." : `Only ${formatQty(tmt.sellBy, left)} left.`}
+                {left < 1 ? "No more stock to add." : `Only ${formatQty(tmt.sellBy, left)} left.`}
               </p>
             )}
           </li>

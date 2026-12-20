@@ -44,6 +44,8 @@ function NextStep({ load, minQty }) {
   const cheaper = load.shops.find((s) => s.next);
   let text = "Delivery is free.";
   if (load.lines.length === 0) text = `Orders start at ${rupees(minQty)} kg, in any mix of brands and thicknesses.`;
+  else if (load.otherDistrict) text = `Your cart has ${load.otherDistrict} rates. Open it to change them to ${load.districtName} rates.`;
+  else if (load.hasProblems) text = "Some lines in your load can't be ordered as they are. Remove or lower them to continue.";
   else if (short) text = `Add ${rupees(short.addKg)} kg more${load.shops.length > 1 && short.vendorName ? ` from ${short.vendorName}` : ""} to place the order.`;
   else if (cheaper) text = `Add ${rupees(cheaper.next.addKg)} kg more ${cheaper.next.charge === 0 ? "for free delivery" : `to bring delivery down to ₹${rupees(cheaper.next.charge)}`}.`;
   else if (load.delivery > 0) text = "Ready to order.";
@@ -59,23 +61,24 @@ function LoadLines({ load }) {
             <p className="min-w-0 text-sm font-semibold leading-snug text-navy-950">
               {line.name}
               <span className="block text-[13px] font-normal text-slate-500 tabular-nums">
-                {line.sizeUnavailable ? "No longer sold in this thickness" : `₹${rupees(line.price)} / ${line.unit}${line.pct > 0 ? `, ${line.pct}% bulk discount` : ""}`}
+                {!line.sizeUnavailable && `₹${rupees(line.price)} / ${line.unit}${line.pct > 0 ? `, ${line.pct}% bulk discount` : ""}`}
+                {load.shops.length > 1 && <span className="block">{line.vendorName}</span>}
               </span>
+              {line.problem && <span className="block text-[13px] font-medium text-rose-700 tabular-nums">{line.problem.text}</span>}
             </p>
             {!line.sizeUnavailable && <p className="shrink-0 text-sm font-semibold text-navy-950 tabular-nums">₹{rupees(Math.round(line.price * line.qty))}</p>}
           </div>
-          <div className="mt-2 flex items-center justify-between">
-            {line.sizeUnavailable ? (
-              <span className="text-[13px] font-medium text-rose-700">Remove it to continue</span>
-            ) : (
+          <div className="mt-2 flex items-center justify-end">
+            {(!line.problem || line.problem.canLower) && (
               <TmtQtyInput
                 size="sm" value={line.qty} max={line.qty + load.leftOfLine(line)} perKg={line.tmt.sellBy !== "PIECE"} label={`${line.name} quantity in load`}
                 onChange={(qty) => load.setQty(line.id, qty)}
               />
             )}
+            <span className="flex-1" />
             <button
               type="button" onClick={() => load.remove(line.id)} aria-label={`Remove ${line.name} from load`}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
             >
               <TrashIcon className="h-[18px] w-[18px]" />
             </button>
@@ -109,7 +112,7 @@ export function LoadPanel({ load, minQty }) {
             <div className="flex justify-between"><dt>Delivery</dt><dd>{load.delivery === 0 ? "Free" : `₹${rupees(load.delivery)}`}</dd></div>
             <div className="flex justify-between text-base font-semibold text-navy-950"><dt>Total</dt><dd>₹{rupees(load.total)}</dd></div>
           </dl>
-          {load.ready && <Link to="/cart" className={`${REVIEW} mt-4 w-full`}>Review order</Link>}
+          {(load.ready || load.otherDistrict) && <Link to="/cart" className={`${REVIEW} mt-4 w-full`}>{load.ready ? "Review order" : "Open cart"}</Link>}
         </>
       )}
     </aside>
@@ -137,7 +140,7 @@ export function LoadBar({ load, minQty }) {
           <div className="min-w-0">
             {!empty && (
               <button
-                type="button" onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls="mart-load-lines"
+                type="button" onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls={expanded ? "mart-load-lines" : undefined}
                 className="-my-1 flex min-h-9 items-center gap-1 text-base font-semibold text-navy-950 tabular-nums cursor-pointer"
               >
                 {rupees(load.kg)} kg, ₹{rupees(load.total)}
@@ -147,7 +150,11 @@ export function LoadBar({ load, minQty }) {
             )}
             <NextStep load={load} minQty={minQty} />
           </div>
-          {load.ready && <Link to="/cart" className={`${REVIEW} shrink-0`}>Review order</Link>}
+          {load.ready || (load.otherDistrict && !empty) ? (
+            <Link to="/cart" className={`${REVIEW} shrink-0`}>{load.ready ? "Review order" : "Open cart"}</Link>
+          ) : (
+            load.hasProblems && !expanded && <button type="button" onClick={() => setOpen(true)} className={`${REVIEW} shrink-0 cursor-pointer`}>Check load</button>
+          )}
         </div>
       </div>
     </section>

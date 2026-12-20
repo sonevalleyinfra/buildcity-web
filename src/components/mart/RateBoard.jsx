@@ -39,7 +39,7 @@ export default function RateBoard({ listings, sizes, mm: orderMm, basisKg, showS
                   </span>
                   {left < addStep(product.tmt) && (
                     <span className="mt-0.5 block text-[13px] font-medium text-amber-700 tabular-nums">
-                      {left < 1 ? (Number(product.stockQty) >= 1 ? "All stock is in your load" : "Out of stock") : `Only ${formatQty(product.tmt.sellBy, left)} left`}
+                      {left < 1 ? (Number(product.stockQty) >= 1 ? "No more stock to add" : "Out of stock") : `Only ${formatQty(product.tmt.sellBy, left)} left`}
                     </span>
                   )}
                 </th>

@@ -1,5 +1,5 @@
 // What TMT Mart shows: the brands on sale in one district, side by side for the same need.
-import { findSize, lineKg, priceTmtLines, round2, sellableSizes } from "./steelPricing.js";
+import { findSize, formatQty, lineKg, priceTmtLines, round2, sellableSizes } from "./steelPricing.js";
 import { barsFor, isTmtItem, maxTmtQty } from "./tmtCart.js";
 
 // "Fe 550D (High Ductility)", "FE550D" and "Fe-550 D" are one grade to a customer. Null when no Fe grade is given.
@@ -37,6 +37,17 @@ export const addStep = (tmt) => (tmt.sellBy === "PIECE" ? 10 : 100);
 export function stockLeft(product, cartItems) {
   const inCart = cartItems.filter((i) => isTmtItem(i) && i.productId === product.id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
   return Math.max(0, maxTmtQty(product.tmt, product.stockQty) - inCart);
+}
+
+// Why a line in the cart can't be ordered as it stands, or null. canLower: a smaller quantity would fix it.
+export function lineProblem(line, cartItems, listings, districtName) {
+  const product = listings.find((p) => p.id === line.productId);
+  if (!product) return { text: `Not on sale in ${districtName} now`, canLower: false };
+  if (line.sizeUnavailable) return { text: "This thickness is no longer sold", canLower: false };
+  const max = maxTmtQty(product.tmt, product.stockQty);
+  if (max < 1) return { text: "Out of stock", canLower: false };
+  const inCart = cartItems.filter((i) => isTmtItem(i) && i.productId === product.id).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+  return inCart > max ? { text: `Only ${formatQty(product.tmt.sellBy, max)} in stock`, canLower: true } : null;
 }
 
 // Every brand that sells this thickness, cheapest first, for a load of `kg` with its bulk discount and before delivery.

@@ -16,6 +16,9 @@ import { cleanProductImage } from "../../utils/productImage";
 import { formatQty } from "../../utils/steelPricing";
 import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
+import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
+import { TMT_SHOP_PATH } from "../../config/marts";
+import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtQtyInput from "../../components/tmt/TmtQtyInput";
 
 const AVAILABLE_COUPONS = [
@@ -42,7 +45,7 @@ export default function Cart() {
     applyCoupon,
     removeCoupon,
   } = useCart();
-  const { coupons: adminCoupons = [], products = [], vendors = [], walletSettings, fetchWalletSettings } = useAdmin();
+  const { coupons: adminCoupons = [], products = [], vendors = [], marts, walletSettings, fetchWalletSettings } = useAdmin();
   const { region } = useRegion();
   const { showAlert } = useAlert();
   const navigate = useNavigate();
@@ -307,6 +310,9 @@ export default function Cart() {
   const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
   const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
   const deliveryCharge = delivery.charge;
+  const tmtMart = findMart(marts, "tmt");
+  const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
+  const tmtToAdd = shortfalls.reduce((sum, s) => sum + s.addKg, 0);
   const couponDiscount = appliedCoupon ? Number(appliedCoupon.discountAmount) || 0 : 0;
   const total = Math.round(Math.max(0, subtotal + deliveryCharge - couponDiscount));
   const mrpDiscount = Math.max(0, Math.round((Number(mrpTotal || 0) - Number(subtotal || 0)) * 100) / 100);
@@ -646,6 +652,7 @@ export default function Cart() {
               )}
             </div>
 
+            <TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart?.minQty} />
             <TmtDeliveryNote vendors={tmtVendors} />
 
             {/* Free Delivery Threshold Goal Tracker */}
@@ -762,7 +769,7 @@ export default function Cart() {
 
               <button
                 disabled={hasUnavailableItems || hasRegionMismatch}
-                onClick={handleProceedToCheckout}
+                onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : handleProceedToCheckout}
                 className={`w-full h-12 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 ${
                   hasUnavailableItems
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed"
@@ -775,6 +782,8 @@ export default function Cart() {
                   ? "Remove unavailable items to continue"
                   : hasRegionMismatch
                   ? `Update prices to continue`
+                  : tmtToAdd > 0
+                  ? `Add ${rupees(tmtToAdd)} kg more TMT`
                   : <>Proceed to Checkout <ArrowRightIcon className="h-4 w-4" /></>}
               </button>
 
@@ -809,15 +818,16 @@ export default function Cart() {
 
           <button
             disabled={hasUnavailableItems || hasRegionMismatch}
-            onClick={handleProceedToCheckout}
+            onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : handleProceedToCheckout}
             className={`h-12 text-sm font-semibold px-6 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:scale-[0.98] ${
               hasUnavailableItems || hasRegionMismatch
                 ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                 : "bg-brand-600 hover:bg-brand-700 text-white"
             }`}
           >
-            <span>Checkout</span>
-            <ArrowRightIcon className="h-4 w-4" />
+            {tmtToAdd > 0 && !hasUnavailableItems && !hasRegionMismatch
+              ? <span className="tabular-nums">Add {rupees(tmtToAdd)} kg TMT</span>
+              : <><span>Checkout</span><ArrowRightIcon className="h-4 w-4" /></>}
           </button>
         </div>
       </div>

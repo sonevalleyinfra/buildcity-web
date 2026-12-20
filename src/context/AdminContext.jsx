@@ -272,6 +272,7 @@ export function AdminProvider({ children }) {
   const [regions, setRegions] = useState(loadInitialRegions);
   const [coupons, setCoupons] = useState(loadInitialCoupons);
   const [banners, setBanners] = useState(loadInitialBanners);
+  const [marts, setMarts] = useState([]);
   const [masterProducts, setMasterProducts] = useState(loadInitialMasterProducts);
   const [products, setProducts] = useState(loadInitialProducts);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -343,6 +344,7 @@ export function AdminProvider({ children }) {
         couponsRes = unifiedRes.coupons || [];
         masterRes = unifiedRes.masterProducts || [];
         bannersRes = unifiedRes.banners || [];
+        setMarts(unifiedRes.marts || []);
       } else {
         // agar single endpoint fail hua toh alag alag individual endpoints se data mangwa lenge
         const [c, r, l, cp, m, bn] = await Promise.all([
@@ -822,6 +824,8 @@ export function AdminProvider({ children }) {
         });
         setSubCategories(mergedSubs);
       }
+
+      if (Array.isArray(syncRes?.marts)) setMarts(syncRes.marts);
 
       let fetchedRegsList = regionsRes;
       if (!Array.isArray(fetchedRegsList) || fetchedRegsList.length === 0) {
@@ -2157,6 +2161,17 @@ export function AdminProvider({ children }) {
     }
   };
 
+  const updateMart = async (slug, changes) => {
+    const res = await authFetch(`${API_BASE_URL}/api/v1/marts/${slug}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error || "Please try again.");
+    setMarts((prev) => prev.map((m) => (m.slug === slug ? data : m)));
+  };
+
   const fetchWalletUsers = async (search = "") => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-users?search=${encodeURIComponent(search)}`);
@@ -2727,6 +2742,8 @@ export function AdminProvider({ children }) {
         loadingWalletSettings,
         fetchWalletSettings,
         updateWalletSettings,
+        marts,
+        updateMart,
         walletUsers,
         fetchWalletUsers,
         adjustUserWallet,

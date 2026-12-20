@@ -247,7 +247,7 @@ export default function Checkout() {
   const directTmt = directItem && isTmtItem(directItem) ? products.find((p) => p.id === directItem.productId && p.tmt) : null;
   const moveToCart = () => {
     addTmt(directTmt, directItem.sizeMm, Number(directItem.qty));
-    navigate("/cart");
+    navigate("/cart", { replace: true }); // Back must not return here and add it twice
   };
 
   const couponDiscount = useMemo(() => {

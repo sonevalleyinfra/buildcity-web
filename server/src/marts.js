@@ -9,7 +9,7 @@ const MART_SCHEMA_DELAYS_MS = [1000, 2000, 4000, 8000];
 const MAX_MART_MIN_QTY = 50000;
 
 // Checked first: a database user without create rights can still boot once the table is there.
-// "public." because Prisma reads it there, whatever the connection's search_path says.
+// "public." because that is where Prisma reads it (its default schema), whatever the search_path says.
 const TABLE_EXISTS_SQL = "SELECT to_regclass('public.marts') IS NOT NULL AS found";
 
 const CREATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS public.marts (

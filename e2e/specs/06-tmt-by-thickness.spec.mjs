@@ -199,6 +199,9 @@ test.describe("minimum order", () => {
       await page.getByRole("button", { name: "Move to cart to add more" }).click();
       await expect(page).toHaveURL(/\/cart$/);
       await expect(page.getByTestId("tmt-minimum")).toContainText("You have 500 kg");
+      await page.goBack();
+      await expect(page).toHaveURL(/\/product\//); // not checkout, where it could be moved a second time
+      await page.goto("/cart");
       await setMart({ minQty: 500 });
 
       // 320 kg of it, once the server has saved the cart

@@ -4,4 +4,4 @@ export const MARTS = {
 };
 
 // Where a customer goes to add more TMT
-export const TMT_SHOP_PATH = "/categories?cat=Steel";
+export const TMT_SHOP_PATH = "/mart/tmt";

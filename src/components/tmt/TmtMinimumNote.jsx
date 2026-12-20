@@ -3,8 +3,13 @@ import { AlertIcon } from "../ui/Icons";
 import { TMT_SHOP_PATH } from "../../config/marts";
 import { rupees } from "../../utils/priceDisplay";
 
-/** Why a TMT order can't be placed yet: what each shop's part still needs (docs/rules.md 6.7) */
-export default function TmtMinimumNote({ shortfalls, minQty }) {
+const ACTION = "inline-flex min-h-11 items-center text-[13px] font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-600";
+
+/**
+ * Why a TMT order can't be placed yet: what each shop's part still needs (docs/rules.md 6.7).
+ * onMoveToCart: for a Buy Now item, which isn't in the cart and would be lost by going to look for more.
+ */
+export default function TmtMinimumNote({ shortfalls, minQty, onMoveToCart }) {
   if (!shortfalls.length) return null;
   return (
     <div role="status" className="space-y-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-inset ring-amber-600/20" data-testid="tmt-minimum">
@@ -26,9 +31,11 @@ export default function TmtMinimumNote({ shortfalls, minQty }) {
           </div>
         </div>
       ))}
-      <Link to={TMT_SHOP_PATH} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-600">
-        Add more TMT
-      </Link>
+      {onMoveToCart ? (
+        <button type="button" onClick={onMoveToCart} className={`${ACTION} cursor-pointer`}>Move to cart to add more</button>
+      ) : (
+        <Link to={TMT_SHOP_PATH} className={ACTION}>Add more TMT</Link>
+      )}
     </div>
   );
 }

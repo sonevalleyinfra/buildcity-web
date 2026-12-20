@@ -82,6 +82,17 @@ async function schemaTests() {
   const live = await published();
   ok(live?.isActive === true && live.minQty === 500, "the catalogue shows it at once, not after its cache expires", live);
 
+  // ---- A failed read isn't kept for the cache's 15 minutes
+  await prisma.$executeRawUnsafe("ALTER TABLE marts RENAME TO marts_away");
+  let whileAway;
+  try {
+    await req("POST", "/categories", { token: admin, body: { name: "Clears the cache" } });
+    whileAway = await req("GET", "/public-catalog");
+  } finally {
+    await prisma.$executeRawUnsafe("ALTER TABLE marts_away RENAME TO marts");
+  }
+  ok(whileAway.status === 200 && whileAway.body.marts.length === 0 && (await published())?.isActive === true, "catalogue survives a failed marts read and shows the mart again right after", whileAway.body.marts);
+
   // ---- Checkout
   const orders = () => prisma.order.count();
   const before = await orders();

@@ -584,7 +584,8 @@ app.get("/api/v1/public-catalog", async (req, res) => {
       marts,
     };
 
-    setCached(cacheKey, result, 900000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
+    // No marts means that read failed: don't keep hiding the minimum order from customers
+    if (marts.length > 0) setCached(cacheKey, result, 900000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
     res.setHeader("X-Cache", "MISS");
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     res.json(result);

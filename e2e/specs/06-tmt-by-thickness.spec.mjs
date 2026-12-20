@@ -196,9 +196,19 @@ test.describe("minimum order", () => {
       await page.reload();
       await expect(page.getByTestId("tmt-minimum")).toContainText("Add 100 kg more");
       await expect(placeButton).toBeDisabled();
+      await page.getByRole("button", { name: "Move to cart to add more" }).click();
+      await expect(page).toHaveURL(/\/cart$/);
+      await expect(page.getByTestId("tmt-minimum")).toContainText("You have 500 kg");
       await setMart({ minQty: 500 });
 
-      await addToCart(page, productId, 12, 320);
+      // 320 kg of it, once the server has saved the cart
+      const saved = page.waitForResponse(
+        (r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && Number(r.request().postDataJSON()?.items?.[0]?.qty) === 320
+      );
+      const kg = page.getByLabel(`${NAME} (12 mm) quantity`, { exact: true });
+      await kg.fill("320");
+      await kg.press("Tab");
+      await saved;
       await page.goto("/cart");
       await expect(page.getByTestId("tmt-minimum")).toContainText("Add 180 kg more");
       await expect(page.getByRole("button", { name: /Proceed to Checkout/ })).toHaveCount(0);

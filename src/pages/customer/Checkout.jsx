@@ -23,7 +23,7 @@ import { rupees } from "../../utils/priceDisplay";
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, tmtVendors: cartTmtVendors, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, tmtVendors: cartTmtVendors, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -244,6 +244,11 @@ export default function Checkout() {
   const deliveryCharge = delivery.charge;
   const tmtMart = findMart(marts, "tmt");
   const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
+  const directTmt = directItem && isTmtItem(directItem) ? products.find((p) => p.id === directItem.productId && p.tmt) : null;
+  const moveToCart = () => {
+    addTmt(directTmt, directItem.sizeMm, Number(directItem.qty));
+    navigate("/cart");
+  };
 
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon) return 0;
@@ -937,7 +942,7 @@ export default function Checkout() {
               </div>
             )}
 
-            {shortfalls.length > 0 && <div className="mb-3"><TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart.minQty} /></div>}
+            {shortfalls.length > 0 && <div className="mb-3"><TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart.minQty} onMoveToCart={directTmt ? moveToCart : undefined} /></div>}
             {tmtVendors.length > 0 && <div className="mb-3"><TmtDeliveryNote vendors={tmtVendors} /></div>}
 
             {/* Free Delivery Threshold Goal Tracker */}

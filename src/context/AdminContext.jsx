@@ -344,7 +344,7 @@ export function AdminProvider({ children }) {
         couponsRes = unifiedRes.coupons || [];
         masterRes = unifiedRes.masterProducts || [];
         bannersRes = unifiedRes.banners || [];
-        setMarts(unifiedRes.marts || []);
+        if (unifiedRes.marts?.length) setMarts(unifiedRes.marts);
       } else {
         // agar single endpoint fail hua toh alag alag individual endpoints se data mangwa lenge
         const [c, r, l, cp, m, bn] = await Promise.all([
@@ -825,7 +825,7 @@ export function AdminProvider({ children }) {
         setSubCategories(mergedSubs);
       }
 
-      if (Array.isArray(syncRes?.marts)) setMarts(syncRes.marts);
+      if (syncRes?.marts?.length) setMarts(syncRes.marts);
 
       let fetchedRegsList = regionsRes;
       if (!Array.isArray(fetchedRegsList) || fetchedRegsList.length === 0) {
@@ -2168,7 +2168,7 @@ export function AdminProvider({ children }) {
       body: JSON.stringify(changes),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data?.error || "Please try again.");
+    if (!res.ok || !data) throw new Error(data?.error || "Please try again.");
     setMarts((prev) => prev.map((m) => (m.slug === slug ? data : m)));
   };
 

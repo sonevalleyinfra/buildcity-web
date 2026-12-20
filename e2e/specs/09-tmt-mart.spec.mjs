@@ -137,6 +137,59 @@ test("on a computer: a click on a rate adds it to the load beside the board", as
   await expect(page).toHaveURL(/\/mart\/tmt$/);
 });
 
+test("brands compared side by side, and the same load moved to another brand and back", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await autoPickRegion(page, REGION_NAME);
+  await page.goto("/mart/tmt");
+  await page.getByRole("button", { name: "Compare brands" }).click();
+  const sheet = page.getByRole("dialog", { name: "Compare brands" });
+  await sheet.getByLabel("Brand 1").selectOption({ label: ALPHA });
+  await sheet.getByLabel("Brand 2").selectOption({ label: BETA });
+  await expect(sheet.getByRole("row", { name: /^Grade/ })).toContainText("Fe 550DFe 500");
+  await expect(sheet.getByRole("row", { name: /^8 mm/ }).first()).toContainText("₹66Not sold");
+  await expect(sheet.getByRole("row", { name: /^12 mm/ }).first()).toContainText("₹60Lowest rate₹60.98₹650 a bar");
+  await expect(sheet.getByRole("row", { name: /^Delivery/ })).toContainText("₹600 below 1,000 kg, then free");
+  await sheet.getByRole("button", { name: "Add a third brand" }).click();
+  await expect(sheet.getByLabel("Brand 3")).toBeVisible();
+
+  // It survives a refresh, and the phone's Back button closes the sheet, not the Mart
+  await page.reload();
+  await expect(sheet.getByLabel("Brand 3")).toBeAttached();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mart\/tmt$/);
+
+  await page.getByRole("button", { name: "Compare brands" }).click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mart\/tmt$/);
+
+  const load = page.getByTestId("mart-load-bar");
+  const row = page.locator("li[data-testid=mart-brand]").filter({ hasText: ALPHA });
+  await row.getByRole("button", { name: /^Add 100 kg/ }).click();
+  await row.getByLabel(`${ALPHA} (12 mm) quantity`, { exact: true }).fill("500");
+  await expect(load).toContainText("500 kg, ₹30,600");
+  const others = page.getByTestId("mart-other-brands");
+  await expect(others.getByRole("listitem").filter({ hasText: BETA })).toContainText("₹31,150 for 501.02 kg, ₹550 more"); // 47 x 650 + 600
+  await expect(others.getByRole("listitem").filter({ hasText: BETA })).toContainText("Fe 500, not the grade in your load");
+  await others.getByRole("button", { name: `Switch my load to ${BETA}` }).click();
+  await expect(load).toContainText("501.02 kg, ₹31,150");
+  await others.getByRole("button", { name: "Undo" }).click();
+  await expect(load).toContainText("500 kg, ₹30,600");
+
+  const guide = page.getByTestId("tmt-guide");
+  await guide.getByLabel("Bars, about").fill("94");
+  await expect(guide.getByLabel("Weight in kg")).toHaveValue("1002.04");
+
+  const cartEmptied = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && r.request().postDataJSON()?.items?.length === 0
+  );
+  await row.getByRole("button", { name: /^Remove/ }).click();
+  await expect(others).toHaveCount(0);
+  await cartEmptied;
+});
+
 test("a load that can't be ordered any more says why, and how to go on", async ({ page }) => {
   const setStock = async (stockQty) => {
     expect((await apiFetch(`/api/v1/vendor/listings/${alpha}`, { method: "PATCH", token: admin, body: { stockQty } })).status).toBe(200);

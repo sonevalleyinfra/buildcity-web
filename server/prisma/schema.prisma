@@ -479,5 +479,14 @@ model VendorFcmToken {
   @@map("vendor_fcm_tokens")
 }
 
+// 21. Mart settings the admin has saved, one row per material ("tmt"). Table created at boot by ensureMartSchema;
+// defaults are in server/src/marts.js.
+// minQty is the smallest order per shop in the mart's unit (kg for TMT), enforced only while isActive.
+model Mart {
+  slug      String   @id
+  isActive  Boolean  @default(false) @map("is_active")
+  minQty    Int      @map("min_qty")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
-
+  @@map("marts")
+}

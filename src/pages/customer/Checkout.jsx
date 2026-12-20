@@ -15,13 +15,15 @@ import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { formatShortId } from "../../utils/formatId";
 import { cartDelivery, isTmtItem, itemQtyText, priceCartItems } from "../../utils/tmtCart";
+import { findMart, tmtShortfalls } from "../../utils/martMinimum";
+import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import { rupees } from "../../utils/priceDisplay";
 
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, tmtVendors: cartTmtVendors, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, tmtVendors: cartTmtVendors, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -30,7 +32,7 @@ export default function Checkout() {
   const directItem = location.state?.directItem;
 
   const { user, updateProfile } = useAuth();
-  const { products = [], vendors = [], coupons = [], walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useAdmin() || {};
+  const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useAdmin() || {};
 
   // Steel rates change often: always show the vendor's current ones
   useEffect(() => {
@@ -240,6 +242,13 @@ export default function Checkout() {
   const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
   const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
   const deliveryCharge = delivery.charge;
+  const tmtMart = findMart(marts, "tmt");
+  const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
+  const directTmt = directItem && isTmtItem(directItem) ? products.find((p) => p.id === directItem.productId && p.tmt) : null;
+  const moveToCart = () => {
+    addTmt(directTmt, directItem.sizeMm, Number(directItem.qty));
+    navigate("/cart", { replace: true }); // Back must not return here and add it twice
+  };
 
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon) return 0;
@@ -933,6 +942,7 @@ export default function Checkout() {
               </div>
             )}
 
+            {shortfalls.length > 0 && <div className="mb-3"><TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart.minQty} onMoveToCart={directTmt ? moveToCart : undefined} /></div>}
             {tmtVendors.length > 0 && <div className="mb-3"><TmtDeliveryNote vendors={tmtVendors} /></div>}
 
             {/* Free Delivery Threshold Goal Tracker */}
@@ -1029,7 +1039,7 @@ export default function Checkout() {
 
             <button
               onClick={handlePlaceOrder}
-              disabled={placing}
+              disabled={placing || shortfalls.length > 0}
               className="w-full mt-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-sm font-bold rounded-xl py-3.5 shadow-md transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {placing ? (

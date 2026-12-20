@@ -45,6 +45,7 @@ const {
 } = require("./staff");
 const { ensureNotificationSchema } = require("./notifications");
 const { ensureOrderItemSchema } = require("./orderItemSchema");
+const { ensureMartSchema, listMarts, saveMart, tmtShortfalls, validateMartUpdate } = require("./marts");
 const {
   MAX_TMT_KG_QTY,
   unitWord,
@@ -535,7 +536,7 @@ app.get("/api/v1/public-catalog", async (req, res) => {
   }
 
   try {
-    const [categories, regions, listings, coupons, masterProducts, dbBanners] = await Promise.all([
+    const [categories, regions, listings, coupons, masterProducts, dbBanners, marts] = await Promise.all([
       prisma.category.findMany({
         include: { subCategories: { orderBy: { name: "asc" } } },
         orderBy: { name: "asc" },
@@ -561,6 +562,7 @@ app.get("/api/v1/public-catalog", async (req, res) => {
       prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
       prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
       prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
+      listMarts(prisma).catch(() => []),
     ]);
 
     const finalBanners = dbBanners && dbBanners.length > 0 ? dbBanners : bannersList;
@@ -579,9 +581,11 @@ app.get("/api/v1/public-catalog", async (req, res) => {
       coupons: dbCoupons.length > 0 ? activeCoupons : couponsList.filter((c) => c.isActive),
       masterProducts,
       banners: finalBanners,
+      marts,
     };
 
-    setCached(cacheKey, result, 900000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
+    // No marts means that read failed: try again soon, so customers don't go on missing the minimum order
+    setCached(cacheKey, result, marts.length > 0 ? 900000 : 30000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
     res.setHeader("X-Cache", "MISS");
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     res.json(result);
@@ -695,6 +699,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       // Coupons and banners are unused on the vendor and DR dashboards
       skipsSyncOrders ? Promise.resolve([]) : prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
       skipsSyncOrders ? Promise.resolve([]) : prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
+      listMarts(prisma).catch(() => []),
     ];
 
     fetchPromises.push(
@@ -718,7 +723,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
     }
 
     const results = await Promise.all(fetchPromises);
-    const [drs, vendors, masterProducts, categories, regions, ordersPage, listings, coupons, dbBanners, ordersSummary, usersResult] = results;
+    const [drs, vendors, masterProducts, categories, regions, ordersPage, listings, coupons, dbBanners, marts, ordersSummary, usersResult] = results;
     const [usersPage, usersTotal, customersTotal] = usersResult || [null, 0, 0];
 
     const subCategories = (categories || []).flatMap((cat) =>
@@ -740,6 +745,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       users: usersPage ? usersPage.items : [],
       usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal } : null,
       banners: skipsSyncOrders ? [] : dbBanners && dbBanners.length > 0 ? dbBanners : bannersList,
+      marts,
     };
 
     setCached(cacheKey, data, CLOUD_SYNC_CACHE_TTL_MS);
@@ -3746,6 +3752,20 @@ app.delete("/api/v1/categories/:id", requireAuth, requireRole("ADMIN"), async (r
   }
 });
 
+// Switch a mart on or off and set its minimum order
+app.patch("/api/v1/marts/:slug", requireAuth, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const { value, error } = validateMartUpdate(req.body);
+    if (error) return res.status(400).json({ error });
+    const mart = await saveMart(prisma, req.params.slug, value);
+    if (!mart) return res.status(404).json({ error: "Mart not found" });
+    invalidateCache();
+    res.json(mart);
+  } catch (err) {
+    sendServerError(res, err);
+  }
+});
+
 app.get("/api/v1/regions", async (req, res) => {
   try {
     const cached = getCached("regions");
@@ -5182,6 +5202,17 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         throw new ClientError(`Only ${left} of ${vp.name} left in stock. Please reduce the quantity.`);
       }
     }
+    // Minimum TMT order, per shop: each shop sends its own vehicle (docs/rules.md 6.7)
+    if (tmtItems.length > 0) {
+      const mart = (await listMarts(prisma)).find((m) => m.slug === "tmt");
+      const [short] = tmtShortfalls(tmtPricing.vendors, mart);
+      if (short) {
+        const shop = tmtItems.find((vi) => vi.vendorId === short.vendorId).vendor?.shopName;
+        throw new ClientError(
+          `TMT orders start at ${formatQty("KG", mart.minQty)}. You have ${formatQty("KG", short.kg)}${shop ? ` from ${shop}` : ""}: add ${formatQty("KG", short.addKg)} more, in any brand or size.`
+        );
+      }
+    }
     // Steel rates move daily: never charge a rate or delivery other than the one the customer saw
     const tmtDeliveryTotal = Object.values(tmtPricing.vendors).reduce((sum, v) => sum + v.charge, 0);
     const shownDelivery = req.body.tmtDelivery;
@@ -5782,6 +5813,8 @@ enforceBoot(prisma).then(async () => {
   await ensureNotificationSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureOrderItemSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureMartSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureSubCategoriesAndBackfill(prisma).catch((err) => {
     console.warn("[boot] subcategories backfill skipped:", err?.message || err);

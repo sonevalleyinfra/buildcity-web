@@ -1,17 +1,21 @@
 import { useId, useState } from "react";
 import { CheckIcon, TruckIcon } from "../ui/Icons";
 import { useCart } from "../../context/CartContext";
+import { useAdmin } from "../../context/AdminContext";
 import { discountPercent } from "../../utils/priceDisplay";
 import { findSize, formatQty, lineKg, round2, sellableSizes, unitWord } from "../../utils/steelPricing";
 import { barsFor, isTmtItem, makeTmtCartItem, maxTmtQty, priceCartItems } from "../../utils/tmtCart";
+import { findMart, missingKg } from "../../utils/martMinimum";
 import TmtQtyInput from "./TmtQtyInput";
 import { rupees } from "../../utils/priceDisplay";
 
 /** Product page for TMT: thickness dropdown, kg or bars, and the full cost including bulk discount and delivery */
 export default function TmtBuyPanel({ product, onBuyNow }) {
   const { items, addTmt } = useCart();
+  const { marts } = useAdmin();
   const { tmt } = product;
   const selectId = useId();
+  const minimumId = useId();
   const perKg = tmt.sellBy !== "PIECE";
   const unit = unitWord(tmt.sellBy);
   const sizes = sellableSizes(tmt);
@@ -32,11 +36,15 @@ export default function TmtBuyPanel({ product, onBuyNow }) {
   const { items: [priced], tmtVendors: [delivery] } = priceCartItems([line]);
   const goods = round2(priced.price * qty);
   const kg = lineKg(tmt.sellBy, size.kgPerBar, qty);
+  // Buy Now orders this line alone, so it needs the minimum by itself; the cart can reach it with other brands and sizes
+  const mart = findMart(marts, "tmt");
+  const shortKg = missingKg(kg, mart);
   const mrpOff = discountPercent(size.rate, size.mrp);
 
   // "Add 300 kg more", in bars for brands sold by the bar. Hidden when there isn't enough stock to do it.
   const moreFor = (addKg) => (perKg ? Math.ceil(addKg) : barsFor(addKg, size.kgPerBar));
   const nudges = [
+    shortKg > 0 && { key: "minimum", add: moreFor(shortKg), text: "to buy this alone" },
     delivery.next && {
       key: "delivery",
       add: moreFor(delivery.next.addKg),
@@ -115,7 +123,7 @@ export default function TmtBuyPanel({ product, onBuyNow }) {
                   key={n.key} type="button" onClick={() => setWantedQty(qty + n.add)}
                   className="flex min-h-[36px] w-full items-center gap-2 rounded-xl bg-brand-50 px-3 py-1.5 text-left text-[13px] text-navy-950 hover:bg-brand-100 cursor-pointer tabular-nums"
                 >
-                  <TruckIcon className={`h-4 w-4 shrink-0 text-brand-700 ${n.key === "bulk" ? "hidden" : ""}`} />
+                  <TruckIcon className={`h-4 w-4 shrink-0 text-brand-700 ${n.key === "delivery" ? "" : "hidden"}`} />
                   <span>Add <strong className="font-semibold">{formatQty(tmt.sellBy, n.add)}</strong> more {n.text}</span>
                 </button>
               ))}
@@ -135,6 +143,12 @@ export default function TmtBuyPanel({ product, onBuyNow }) {
         </p>
       )}
 
+      {shortKg > 0 && !outOfStock && (
+        <p id={minimumId} className="text-[13px] leading-snug text-slate-600 tabular-nums">
+          TMT orders start at {rupees(mart.minQty)} kg. Add this to your cart and mix any brands and thicknesses to reach it.
+        </p>
+      )}
+
       {outOfStock ? (
         <button type="button" disabled className="h-12 w-full cursor-not-allowed rounded-xl bg-slate-100 text-sm font-semibold text-slate-500">
           Out of stock
@@ -151,8 +165,8 @@ export default function TmtBuyPanel({ product, onBuyNow }) {
             {justAdded ? "Added to Cart" : "Add to Cart"}
           </button>
           <button
-            type="button" onClick={() => onBuyNow(line)}
-            className="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(154,52,18,0.3)] transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer"
+            type="button" onClick={() => onBuyNow(line)} disabled={shortKg > 0} aria-describedby={shortKg > 0 ? minimumId : undefined}
+            className="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(154,52,18,0.3)] transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none"
           >
             Buy Now
           </button>

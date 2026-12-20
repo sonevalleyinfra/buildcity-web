@@ -174,3 +174,10 @@ These rules apply to products that the admin has set up with thicknesses. The se
 
 ### Rule 6.6: Rate Changes
 - If a rate, discount or delivery charge has changed since the customer saw it, the order is refused and the customer is asked to review the new total.
+
+### Rule 6.7: Minimum Order
+- The admin sets a minimum TMT order in kg (500 kg to start with) and can switch it off. While it is off there is no minimum.
+- All brands and thicknesses in one shop's order count together. Bars are converted to kg with the bar weight. Other goods don't count.
+- Each shop's part of a mixed cart must reach the minimum by itself, because each shop sends its own vehicle.
+- It applies to every TMT order, from the cart or with Buy Now. The server refuses an order below it.
+- Example: minimum 500 kg. 200 kg of one brand and 300 kg of another from the same shop is accepted; 499 kg is refused.

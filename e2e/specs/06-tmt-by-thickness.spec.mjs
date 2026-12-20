@@ -153,3 +153,74 @@ test("vendor sees the weight and thickness to load", async ({ page }) => {
   await expect(small).toContainText("₹45,700");
   await expect(page.locator(`#vendor-order-${orders[1]}`)).toContainText("1,000 kg");
 });
+
+test.describe("minimum order", () => {
+  const setMart = async (body) => {
+    expect((await apiFetch("/api/v1/marts/tmt", { method: "PATCH", token: await partnerToken(ADMIN), body })).status).toBe(200);
+  };
+
+  test.afterAll(() => setMart({ isActive: false, minQty: 500 }));
+
+  test("admin switches TMT Mart on", async ({ page }) => {
+    await signIn(page, ADMIN, /\/admin/);
+    await page.getByRole("button", { name: "Categories", exact: true }).locator("visible=true").first().click();
+    const mart = page.getByRole("switch", { name: /TMT Mart/ });
+    await expect(mart).not.toBeChecked();
+    await expect(page.getByLabel("Minimum order")).toHaveValue("500");
+    const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/api/v1/marts/tmt"));
+    await mart.click();
+    expect((await saved).ok()).toBeTruthy();
+    await expect(mart).toBeChecked();
+  });
+
+  test.describe("customer", () => {
+    test.use({ storageState: path.join(STATE_DIR, "customer.json") });
+
+    test("below 500 kg nothing can be ordered; mixing thicknesses reaches it", async ({ page }) => {
+      await autoPickRegion(page, REGION_NAME);
+      await page.goto("/categories?cat=Steel");
+      const card = page.locator('a[href*="/product/"]').filter({ hasText: NAME }).first();
+      const productId = (await card.getAttribute("href")).split("/product/")[1].split(/[?#]/)[0];
+
+      await page.goto(`/product/${productId}`);
+      const panel = page.getByTestId("tmt-buy-panel");
+      await panel.getByLabel("quantity in kg", { exact: true }).fill("320");
+      await expect(panel.getByRole("button", { name: "Buy Now" })).toBeDisabled();
+      await panel.getByRole("button", { name: /Add 180 kg more to buy this alone/ }).click();
+
+      // The minimum goes up while the customer is at checkout
+      await panel.getByRole("button", { name: "Buy Now" }).click();
+      const placeButton = page.getByRole("button", { name: "Place Order (Cash on Delivery)" });
+      await expect(placeButton).toBeEnabled();
+      await setMart({ minQty: 600 });
+      await page.reload();
+      await expect(page.getByTestId("tmt-minimum")).toContainText("Add 100 kg more");
+      await expect(placeButton).toBeDisabled();
+      await page.getByRole("button", { name: "Move to cart to add more" }).click();
+      await expect(page).toHaveURL(/\/cart$/);
+      await expect(page.getByTestId("tmt-minimum")).toContainText("You have 500 kg");
+      await page.goBack();
+      await expect(page).toHaveURL(/\/product\//); // not checkout, where it could be moved a second time
+      await page.goto("/cart");
+      await setMart({ minQty: 500 });
+
+      // 320 kg of it, once the server has saved the cart
+      const saved = page.waitForResponse(
+        (r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && Number(r.request().postDataJSON()?.items?.[0]?.qty) === 320
+      );
+      const kg = page.getByLabel(`${NAME} (12 mm) quantity`, { exact: true });
+      await kg.fill("320");
+      await kg.press("Tab");
+      await saved;
+      await page.goto("/cart");
+      await expect(page.getByTestId("tmt-minimum")).toContainText("Add 180 kg more");
+      await expect(page.getByRole("button", { name: /Proceed to Checkout/ })).toHaveCount(0);
+      await page.getByRole("button", { name: "Add 180 kg more TMT" }).click();
+      await expect(page).toHaveURL(/cat=Steel/);
+
+      await addToCart(page, productId, 8, 180);
+      const order = await placeOrder(page, { cartTotal: "₹32,660" }); // 320 x 62.5 + 180 x 67 + 600
+      expect(lines(order)).toEqual([{ mm: 8, kg: 180, rate: 67 }, { mm: 12, kg: 320, rate: 62.5 }]);
+    });
+  });
+});

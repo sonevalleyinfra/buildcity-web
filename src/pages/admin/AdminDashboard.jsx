@@ -15,6 +15,7 @@ import { rupees } from "../../utils/priceDisplay";
 import TmtRateSummary from "../../components/tmt/TmtRateSummary";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import WalletSettingsTab from "./WalletSettingsTab";
+import MartSettings from "./MartSettings";
 import AdminShell from "./AdminShell";
 import {
   AlertIcon,
@@ -2895,6 +2896,7 @@ export default function AdminDashboard() {
         {/* CATEGORIES TAB */}
         {tab === "Categories" && (
           <div className="space-y-4">
+            <MartSettings />
             <div className="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
               <div>
                 <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Categories</h2>

@@ -216,7 +216,7 @@ test.describe("minimum order", () => {
       await expect(page.getByTestId("tmt-minimum")).toContainText("Add 180 kg more");
       await expect(page.getByRole("button", { name: /Proceed to Checkout/ })).toHaveCount(0);
       await page.getByRole("button", { name: "Add 180 kg more TMT" }).click();
-      await expect(page).toHaveURL(/cat=Steel/);
+      await expect(page).toHaveURL(/\/mart\/tmt$/);
 
       await addToCart(page, productId, 8, 180);
       const order = await placeOrder(page, { cartTotal: "₹32,660" }); // 320 x 62.5 + 180 x 67 + 600

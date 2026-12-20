@@ -1,0 +1,175 @@
+import { useEffect, useMemo } from "react";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
+import Navbar from "../../components/Navbar";
+import Footer from "../../components/Footer";
+import RegionPicker from "../../components/RegionPicker";
+import MobileHeader from "../../components/ui/MobileHeader";
+import EmptyState from "../../components/ui/EmptyState";
+import { AlertIcon, ChevronDownIcon, PinIcon, StoreIcon } from "../../components/ui/Icons";
+import SpecPicker from "../../components/mart/SpecPicker";
+import BrandRows from "../../components/mart/BrandRows";
+import RateBoard from "../../components/mart/RateBoard";
+import { LoadBar, LoadPanel } from "../../components/mart/MartLoad";
+import useTmtMart from "../../components/mart/useTmtMart";
+import { MARTS } from "../../config/marts";
+import { useAdmin } from "../../context/AdminContext";
+import { useCart } from "../../context/CartContext";
+import { countLabel, rupees } from "../../utils/priceDisplay";
+import { round2 } from "../../utils/steelPricing";
+import { isTmtItem } from "../../utils/tmtCart";
+import { tmtShortfalls } from "../../utils/martMinimum";
+import { brandCount, compareBrands, gradeName, gradesOf, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
+
+// The load is the TMT part of the cart: there is no second basket
+function useLoad(listings, mart) {
+  const { items, tmtVendors, addTmt, updateQty, removeItem } = useCart();
+  const lines = items.filter(isTmtItem);
+  const goods = round2(lines.reduce((sum, i) => sum + i.price * i.qty, 0));
+  const delivery = tmtVendors.reduce((sum, v) => sum + v.charge, 0);
+  const shortfalls = tmtShortfalls(tmtVendors, mart);
+  return {
+    lines,
+    shops: tmtVendors,
+    shortfalls,
+    goods,
+    delivery,
+    total: Math.round(goods + delivery),
+    kg: round2(tmtVendors.reduce((sum, v) => sum + v.kg, 0)),
+    ready: lines.length > 0 && shortfalls.length === 0 && !lines.some((i) => i.sizeUnavailable),
+    lineFor: (id) => lines.find((i) => i.id === id),
+    leftOf: (product) => stockLeft(product, lines),
+    // A line from another district isn't on this board; the cart deals with those
+    leftOfLine: (line) => {
+      const product = listings.find((p) => p.id === line.productId);
+      return product ? stockLeft(product, lines) : 0;
+    },
+    add: addTmt,
+    setQty: updateQty,
+    remove: removeItem,
+  };
+}
+
+export default function Mart() {
+  const { slug } = useParams();
+  return slug === "tmt" ? <TmtMart /> : <Navigate to="/categories" replace />;
+}
+
+function TmtMart() {
+  const { mart, listings, region, loading } = useTmtMart();
+  const { products } = useAdmin();
+  const { items, syncTmtRates } = useCart();
+  const load = useLoad(listings, mart);
+  const [params, setParams] = useSearchParams();
+
+  // Steel rates change often: always show the shop's current ones
+  useEffect(() => {
+    syncTmtRates(products);
+  }, [products, items, syncTmtRates]);
+
+  // Kept in the address, so the choice survives a visit to a product page
+  const choose = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+
+  const grades = useMemo(() => gradesOf(listings), [listings]);
+  const grade = grades.includes(params.get("grade")) ? params.get("grade") : null;
+  const shown = useMemo(() => (grade ? listings.filter((p) => gradeName(p.grade) === grade) : listings), [listings, grade]);
+  const sizes = useMemo(() => sizesOf(shown), [shown]);
+  const wanted = Number(params.get("mm"));
+  const mm = sizes.includes(wanted) ? wanted : sizes.includes(12) ? 12 : sizes[0];
+
+  const districtName = region?.name || "your district";
+  const isOpen = Boolean(mart?.isActive);
+  const hasBoard = isOpen && listings.length > 0;
+  const shops = [...new Map(listings.map((p) => [p.vendorId, p.vendorName])).entries()];
+  const lowShops = hasBoard ? shops.map(([id, name]) => ({ id, name, kg: Math.floor(shopStockKg(listings, id)) })).filter((s) => s.kg < mart.minQty) : [];
+  const offers = hasBoard ? compareBrands(shown, mm, mart.minQty) : [];
+
+  const districtPicker = (
+    <RegionPicker
+      className="inline-flex min-h-11 cursor-pointer items-center"
+      trigger={() => (
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-navy-950">
+          <PinIcon className="h-4 w-4 text-brand-600" />
+          {districtName}
+          <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400" strokeWidth={2.2} />
+        </span>
+      )}
+    />
+  );
+
+  let content;
+  if (loading && !hasBoard) content = <MartSkeleton />;
+  else if (!isOpen) {
+    content = (
+      <EmptyState icon={StoreIcon} title={`${MARTS.tmt.name} isn't open yet`} description="You can still order steel from the Steel category." actionLabel="See all steel" actionTo="/categories?cat=Steel" />
+    );
+  } else if (!hasBoard) {
+    content = (
+      <EmptyState icon={StoreIcon} title={`No TMT on sale in ${districtName} yet`} description="Choose another district, or see the other steel products." actionLabel="See all steel" actionTo="/categories?cat=Steel" />
+    );
+  } else {
+    content = (
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
+        <div className="min-w-0 space-y-5">
+          <SpecPicker grades={grades} grade={grade} onGrade={(g) => choose("grade", g)} sizes={sizes} mm={mm} onSize={(s) => choose("mm", s)} />
+          {lowShops.map((s) => (
+            <p key={s.id} className="flex items-start gap-2 rounded-2xl bg-amber-50 p-4 text-[13px] leading-snug text-amber-950 ring-1 ring-inset ring-amber-600/20 tabular-nums">
+              <AlertIcon className="h-[18px] w-[18px] shrink-0 text-amber-700" />
+              {s.name || "This shop"} has only {rupees(s.kg)} kg of TMT in stock, less than the {rupees(mart.minQty)} kg an order needs.
+            </p>
+          ))}
+          <section className="space-y-2.5 lg:hidden" aria-label={`Brands in ${mm} mm`}>
+            <h2 className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">{countLabel(brandCount(offers.map((o) => o.product)), "brand")} in {mm} mm</h2>
+            <BrandRows offers={offers} mm={mm} basisKg={mart.minQty} showShop={shops.length > 1} load={load} />
+          </section>
+          <section className="hidden space-y-2.5 lg:block" aria-label="Rate board">
+            <RateBoard listings={shown} sizes={sizes} mm={mm} basisKg={mart.minQty} showShop={shops.length > 1} load={load} />
+            <p className="text-[13px] leading-snug text-slate-500 tabular-nums">
+              Rates are per kg. Click one to add it to your load.{shown.length > 1 ? ` The smaller figure is the extra cost on ${rupees(mart.minQty)} kg compared with the lowest, before delivery.` : ""}
+            </p>
+          </section>
+        </div>
+        <LoadPanel load={load} minQty={mart.minQty} />
+      </div>
+    );
+  }
+
+  return (
+    <div data-storefront className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#F8FAFC] font-sans">
+      <div className="hidden lg:block"><Navbar /></div>
+      <MobileHeader title={MARTS.tmt.name} fallback="/" />
+
+      <main className={`bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 pt-3 lg:pb-12 lg:pt-8 ${hasBoard ? "pb-60" : "pb-24"}`}>
+        <div className="lg:flex lg:items-end lg:justify-between lg:gap-6">
+          <div>
+            <h1 className="hidden text-[28px] font-semibold leading-tight tracking-tight text-navy-950 lg:block">{MARTS.tmt.name}</h1>
+            {hasBoard && (
+              <p className="max-w-[72ch] text-sm leading-relaxed text-slate-600 tabular-nums lg:mt-1">
+                Compare every brand, then mix brands and thicknesses in one load of {rupees(mart.minQty)} kg or more.
+              </p>
+            )}
+          </div>
+          {districtPicker}
+        </div>
+        {content}
+      </main>
+
+      {hasBoard && <LoadBar load={load} minQty={mart.minQty} />}
+      {!Capacitor.isNativePlatform() && <div className={hasBoard ? "hidden lg:block" : ""}><Footer /></div>}
+    </div>
+  );
+}
+
+function MartSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading TMT rates">
+      <div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => <div key={n} className="bc-skeleton h-[72px] w-[60px] shrink-0 rounded-xl" />)}</div>
+      {[1, 2, 3].map((n) => <div key={n} className="bc-skeleton h-32 rounded-2xl" />)}
+    </div>
+  );
+}

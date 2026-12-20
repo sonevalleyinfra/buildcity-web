@@ -17,6 +17,8 @@ import { generateProductPacks, STEEL_DIAMETERS, getDiameterPrice } from "../../u
 import { getCategorySpec } from "../../utils/categoryAttributes";
 import { formatQty, resolveTmt, sellableSizes, unitWord } from "../../utils/steelPricing";
 import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
+import useTmtMart from "../../components/mart/useTmtMart";
+import { TMT_SHOP_PATH } from "../../config/marts";
 
 
 
@@ -767,6 +769,7 @@ export default function ProductDetail() {
     setTimeout(() => setJustAdded(false), 1500);
   };
 
+  const { isOpen: isMartOpen } = useTmtMart();
   const canBuyTmt = Boolean(product?.tmt && product.isDeliverable && !isVendorSuspended);
   const handleBuyTmtNow = (line) => {
     navigate("/checkout", { state: { directItem: { ...line, addedRegionId: region?.id || null, addedRegionName: region?.name || null } } });
@@ -1030,6 +1033,11 @@ export default function ProductDetail() {
               )}
             </div>
 
+            {canBuyTmt && isMartOpen && (
+              <Link to={TMT_SHOP_PATH} className="-mt-3 mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-600">
+                Compare all TMT brands
+              </Link>
+            )}
             {canBuyTmt && <TmtBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />}
 
             {/* Steel Rebar MM-Wise Diameter Selector (ONLY if vendor turned mm pricing ON) */}

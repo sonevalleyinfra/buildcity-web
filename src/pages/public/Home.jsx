@@ -14,6 +14,7 @@ import { Capacitor } from "@capacitor/core";
 import { constructionServices } from "../../data/servicesData";
 import { renderServiceLogo } from "../../data/serviceIcons";
 import ContactFab from "../../components/ContactFab";
+import MartCard from "../../components/mart/MartCard";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import {
@@ -527,6 +528,8 @@ export default function Home() {
             </div>
           </div>
         </div>
+
+        <MartCard />
 
         {/* 2. Top Brands (Original Circular Bubbles) */}
         <section className="space-y-3">

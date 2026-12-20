@@ -12,6 +12,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
 import { GridIcon, PackageIcon } from "../../components/ui/Icons";
 import Footer from "../../components/Footer";
+import MartCard from "../../components/mart/MartCard";
 import { Capacitor } from "@capacitor/core";
 import { resolveCategoryBubbleImage } from "../vendor/utils/productImage";
 import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
@@ -364,6 +365,8 @@ export default function Categories() {
               </div>
             </div>
           )}
+
+          {activePill.toLowerCase() === "steel" && <MartCard />}
 
           {productsLoading ? (
             <ProductGridSkeleton />

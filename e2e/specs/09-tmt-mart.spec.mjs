@@ -147,13 +147,20 @@ test("brands compared side by side, and the same load moved to another brand and
   await sheet.getByLabel("Brand 2").selectOption({ label: BETA });
   await expect(sheet.getByRole("row", { name: /^Grade/ })).toContainText("Fe 550DFe 500");
   await expect(sheet.getByRole("row", { name: /^8 mm/ }).first()).toContainText("₹66Not sold");
-  await expect(sheet.getByRole("row", { name: /^12 mm/ }).first()).toContainText("₹60Lowest₹60.98₹650 a bar");
+  await expect(sheet.getByRole("row", { name: /^12 mm/ }).first()).toContainText("₹60Lowest rate₹60.98₹650 a bar");
   await expect(sheet.getByRole("row", { name: /^Delivery/ })).toContainText("₹600 below 1,000 kg, then free");
   await sheet.getByRole("button", { name: "Add a third brand" }).click();
   await expect(sheet.getByLabel("Brand 3")).toBeVisible();
 
-  // The phone's Back button closes the sheet, not the Mart
+  // It survives a refresh, and the phone's Back button closes the sheet, not the Mart
+  await page.reload();
+  await expect(sheet.getByLabel("Brand 3")).toBeAttached();
   await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mart\/tmt$/);
+
+  await page.getByRole("button", { name: "Compare brands" }).click();
+  await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/mart\/tmt$/);
 
@@ -164,6 +171,7 @@ test("brands compared side by side, and the same load moved to another brand and
   await expect(load).toContainText("500 kg, ₹30,600");
   const others = page.getByTestId("mart-other-brands");
   await expect(others.getByRole("listitem").filter({ hasText: BETA })).toContainText("₹31,150 for 501.02 kg, ₹550 more"); // 47 x 650 + 600
+  await expect(others.getByRole("listitem").filter({ hasText: BETA })).toContainText("Fe 500, not the grade in your load");
   await others.getByRole("button", { name: `Switch my load to ${BETA}` }).click();
   await expect(load).toContainText("501.02 kg, ₹31,150");
   await others.getByRole("button", { name: "Undo" }).click();

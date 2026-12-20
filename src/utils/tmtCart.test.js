@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveTmt } from "./steelPricing.js";
-import { cartDelivery, makeTmtCartItem, priceCartItems } from "./tmtCart.js";
+import { cartDelivery, makeTmtCartItem, priceCartItems, replaceTmtLines } from "./tmtCart.js";
 
 const master = { sizeRates: { sellBy: "KG", barLengthM: 12, sizes: [{ mm: 8, kgPerBar: 4.74, rate: 68 }, { mm: 12, kgPerBar: 10.66, rate: 64 }] } };
 const listing = (delivery = { limitKg: 1000, below: 600, above: 0 }) => ({
@@ -59,4 +59,17 @@ test("a size switched off after it was added is flagged, not charged", () => {
   const { items } = priceCartItems([{ ...item, tmt }]);
   assert.equal(items[0].sizeUnavailable, true);
   assert.equal(items[0].price, 0);
+});
+
+test("switching the load to another brand and back keeps the rest of the cart", () => {
+  const varanasi = { addedRegionId: "r1", addedRegionName: "Varanasi" };
+  const jaunpur = { addedRegionId: "r2", addedRegionName: "Jaunpur" };
+  const tmt = resolveTmt(master, { sizeRates: { sizes: [{ mm: 8, rate: 66 }, { mm: 12, rate: 60 }] } });
+  const brand = (id, vendorId) => ({ id, name: id, vendorId, tmt });
+  const cement = { id: "cement", qty: 10, price: 380, ...varanasi };
+  const load = [makeTmtCartItem(brand("tata", "v1"), 8, 200), makeTmtCartItem(brand("jindal", "v2"), 12, 300)].map((l) => ({ ...l, ...varanasi }));
+  const switched = replaceTmtLines([load[0], cement, load[1]], [makeTmtCartItem(brand("kamdhenu", "v1"), 8, 200), makeTmtCartItem(brand("kamdhenu", "v1"), 12, 300)], varanasi);
+  assert.deepEqual(switched.map((i) => [i.id, i.qty, i.addedRegionId]), [["cement", 10, "r1"], ["kamdhenu::8", 200, "r1"], ["kamdhenu::12", 300, "r1"]]);
+  // The customer may have changed district in between: the old lines still belong to the first one
+  assert.deepEqual(replaceTmtLines(switched, load, jaunpur), [cement, ...load]);
 });

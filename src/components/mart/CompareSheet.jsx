@@ -118,7 +118,7 @@ export default function CompareSheet({ products, options, showShop, onChange, on
                 const rates = products.filter((p) => inStock(p) && findSize(p.tmt, mm)).map((p) => perKg(p, findSize(p.tmt, mm)));
                 const lowest = new Set(rates).size > 1 ? Math.min(...rates) : null;
                 return (
-                  <Row key={mm} label={`${mm} mm`} products={products}>
+                  <Row key={mm} label={<>{mm} mm<span className="sr-only"> rate</span></>} products={products}>
                     {(p) => {
                       const size = findSize(p.tmt, mm);
                       if (!size) return missing;
@@ -127,7 +127,7 @@ export default function CompareSheet({ products, options, showShop, onChange, on
                       return (
                         <>
                           <span className="block text-base font-semibold">₹{rupees(rate)}</span>
-                          {rate === lowest && inStock(p) && <span className="block text-[13px] font-semibold text-emerald-700">Lowest</span>}
+                          {rate === lowest && inStock(p) && <span className="block text-[13px] font-semibold text-emerald-700">Lowest rate</span>}
                           {perBar && <span className="block text-[13px] text-slate-500">₹{rupees(size.rate)} a bar</span>}
                           {size.mrp > size.rate && <span className="block text-[13px] text-slate-500">MRP ₹{rupees(size.mrp)}{perBar ? " a bar" : ""}</span>}
                         </>
@@ -146,7 +146,7 @@ export default function CompareSheet({ products, options, showShop, onChange, on
               <Group title="Weight of one bar" span={products.length + 1} />
               <Row label="Length" products={products}>{(p) => `${p.tmt.barLengthM} m`}</Row>
               {sizes.map((mm) => (
-                <Row key={mm} label={`${mm} mm`} products={products}>
+                <Row key={mm} label={<>{mm} mm<span className="sr-only"> bar</span></>} products={products}>
                   {(p) => {
                     const size = findSize(p.tmt, mm);
                     return size ? `${size.kgPerBar} kg` : missing;

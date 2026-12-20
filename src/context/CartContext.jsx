@@ -7,7 +7,7 @@ import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
 import { finishCartLoad, mergeCarts } from "../utils/cartMerge";
 import { generateProductPacks } from "../utils/productPacks";
-import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
+import { isTmtItem, makeTmtCartItem, priceCartItems, replaceTmtLines, tmtLineId } from "../utils/tmtCart";
 
 const readCart = (key) => {
   try {
@@ -190,10 +190,11 @@ export function CartProvider({ children }) {
     });
   };
 
-  // Puts these TMT lines in place of the ones in the cart; everything else stays
+  // Returns the lines it took out, so the change can be undone
   const replaceTmt = (lines) => {
     const place = { addedRegionId: region?.id || "varanasi", addedRegionName: region?.name || "Varanasi" };
-    setItems((prev) => [...prev.filter((i) => !isTmtItem(i)), ...lines.map((line) => ({ ...line, ...place }))]);
+    setItems((prev) => replaceTmtLines(prev, lines, place));
+    return savedItems.filter(isTmtItem);
   };
 
   // Steel rates move often: keep the saved TMT rates in step with the live listings

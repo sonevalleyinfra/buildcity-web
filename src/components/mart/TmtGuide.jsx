@@ -53,7 +53,7 @@ function BarConverter({ sizes }) {
         {input("bars", "Bars, about", bars)}
       </div>
       <p className="mt-2 text-[13px] leading-snug text-slate-600 tabular-nums">
-        One 12 m bar of {size} mm weighs {rupees(barKg)} kg by the IS 1786 standard.
+        By the IS 1786 standard, one 12 m bar of {size} mm weighs {rupees(barKg)} kg. A brand's own bars can differ a little.
       </p>
     </div>
   );

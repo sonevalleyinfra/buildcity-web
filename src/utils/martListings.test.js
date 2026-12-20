@@ -116,6 +116,8 @@ test("the same load in one other brand", () => {
   assert.deepEqual(offers[1].lines, [{ mm: 8, qty: 43 }, { mm: 12, qty: 29 }]); // whole bars, never less steel
   assert.equal(offers[1].kg, 512.96);
 
+  assert.deepEqual(names(loadInOtherBrands(items, 35700, [{ ...lowStock, stockQty: 500 }])), ["Low stock"]); // exactly enough
+
   // A mixed load can go to a brand that's already in it; two lines of one thickness become one
   const mixed = priceCartItems([makeTmtCartItem(tata, 12, 300), makeTmtCartItem(jindal, 12, 20)]).items;
   const toTata = loadInOtherBrands(mixed, 0, [tata])[0];

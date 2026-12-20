@@ -20,15 +20,14 @@ import { useAdmin } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
 import { countLabel, rupees } from "../../utils/priceDisplay";
 import { round2 } from "../../utils/steelPricing";
-import { isTmtItem, makeTmtCartItem } from "../../utils/tmtCart";
+import { isTmtItem } from "../../utils/tmtCart";
 import { tmtShortfalls } from "../../utils/martMinimum";
 import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
 
 // The load is the TMT part of the cart: there is no second basket
 function useLoad(listings, mart, districtName) {
   const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, replaceTmt, updateQty, removeItem } = useCart();
-  const cartLines = items.filter(isTmtItem);
-  const lines = cartLines.map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
+  const lines = items.filter(isTmtItem).map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
   const hasProblems = lines.some((i) => i.problem);
   // The cart holds another district's rates; only the cart page can move them over
   const otherDistrict = hasRegionMismatch ? cartRegionName : null;
@@ -36,7 +35,6 @@ function useLoad(listings, mart, districtName) {
   const delivery = tmtVendors.reduce((sum, v) => sum + v.charge, 0);
   const shortfalls = tmtShortfalls(tmtVendors, mart);
   return {
-    cartLines,
     lines,
     shops: tmtVendors,
     shortfalls,
@@ -55,12 +53,7 @@ function useLoad(listings, mart, districtName) {
       return product ? stockLeft(product, lines) : 0;
     },
     add: addTmt,
-    replaceWith: (product, newLines) => {
-      const replaced = newLines.map(({ mm, qty }) => makeTmtCartItem(product, mm, qty));
-      replaceTmt(replaced);
-      return replaced;
-    },
-    restore: replaceTmt,
+    replace: replaceTmt,
     setQty: updateQty,
     remove: removeItem,
   };

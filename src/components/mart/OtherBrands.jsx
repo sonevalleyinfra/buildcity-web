@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { rupees } from "../../utils/priceDisplay";
+import { makeTmtCartItem } from "../../utils/tmtCart";
 import { gradeName, loadInOtherBrands } from "../../utils/martListings";
 
 const signature = (lines) => lines.map((l) => `${l.id}:${l.qty}`).sort().join("|");
@@ -10,13 +11,16 @@ export default function OtherBrands({ load, listings, showShop }) {
   const usable = load.lines.length > 0 && !load.hasProblems && !load.otherDistrict;
   const offers = usable ? loadInOtherBrands(load.lines, load.total, listings) : [];
   const current = new Set(load.lines.map((l) => l.productId));
+  const loadGrades = new Set(listings.filter((p) => current.has(p.id)).map((p) => gradeName(p.grade)));
+  const nameOf = (p) => (showShop && p.vendorName ? `${p.name} from ${p.vendorName}` : p.name);
   const others = listings.filter((p) => current.size > 1 || !current.has(p.id)).length;
-  const justSwitched = switched && switched.after === signature(load.lines) ? switched : null;
+  const justSwitched = switched && !load.otherDistrict && switched.after === signature(load.lines) ? switched : null;
   if (offers.length === 0 && !justSwitched) return null;
 
   const change = ({ product, lines }) => {
-    const after = load.replaceWith(product, lines);
-    setSwitched({ name: product.name, before: load.cartLines, after: signature(after) });
+    const newLines = lines.map(({ mm, qty }) => makeTmtCartItem(product, mm, qty));
+    const before = load.replace(newLines);
+    setSwitched({ name: nameOf(product), before, after: signature(newLines) });
   };
 
   return (
@@ -31,7 +35,7 @@ export default function OtherBrands({ load, listings, showShop }) {
         <p role="status" className="flex items-center justify-between gap-3 rounded-xl bg-slate-100 pl-4 pr-1 text-sm text-navy-950">
           Your load is now all {justSwitched.name}.
           <button
-            type="button" onClick={() => load.restore(justSwitched.before)}
+            type="button" onClick={() => load.replace(justSwitched.before)}
             className="min-h-11 shrink-0 px-3 font-semibold text-brand-700 hover:text-brand-600 cursor-pointer"
           >
             Undo
@@ -45,7 +49,9 @@ export default function OtherBrands({ load, listings, showShop }) {
               <p className="min-w-0 text-sm leading-snug text-navy-950">
                 <span className="line-clamp-2 font-semibold">{offer.product.name}</span>
                 <span className="block text-[13px] text-slate-500">
-                  {gradeName(offer.product.grade) || "Grade not given"}{showShop && offer.product.vendorName ? `, from ${offer.product.vendorName}` : ""}
+                  {gradeName(offer.product.grade) || "Grade not given"}
+                  {!loadGrades.has(gradeName(offer.product.grade)) && <span className="font-medium text-amber-700">, not the grade in your load</span>}
+                  {showShop && offer.product.vendorName ? `, from ${offer.product.vendorName}` : ""}
                 </span>
                 <span className="block text-[13px] text-slate-600 tabular-nums">
                   ₹{rupees(offer.cost)}{offer.kg !== load.kg && ` for ${rupees(offer.kg)} kg`},{" "}
@@ -55,7 +61,7 @@ export default function OtherBrands({ load, listings, showShop }) {
                 </span>
               </p>
               <button
-                type="button" onClick={() => change(offer)} aria-label={`Switch my load to ${offer.product.name}`}
+                type="button" onClick={() => change(offer)} aria-label={`Switch my load to ${nameOf(offer.product)}`}
                 className="h-11 shrink-0 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-navy-950 transition-colors hover:bg-slate-50 active:scale-[0.97] cursor-pointer"
               >
                 Switch

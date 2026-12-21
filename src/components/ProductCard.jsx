@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAdmin } from "../context/AdminContext";
 import { cleanProductImage } from "../utils/productImage";
+import { cldImage } from "../utils/cloudinary";
 import { MinusIcon, PlusIcon } from "./ui/Icons";
 import { discountPercent, realMrp, rupees } from "../utils/priceDisplay";
 import { lowestSize, unitWord } from "../utils/steelPricing";
@@ -103,7 +104,7 @@ export default function ProductCard({ product, className = "" }) {
           ) : null}
 
           <img
-            src={cleanProductImage(product)}
+            src={cldImage(cleanProductImage(product), 400)}
             alt={product.name}
             className={`h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.03] ${isUnavailable ? "opacity-60 grayscale" : ""}`}
             loading="lazy"

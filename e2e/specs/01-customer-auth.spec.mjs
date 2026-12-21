@@ -5,20 +5,20 @@ import { OTP, REGION_NAME, STATE_DIR, customerPhone } from "../state.mjs";
 // Letters and spaces only: the register form strips anything else.
 const CUSTOMER_NAME = "Playwright Customer";
 
-async function chooseRegion(page) {
-  const modal = page.getByRole("heading", { name: "Choose Delivery Location" });
-  await expect(modal).toBeVisible();
-  const dialog = page.locator("div").filter({ has: modal }).filter({ hasText: "Confirm & Explore" }).last();
-  await dialog.getByRole("button", { name: REGION_NAME, exact: true }).click();
-  await expect(modal).toBeHidden();
+// One served district: the storefront settles on it by itself and never asks.
+async function expectRegionWithoutPrompt(page) {
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("buildcity_region") || "{}").name))
+    .toBe(REGION_NAME);
+  await expect(page.getByRole("heading", { name: "Choose Delivery Location" })).toHaveCount(0);
 }
 
 test("customer registers, logs out and logs back in with OTP", async ({ page, context }) => {
   const phone = customerPhone();
 
-  // First visit: the storefront asks for a delivery location before anything else.
+  // First visit: with a single served district there is no delivery-location prompt.
   await page.goto("/register");
-  await chooseRegion(page);
+  await expectRegionWithoutPrompt(page);
 
   await page.getByPlaceholder("e.g. Ramesh Kumar").fill(CUSTOMER_NAME);
   await page.getByPlaceholder("10-digit mobile number").fill(phone);

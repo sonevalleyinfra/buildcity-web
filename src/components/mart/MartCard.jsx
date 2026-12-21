@@ -26,7 +26,7 @@ export default function MartCard() {
   };
   const rows = offers.slice(0, BRANDS_SHOWN).map((o, i) => ({
     id: o.product.id,
-    mark: <BrandMark product={o.product} className="h-9 w-9 ring-0" />,
+    mark: (className) => <BrandMark product={o.product} className={className} />,
     name: o.product.name,
     note: i === 0 && offers.length > 1 ? `Lowest in ${mm} mm` : null,
     values: Object.fromEntries(sizes.map((size) => [size, perKg(o.product, size)])),
@@ -35,11 +35,14 @@ export default function MartCard() {
     <MartEntryCard
       to={TMT_SHOP_PATH} testId="mart-card" title={MARTS.tmt.name} action="Compare rates"
       pitch={`${brands > 1 ? `Compare ${countLabel(brands, "brand")} side by side and mix them` : "See every thickness and mix them"} in one load from ${rupees(mart.minQty)} kg.`}
+      shortPitch={brands > 1 ? `Compare ${countLabel(brands, "brand")}, mix them from ${rupees(mart.minQty)} kg` : `Mix thicknesses from ${rupees(mart.minQty)} kg`}
       boardLabel={`${region?.name || "Your district"}, ₹ per kg`}
+      chipsLabel={`Lowest ${mm} mm rates per kg`}
       columns={sizes.slice(0, SIZES_SHOWN).concat(sizes.indexOf(mm) >= SIZES_SHOWN ? [mm] : []).map((size) => ({ key: size, label: `${size} mm`, head: <BarEnd mm={size} active={size === mm} /> }))}
       primary={mm}
       rows={rows}
       more={offers.length > BRANDS_SHOWN ? countLabel(offers.length - BRANDS_SHOWN, "more brand") : null}
+      moreShort={offers.length > BRANDS_SHOWN ? `+${offers.length - BRANDS_SHOWN} more` : null}
     />
   );
 }

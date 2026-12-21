@@ -60,14 +60,14 @@ export default function Navbar() {
         </Link>
 
         <RegionPicker
-          trigger={(region) => (
-            <span className="hidden h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-left transition-colors hover:bg-slate-100 sm:flex">
+          trigger={(region, canChoose) => (
+            <span className={`hidden h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-left transition-colors sm:flex ${canChoose ? "hover:bg-slate-100" : ""}`}>
               <PinIcon className="h-4 w-4 text-brand-600" />
               <span className="flex flex-col leading-tight">
                 <span className="text-[11px] text-slate-500">Deliver to</span>
                 <span className="max-w-[120px] truncate text-sm font-semibold text-navy-950">{region.name}</span>
               </span>
-              <ChevronDownIcon className="h-4 w-4 text-slate-400" />
+              {canChoose && <ChevronDownIcon className="h-4 w-4 text-slate-400" />}
             </span>
           )}
         />

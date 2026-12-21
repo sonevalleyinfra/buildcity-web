@@ -74,9 +74,15 @@ export default function SiteReviewsSection() {
               <PackageIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
               <span className="truncate">{rev.materialTag}</span>
             </p>
+            {rev.speedBadge && (
+              <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
+                <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+                {rev.speedBadge}
+              </p>
+            )}
           </div>
 
-          <figcaption className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+          <figcaption className="mt-4 border-t border-slate-100 pt-3">
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-950 text-xs font-semibold text-white">
                 {rev.initials}
@@ -86,12 +92,6 @@ export default function SiteReviewsSection() {
                 <span className="block truncate text-xs text-slate-500">{rev.role}</span>
               </span>
             </span>
-            {rev.speedBadge && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-500">
-                <ClockIcon className="h-3.5 w-3.5" />
-                {rev.speedBadge}
-              </span>
-            )}
           </figcaption>
         </figure>
       ))}

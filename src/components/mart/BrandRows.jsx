@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { PlusIcon, TrashIcon } from "../ui/Icons";
 import TmtQtyInput from "../tmt/TmtQtyInput";
+import BrandMark from "./BrandMark";
 import { rupees } from "../../utils/priceDisplay";
 import { formatQty } from "../../utils/steelPricing";
 import { tmtLineId } from "../../utils/tmtCart";
@@ -19,13 +20,16 @@ export default function BrandRows({ offers, mm, basisKg, showShop, load }) {
         return (
           <li key={product.id} className="p-4" data-testid="mart-brand">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <Link to={`/product/${product.id}`} className="line-clamp-2 text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">
-                  {product.name}
-                </Link>
-                <p className="mt-0.5 text-[13px] leading-snug text-slate-500">
-                  {gradeName(product.grade) || "Grade not given"}{showShop && product.vendorName ? `, from ${product.vendorName}` : ""}
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                <BrandMark product={product} />
+                <div className="min-w-0">
+                  <Link to={`/product/${product.id}`} className="line-clamp-2 text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">
+                    {product.name}
+                  </Link>
+                  <p className="mt-0.5 text-[13px] leading-snug text-slate-500">
+                    {gradeName(product.grade) || "Grade not given"}{showShop && product.vendorName ? `, from ${product.vendorName}` : ""}
+                  </p>
+                </div>
               </div>
               <p className="shrink-0 text-right tabular-nums">
                 <span className="text-xl font-semibold tracking-tight text-navy-950">₹{rupees(perKg)}</span>

@@ -1,30 +1,45 @@
-import { Link } from "react-router-dom";
-import { ChevronRightIcon } from "../ui/Icons";
 import BarEnd from "./BarEnd";
+import BrandMark from "./BrandMark";
+import MartEntryCard from "./MartEntryCard";
 import useTmtMart from "./useTmtMart";
 import { MARTS, TMT_SHOP_PATH } from "../../config/marts";
 import { countLabel, rupees } from "../../utils/priceDisplay";
-import { brandCount, sizesOf } from "../../utils/martListings";
+import { findSize, round2 } from "../../utils/steelPricing";
+import { brandCount, compareBrands, sizesOf } from "../../utils/martListings";
+
+const BRANDS_SHOWN = 3;
+const SIZES_SHOWN = 4;
 
 /** The way into TMT Mart. Shows nothing while the mart is off or the district has no TMT on sale. */
 export default function MartCard() {
-  const { mart, listings, isOpen } = useTmtMart();
+  const { mart, listings, region, isOpen } = useTmtMart();
   if (!isOpen) return null;
   const sizes = sizesOf(listings);
+  const mm = sizes.includes(12) ? 12 : sizes[0];
   const brands = brandCount(listings);
+  // The cheapest brands a customer can order now, ranked in the most common thickness
+  const offers = compareBrands(listings, mm, mart.minQty).filter((o) => !o.soldOut);
+  const perKg = (product, size) => {
+    const s = findSize(product.tmt, size);
+    if (!s) return null;
+    return `₹${rupees(product.tmt.sellBy === "PIECE" ? round2(s.rate / s.kgPerBar) : s.rate)}`;
+  };
+  const rows = offers.slice(0, BRANDS_SHOWN).map((o, i) => ({
+    id: o.product.id,
+    mark: <BrandMark product={o.product} className="h-9 w-9 ring-0" />,
+    name: o.product.name,
+    note: i === 0 && offers.length > 1 ? `Lowest in ${mm} mm` : null,
+    values: Object.fromEntries(sizes.map((size) => [size, perKg(o.product, size)])),
+  }));
   return (
-    <Link
-      to={TMT_SHOP_PATH} data-testid="mart-card"
-      className="group flex items-center gap-4 rounded-2xl bg-navy-950 p-4 text-white transition-colors hover:bg-navy-900 active:scale-[0.99] sm:p-5"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-semibold leading-tight tracking-tight sm:text-xl">{MARTS.tmt.name}</span>
-        <span className="mt-1 block text-[13px] leading-snug text-slate-300 tabular-nums sm:text-sm">
-          {brands > 1 ? `Compare ${countLabel(brands, "brand")} and mix them` : "See every thickness and mix them"} in one load from {rupees(mart.minQty)} kg
-        </span>
-      </span>
-      <span className="hidden shrink-0 items-end gap-1.5 min-[400px]:flex">{sizes.slice(0, 5).map((mm) => <BarEnd key={mm} mm={mm} />)}</span>
-      <ChevronRightIcon className="h-5 w-5 shrink-0 text-slate-300 transition-transform duration-200 group-hover:translate-x-0.5" />
-    </Link>
+    <MartEntryCard
+      to={TMT_SHOP_PATH} testId="mart-card" title={MARTS.tmt.name} action="Compare rates"
+      pitch={`${brands > 1 ? `Compare ${countLabel(brands, "brand")} side by side and mix them` : "See every thickness and mix them"} in one load from ${rupees(mart.minQty)} kg.`}
+      boardLabel={`${region?.name || "Your district"}, ₹ per kg`}
+      columns={sizes.slice(0, SIZES_SHOWN).concat(sizes.indexOf(mm) >= SIZES_SHOWN ? [mm] : []).map((size) => ({ key: size, label: `${size} mm`, head: <BarEnd mm={size} active={size === mm} /> }))}
+      primary={mm}
+      rows={rows}
+      more={offers.length > BRANDS_SHOWN ? countLabel(offers.length - BRANDS_SHOWN, "more brand") : null}
+    />
   );
 }

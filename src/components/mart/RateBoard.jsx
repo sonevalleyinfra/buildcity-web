@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import BarEnd from "./BarEnd";
+import BrandMark from "./BrandMark";
 import { rupees } from "../../utils/priceDisplay";
 import { formatQty } from "../../utils/steelPricing";
 import { tmtLineId } from "../../utils/tmtCart";
@@ -18,7 +19,7 @@ export default function RateBoard({ listings, sizes, mm: orderMm, basisKg, showS
         <caption className="sr-only">TMT rates per kg by brand and thickness. Choose a rate to add it to your load.</caption>
         <thead>
           <tr className="border-b border-slate-200 align-bottom">
-            <th scope="col" className="sticky left-0 z-10 min-w-[180px] bg-white px-4 pb-3 pt-4 text-sm font-medium text-slate-500">Brand</th>
+            <th scope="col" className="sticky left-0 z-10 min-w-[220px] bg-white px-4 pb-3 pt-4 text-sm font-medium text-slate-500">Brand</th>
             {sizes.map((mm) => (
               <th key={mm} scope="col" className="min-w-[88px] px-1 pb-3 pt-4 text-sm font-semibold text-navy-950 tabular-nums">
                 <span className="flex flex-col items-center gap-1.5"><BarEnd mm={mm} />{mm} mm</span>
@@ -32,16 +33,21 @@ export default function RateBoard({ listings, sizes, mm: orderMm, basisKg, showS
             const step = Math.min(addStep(product.tmt), left);
             return (
               <tr key={product.id} className="border-b border-slate-100 last:border-0" data-testid="mart-brand">
-                <th scope="row" className="sticky left-0 z-10 max-w-[240px] bg-white px-4 py-3 font-normal">
-                  <Link to={`/product/${product.id}`} className="line-clamp-2 text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">{product.name}</Link>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">
-                    {gradeName(product.grade) || "Grade not given"}{showShop && product.vendorName ? `, from ${product.vendorName}` : ""}
-                  </span>
-                  {left < addStep(product.tmt) && (
-                    <span className="mt-0.5 block text-[13px] font-medium text-amber-700 tabular-nums">
-                      {left < 1 ? (Number(product.stockQty) >= 1 ? "No more stock to add" : "Out of stock") : `Only ${formatQty(product.tmt.sellBy, left)} left`}
+                <th scope="row" className="sticky left-0 z-10 max-w-[280px] bg-white px-4 py-3 font-normal">
+                  <span className="flex items-center gap-3">
+                    <BrandMark product={product} />
+                    <span className="min-w-0">
+                      <Link to={`/product/${product.id}`} className="line-clamp-2 text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">{product.name}</Link>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">
+                        {gradeName(product.grade) || "Grade not given"}{showShop && product.vendorName ? `, from ${product.vendorName}` : ""}
+                      </span>
+                      {left < addStep(product.tmt) && (
+                        <span className="mt-0.5 block text-[13px] font-medium text-amber-700 tabular-nums">
+                          {left < 1 ? (Number(product.stockQty) >= 1 ? "No more stock to add" : "Out of stock") : `Only ${formatQty(product.tmt.sellBy, left)} left`}
+                        </span>
+                      )}
                     </span>
-                  )}
+                  </span>
                 </th>
                 {sizes.map((mm) => {
                   const offer = offers.get(tmtLineId(product.id, mm));

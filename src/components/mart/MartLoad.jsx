@@ -3,8 +3,14 @@ import { Link } from "react-router-dom";
 import { ChevronDownIcon, TrashIcon } from "../ui/Icons";
 import TmtQtyInput from "../tmt/TmtQtyInput";
 import { rupees } from "../../utils/priceDisplay";
+import { RIBS } from "./ribs";
 
-const RIBS = { backgroundImage: "repeating-linear-gradient(110deg, transparent 0 7px, rgb(255 255 255 / 0.35) 7px 9px)" };
+// How a load is built, shown while it is still empty
+const STEPS = (minQty) => [
+  "Click a rate on the board to add that brand and thickness.",
+  "Change the quantity here, and mix any brands you like.",
+  `At ${rupees(minQty)} kg, review the order and place it.`,
+];
 
 // How far one shop's part has come, with marks at the minimum and at the next cheaper delivery
 function LoadTrack({ kg, next, minQty }) {
@@ -104,6 +110,16 @@ export function LoadPanel({ load, minQty }) {
         <Progress load={load} minQty={minQty} />
         <NextStep load={load} minQty={minQty} />
       </div>
+      {empty && (
+        <ol className="mt-2 space-y-3 border-t border-slate-100 pt-4">
+          {STEPS(minQty).map((step, i) => (
+            <li key={step} className="flex items-start gap-3 text-[13px] leading-snug text-slate-600 tabular-nums">
+              <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-navy-950">{i + 1}</span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
       {!empty && (
         <>
           <div className="-mx-5 min-h-0 flex-1 overflow-y-auto border-t border-slate-100 px-5"><LoadLines load={load} /></div>

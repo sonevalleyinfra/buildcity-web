@@ -29,10 +29,6 @@ export function makeTmtCartItem(product, mm, qty) {
   };
 }
 
-// Puts these TMT lines in place of the ones in the cart; everything else stays. New lines get the district they were
-// added in, lines put back by an undo keep their own.
-export const replaceTmtLines = (items, lines, place) => [...items.filter((i) => !isTmtItem(i)), ...lines.map((line) => ({ ...place, ...line }))];
-
 // Fills in the discounted price, weight and MRP of every TMT line. Other items come back untouched.
 export function priceCartItems(items) {
   const tmtItems = items.filter(isTmtItem);

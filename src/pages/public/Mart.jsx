@@ -26,7 +26,7 @@ import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockK
 
 // The load is the TMT part of the cart: there is no second basket
 function useLoad(listings, mart, districtName) {
-  const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, replaceTmt, updateQty, removeItem } = useCart();
+  const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, updateQty, removeItem } = useCart();
   const lines = items.filter(isTmtItem).map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
   const hasProblems = lines.some((i) => i.problem);
   // The cart holds another district's rates; only the cart page can move them over
@@ -53,7 +53,6 @@ function useLoad(listings, mart, districtName) {
       return product ? stockLeft(product, lines) : 0;
     },
     add: addTmt,
-    replace: replaceTmt,
     setQty: updateQty,
     remove: removeItem,
   };

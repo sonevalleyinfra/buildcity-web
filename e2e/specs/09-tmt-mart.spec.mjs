@@ -137,7 +137,7 @@ test("on a computer: a click on a rate adds it to the load beside the board", as
   await expect(page).toHaveURL(/\/mart\/tmt$/);
 });
 
-test("brands compared side by side, and the same load moved to another brand and back", async ({ page }) => {
+test("brands compared side by side, and the same load priced in another brand", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await autoPickRegion(page, REGION_NAME);
   await page.goto("/mart/tmt");
@@ -173,10 +173,7 @@ test("brands compared side by side, and the same load moved to another brand and
   const others = page.getByTestId("mart-other-brands");
   await expect(others.getByRole("listitem").filter({ hasText: BETA })).toContainText("₹31,150 for 501.02 kg, ₹550 more"); // 47 x 650 + 600
   await expect(others.getByRole("listitem").filter({ hasText: BETA })).toContainText("Fe 500, not the grade in your load");
-  await others.getByRole("button", { name: `Switch my load to ${BETA}` }).click();
-  await expect(load).toContainText("501.02 kg, ₹31,150");
-  await others.getByRole("button", { name: "Undo" }).click();
-  await expect(load).toContainText("500 kg, ₹30,600");
+  await expect(others.getByRole("button")).toHaveCount(0); // It only informs: the customer changes the load themselves
 
   const guide = page.getByTestId("tmt-guide");
   await guide.getByLabel("Bars, about").fill("94");

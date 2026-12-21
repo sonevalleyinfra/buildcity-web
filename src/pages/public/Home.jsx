@@ -422,15 +422,16 @@ export default function Home() {
         <section className="space-y-3" data-testid="top-brands">
           <SectionHeader title="Top brands" linkTo="/categories" />
 
-          <div className="flex lg:grid lg:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6 overflow-x-auto lg:overflow-visible pb-1 pt-0.5 no-scrollbar scroll-smooth px-1">
+          {/* Always one line. On a wide desktop 14 brands fit; more than that scroll sideways. */}
+          <div className="flex gap-3.5 sm:gap-5 lg:gap-2 overflow-x-auto pt-1 pb-2 no-scrollbar scroll-smooth px-1">
             {topBrands.map((b) => (
               <Link
                 key={b.name}
                 to={b.available ? `/search?q=${encodeURIComponent(b.search || b.name)}` : `/categories?cat=${encodeURIComponent(b.category)}`}
-                className="w-[74px] sm:w-[84px] lg:w-auto shrink-0 lg:shrink flex flex-col items-center text-center group active:scale-[0.97] transition-transform"
+                className="w-[74px] sm:w-[84px] lg:w-[72px] shrink-0 flex flex-col items-center text-center group active:scale-[0.97] transition-transform"
               >
                 <span
-                  className={`flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200 transition-[transform,box-shadow] duration-200 select-none group-hover:-translate-y-0.5 group-hover:ring-slate-300 group-hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.25)] sm:h-18 sm:w-18 lg:h-20 lg:w-20 ${
+                  className={`flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200 transition-[transform,box-shadow] duration-200 select-none group-hover:-translate-y-0.5 group-hover:ring-slate-300 group-hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.25)] sm:h-18 sm:w-18 lg:h-16 lg:w-16 ${
                     b.available ? "" : "opacity-60 grayscale"
                   }`}
                 >

@@ -5,7 +5,7 @@ import useTmtMart from "./useTmtMart";
 import { MARTS, TMT_SHOP_PATH } from "../../config/marts";
 import { countLabel, rupees } from "../../utils/priceDisplay";
 import { findSize, round2 } from "../../utils/steelPricing";
-import { brandCount, compareBrands, sizesOf } from "../../utils/martListings";
+import { brandCount, compareBrands, onePerBrand, sizesOf } from "../../utils/martListings";
 
 const BRANDS_SHOWN = 3;
 const SIZES_SHOWN = 4;
@@ -17,8 +17,8 @@ export default function MartCard() {
   const sizes = sizesOf(listings);
   const mm = sizes.includes(12) ? 12 : sizes[0];
   const brands = brandCount(listings);
-  // The cheapest brands a customer can order now, ranked in the most common thickness
-  const offers = compareBrands(listings, mm, mart.minQty).filter((o) => !o.soldOut);
+  // The cheapest brands a customer can order now, ranked in the most common thickness; a brand two shops sell shows once
+  const offers = onePerBrand(compareBrands(listings, mm, mart.minQty).filter((o) => !o.soldOut));
   const perKg = (product, size) => {
     const s = findSize(product.tmt, size);
     if (!s) return null;

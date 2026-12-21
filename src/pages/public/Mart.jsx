@@ -13,6 +13,7 @@ import RateBoard from "../../components/mart/RateBoard";
 import CompareSheet, { MAX_COMPARED } from "../../components/mart/CompareSheet";
 import TmtGuide from "../../components/mart/TmtGuide";
 import { LoadBar, LoadPanel } from "../../components/mart/MartLoad";
+import { RIBS } from "../../components/mart/ribs";
 import useTmtMart from "../../components/mart/useTmtMart";
 import { MARTS } from "../../config/marts";
 import { useAdmin } from "../../context/AdminContext";
@@ -116,18 +117,28 @@ function TmtMart() {
     </button>
   );
 
-  const districtPicker = (
+  // onDark: inside the navy header that a mart with rates to show gets
+  const districtPicker = (onDark) => (
     <RegionPicker
       className="inline-flex min-h-11 cursor-pointer items-center"
       trigger={(_region, canChoose) => (
-        <span className="inline-flex items-center gap-1 text-sm font-semibold text-navy-950">
-          <PinIcon className="h-4 w-4 text-brand-600" />
+        <span className={`inline-flex items-center gap-1 text-sm font-semibold ${onDark ? "text-white" : "text-navy-950"}`}>
+          <PinIcon className={`h-4 w-4 ${onDark ? "text-brand-300" : "text-brand-600"}`} />
           {districtName}
           {canChoose && <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400" strokeWidth={2.2} />}
         </span>
       )}
     />
   );
+
+  const allSizes = sizesOf(listings);
+  const facts = hasBoard
+    ? [
+        [countLabel(brandCount(listings), "brand"), "to compare"],
+        [allSizes.length > 1 ? `${allSizes[0]} to ${allSizes[allSizes.length - 1]} mm` : `${allSizes[0]} mm`, "thicknesses"],
+        [`${rupees(mart.minQty)} kg`, shops.length > 1 ? "minimum per shop" : "minimum order"],
+      ]
+    : [];
 
   let content;
   if (loading && !hasBoard) content = <MartSkeleton />;
@@ -183,17 +194,33 @@ function TmtMart() {
       <MobileHeader title={MARTS.tmt.name} fallback="/" />
 
       <main className={`bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 pt-3 lg:pb-12 lg:pt-8 ${hasBoard ? "pb-60" : "pb-24"}`}>
-        <div className="lg:flex lg:items-end lg:justify-between lg:gap-6">
-          <div>
-            <h1 className="hidden text-[28px] font-semibold leading-tight tracking-tight text-navy-950 lg:block">{MARTS.tmt.name}</h1>
-            {hasBoard && (
-              <p className="max-w-[72ch] text-sm leading-relaxed text-slate-600 tabular-nums lg:mt-1">
+        {hasBoard ? (
+          <header className="relative overflow-hidden rounded-2xl bg-navy-950 px-5 pb-4 pl-6 pt-4 text-white lg:flex lg:items-end lg:justify-between lg:gap-10 lg:px-8 lg:py-6 lg:pl-10">
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-brand-500" style={RIBS} />
+            <div className="min-w-0">
+              <h1 className="hidden text-[32px] font-semibold leading-tight tracking-tight lg:block">{MARTS.tmt.name}</h1>
+              <p className="max-w-[52ch] text-sm leading-relaxed text-slate-300 tabular-nums lg:mt-1.5 lg:text-[15px]">
                 Compare every brand, then mix brands and thicknesses in one load of {rupees(mart.minQty)} kg or more.
               </p>
-            )}
+            </div>
+            <div className="shrink-0 lg:flex lg:flex-col lg:items-end lg:gap-2">
+              <div className="-ml-0.5 mt-1 lg:m-0">{districtPicker(true)}</div>
+              <dl className="mt-2 grid grid-cols-3 gap-x-3 border-t border-white/10 pt-3 lg:mt-0 lg:flex lg:gap-x-10 lg:border-0 lg:pt-0">
+                {facts.map(([value, label]) => (
+                  <div key={label} className="flex min-w-0 flex-col-reverse">
+                    <dt className="mt-0.5 text-xs leading-tight text-slate-400 lg:text-[13px]">{label}</dt>
+                    <dd className="text-[15px] font-semibold leading-tight tabular-nums lg:text-lg">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </header>
+        ) : (
+          <div className="lg:flex lg:items-end lg:justify-between lg:gap-6">
+            <h1 className="hidden text-[28px] font-semibold leading-tight tracking-tight text-navy-950 lg:block">{MARTS.tmt.name}</h1>
+            {districtPicker(false)}
           </div>
-          {districtPicker}
-        </div>
+        )}
         {content}
       </main>
 

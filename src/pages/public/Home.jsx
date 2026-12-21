@@ -15,6 +15,8 @@ import { constructionServices } from "../../data/servicesData";
 import { renderServiceLogo } from "../../data/serviceIcons";
 import ContactFab from "../../components/ContactFab";
 import MartCard from "../../components/mart/MartCard";
+import { BRANDS } from "../../data/brands";
+import { availableFirst, brandsToShow, isAvailable } from "../../utils/availability";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import {
@@ -29,123 +31,6 @@ import {
   StoreIcon,
   TagIcon,
 } from "../../components/ui/Icons";
-
-
-const brandItems = [
-  {
-    name: "Asian Paints",
-    category: "Paints",
-    bgColor: "#FFFFFF",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center pointer-events-none">
-        <div className="flex items-center text-base sm:text-lg font-black tracking-tighter leading-none">
-          <span className="text-[#9333EA]">a</span>
-          <span className="text-[#DC2626]">p</span>
-        </div>
-        <span className="text-[6px] sm:text-[6.5px] font-extrabold text-[#DC2626] tracking-tight leading-none mt-0.5">
-          asianpaints
-        </span>
-      </div>
-    ),
-  },
-  {
-    name: "Somany",
-    category: "Tiles",
-    bgColor: "#DC2626",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-white px-1 pointer-events-none">
-        <span className="font-black text-[9px] sm:text-[11px] tracking-tight leading-none">SOMANY</span>
-        <span className="text-[4.5px] sm:text-[5px] font-extrabold tracking-wider leading-none mt-0.5 opacity-95">
-          TILES | BATH
-        </span>
-      </div>
-    ),
-  },
-  {
-    name: "Johnson",
-    category: "Bathware",
-    bgColor: "#FFFFFF",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center px-1 pointer-events-none">
-        <div className="flex items-center gap-1">
-          <div className="w-2 h-2 bg-[#DC2626] rounded-2xs flex items-center justify-center shrink-0">
-            <div className="w-0.5 h-0.5 bg-white" />
-          </div>
-          <span className="font-black text-[8px] sm:text-[9px] text-navy-950 tracking-tight leading-none">JOHNSON</span>
-        </div>
-        <span className="text-[4.5px] sm:text-[5.5px] font-extrabold text-[#DC2626] tracking-wider leading-none mt-0.5 uppercase">
-          BATHWARE
-        </span>
-      </div>
-    ),
-  },
-  {
-    name: "Cera",
-    category: "Sanitary",
-    bgColor: "#FFFFFF",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center px-1 pointer-events-none">
-        <span className="font-black text-xs sm:text-sm text-[#0284C7] tracking-wider leading-none">
-          CERA
-        </span>
-        <span className="text-[5px] sm:text-[5.5px] font-bold text-slate-400 tracking-tight leading-none mt-0.5">
-          Sanitaryware
-        </span>
-      </div>
-    ),
-  },
-  {
-    name: "Kajaria",
-    category: "Ceramics",
-    bgColor: "#034EA2",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-white px-1 pointer-events-none">
-        <span className="font-black text-[10px] sm:text-[12px] tracking-tight italic leading-none font-serif">
-          Kajaria
-        </span>
-        <span className="text-[4.5px] sm:text-[5.5px] font-extrabold tracking-widest leading-none mt-0.5 opacity-90">
-          TILES
-        </span>
-      </div>
-    ),
-  },
-  {
-    name: "UltraTech",
-    category: "Cement",
-    bgColor: "#F59E0B",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-navy-950 px-1 pointer-events-none">
-        <div className="w-3 h-2 bg-[#DC2626] flex items-center justify-center rounded-2xs mb-0.5 shadow-2xs shrink-0">
-          <div className="w-1 h-1 bg-[#FBBF24] rotate-45" />
-        </div>
-        <span className="font-black text-[7.5px] sm:text-[8.5px] tracking-tighter leading-none text-navy-950">
-          UltraTech
-        </span>
-        <span className="text-[4.5px] sm:text-[5px] font-extrabold text-navy-900 tracking-tight leading-none mt-0.5">
-          CEMENT
-        </span>
-      </div>
-    ),
-  },
-  {
-    name: "Tata Tiscon",
-    category: "Steel",
-    bgColor: "#FFFFFF",
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center px-1 pointer-events-none">
-        <span className="font-black text-[7.5px] sm:text-[8.5px] text-[#0369A1] tracking-widest leading-none">
-          TATA
-        </span>
-        <span className="font-black text-[8px] sm:text-[9.5px] text-[#DC2626] tracking-tighter leading-none mt-0.5">
-          TISCON
-        </span>
-        <span className="text-[4.5px] sm:text-[5px] font-bold text-slate-400 tracking-tighter leading-none mt-0.5">
-          550D
-        </span>
-      </div>
-    ),
-  },
-];
 
 const DEFAULT_BANNER_SLIDES = [
   {
@@ -254,8 +139,10 @@ export default function Home() {
       }
       idx += 1;
     }
-    return mixed;
+    return availableFirst(mixed);
   }, [liveVendorApproved]);
+
+  const topBrands = brandsToShow(BRANDS, liveVendorApproved);
 
   // Deal of the week ke 4 products jo har din rotate hote hain
   const dealOfTheWeekProducts = useMemo(() => {
@@ -273,8 +160,8 @@ export default function Home() {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 
-    // Aaj ke seed se products ko random shuffle kar rahe hain
-    const copy = [...liveDisplayProducts];
+    // Aaj ke seed se products ko random shuffle kar rahe hain (sirf jo abhi mil sakte hain)
+    const copy = liveDisplayProducts.filter(isAvailable);
     for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -531,30 +418,32 @@ export default function Home() {
 
         <MartCard />
 
-        {/* 2. Top Brands (Original Circular Bubbles) */}
-        <section className="space-y-3">
+        {/* 2. Top brands: the ones on sale in this district first, the rest marked "Soon" */}
+        <section className="space-y-3" data-testid="top-brands">
           <SectionHeader title="Top brands" linkTo="/categories" />
 
           <div className="flex lg:grid lg:grid-cols-7 gap-3.5 sm:gap-5 lg:gap-6 overflow-x-auto lg:overflow-visible pb-1 pt-0.5 no-scrollbar scroll-smooth px-1">
-            {brandItems.map((b) => (
+            {topBrands.map((b) => (
               <Link
                 key={b.name}
-                to={`/categories?cat=${encodeURIComponent(b.category)}`}
+                to={b.available ? `/search?q=${encodeURIComponent(b.search || b.name)}` : `/categories?cat=${encodeURIComponent(b.category)}`}
                 className="w-[74px] sm:w-[84px] lg:w-auto shrink-0 lg:shrink flex flex-col items-center text-center group active:scale-[0.97] transition-transform"
               >
-                <div
-                  className="w-16 h-16 sm:w-18 sm:h-18 lg:w-20 lg:h-20 rounded-full flex items-center justify-center p-2 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200 group-hover:ring-slate-300 group-hover:-translate-y-0.5 group-hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.25)] transition-[transform,box-shadow] duration-200 select-none overflow-hidden"
-                  style={{ backgroundColor: b.bgColor }}
+                <span
+                  className={`flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200 transition-[transform,box-shadow] duration-200 select-none group-hover:-translate-y-0.5 group-hover:ring-slate-300 group-hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.25)] sm:h-18 sm:w-18 lg:h-20 lg:w-20 ${
+                    b.available ? "" : "opacity-60 grayscale"
+                  }`}
                 >
-                  <div className="w-full h-full max-w-[82%] max-h-[82%] flex items-center justify-center">
-                    {b.renderLogo()}
-                  </div>
-                </div>
-                <div className="w-full min-h-[22px] flex items-center justify-center text-center mt-1 px-0.5">
-                  <span className="text-xs font-medium text-slate-700 group-hover:text-navy-950 transition-colors leading-tight line-clamp-2">
-                    {b.name}
-                  </span>
-                </div>
+                  {b.logo ? (
+                    <img src={b.logo} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-lg font-semibold text-navy-950">{b.name.slice(0, 2).toUpperCase()}</span>
+                  )}
+                </span>
+                <span className={`mt-1.5 line-clamp-2 text-xs font-medium leading-tight ${b.available ? "text-slate-700 group-hover:text-navy-950" : "text-slate-500"}`}>
+                  {b.name}
+                </span>
+                {!b.available && <span className="mt-0.5 text-[11px] leading-tight text-slate-400">Soon</span>}
               </Link>
             ))}
           </div>

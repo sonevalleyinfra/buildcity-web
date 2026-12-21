@@ -15,6 +15,7 @@ import Footer from "../../components/Footer";
 import MartCard from "../../components/mart/MartCard";
 import { Capacitor } from "@capacitor/core";
 import { resolveCategoryBubbleImage } from "../vendor/utils/productImage";
+import { availableFirst } from "../../utils/availability";
 import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const category8Grid = [
@@ -23,9 +24,9 @@ const category8Grid = [
   { name: "Steel", countTag: "Steel", img: "/categories/steel.png" },
   { name: "Crushed Stone", countTag: "Crushed Stone", img: "/categories/crushed_stone.png" },
   { name: "Plumbing", countTag: "Plumbing", img: "/categories/plumbing.png" },
-  { name: "Electrical", countTag: "Electrical", img: "/categories/steel.png" },
-  { name: "Sanitary", countTag: "Sanitary", img: "/categories/plumbing.png" },
-  { name: "Hardware", countTag: "Hardware", img: "/categories/rebars.png" },
+  { name: "Electrical", countTag: "Electrical", img: "/categories/electrical.webp" },
+  { name: "Sanitary", countTag: "Sanitary", img: "/categories/sanitary.webp" },
+  { name: "Hardware", countTag: "Hardware", img: "/categories/hardware.webp" },
   { name: "Tiles", countTag: "Tiles", img: "/categories/tiles.png" },
 ];
 
@@ -111,7 +112,7 @@ export default function Categories() {
         });
       }
     });
-    return Array.from(map.values());
+    return availableFirst(Array.from(map.values()));
   }, [products, region]);
 
   // Strict Category Filter — Only show products matching selected category!
@@ -174,12 +175,13 @@ export default function Categories() {
       }
     });
 
-    return combined.map((name) => {
+    const withCounts = combined.map((name) => {
       const count = filteredCategoryProducts.filter(
         (p) => getProductSubCat(p).toLowerCase() === name.toLowerCase()
       ).length;
       return { name, count };
     });
+    return availableFirst(withCounts, (sub) => sub.count > 0);
   }, [activePill, subCategories, filteredCategoryProducts]);
 
   const displayedProducts = useMemo(() => {
@@ -225,7 +227,7 @@ export default function Categories() {
       };
     });
 
-    return [allCard, ...list];
+    return [allCard, ...availableFirst(list, (c) => !c.isComingSoon)];
   }, [districtProducts]);
 
   return (

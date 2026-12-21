@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveTmt } from "./steelPricing.js";
 import { makeTmtCartItem } from "./tmtCart.js";
-import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft, tmtListings } from "./martListings.js";
+import { brandCount, compareBrands, gradeName, onePerBrand, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft, tmtListings } from "./martListings.js";
 
 const BAR_KG = { 8: 4.74, 12: 10.66, 16: 18.96 };
 // rates: { mm: rate }
@@ -99,4 +99,16 @@ test("cart lines that can't be ordered as they stand", () => {
   assert.deepEqual(problem([{ ...steel, stockQty: 0 }]), { text: "Out of stock", canLower: false });
   assert.deepEqual(problem([]), { text: "Not on sale in Varanasi now", canLower: false }); // other district, or taken off sale
   assert.deepEqual(problem([steel], { ...cart[0], sizeUnavailable: true }), { text: "This thickness is no longer sold", canLower: false });
+});
+
+test("the home card shows a brand once, at its cheapest shop, and keeps the order", () => {
+  const offers = [
+    { cost: 100, product: { id: "a1", masterProductId: "m1", name: "Rungta" } },
+    { cost: 110, product: { id: "a2", masterProductId: "m1", name: "Rungta" } },
+    { cost: 120, product: { id: "b1", masterProductId: "m2", name: "Radhe" } },
+    { cost: 130, product: { id: "c1", name: "Local Mill" } },
+    { cost: 140, product: { id: "c2", name: "Local Mill" } },
+  ];
+  assert.deepEqual(onePerBrand(offers).map((o) => o.product.id), ["a1", "b1", "c1"]);
+  assert.deepEqual(onePerBrand([]), []);
 });

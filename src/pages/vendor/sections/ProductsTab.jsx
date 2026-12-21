@@ -2,6 +2,7 @@ import { PackageIcon, SearchIcon, PlusIcon, ChevronRightIcon } from "../ui/icons
 import { PageHeader, Chip, ChipRow, SearchField, Card, EmptyState, Button, ApprovalBadge } from "../ui/primitives";
 import { cx, inr } from "../ui/format";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
+import { formatQty, sellableSizes } from "../../../utils/steelPricing";
 
 export function ProductThumb({ src, fallback, alt, className = "h-12 w-12" }) {
   return (
@@ -31,20 +32,22 @@ export function ProductRowSkeleton() {
   );
 }
 
-function stockLabel(qty) {
-  const n = Number(qty) || 0;
-  return n > 0 ? { text: `${n.toLocaleString("en-IN")} in stock`, cls: "text-emerald-700" } : { text: "Out of stock", cls: "text-brand-700 font-medium" };
+function stockLabel({ stockQty, tmt }) {
+  const n = Number(stockQty) || 0;
+  if (tmt && !tmt.ready) return { text: "Set your TMT rates", cls: "text-amber-700 font-medium" };
+  return n > 0 ? { text: `${tmt ? formatQty(tmt.sellBy, n) : n.toLocaleString("en-IN")} in stock`, cls: "text-emerald-700" } : { text: "Out of stock", cls: "text-brand-700 font-medium" };
 }
 
 function ProductRow({ product, index = 0, imageFor, onEdit }) {
   const img = imageFor(product);
-  const stock = stockLabel(product.stockQty);
+  const stock = stockLabel(product);
   const price = Number(product.price) || 0;
   const mrp = Number(product.mrp) || 0;
   const spec = getCategorySpec(product.categoryName || product.category);
   const gradeLabel = spec.gradeLabel ? spec.gradeLabel.split("/")[0].trim() : "Grade";
   const gradeMeta = product.grade ? `${gradeLabel}: ${product.grade}` : null;
-  const meta = [product.brand, gradeMeta, product.unit].filter(Boolean).join(" · ");
+  const sizes = product.tmt ? sellableSizes(product.tmt).map((s) => s.mm).join(", ") : "";
+  const meta = [product.brand, gradeMeta, product.tmt ? sizes && `${sizes} mm` : product.unit].filter(Boolean).join(" · ");
 
   return (
     <button
@@ -71,7 +74,11 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
 
       {/* Phone: price on the right */}
       <div className="text-right md:hidden">
-        <p className="text-sm font-semibold tabular-nums text-slate-900">{inr(price)}</p>
+        <p className="text-sm font-semibold tabular-nums text-slate-900">
+          {product.tmt && <span className="text-xs font-normal text-slate-500">From </span>}
+          {inr(price)}
+          {product.tmt && <span className="text-xs font-normal text-slate-500">/{product.unit}</span>}
+        </p>
         {mrp > price && (
           <p className="mt-0.5 flex items-center justify-end gap-1 text-xs tabular-nums">
             <span className="text-slate-400 line-through">{inr(mrp)}</span>
@@ -83,6 +90,7 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
       {/* Desktop columns */}
       <div className="hidden md:block">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
+          {product.tmt && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
           <span className="font-normal text-slate-400"> / {product.unit || "unit"}</span>
         </p>

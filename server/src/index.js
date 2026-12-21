@@ -44,6 +44,21 @@ const {
   ensureStaffSchema,
 } = require("./staff");
 const { ensureNotificationSchema } = require("./notifications");
+const { ensureOrderItemSchema } = require("./orderItemSchema");
+const { ensureMartSchema, listMarts, saveMart, tmtShortfalls, validateMartUpdate } = require("./marts");
+const {
+  MAX_TMT_KG_QTY,
+  unitWord,
+  formatQty,
+  readSizeRates,
+  resolveTmt,
+  findSize,
+  lowestSize,
+  priceTmtLines,
+  validateMasterSizeRates,
+  validateListingSizeRates,
+} = require("./steelPricing");
+const { parseCartId, packPrice, samePrice } = require("./packs");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -521,7 +536,7 @@ app.get("/api/v1/public-catalog", async (req, res) => {
   }
 
   try {
-    const [categories, regions, listings, coupons, masterProducts, dbBanners] = await Promise.all([
+    const [categories, regions, listings, coupons, masterProducts, dbBanners, marts] = await Promise.all([
       prisma.category.findMany({
         include: { subCategories: { orderBy: { name: "asc" } } },
         orderBy: { name: "asc" },
@@ -547,6 +562,7 @@ app.get("/api/v1/public-catalog", async (req, res) => {
       prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
       prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
       prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
+      listMarts(prisma).catch(() => []),
     ]);
 
     const finalBanners = dbBanners && dbBanners.length > 0 ? dbBanners : bannersList;
@@ -565,9 +581,11 @@ app.get("/api/v1/public-catalog", async (req, res) => {
       coupons: dbCoupons.length > 0 ? activeCoupons : couponsList.filter((c) => c.isActive),
       masterProducts,
       banners: finalBanners,
+      marts,
     };
 
-    setCached(cacheKey, result, 900000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
+    // No marts means that read failed: try again soon, so customers don't go on missing the minimum order
+    setCached(cacheKey, result, marts.length > 0 ? 900000 : 30000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
     res.setHeader("X-Cache", "MISS");
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     res.json(result);
@@ -681,6 +699,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       // Coupons and banners are unused on the vendor and DR dashboards
       skipsSyncOrders ? Promise.resolve([]) : prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
       skipsSyncOrders ? Promise.resolve([]) : prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
+      listMarts(prisma).catch(() => []),
     ];
 
     fetchPromises.push(
@@ -704,7 +723,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
     }
 
     const results = await Promise.all(fetchPromises);
-    const [drs, vendors, masterProducts, categories, regions, ordersPage, listings, coupons, dbBanners, ordersSummary, usersResult] = results;
+    const [drs, vendors, masterProducts, categories, regions, ordersPage, listings, coupons, dbBanners, marts, ordersSummary, usersResult] = results;
     const [usersPage, usersTotal, customersTotal] = usersResult || [null, 0, 0];
 
     const subCategories = (categories || []).flatMap((cat) =>
@@ -726,6 +745,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       users: usersPage ? usersPage.items : [],
       usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal } : null,
       banners: skipsSyncOrders ? [] : dbBanners && dbBanners.length > 0 ? dbBanners : bannersList,
+      marts,
     };
 
     setCached(cacheKey, data, CLOUD_SYNC_CACHE_TTL_MS);
@@ -2935,9 +2955,33 @@ app.get("/api/v1/master-products", async (req, res) => {
   }
 });
 
+// A TMT product's unit and headline price follow its size list (docs/rules.md section 6)
+const tmtMasterFields = (sizeRates) => ({
+  unit: unitWord(sizeRates.sellBy),
+  suggestedPrice: Math.min(...sizeRates.sizes.map((s) => s.rate)),
+});
+
+// A TMT listing's unit, price and MRP follow its cheapest size on sale, so cards, sorting and filters stay right
+const tmtListingFields = (masterCustomPacks, listingCustomPacks) => {
+  const tmt = resolveTmt(masterCustomPacks, listingCustomPacks);
+  if (!tmt) return {};
+  const lowest = lowestSize(tmt);
+  return { unit: unitWord(tmt.sellBy), ...(lowest ? { price: lowest.rate, mrp: lowest.mrp } : {}) };
+};
+
+const plainObject = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+
 app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
-    const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, imageUrl, addedBy, description, customPacks } = req.body;
+    const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, imageUrl, addedBy, description } = req.body;
+    let { customPacks } = req.body;
+    let tmtFields = {};
+    if (plainObject(customPacks).sizeRates) {
+      const checked = validateMasterSizeRates(customPacks.sizeRates);
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      customPacks = { ...customPacks, sizeRates: checked.value };
+      tmtFields = tmtMasterFields(checked.value);
+    }
     
     let targetCatId = categoryId;
     if (!targetCatId) {
@@ -2968,6 +3012,7 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
         description: description || null,
         addedBy: addedBy || "Admin",
         customPacks: customPacks || undefined,
+        ...tmtFields,
       },
       include: { category: true, subCategory: true },
     });
@@ -2982,11 +3027,32 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
 app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const rawId = req.params.id;
-    const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, price, imageUrl, description, customPacks } = req.body;
+    const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, price, imageUrl, description } = req.body;
+    let { customPacks } = req.body;
 
     let mp = await prisma.productMaster.findUnique({ where: { id: rawId } }).catch(() => null);
 
     if (mp) {
+      const currentSizes = readSizeRates(mp.customPacks);
+      let sizeRates = currentSizes;
+      if (customPacks !== undefined) {
+        const sent = plainObject(customPacks).sizeRates;
+        if (sent) {
+          const checked = validateMasterSizeRates(sent);
+          if (checked.error) return res.status(400).json({ error: checked.error });
+          sizeRates = checked.value;
+          // A ₹64/kg rate must never start reading as ₹64 a bar on listings that already exist
+          if (currentSizes && currentSizes.sellBy !== sizeRates.sellBy) {
+            const listingCount = await prisma.vendorProduct.count({ where: { masterProductId: mp.id } });
+            if (listingCount > 0) {
+              return res.status(400).json({ error: "Vendors already sell this product, so per kg / per bar can't be changed. Add a new product instead." });
+            }
+          }
+        }
+        // An edit that doesn't mention the sizes (e.g. an older admin app) keeps them
+        if (sizeRates) customPacks = { ...plainObject(customPacks), sizeRates };
+      }
+
       const updateData = {};
       if (name) updateData.name = name;
       if (categoryId) updateData.categoryId = categoryId;
@@ -3014,6 +3080,7 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
         updateData.suggestedPrice = targetPrice;
       }
       if (imageUrl) updateData.imageUrl = imageUrl;
+      if (sizeRates) Object.assign(updateData, tmtMasterFields(sizeRates));
 
       const updatedMp = await prisma.productMaster.update({
         where: { id: mp.id },
@@ -3038,7 +3105,7 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
       if (brand) vendorUpdateData.brand = brand;
       if (type) vendorUpdateData.type = type;
       if (grade) vendorUpdateData.grade = grade;
-      if (unit) vendorUpdateData.unit = unit;
+      if (unit && !sizeRates) vendorUpdateData.unit = unit;
       if (description !== undefined) vendorUpdateData.description = description;
       if (imageUrl) vendorUpdateData.imageUrl = imageUrl;
 
@@ -3058,17 +3125,19 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
           });
 
           for (const listing of existingListings) {
-            let nextCp = customPacks;
+            // Sizes, unit and bar weights are read from the master; the vendor's own rates are never overwritten
+            const { sizeRates: _masterSizes, ...sharedCp } = plainObject(customPacks);
+            let nextCp = sizeRates ? sharedCp : customPacks;
             if (listing.customPacks && typeof listing.customPacks === "object" && !Array.isArray(listing.customPacks)) {
               // Preserve vendor's custom bulk packs, toggles, and mmRates if present
               nextCp = {
                 ...listing.customPacks,
-                ...(customPacks && typeof customPacks === "object" && !Array.isArray(customPacks) ? customPacks : {}),
+                ...sharedCp,
               };
             }
             await prisma.vendorProduct.update({
               where: { id: listing.id },
-              data: { customPacks: nextCp },
+              data: { customPacks: nextCp, ...tmtListingFields(updatedMp.customPacks, nextCp) },
             }).catch(() => null);
           }
         } catch (cpErr) {
@@ -3143,6 +3212,14 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     const masterProd = masterProductId ? await prisma.productMaster.findUnique({ where: { id: masterProductId }, include: { category: true } }).catch(() => null) : null;
     if (!masterProd) {
       return res.status(400).json({ error: "Valid master product is required" });
+    }
+
+    const masterSizes = readSizeRates(masterProd.customPacks);
+    let tmtListing = null;
+    if (masterSizes) {
+      const checked = validateListingSizeRates(plainObject(req.body.customPacks).sizeRates, masterSizes);
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      tmtListing = { sizeRates: checked.value };
     }
 
     let vendor = null;
@@ -3260,7 +3337,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
         stockQty: listingStock,
         imageUrl: masterProd.imageUrl,
         description: masterProd.description || null,
-        customPacks: (() => {
+        customPacks: tmtListing || (() => {
           let cp = req.body.customPacks !== undefined ? req.body.customPacks : req.body.custom_packs;
           if (cp && typeof cp === "object" && !Array.isArray(cp)) return cp;
           if (Array.isArray(cp)) {
@@ -3281,6 +3358,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
           }
           return masterProd.customPacks || null;
         })(),
+        ...(tmtListing ? tmtListingFields(masterProd.customPacks, tmtListing) : {}),
         approvalStatus: isAutoApproved ? "APPROVED" : "PENDING_REVIEW",
         isActive: isAutoApproved ? true : false,
         addedBy: isAutoApproved ? (req.auth.role === "ADMIN" ? "Admin" : "DR") : "Vendor",
@@ -3308,7 +3386,7 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
     const rawId = req.params.id;
     const { price, stockQty, approvalStatus, isActive } = req.body;
 
-    let listing = await prisma.vendorProduct.findUnique({ where: { id: rawId } }).catch(() => null);
+    let listing = await prisma.vendorProduct.findUnique({ where: { id: rawId }, include: { masterProduct: { select: { customPacks: true } } } }).catch(() => null);
 
     if (listing && req.auth.role === "DR" && !(await drCanManageVendor(req.auth, listing.vendorId))) {
       return res.status(403).json({ error: "You can only manage listings for vendors in your own district." });
@@ -3366,6 +3444,21 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
         if (req.body.mmRates !== undefined) cpObj.mmRates = req.body.mmRates;
         if (Array.isArray(req.body.customPacks)) cpObj.packs = req.body.customPacks;
         updateData.customPacks = cpObj;
+      }
+
+      // TMT: only the size rates set the price. Anything else sent for price or packs (older app versions) is ignored.
+      const masterSizes = readSizeRates(listing.masterProduct?.customPacks);
+      if (masterSizes) {
+        delete updateData.price;
+        delete updateData.mrp;
+        delete updateData.customPacks;
+        const sent = plainObject(req.body.customPacks).sizeRates;
+        if (sent) {
+          const checked = validateListingSizeRates(sent, masterSizes);
+          if (checked.error) return res.status(400).json({ error: checked.error });
+          updateData.customPacks = { ...plainObject(listing.customPacks), sizeRates: checked.value };
+          Object.assign(updateData, tmtListingFields(listing.masterProduct.customPacks, updateData.customPacks));
+        }
       }
 
       const updatedListing = await prisma.vendorProduct.update({
@@ -3655,6 +3748,20 @@ app.delete("/api/v1/categories/:id", requireAuth, requireRole("ADMIN"), async (r
     res.json({ success: true, message: `Category "${cat.name}" deleted from DB` });
   } catch (err) {
     console.error("Delete category error:", err.message);
+    sendServerError(res, err);
+  }
+});
+
+// Switch a mart on or off and set its minimum order
+app.patch("/api/v1/marts/:slug", requireAuth, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const { value, error } = validateMartUpdate(req.body);
+    if (error) return res.status(400).json({ error });
+    const mart = await saveMart(prisma, req.params.slug, value);
+    if (!mart) return res.status(404).json({ error: "Mart not found" });
+    invalidateCache();
+    res.json(mart);
+  } catch (err) {
     sendServerError(res, err);
   }
 });
@@ -4500,6 +4607,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
           total: lineTotal,
           vendorId: orderItem.vendorId,
           vendorName: orderItem.vendor?.shopName || "District Vendor",
+          ...(orderItem.sellUnit ? { sellUnit: orderItem.sellUnit, sizeMm: orderItem.sizeMm } : {}),
         });
 
         // Restore stock to VendorProduct
@@ -4953,7 +5061,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     }
 
     // 2. Batch query all cart products at once in 1 single fast database call!
-    const itemIds = items.map((i) => i.id || i.productId).filter((v) => typeof v === "string");
+    const itemIds = items.map((i) => i.id || i.productId).filter((v) => typeof v === "string").map((v) => parseCartId(v).listingId);
     const itemNames = items.map((i) => String(i.name || i.productName || "").trim()).filter(Boolean);
 
     const liveProducts = await prisma.vendorProduct.findMany({
@@ -4970,6 +5078,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         vendor: {
           select: { id: true, shopName: true, phone: true, ownerName: true, regionId: true, status: true },
         },
+        masterProduct: { select: { customPacks: true } },
       },
     }).catch(() => []);
 
@@ -4981,12 +5090,13 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       const itemQty = Number(item.quantity);
       const prodName = String(item.name || item.productName || item.title || "").trim();
 
-      if (!Number.isInteger(itemQty) || itemQty < 1 || itemQty > 10000) {
+      // Per-kg TMT may go up to MAX_TMT_KG_QTY; everything else is held to 10,000 once the product is known
+      if (!Number.isInteger(itemQty) || itemQty < 1 || itemQty > MAX_TMT_KG_QTY) {
         throw new ClientError(`Invalid quantity for product: ${prodName || "Item"}`);
       }
 
-      const pId = item.id || item.productId;
-      let liveVp = liveProducts.find((p) => p.id === pId);
+      const { listingId, diameter, packUnits } = parseCartId(item.id || item.productId);
+      let liveVp = liveProducts.find((p) => p.id === listingId);
       if (!liveVp && prodName) {
         liveVp = liveProducts.find((p) => p.name.toLowerCase() === prodName.toLowerCase());
       }
@@ -4995,23 +5105,122 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         throw new ClientError(`Product not available or supplier suspended: ${prodName || "Item"}`);
       }
 
+      const tmt = resolveTmt(liveVp.masterProduct?.customPacks, liveVp.customPacks);
+      if (itemQty > 10000 && tmt?.sellBy !== "KG") {
+        throw new ClientError(`Invalid quantity for product: ${prodName || "Item"}`);
+      }
+
+      if (tmt) {
+        const size = findSize(tmt, item.sizeMm);
+        if (!size) {
+          throw new ClientError(
+            item.sizeMm
+              ? `${liveVp.name}: ${Number(item.sizeMm) || ""} mm is not available right now. Please choose another thickness.`
+              : `Please open ${liveVp.name} and choose a thickness before ordering.`
+          );
+        }
+        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + itemQty);
+        validatedItems.push({
+          vendorProductId: liveVp.id,
+          productName: `${liveVp.name} (${size.mm} mm)`,
+          quantity: itemQty,
+          vendorId: liveVp.vendorId,
+          vendor: liveVp.vendor,
+          tmt,
+          sizeMm: size.mm,
+          shownPrice: item.price,
+        });
+        continue;
+      }
+
       const verifiedPrice = Number(liveVp.price);
       if (isNaN(verifiedPrice) || verifiedPrice <= 0) {
         throw new ClientError(`Invalid product price for ${liveVp.name}`);
       }
 
-      const itemTotal = itemQty * verifiedPrice;
-      stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + itemQty);
+      // Rates by diameter from before TMT sizes are not charged here: refuse rather than charge another amount
+      if (
+        diameter && liveVp.customPacks?.mmPricingEnabled &&
+        (!samePrice(verifiedPrice, item.price) || !liveVp.name.toLowerCase().includes(diameter))
+      ) {
+        throw new ClientError(`${liveVp.name} (${diameter}) can't be ordered online right now. Please remove it from your cart.`);
+      }
+
+      // A pack is ordered as its units, at the vendor's price for the pack
+      let units = itemQty;
+      let itemTotal = itemQty * verifiedPrice;
+      if (packUnits) {
+        const price = packPrice(liveVp, packUnits, item.price);
+        if (price === null) {
+          throw new ClientError(`${liveVp.name}: the pack of ${packUnits} is no longer sold. Please remove it from your cart.`);
+        }
+        units = itemQty * packUnits;
+        if (units > 10000) {
+          throw new ClientError(`Invalid quantity for product: ${prodName || "Item"}`);
+        }
+        if (item.price !== undefined && !samePrice(price, item.price)) {
+          throw new ClientError(
+            `${liveVp.name}: the pack of ${packUnits} now costs ₹${price.toLocaleString("en-IN")}. Please remove it from your cart and add it again.`,
+            409
+          );
+        }
+        itemTotal = itemQty * price;
+      }
+      stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + units);
 
       validatedItems.push({
         vendorProductId: liveVp.id,
         productName: liveVp.name || prodName,
-        priceAtPurchase: verifiedPrice,
-        quantity: itemQty,
+        priceAtPurchase: packUnits ? itemTotal / units : verifiedPrice,
+        quantity: units,
         totalPrice: itemTotal,
+        packUnits,
+        unit: liveVp.unit,
         vendorId: liveVp.vendorId,
         vendor: liveVp.vendor,
       });
+    }
+
+    // 3b. TMT lines: rate by size, bulk discount by the listing's total weight, delivery by the vendor's TMT weight
+    const tmtItems = validatedItems.filter((vi) => vi.tmt);
+    const tmtPricing = priceTmtLines(
+      tmtItems.map((vi) => ({ listingId: vi.vendorProductId, vendorId: vi.vendorId, mm: vi.sizeMm, qty: vi.quantity, tmt: vi.tmt }))
+    );
+    tmtItems.forEach((vi, i) => {
+      const line = tmtPricing.lines[i];
+      vi.priceAtPurchase = line.unitRate;
+      vi.totalPrice = line.total;
+      vi.weightKg = line.kg;
+      vi.sellUnit = vi.tmt.sellBy;
+    });
+    for (const [vpId, qty] of stockRequested) {
+      const vi = validatedItems.find((t) => t.vendorProductId === vpId && (t.tmt || t.packUnits));
+      if (!vi) continue;
+      const vp = liveProducts.find((p) => p.id === vpId);
+      if (qty > Number(vp.stockQty || 0)) {
+        const left = vi.tmt ? formatQty(vi.tmt.sellBy, vp.stockQty) : `${vp.stockQty} (${vi.unit || "units"})`;
+        throw new ClientError(`Only ${left} of ${vp.name} left in stock. Please reduce the quantity.`);
+      }
+    }
+    // Minimum TMT order, per shop: each shop sends its own vehicle (docs/rules.md 6.7)
+    if (tmtItems.length > 0) {
+      const mart = (await listMarts(prisma)).find((m) => m.slug === "tmt");
+      const [short] = tmtShortfalls(tmtPricing.vendors, mart);
+      if (short) {
+        const shop = tmtItems.find((vi) => vi.vendorId === short.vendorId).vendor?.shopName;
+        throw new ClientError(
+          `TMT orders start at ${formatQty("KG", mart.minQty)}. You have ${formatQty("KG", short.kg)}${shop ? ` from ${shop}` : ""}: add ${formatQty("KG", short.addKg)} more, in any brand or size.`
+        );
+      }
+    }
+    // Steel rates move daily: never charge a rate or delivery other than the one the customer saw
+    const tmtDeliveryTotal = Object.values(tmtPricing.vendors).reduce((sum, v) => sum + v.charge, 0);
+    const shownDelivery = req.body.tmtDelivery;
+    if (
+      tmtItems.some((vi) => vi.shownPrice !== undefined && Math.abs(Number(vi.shownPrice) - vi.priceAtPurchase) > 0.005) ||
+      (tmtItems.length > 0 && shownDelivery !== undefined && Number(shownDelivery) !== tmtDeliveryTotal)
+    ) {
+      throw new ClientError("TMT rates have changed since you added them. Please check the new prices in your cart and order again.", 409);
     }
 
     // No district in the request: use the district of the shop the items come from
@@ -5097,8 +5306,9 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     const settings = await getActiveWalletSettings();
     const cartTotalBeforeWallet = materialsSubtotal;
 
-    // Apply free delivery threshold if qualified
-    if (settings.freeDeliveryEnabled !== false && cartTotalBeforeWallet >= (Number(settings.freeDeliveryMinAmount) || 2000)) {
+    // Apply free delivery threshold if qualified. TMT has its own weight-based charge, so its value doesn't count here.
+    const tmtSubtotal = tmtItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
+    if (settings.freeDeliveryEnabled !== false && cartTotalBeforeWallet - tmtSubtotal >= (Number(settings.freeDeliveryMinAmount) || 2000)) {
       calculatedDeliveryFee = 0;
     }
 
@@ -5127,16 +5337,18 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     const orderCreates = Array.from(vendorGroups.values()).map((groupItems, idx) => {
       const groupSubtotal = groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
+      const tmtVendor = tmtPricing.vendors[groupItems[0].vendorId];
+      const groupDeliveryFee = tmtVendor ? tmtVendor.charge : calculatedDeliveryFee;
       const orderDiscount = idx === 0 ? Math.min(groupSubtotal, verifiedDiscount) : 0;
       const orderWalletPart = idx === 0 ? Math.min(Math.max(0, groupSubtotal - orderDiscount), verifiedWalletDiscount) : 0;
-      const orderTotal = Math.round(Math.max(0, groupSubtotal + calculatedDeliveryFee - orderDiscount - orderWalletPart));
+      const orderTotal = Math.round(Math.max(0, groupSubtotal + groupDeliveryFee - orderDiscount - orderWalletPart));
 
       return prisma.order.create({
         data: {
           customerId: targetCustomerId,
           addressId,
           totalAmount: orderTotal,
-          deliveryFee: calculatedDeliveryFee,
+          deliveryFee: groupDeliveryFee,
           discountAmount: orderDiscount,
           walletDiscount: orderWalletPart,
           couponCode: idx === 0 && verifiedCouponCode ? verifiedCouponCode : null,
@@ -5151,6 +5363,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
               quantity: vi.quantity,
               totalPrice: vi.totalPrice,
               vendorId: vi.vendorId,
+              ...(vi.tmt ? { sizeMm: vi.sizeMm, sellUnit: vi.sellUnit, weightKg: vi.weightKg } : {}),
             })),
           },
         },
@@ -5598,6 +5811,10 @@ enforceBoot(prisma).then(async () => {
   await ensureStaffSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureNotificationSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureOrderItemSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureMartSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureSubCategoriesAndBackfill(prisma).catch((err) => {
     console.warn("[boot] subcategories backfill skipped:", err?.message || err);

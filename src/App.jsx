@@ -18,6 +18,7 @@ import CategoryListing from "./pages/public/CategoryListing";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
 import SearchResults from "./pages/public/SearchResults";
+import Mart from "./pages/public/Mart";
 import Cart from "./pages/customer/Cart";
 import Checkout from "./pages/customer/Checkout";
 import Orders from "./pages/customer/Orders";
@@ -217,6 +218,7 @@ export default function App() {
                   <Route path="/categories" element={isVendorApp ? <VendorRoot /> : <Categories />} />
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
+                  <Route path="/mart/:slug" element={isVendorApp ? <VendorRoot /> : <Mart />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
                   <Route path="/services" element={isVendorApp ? <VendorRoot /> : <ServicesHub />} />
                   <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />

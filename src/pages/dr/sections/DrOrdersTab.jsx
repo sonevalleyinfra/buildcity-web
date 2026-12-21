@@ -19,6 +19,7 @@ import {
 } from "../../vendor/ui/primitives";
 import { inr, avatarTone, cx, ORDER_STATUS } from "../../vendor/ui/format";
 import ProgressTrack from "../../vendor/sections/order/ProgressTrack";
+import { orderQtyText } from "../../../utils/tmtCart";
 
 const ORDER_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -270,7 +271,7 @@ export default function DrOrdersTab({
                         {ord.items.map((it, itemIdx) => (
                           <div key={itemIdx} className="flex items-center justify-between gap-2 py-2 text-xs">
                             <div className="min-w-0 flex-1">
-                              <p className="truncate font-semibold text-slate-800">
+                              <p className={`font-semibold text-slate-800 ${it.sellUnit ? "" : "truncate"}`}>
                                 {it.productName || it.name}
                               </p>
                               {it.vendorName && (
@@ -282,7 +283,7 @@ export default function DrOrdersTab({
                             </div>
                             <div className="shrink-0 text-right tabular-nums">
                               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                                x{it.quantity}
+                                {orderQtyText(it, `x${it.quantity}`)}
                               </span>
                               <span className="ml-2 font-semibold text-slate-900">
                                 {inr(it.priceAtPurchase || it.price || 0)}

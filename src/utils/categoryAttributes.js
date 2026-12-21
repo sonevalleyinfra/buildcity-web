@@ -54,12 +54,13 @@ export const CATEGORY_SPECS = {
     gradeLabel: "Steel Grade / Standard",
     gradePresets: ["Fe 550D (High Ductility)", "Fe 500D (Earthquake Resistant)", "Fe 500", "Fe 600", "IS 1786"],
     unitLabel: "Billing / Packaging Unit",
-    unitPresets: ["Per Piece (12m)", "Per Bundle", "Per Ton (MT)", "Per Quintal (100kg)"],
+    unitPresets: ["Per Kg", "Per Piece (12m)", "Per Bundle", "Per Ton (MT)", "Per Quintal (100kg)"],
     defaultUnit: "Per Piece (12m)",
     defaultSuggestedPrice: "680",
-    titlePlaceholder: "e.g. Tata Tiscon 550D TMT Rebar (12mm)",
+    titlePlaceholder: "e.g. Tata Tiscon 550D TMT Bar",
     badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    diameters: ["8mm", "10mm", "12mm", "16mm", "20mm", "25mm", "32mm"],
+    // TMT bars are priced by thickness (docs/rules.md section 6); other steel uses the normal unit and price
+    sizePricing: true,
   },
   tiles: {
     categoryType: "tiles",

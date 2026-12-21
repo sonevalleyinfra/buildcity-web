@@ -40,6 +40,10 @@ those hosts. Do not weaken either.
 3. `03-vendor-accepts`: vendor `1000000001` signs in with the partner user agent, accepts the order (Processing); the outbox holds the customer push.
 4. `04-dr-delivers-returns`: DR `1000000002` sends it out, marks it delivered and records a 1-item return.
 5. `05-wallet`: wallet card and passbook equal the `/api/v1/wallet` ledger, cashback entry when the settings call for it, order delivered with the return.
+6. `06-tmt-by-thickness`: a per-kg TMT brand is added through the API, the vendor sets rates, a bulk step and delivery in the app, the DR approves, the customer orders 700 kg in two thicknesses (₹600 delivery) and then 1,000 kg (2% off, free delivery), and the vendor sees the thicknesses and totals.
+7. `07-cart-while-loading`: the server's cart is held back; a product added, its quantity changed and the product removed meanwhile all survive, on screen and on the server.
+8. `08-bulk-packs`: the customer orders a pack of 5 and plain binding wire; the order holds 5 bags at the pack price.
+9. `09-tmt-mart`: nothing shows while the mart is off; on a phone the customer opens TMT Mart from the landing page and orders 519.8 kg of two brands as one order; on a computer a click on a rate adds it to the load; a load that is over stock or from another district says so and can be fixed; two brands are compared side by side and the guide turns bars into kg.
 
 CI: `.github/workflows/e2e-local.yml` (check `e2e-local`). Trace is kept on failure only; the HTML report is an
 artifact for 7 days (staging/test data only).

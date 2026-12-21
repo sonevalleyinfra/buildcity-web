@@ -1,6 +1,8 @@
+import { rupees } from "../../../utils/priceDisplay";
+
 export const cx = (...classes) => classes.filter(Boolean).join(" ");
 
-export const inr = (value) => `₹${(Number(value) || 0).toLocaleString("en-IN")}`;
+export const inr = (value) => `₹${rupees(value)}`;
 
 // Order lifecycle: one colour per status, used by badges, filter dots, card accents and a light top wash,
 // the status select and the progress track. Pending is coral #FF5533 ("needs you").

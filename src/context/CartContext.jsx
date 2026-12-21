@@ -1,9 +1,22 @@
 import { authFetch } from "../config/authFetch";
-import { createContext, useContext, useEffect, useState, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useRegion } from "./RegionContext";
 import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
+import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
+import { finishCartLoad, mergeCarts } from "../utils/cartMerge";
+import { generateProductPacks } from "../utils/productPacks";
+import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
+
+const readCart = (key) => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 // Customer cart ka state, database sync aur district pricing ka context
 const CartContext = createContext(null);
@@ -11,9 +24,21 @@ const CartContext = createContext(null);
 export function CartProvider({ children }) {
   const { user } = useAuth();
   const { region } = useRegion();
-  const [items, setItems] = useState([]);
+  // key says whose cart this is, so one account's items are never saved under another's
+  const [cart, setCart] = useState({ key: null, items: [] });
+  const savedItems = cart.items;
+  const setItems = useCallback((change) => {
+    setCart((prev) => {
+      const next = typeof change === "function" ? change(prev.items) : change;
+      return next === prev.items ? prev : { ...prev, items: next };
+    });
+  }, []);
+  // TMT lines are priced together on every change, because discount and delivery depend on total weight
+  const { items, tmtVendors } = useMemo(() => priceCartItems(savedItems), [savedItems]);
   const [lastAddedAt, setLastAddedAt] = useState(0);
-  const isInitialCloudSyncDone = useRef(false);
+  // Set while the server's cart is on its way. Until it arrives nothing is sent to the server, only saved on this device.
+  const loadRef = useRef(null);
+  const justLoadedRef = useRef(false);
 
   // Applied Coupon state persisted in localStorage
   const [appliedCoupon, setAppliedCoupon] = useState(() => {
@@ -53,162 +78,74 @@ export function CartProvider({ children }) {
     ? `buildcity_cart_${user.id}`
     : "buildcity_cart_guest";
 
-  // Cart items load karna aur login hote hi guest cart aur database cart ko merge karna
+  const isSignedIn = Boolean(user?.phone || user?.id);
+
+  // Cart items load karna aur login hote hi guest cart aur database cart ko merge karna.
+  // Depends on who is signed in, not on the user object: that is replaced after every profile refresh.
   useEffect(() => {
-    let isCancelled = false;
+    if (isPartner) {
+      setCart({ key: null, items: [] });
+      return;
+    }
+    if (!isSignedIn) {
+      // Bina login wale guest user ke liye local cart
+      setCart({ key: cartStorageKey, items: readCart(cartStorageKey) });
+      return;
+    }
 
-    const syncCart = async () => {
-      if (isPartner) {
-        isInitialCloudSyncDone.current = false;
-        setItems([]);
-        return;
-      }
-      if (user?.phone || user?.id) {
-        // 1. Pehle local guest cart ke items check karo
-        let guestItems = [];
-        try {
-          const guestSaved = localStorage.getItem("buildcity_cart_guest");
-          if (guestSaved) {
-            const parsed = JSON.parse(guestSaved);
-            if (Array.isArray(parsed)) guestItems = parsed;
-          }
-        } catch {}
+    // 1. Is device par saved cart (aur login se pehle ka guest cart) turant dikhao
+    const shown = mergeCarts(readCart(cartStorageKey), readCart("buildcity_cart_guest"));
+    setCart({ key: cartStorageKey, items: shown });
+    try {
+      localStorage.setItem(cartStorageKey, JSON.stringify(shown));
+      localStorage.removeItem("buildcity_cart_guest");
+    } catch {}
 
-        // 2. User ke pehle se saved local items check karo
-        let localUserItems = [];
-        try {
-          const userSaved = localStorage.getItem(cartStorageKey);
-          if (userSaved) {
-            const parsed = JSON.parse(userSaved);
-            if (Array.isArray(parsed)) localUserItems = parsed;
-          }
-        } catch {}
-
-        // 3. Database se user ka live cart fetch karo jo dusre phone ya browser se add hua ho
-        let dbCartItems = [];
-        try {
-          const res = await authFetch(`${API_BASE_URL}/api/v1/cart`).then((r) => r.json()).catch(() => null);
-          if (res && Array.isArray(res.cartItems)) {
-            dbCartItems = res.cartItems;
-          }
-        } catch (err) {
-          console.warn("Fetch cloud cart note:", err.message);
-        }
-
-        if (isCancelled) return;
-
-        // 4. Sabhi items ko ek sath combine karke merge karo
-        const mergedMap = new Map();
-
-        // Pehle database wale items add karo
-        dbCartItems.forEach((it) => {
-          if (it && it.id) mergedMap.set(it.id, it);
-        });
-
-        // Fir local storage wale user items merge karo
-        localUserItems.forEach((it) => {
-          if (it && it.id) {
-            if (mergedMap.has(it.id)) {
-              const existing = mergedMap.get(it.id);
-              mergedMap.set(it.id, {
-                ...existing,
-                qty: Math.max(Number(existing.qty) || 1, Number(it.qty) || 1),
-              });
-            } else {
-              mergedMap.set(it.id, it);
-            }
-          }
-        });
-
-        // Fir guest mode me add kiye items merge karo
-        guestItems.forEach((it) => {
-          if (it && it.id) {
-            if (mergedMap.has(it.id)) {
-              const existing = mergedMap.get(it.id);
-              mergedMap.set(it.id, {
-                ...existing,
-                qty: Math.max(Number(existing.qty) || 1, Number(it.qty) || 1),
-              });
-            } else {
-              mergedMap.set(it.id, it);
-            }
-          }
-        });
-
-        const finalMerged = Array.from(mergedMap.values());
-        setItems(finalMerged);
-        isInitialCloudSyncDone.current = true;
-
-        try {
-          localStorage.setItem(cartStorageKey, JSON.stringify(finalMerged));
-          if (guestItems.length > 0) {
-            localStorage.removeItem("buildcity_cart_guest");
-          }
-        } catch {}
-
-        // Pura merged cart wapas database me update karo
-        try {
-          authFetch(`${API_BASE_URL}/api/v1/cart`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ items: finalMerged }),
-          }).catch(() => {});
-        } catch {}
-      } else {
-        // Bina login wale guest user ke liye local cart
-        isInitialCloudSyncDone.current = true;
-        try {
-          const guestSaved = localStorage.getItem("buildcity_cart_guest");
-          if (guestSaved) {
-            const parsed = JSON.parse(guestSaved);
-            setItems(Array.isArray(parsed) ? parsed : []);
-          } else {
-            setItems([]);
-          }
-        } catch {
-          setItems([]);
-        }
-      }
-    };
-
-    syncCart();
+    // 2. Database se live cart lao jo dusre phone ya browser se add hua ho, aur is beech kiye gaye badlav rakho
+    const load = {};
+    loadRef.current = load;
+    authFetch(`${API_BASE_URL}/api/v1/cart`)
+      .then((r) => r.json())
+      .catch(() => null)
+      .then((res) => {
+        if (loadRef.current !== load) return;
+        loadRef.current = null;
+        justLoadedRef.current = true;
+        const server = Array.isArray(res?.cartItems) ? res.cartItems : [];
+        setItems((current) => finishCartLoad({ server, shown, current }));
+      });
 
     return () => {
-      isCancelled = true;
+      loadRef.current = null;
     };
-  }, [cartStorageKey, user, isPartner]);
+  }, [cartStorageKey, isSignedIn, isPartner, setItems]);
 
   // Cart me badlav hone par localStorage aur database me background save karo
   useEffect(() => {
-    if (!isInitialCloudSyncDone.current) return;
+    if (cart.key !== cartStorageKey) return;
+    try {
+      localStorage.setItem(cartStorageKey, JSON.stringify(cart.items));
+    } catch {}
 
-    if (cartStorageKey && Array.isArray(items)) {
-      try {
-        localStorage.setItem(cartStorageKey, JSON.stringify(items));
-      } catch {}
-
-      // Logged in user ke cart ko debounce ke sath database me save karo
-      if (user?.phone || user?.id) {
-        const token = localStorage.getItem("buildcity_token");
-        if (token) {
-          const timer = setTimeout(() => {
-            authFetch(`${API_BASE_URL}/api/v1/cart`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ items }),
-            }).then(r => r.json()).then(data => {
-              if (data && data.invalidSession) {
-                // Purana ya invalid token mile toh safai karo
-                localStorage.removeItem("buildcity_token");
-                localStorage.removeItem("buildcity_user");
-              }
-            }).catch(() => {});
-          }, 1200);
-          return () => clearTimeout(timer);
+    if (!isSignedIn || loadRef.current || !localStorage.getItem("buildcity_token")) return;
+    // Load ke baad merged cart turant save hota hai, baaki badlav debounce ke sath
+    const delay = justLoadedRef.current ? 0 : 1200;
+    justLoadedRef.current = false;
+    const timer = setTimeout(() => {
+      authFetch(`${API_BASE_URL}/api/v1/cart`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart.items }),
+      }).then(r => r.json()).then(data => {
+        if (data && data.invalidSession) {
+          // Purana ya invalid token mile toh safai karo
+          localStorage.removeItem("buildcity_token");
+          localStorage.removeItem("buildcity_user");
         }
-      }
-    }
-  }, [items, cartStorageKey, user]);
+      }).catch(() => {});
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [cart, cartStorageKey, isSignedIn]);
 
   // Cart me product add karne ka function - district factor ke hisab se price lagao
   const addItem = (product, qty = 1) => {
@@ -240,6 +177,32 @@ export function CartProvider({ children }) {
       ];
     });
   };
+
+  // TMT: one cart line per thickness, qty in kg or bars. Adding the same thickness again adds to its line.
+  const addTmt = (product, mm, qty) => {
+    setLastAddedAt(Date.now());
+    const place = { addedRegionId: region?.id || "varanasi", addedRegionName: region?.name || "Varanasi" };
+    setItems((prev) => {
+      const id = tmtLineId(product.id, mm);
+      const existing = prev.find((i) => i.id === id);
+      const line = { ...makeTmtCartItem(product, mm, (existing ? Number(existing.qty) || 0 : 0) + qty), ...place };
+      return existing ? prev.map((i) => (i.id === id ? line : i)) : [...prev, line];
+    });
+  };
+
+  // Steel rates move often: keep the saved TMT rates in step with the live listings
+  const syncTmtRates = useCallback((products) => {
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((i) => {
+        const live = isTmtItem(i) ? products.find((p) => p.id === i.productId)?.tmt : null;
+        if (!live || JSON.stringify(live) === JSON.stringify(i.tmt)) return i;
+        changed = true;
+        return { ...i, tmt: live };
+      });
+      return changed ? next : prev;
+    });
+  }, [setItems]);
 
   const removeItem = (id) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
@@ -289,6 +252,7 @@ export function CartProvider({ children }) {
   };
 
   const clearCart = () => {
+    loadRef.current = null; // a cart still loading must not refill the one just emptied
     setItems([]);
     removeCoupon();
     try {
@@ -341,7 +305,7 @@ export function CartProvider({ children }) {
     const removedItems = [];
     const updatedItems = [];
 
-    items.forEach((i) => {
+    savedItems.forEach((i) => {
       // Naye district ke approved vendor ka matching product dhundo
       const matchingListing = Array.isArray(listings)
         ? listings.find((l) => {
@@ -349,7 +313,7 @@ export function CartProvider({ children }) {
             const matchProduct =
               (l.masterProductId && i.masterProductId && l.masterProductId === i.masterProductId) ||
               (l.id && i.id && l.id === i.id) ||
-              (l.name && i.name && l.name.toLowerCase().trim() === i.name.toLowerCase().trim());
+              (l.name && i.name && l.name.toLowerCase().trim() === String(i.baseName || i.name).toLowerCase().trim());
 
             const listingRegionName = l.vendor?.region?.name || l.regionName || "";
             const listingRegionId = l.vendor?.region?.id || l.regionId || "";
@@ -362,7 +326,47 @@ export function CartProvider({ children }) {
           })
         : null;
 
-      if (matchingListing) {
+      if (matchingListing && isTmtItem(i)) {
+        // Same thickness from the new district's vendor, at that vendor's rates
+        const l = matchingListing;
+        const tmt = l.tmt || resolveTmt(l.masterProduct?.customPacks || { sizeRates: i.tmt }, l.customPacks);
+        if (findSize(tmt, i.sizeMm)) {
+          updatedItems.push({
+            ...i,
+            id: tmtLineId(l.id, i.sizeMm),
+            productId: l.id,
+            tmt,
+            vendorId: l.vendorId || i.vendorId,
+            vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
+            addedRegionId: activeRegion.id,
+            addedRegionName: activeRegion.name,
+          });
+        } else {
+          removedItems.push(i.name);
+        }
+      } else if (matchingListing && Number(i.packQty) > 1) {
+        // The same pack from the new district's vendor, at that vendor's pack price
+        const l = matchingListing;
+        const pack = generateProductPacks(l).find((p) => p.qty === Number(i.packQty));
+        if (pack) {
+          updatedItems.push({
+            ...i,
+            id: `${l.id}-pack-${pack.qty}`,
+            productId: l.id,
+            name: `${i.baseName || l.name} (${pack.label})`,
+            packLabel: pack.label,
+            price: pack.price,
+            basePrice: pack.price,
+            mrp: pack.mrp,
+            vendorId: l.vendorId || i.vendorId,
+            vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
+            addedRegionId: activeRegion.id,
+            addedRegionName: activeRegion.name,
+          });
+        } else {
+          removedItems.push(i.name);
+        }
+      } else if (matchingListing) {
         const newPrice = Number(matchingListing.price) || i.price;
         updatedItems.push({
           ...i,
@@ -377,27 +381,33 @@ export function CartProvider({ children }) {
       }
     });
 
-    setItems(updatedItems);
+    // Items that arrived while the new district's prices were loading stay in the cart
+    const handled = new Set(savedItems.map((i) => i.id));
+    setItems((prev) => [...updatedItems, ...prev.filter((i) => !handled.has(i.id) && !updatedItems.some((u) => u.id === i.id))]);
     return {
       updatedCount: updatedItems.length,
       removedItems,
     };
   };
 
-  const count = items.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
-  const total = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0);
+  // 700 kg of one thickness is one item, not 700
+  const count = items.reduce((sum, item) => sum + (isTmtItem(item) ? 1 : Number(item.qty) || 1), 0);
+  const total = round2(items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0));
   const subtotal = total;
-  const mrpTotal = items.reduce((sum, item) => {
+  const mrpTotal = round2(items.reduce((sum, item) => {
     const itemPrice = Number(item.price) || 0;
     const itemMrp = Number(item.mrp) > itemPrice ? Number(item.mrp) : itemPrice;
     return sum + itemMrp * (Number(item.qty) || 1);
-  }, 0);
+  }, 0));
 
   return (
     <CartContext.Provider
       value={{
         items,
+        tmtVendors,
         addItem,
+        addTmt,
+        syncTmtRates,
         buyNow,
         removeItem,
         updateQty,

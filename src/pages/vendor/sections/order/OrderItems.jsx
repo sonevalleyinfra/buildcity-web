@@ -33,13 +33,14 @@ export default function OrderItems({ items, deliveryFee, splitOf, discountAmount
                 className="flex w-full items-baseline gap-2 text-left cursor-pointer"
                 aria-expanded={showRate}
               >
-                <span className="w-9 shrink-0 tabular-nums text-slate-400">{it.qty} ×</span>
-                <span className="min-w-0 flex-1 truncate text-slate-800" title={it.name}>
+                <span className={`shrink-0 whitespace-nowrap tabular-nums ${it.qtyText ? "font-medium text-slate-800" : "w-9 text-slate-400"}`}>{it.qtyText || `${it.qty} ×`}</span>
+                {/* TMT names end in the thickness, which must stay readable, so they wrap */}
+                <span className={`min-w-0 flex-1 text-slate-800 ${it.qtyText ? "" : "truncate"}`} title={it.name}>
                   {it.name}
                 </span>
                 <span className="shrink-0 tabular-nums text-slate-800">{inr(it.lineTotal)}</span>
               </button>
-              {showRate && <p className="pl-11 text-xs tabular-nums text-slate-400">{inr(it.unitPrice)} each</p>}
+              {showRate && <p className="pl-11 text-xs tabular-nums text-slate-400">{inr(it.unitPrice)} {it.unit ? `per ${it.unit}` : "each"}{it.unit === "bar" && it.weightKg > 0 && ` · ${it.weightKg.toLocaleString("en-IN")} kg`}</p>}
             </li>
           );
         })}

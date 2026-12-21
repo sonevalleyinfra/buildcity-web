@@ -139,3 +139,45 @@ $$\text{Net Cash Refund } (₹441) + \text{Total Wallet } (₹47) = \mathbf{₹4
    - Items unavailable in the new district are automatically purged from the cart with a notification.
    - Items available from new district suppliers have their prices recalculated to match the new district rates.
 3. **Delivery Charges:** Delivery fees are dynamically pulled from the active district's `baseDeliveryCharge` setting.
+
+---
+
+## 6. TMT Bars: Rates, Bulk Discount & Delivery
+
+These rules apply to products that the admin has set up with thicknesses. The server calculates every amount (`server/src/steelPricing.js`); the web app shows the same numbers from an identical copy (`src/utils/steelPricing.js`).
+
+### Rule 6.1: Who Sets What
+- **Admin:** one product per brand, **Sold by** (per kg or per bar), the thicknesses the brand makes, the weight of one bar (IS 1786 standard for a 12 m bar to start with), and a suggested rate per thickness.
+- **Vendor (or the DR on their behalf):** own rate and MRP per thickness, which thicknesses are on sale, total stock, bulk discount steps and delivery charges. An admin edit never overwrites vendor rates.
+- A listing without vendor rates can't be ordered.
+- **Sold by** is locked once any vendor lists the product, so a ₹64/kg rate can never start reading as ₹64 a bar.
+
+### Rule 6.2: Bulk Discount
+- Discount weight = all thicknesses of the same listing in the order, added together. Bars are converted to kg with the bar weight.
+- The highest step reached applies to all of those thicknesses:
+  $$\text{Rate Charged} = \text{round}_2\left(\text{Vendor Rate} \times \left(1 - \frac{\text{Step \%}}{100}\right)\right)$$
+- Rates may have paise. The order total is rounded to whole rupees.
+
+### Rule 6.3: Delivery Charge
+- Delivery weight = all the TMT in that vendor's order.
+- At or above the vendor's limit the "above" charge applies, otherwise the "below" charge. 0 means free.
+- If two TMT listings from one vendor have different rules, the higher resulting charge applies.
+- TMT is outside the free-delivery offer (`freeDeliveryMinAmount`): the offer doesn't make TMT free, and TMT value doesn't count towards the offer for other goods.
+- If one vendor's order has TMT and other goods, the TMT charge replaces the normal delivery fee for that order.
+- Example: limit 1,000 kg, ₹600 below, ₹0 above. 700 kg pays ₹600; 1,000 kg is free.
+
+### Rule 6.4: Stock
+- One total per listing, in kg or bars, with an on/off switch per thickness. Rules 3.1 to 3.3 apply to that total.
+
+### Rule 6.5: Returns
+- A return refunds the discounted rate the customer paid. The bulk discount is not recalculated after a partial return. Section 1 applies unchanged.
+
+### Rule 6.6: Rate Changes
+- If a rate, discount or delivery charge has changed since the customer saw it, the order is refused and the customer is asked to review the new total.
+
+### Rule 6.7: Minimum Order
+- The admin sets a minimum TMT order in kg (500 kg to start with) and can switch it off. While it is off there is no minimum.
+- All brands and thicknesses in one shop's order count together. Bars are converted to kg with the bar weight. Other goods don't count.
+- Each shop's part of a mixed cart must reach the minimum by itself, because each shop sends its own vehicle.
+- It applies to every TMT order, from the cart or with Buy Now. The server refuses an order below it.
+- Example: minimum 500 kg. 200 kg of one brand and 300 kg of another from the same shop is accepted; 499 kg is refused.

@@ -278,8 +278,8 @@ export function getDefaultMmRates(basePrice, baseMrp, baseDia = "10mm") {
   return rates;
 }
 
-// Master function: vendor custom packs available hone par custom packs use karega,
-// warna rule-based default packs use karega taaki Tata Steel, Cement, Paint sabhi par bulk order ON rahe
+// Packs the customer can choose: the single unit plus the packs this vendor saved.
+// Never suggested packs: checkout only sells packs the vendor has priced (server/src/packs.js).
 export function generateProductPacks(product) {
   if (!product) return [];
 
@@ -370,12 +370,6 @@ export function generateProductPacks(product) {
     if (bulkOptions.length > 0) {
       return [basePack, ...bulkOptions];
     }
-  }
-
-  // If vendor turned bulk toggle ON but has not set custom packs, use standard category default packs:
-  const defaultPacks = getDefaultPacksForProduct(product);
-  if (Array.isArray(defaultPacks) && defaultPacks.length > 0) {
-    return [basePack, ...defaultPacks];
   }
 
   return [basePack];

@@ -11,7 +11,6 @@ import SpecPicker from "../../components/mart/SpecPicker";
 import BrandRows from "../../components/mart/BrandRows";
 import RateBoard from "../../components/mart/RateBoard";
 import CompareSheet, { MAX_COMPARED } from "../../components/mart/CompareSheet";
-import OtherBrands from "../../components/mart/OtherBrands";
 import TmtGuide from "../../components/mart/TmtGuide";
 import { LoadBar, LoadPanel } from "../../components/mart/MartLoad";
 import useTmtMart from "../../components/mart/useTmtMart";
@@ -171,7 +170,6 @@ function TmtMart() {
               {compareButton}
             </div>
           </section>
-          <OtherBrands load={load} listings={listings} showShop={shops.length > 1} />
           <TmtGuide sizes={sizesOf(listings)} />
         </div>
         <LoadPanel load={load} minQty={mart.minQty} />

@@ -78,29 +78,3 @@ export function shopStockKg(listings, vendorId) {
     .filter((p) => p.vendorId === vendorId)
     .reduce((sum, p) => sum + lineKg(p.tmt.sellBy, Math.max(...sellableSizes(p.tmt).map((s) => s.kgPerBar)), maxTmtQty(p.tmt, p.stockQty)), 0);
 }
-
-// What the whole load would cost in each other single brand, cheapest first, delivery included.
-// Only brands that have every thickness and enough stock. `total` is what the load costs now.
-export function loadInOtherBrands(lines, total, listings) {
-  return listings
-    .filter((product) => !lines.every((line) => line.productId === product.id))
-    .flatMap((product) => {
-      const perBar = product.tmt.sellBy === "PIECE";
-      const swapped = [];
-      for (const { sizeMm: mm, kg } of lines) {
-        const size = findSize(product.tmt, mm);
-        if (!size) return [];
-        // Never less steel than the customer has now: up to the next whole kg or bar
-        const qty = perBar ? barsFor(kg, size.kgPerBar) : Math.ceil(kg);
-        const same = swapped.find((l) => l.mm === mm);
-        if (same) same.qty += qty;
-        else swapped.push({ mm, qty });
-      }
-      if (swapped.reduce((sum, l) => sum + l.qty, 0) > maxTmtQty(product.tmt, product.stockQty)) return [];
-      const priced = priceTmtLines(swapped.map((l) => ({ ...l, listingId: product.id, vendorId: product.vendorId, tmt: product.tmt })));
-      const { kg, charge } = priced.vendors[product.vendorId];
-      const cost = Math.round(priced.lines.reduce((sum, l) => sum + l.total, 0) + charge);
-      return { product, lines: swapped, kg, cost, saving: total - cost };
-    })
-    .sort((a, b) => a.cost - b.cost || a.product.name.localeCompare(b.product.name));
-}

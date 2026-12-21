@@ -11,6 +11,7 @@ import { SearchIcon } from "../../components/ui/Icons";
 import { useRegion } from "../../context/RegionContext";
 import { useAdmin } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
+import { availableFirst } from "../../utils/availability";
 
 export default function SearchResults() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,7 +60,7 @@ export default function SearchResults() {
     });
 
     // 3. Map each vendor's listing with their seller shop name and price
-    return matchedListings.map((p) => {
+    return availableFirst(matchedListings).map((p) => {
       const itemPrice = Math.round(Number(p.price) || 100);
 
       return {

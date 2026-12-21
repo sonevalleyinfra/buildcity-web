@@ -11,6 +11,7 @@ import { Capacitor } from "@capacitor/core";
 import { useRegion } from "../../context/RegionContext";
 import { useAdmin } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
+import { availableFirst, isAvailable } from "../../utils/availability";
 import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const CATEGORY_LABELS = {
@@ -38,8 +39,8 @@ const CATEGORY_IMAGES = {
   paints: "/categories/paints.png",
   steel: "/categories/steel.png",
   plumbing: "/categories/plumbing.png",
-  electrical: "/categories/steel.png",
-  hardware: "/categories/rebars.png",
+  electrical: "/categories/electrical.webp",
+  hardware: "/categories/hardware.webp",
   furniture: "/categories/tiles.png",
   tiles: "/categories/tiles.png",
 };
@@ -109,7 +110,11 @@ export default function CategoryListing() {
 
     return Array.from(map.values());
   }, [slug, products, label]);
-  const brands = BRAND_POOL[slug] || [];
+  // Brands on sale here first, then the ones we expect to add
+  const brands = useMemo(
+    () => [...new Set([...allProducts.filter(isAvailable).map((p) => p.brand).filter(Boolean), ...(BRAND_POOL[slug] || [])])],
+    [allProducts, slug]
+  );
 
   const [selectedBrands, setSelectedBrands] = useState([]);
   const [selectedSubCategory, setSelectedSubCategory] = useState("All");
@@ -128,12 +133,13 @@ export default function CategoryListing() {
         combined.push(p.subCategoryName);
       }
     });
-    return combined.map((name) => ({
+    const withCounts = combined.map((name) => ({
       name,
       count: allProducts.filter(
         (p) => (p.subCategoryName || "").toLowerCase() === name.toLowerCase()
       ).length,
     }));
+    return availableFirst(withCounts, (sub) => sub.count > 0);
   }, [label, subCategories, allProducts]);
 
   const toggleBrand = (b) => {
@@ -168,7 +174,7 @@ export default function CategoryListing() {
     if (sortBy === "price_low") list.sort((a, b) => a.price - b.price);
     if (sortBy === "price_high") list.sort((a, b) => b.price - a.price);
     if (sortBy === "rating") list.sort((a, b) => b.rating - a.rating);
-    return list;
+    return availableFirst(list);
   }, [allProducts, selectedBrands, selectedPrice, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

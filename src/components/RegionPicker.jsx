@@ -1,7 +1,7 @@
 import { useRegion } from "../context/RegionContext";
 
 export default function RegionPicker({ trigger, className = "inline-flex cursor-pointer" }) {
-  const { region, setIsLocationModalOpen } = useRegion();
+  const { region, canChooseRegion, setIsLocationModalOpen } = useRegion();
 
   const handleOpen = (e) => {
     if (e) {
@@ -12,6 +12,15 @@ export default function RegionPicker({ trigger, className = "inline-flex cursor-
       setIsLocationModalOpen(true);
     }
   };
+
+  // One served district: show where we deliver, with nothing to press.
+  if (!canChooseRegion) {
+    return (
+      <div aria-label={`Delivery location: ${region?.name || "Varanasi"}`} className={className.replace("cursor-pointer", "")}>
+        {trigger ? trigger(region || { name: "Varanasi" }, false) : <span>{region?.name || "Varanasi"}</span>}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -27,7 +36,7 @@ export default function RegionPicker({ trigger, className = "inline-flex cursor-
       aria-label={`Delivery location: ${region?.name || "Varanasi"}. Change`}
       className={className}
     >
-      {trigger ? trigger(region || { name: "Varanasi" }) : <span>{region?.name || "Varanasi"}</span>}
+      {trigger ? trigger(region || { name: "Varanasi" }, true) : <span>{region?.name || "Varanasi"}</span>}
     </div>
   );
 }

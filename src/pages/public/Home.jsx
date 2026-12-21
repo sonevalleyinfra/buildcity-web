@@ -17,19 +17,19 @@ import ContactFab from "../../components/ContactFab";
 import MartCard from "../../components/mart/MartCard";
 import { BRANDS } from "../../data/brands";
 import { availableFirst, brandsToShow, isAvailable } from "../../utils/availability";
+import { cldImage, cldSrcSet } from "../../utils/cloudinary";
+import { discountPercent } from "../../utils/priceDisplay";
+import { lowestSize } from "../../utils/steelPricing";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import {
   ArrowRightIcon,
   ChevronDownIcon,
   CloseIcon,
-  HardHatIcon,
-  MonitorIcon,
   PinIcon,
   SearchIcon,
   StarIcon,
   StoreIcon,
-  TagIcon,
 } from "../../components/ui/Icons";
 
 const DEFAULT_BANNER_SLIDES = [
@@ -55,6 +55,11 @@ const DEFAULT_BANNER_SLIDES = [
     targetUrl: "/categories",
   },
 ];
+
+// Banners are uploaded at full size; each screen is sent the width it needs.
+// All slides load up front (they are small now) so none is blank when it slides in.
+const BANNER_WIDTHS = [640, 960, 1280, 1920];
+const FALLBACK_BANNER = "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791020539/banner_5.png.png";
 
 export default function Home() {
   const { user } = useAuth();
@@ -144,31 +149,17 @@ export default function Home() {
 
   const topBrands = brandsToShow(BRANDS, liveVendorApproved);
 
-  // Deal of the week ke 4 products jo har din rotate hote hain
-  const dealOfTheWeekProducts = useMemo(() => {
-    if (!liveDisplayProducts || liveDisplayProducts.length === 0) return [];
-
-    const today = new Date();
-    // Har din ka unique date number seed (YYYYMMDD)
-    const daySeed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-
-    let s = daySeed;
-    const rng = () => {
-      let t = (s += 0x6d2b79f5);
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-
-    // Aaj ke seed se products ko random shuffle kar rahe hain (sirf jo abhi mil sakte hain)
-    const copy = liveDisplayProducts.filter(isAvailable);
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-
-    return copy.slice(0, 5);
-  }, [liveDisplayProducts]);
+  // The biggest saving a customer can actually get today, worked out the way the product card does
+  const bestDiscount = useMemo(
+    () =>
+      liveDisplayProducts.filter(isAvailable).reduce((best, p) => {
+        const size = p.tmt ? lowestSize(p.tmt) : null;
+        const price = size ? size.rate : Number(p.price || 0);
+        const mrp = size ? size.mrp : Number(p.mrp || p.masterProduct?.mrp || 0);
+        return Math.max(best, discountPercent(price, mrp) || 0);
+      }, 0),
+    [liveDisplayProducts]
+  );
 
   const nextSlide = () => {
     setSlide((s) => (s + 1) % activeSlides.length);
@@ -256,13 +247,13 @@ export default function Home() {
 
             <RegionPicker
               className="flex min-w-0 cursor-pointer"
-              trigger={(r) => (
-                <div className="flex h-9 items-center gap-1 rounded-lg px-1.5 cursor-pointer group min-w-0 hover:bg-slate-100 transition-colors">
+              trigger={(r, canChoose) => (
+                <div className={`flex h-9 items-center gap-1 rounded-lg px-1.5 group min-w-0 transition-colors ${canChoose ? "cursor-pointer hover:bg-slate-100" : ""}`}>
                   <PinIcon className="h-4 w-4 shrink-0 text-brand-600" />
                   <span className="font-semibold text-navy-950 text-[13px] leading-none truncate min-w-0 max-w-[140px]">
                     {r?.name || "Varanasi"}
                   </span>
-                  <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={2.2} />
+                  {canChoose && <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={2.2} />}
                 </div>
               )}
             />
@@ -333,11 +324,17 @@ export default function Home() {
                 {/* Banner image aur category ka link */}
                 <Link to={b.targetUrl || b.link || "/categories"} className="block w-full h-full relative group">
                   <img
-                    src={b.imageUrl || b.img}
+                    src={cldImage(b.imageUrl || b.img, 1280)}
+                    srcSet={cldSrcSet(b.imageUrl || b.img, BANNER_WIDTHS)}
+                    sizes="(min-width: 1152px) 1120px, 100vw"
                     alt={b.tag || b.title || "Hero Banner"}
+                    fetchPriority={i === 0 ? "high" : "low"}
+                    decoding="async"
                     className="w-full h-full object-cover object-center group-hover:scale-[1.015] transition-transform duration-700 ease-out"
                     onError={(e) => {
-                      e.target.src = "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791020539/banner_5.png.png";
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.removeAttribute("srcset");
+                      e.currentTarget.src = cldImage(FALLBACK_BANNER, 1280);
                     }}
                   />
                   {/* Hover karne par halka sa brightness effect */}
@@ -516,7 +513,7 @@ export default function Home() {
               <EmptyState
                 icon={StoreIcon}
                 title={`No products in ${region?.name || "Varanasi"} yet`}
-                description="Local shops are being added. Try another district or check back soon."
+                description="Local shops are being added. Please check back soon."
               />
             </div>
           ) : (
@@ -528,30 +525,6 @@ export default function Home() {
           )}
         </section>
 
-
-        {/* 5. Deal of the week (horizontal scroll cards) */}
-        {dealOfTheWeekProducts.length > 0 && (
-          <section className="space-y-3">
-            <SectionHeader
-              title="Deals of the week"
-              badge={
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-600/15">
-                  <TagIcon className="h-3 w-3" />
-                  Changes daily
-                </span>
-              }
-            />
-
-            {/* Horizontal scroll product cards */}
-            <div className="-mx-4 flex gap-2.5 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory scroll-px-4 px-4 pb-1">
-              {dealOfTheWeekProducts.map((p) => (
-                <div key={p.id} className="w-[160px] sm:w-[195px] shrink-0 snap-start">
-                  <ProductCard product={p} className="h-full" />
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
 
         {/* 5.5 Verified Site Reviews / Builders Feedback Demo */}
         <section className="space-y-3">
@@ -568,100 +541,38 @@ export default function Home() {
           <SiteReviewsSection />
         </section>
 
-        {/* 6. Popular services section */}
-        <section className="space-y-3">
-          <SectionHeader title="Popular services" linkTo="/categories" />
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            {/* Site visit service card */}
-            <div className="bg-[#EFF6FF] ring-1 ring-[#DBEAFE] rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2 transition-shadow hover:shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35)] relative overflow-hidden group">
-              <div className="flex flex-col justify-between h-full z-10">
-                <div>
-                  <div className="w-8 h-8 rounded-xl bg-[#2563EB] text-white flex items-center justify-center mb-2 shadow-xs">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                  </div>
-                  <h4 className="text-sm font-semibold text-navy-950 leading-tight">Site visit</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Professional inspection</p>
-                </div>
-                <Link
-                  to="/categories"
-                  aria-label="Book a site visit"
-                  className="mt-3 w-9 h-9 rounded-full bg-[#2563EB] text-white flex items-center justify-center active:scale-95 transition-transform group-hover:translate-x-0.5"
-                >
-                  <ArrowRightIcon className="h-4 w-4" />
-                </Link>
-              </div>
-
-              {/* Inspection icon badge */}
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center shrink-0 select-none">
-                <HardHatIcon className="h-7 w-7 sm:h-8 sm:w-8" />
-              </div>
+        {/* 7. Offers banner: shown only while something is actually discounted */}
+        {bestDiscount > 0 && (
+          <section className="bg-navy-950 rounded-2xl p-4 sm:p-6 text-white relative overflow-hidden flex items-center justify-between gap-4">
+            <div className="min-w-0 z-10">
+              <h3 className="text-base sm:text-lg font-semibold leading-tight">Exclusive deals</h3>
+              <p className="text-sm text-slate-300 mt-1 mb-3.5">
+                Up to {bestDiscount}% off MRP on selected products
+              </p>
+              <Link
+                to="/categories"
+                className="bg-white hover:bg-slate-100 text-navy-950 font-semibold text-sm h-10 px-4 rounded-xl active:scale-[0.98] transition-colors inline-flex items-center gap-1.5"
+              >
+                Explore offers
+                <ArrowRightIcon className="h-4 w-4" />
+              </Link>
             </div>
 
-            {/* Web development service card */}
-            <div className="bg-white ring-1 ring-slate-200 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2 transition-shadow hover:shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35)] relative overflow-hidden group">
-              <div className="flex flex-col justify-between h-full z-10">
-                <div>
-                  <div className="w-8 h-8 rounded-xl bg-[#0F172A] text-[#38BDF8] flex items-center justify-center mb-2 shadow-xs">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <rect x="2" y="3" width="20" height="14" rx="2" />
-                      <line x1="8" y1="21" x2="16" y2="21" />
-                      <line x1="12" y1="17" x2="12" y2="21" />
-                    </svg>
-                  </div>
-                  <h4 className="text-sm font-semibold text-navy-950 leading-tight">Web development</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Get your business online</p>
-                </div>
-                <Link
-                  to="/categories"
-                  aria-label="Web development services"
-                  className="mt-3 w-9 h-9 rounded-full bg-[#0F172A] text-white flex items-center justify-center active:scale-95 transition-transform group-hover:translate-x-0.5"
-                >
-                  <ArrowRightIcon className="h-4 w-4" />
-                </Link>
-              </div>
-
-              {/* Tech solutions icon badge */}
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#0F172A] text-[#38BDF8] flex items-center justify-center shrink-0 select-none">
-                <MonitorIcon className="h-7 w-7 sm:h-8 sm:w-8" />
+            {/* Offer image (wider screens) aur discount badge */}
+            <div className="flex shrink-0 items-center gap-2">
+              <img
+                src="/categories/cement.png"
+                alt=""
+                loading="lazy"
+                className="hidden sm:block w-20 h-20 object-cover rounded-xl ring-1 ring-white/15"
+              />
+              <div className="flex w-14 h-14 rounded-full bg-brand-600 text-white flex-col items-center justify-center leading-none shrink-0">
+                <span className="text-[10px] font-medium">up to</span>
+                <span className="text-base font-bold tabular-nums">{bestDiscount}%</span>
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* 7. Exclusive offers banner */}
-        <section className="bg-navy-950 rounded-2xl p-4 sm:p-6 text-white relative overflow-hidden flex items-center justify-between gap-4">
-          <div className="min-w-0 z-10">
-            <h3 className="text-base sm:text-lg font-semibold leading-tight">Exclusive deals</h3>
-            <p className="text-sm text-slate-300 mt-1 mb-3.5">
-              Up to 20% off on selected products
-            </p>
-            <Link
-              to="/categories"
-              className="bg-white hover:bg-slate-100 text-navy-950 font-semibold text-sm h-10 px-4 rounded-xl active:scale-[0.98] transition-colors inline-flex items-center gap-1.5"
-            >
-              Explore offers
-              <ArrowRightIcon className="h-4 w-4" />
-            </Link>
-          </div>
-
-          {/* Offer image aur discount badge */}
-          <div className="flex items-center gap-2 relative">
-            <img
-              src="/categories/cement.png"
-              alt="Deals"
-              className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl ring-1 ring-white/15"
-            />
-            {/* Discount stamp badge */}
-            <div className="hidden min-[360px]:flex w-14 h-14 rounded-full bg-brand-600 text-white flex-col items-center justify-center leading-none shrink-0">
-              <span className="text-[10px] font-medium">up to</span>
-              <span className="text-base font-bold tabular-nums">20%</span>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
 
       {/* Footer section (web pe dikhega, mobile app me hidden rahega) */}

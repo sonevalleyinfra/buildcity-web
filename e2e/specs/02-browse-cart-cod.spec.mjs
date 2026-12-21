@@ -9,15 +9,10 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
   const header = page.getByRole("banner");
   await expect(header.getByRole("button", { name: "Logout" })).toBeVisible();
 
-  // Pick the delivery location from the navbar, as a returning customer would.
-  // The navbar location chip is the header's first button (it shows the current region name).
-  await header.getByRole("button").first().click();
-  const modal = page.getByRole("heading", { name: "Choose Delivery Location" });
-  await expect(modal).toBeVisible();
-  const dialog = page.locator("div").filter({ has: modal }).filter({ hasText: "Confirm & Explore" }).last();
-  await dialog.getByRole("button", { name: REGION_NAME, exact: true }).click();
-  await expect(modal).toBeHidden();
+  // One served district: the navbar shows it, and there is no picker to open.
   await expect(header.getByText(REGION_NAME)).toBeVisible();
+  await expect(header.getByRole("button", { name: /Delivery location/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Choose Delivery Location" })).toHaveCount(0);
 
   // Home -> category -> product
   await page.locator('a[href*="/categories?cat=Cement"]').first().click();

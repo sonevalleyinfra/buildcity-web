@@ -5,7 +5,7 @@ import { ArrowRightIcon, CheckIcon, CloseIcon, PinIcon, SearchIcon } from "./ui/
 import { useAlert } from "../context/AlertContext";
 
 export default function FirstTimeLocationModal() {
-  const { region, setRegion, regions, hasExplicitlySelectedLocation, isLocationModalOpen, setIsLocationModalOpen } = useRegion();
+  const { region, setRegion, regions, canChooseRegion, hasExplicitlySelectedLocation, isLocationModalOpen, setIsLocationModalOpen } = useRegion();
   const { items, updateCartToCurrentRegion } = useCart();
   const { showAlert } = useAlert();
 
@@ -13,12 +13,13 @@ export default function FirstTimeLocationModal() {
   const [search, setSearch] = useState("");
   const [selectedRegionId, setSelectedRegionId] = useState(region?.id || "");
 
-  // Auto open on first visit if user hasn't selected location yet
+  // Auto open on first visit if user hasn't selected location yet.
+  // With a single served district there is nothing to ask, so it stays closed.
   useEffect(() => {
-    if (!hasExplicitlySelectedLocation && !isLocationModalOpen) {
+    if (canChooseRegion && !hasExplicitlySelectedLocation && !isLocationModalOpen) {
       setIsOpen(true);
     }
-  }, [hasExplicitlySelectedLocation, isLocationModalOpen]);
+  }, [canChooseRegion, hasExplicitlySelectedLocation, isLocationModalOpen]);
 
   // Sync external open trigger (e.g. from RegionPicker or RegionContext)
   useEffect(() => {
@@ -89,7 +90,7 @@ export default function FirstTimeLocationModal() {
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !canChooseRegion) return null;
 
   const closeModal = () => {
     setIsOpen(false);

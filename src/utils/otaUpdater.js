@@ -33,8 +33,6 @@ export async function initOtaUpdates() {
   }
 }
 
-export const initVendorOtaUpdates = initOtaUpdates;
-
 async function checkForUpdates(CapacitorUpdater) {
   if (isChecking) return;
   isChecking = true;

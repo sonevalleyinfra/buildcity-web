@@ -80,13 +80,6 @@ export const CartIcon = (p) => (
   </Svg>
 );
 
-export const BagIcon = (p) => (
-  <Svg {...p}>
-    <path d="M6 7h12l1 13H5L6 7Z" />
-    <path d="M9 7a3 3 0 0 1 6 0" />
-  </Svg>
-);
-
 export const UserIcon = (p) => (
   <Svg {...p}>
     <circle cx="12" cy="8" r="4" />
@@ -304,15 +297,6 @@ export const RupeeIcon = (p) => (
   </Svg>
 );
 
-export const ShareIcon = (p) => (
-  <Svg {...p}>
-    <circle cx="18" cy="5" r="2.5" />
-    <circle cx="6" cy="12" r="2.5" />
-    <circle cx="18" cy="19" r="2.5" />
-    <path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
-  </Svg>
-);
-
 export const MailIcon = (p) => (
   <Svg {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -342,13 +326,6 @@ export const RefreshIcon = (p) => (
     <path d="M4 4v4h4" />
     <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
     <path d="M20 20v-4h-4" />
-  </Svg>
-);
-
-export const ZoomIcon = (p) => (
-  <Svg {...p}>
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
   </Svg>
 );
 

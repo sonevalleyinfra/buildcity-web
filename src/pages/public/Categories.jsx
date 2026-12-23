@@ -16,6 +16,7 @@ import MartCard from "../../components/mart/MartCard";
 import { Capacitor } from "@capacitor/core";
 import { resolveCategoryBubbleImage } from "../vendor/utils/productImage";
 import { availableFirst } from "../../utils/availability";
+import { chosenCategory, withChoice } from "../../utils/categoryChoice";
 import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const category8Grid = [
@@ -32,15 +33,15 @@ const category8Grid = [
 
 export default function Categories() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navType = useNavigationType();
-  const initialCat = searchParams.get("cat") || "All";
-  const initialSub = searchParams.get("sub") || "All";
+  // The choice lives in the address, so Back from a product, a refresh or a shared link returns to it
+  const { cat: activePill, sub: activeSubPill } = chosenCategory(searchParams);
+  const choose = (choice) => setSearchParams(withChoice(searchParams, choice), { replace: true });
+  const setActiveSubPill = (name) => choose({ sub: name });
 
   const { products = [], subCategories = [], productsLoading } = useAdmin();
   const { region } = useRegion();
-  const [activePill, setActivePill] = useState(initialCat);
-  const [activeSubPill, setActiveSubPill] = useState(initialSub);
   const [searchQuery, setSearchQuery] = useState("");
   const productsSectionRef = useRef(null);
 
@@ -55,8 +56,7 @@ export default function Categories() {
   };
 
   const handleSelectCategory = (catName, shouldScroll = true) => {
-    setActivePill(catName);
-    setActiveSubPill("All");
+    choose({ cat: catName });
     if (shouldScroll) {
       setTimeout(() => {
         scrollToProducts();
@@ -64,18 +64,12 @@ export default function Categories() {
     }
   };
 
-  // If page loads with a specific category query parameter like ?cat=Cement, auto-scroll to products
+  // Arriving by a link like /categories?cat=Cement: scroll to its products.
+  // Not on Back (POP), and not for a choice made on this page (REPLACE), which scrolls itself.
   useEffect(() => {
-    const catFromUrl = searchParams.get("cat");
-    if (catFromUrl) {
-      setActivePill(catFromUrl);
-      // Only auto-scroll to products on fresh navigation, NEVER on back button (POP)
-      if (navType !== "POP") {
-        setTimeout(() => {
-          scrollToProducts();
-        }, 250);
-      }
-    }
+    if (navType !== "PUSH" || !searchParams.get("cat")) return undefined;
+    const timer = setTimeout(scrollToProducts, 250);
+    return () => clearTimeout(timer);
   }, [searchParams, navType]);
 
   const handleSearch = (e) => {

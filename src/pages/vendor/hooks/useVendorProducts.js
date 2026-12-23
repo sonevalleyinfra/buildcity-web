@@ -5,7 +5,7 @@ const STATIC_CATEGORIES = [
   { id: "Cement", name: "Cement", img: "/categories/cement.png" },
   { id: "Steel", name: "Steel", img: "/categories/steel.png" },
   { id: "Rebars", name: "Rebars", img: "/categories/rebars.png" },
-  { id: "Crushed Stone", name: "Crushed Stone", img: "/categories/crushed_stone.png" },
+  { id: "Sand & Gitti", name: "Sand & Gitti", img: "/categories/crushed_stone.png" },
   { id: "Tiles", name: "Tiles", img: "/categories/tiles.png" },
   { id: "Plumbing", name: "Plumbing", img: "/categories/plumbing.png" },
   { id: "Paints", name: "Paints", img: "/categories/paints.png" },

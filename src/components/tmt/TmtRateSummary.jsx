@@ -1,7 +1,7 @@
-import { unitWord } from "../../utils/steelPricing";
+import { isLoose, sizeText, unitWord } from "../../utils/steelPricing";
 import { rupees } from "../../utils/priceDisplay";
 
-// A vendor's TMT rates at a glance, for approval screens and vendor lists
+// A vendor's rates by size at a glance (TMT, or sand and gitti), for approval screens and vendor lists
 export default function TmtRateSummary({ tmt, showTerms = true }) {
   const unit = unitWord(tmt.sellBy);
   const onSale = tmt.sizes.filter((s) => s.active);
@@ -13,14 +13,15 @@ export default function TmtRateSummary({ tmt, showTerms = true }) {
       <ul className="flex flex-wrap gap-x-3 gap-y-1">
         {onSale.map((s) => (
           <li key={s.mm} className="whitespace-nowrap">
-            {s.mm} mm <strong className="font-semibold text-navy-950">₹{rupees(s.rate)}</strong>/{unit}
+            {sizeText(tmt.sellBy, s.mm)} <strong className="font-semibold text-navy-950">₹{rupees(s.rate)}</strong>/{unit}
           </li>
         ))}
       </ul>
       {showTerms && (
         <p className="mt-1 text-[11px] text-slate-500">
-          {tmt.slabs.length > 0 && `Bulk: ${tmt.slabs.map((s) => `${rupees(s.minKg)} kg+ ${s.pct}% off`).join(", ")}. `}
-          Delivery: {charge(below)} under {rupees(limitKg)} kg, {charge(above)} from {rupees(limitKg)} kg.
+          {isLoose(tmt) && `Minimum ${rupees(tmt.minQty)} ${unit}. `}
+          {tmt.slabs.length > 0 && `Bulk: ${tmt.slabs.map((s) => `${rupees(s.minKg)} ${unit}+ ${s.pct}% off`).join(", ")}. `}
+          Delivery: {charge(below)} under {rupees(limitKg)} {unit}, {charge(above)} from {rupees(limitKg)} {unit}.
         </p>
       )}
     </div>

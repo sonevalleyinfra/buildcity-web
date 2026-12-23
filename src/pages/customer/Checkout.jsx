@@ -17,13 +17,14 @@ import { formatShortId } from "../../utils/formatId";
 import { cartDelivery, isTmtItem, itemQtyText, priceCartItems } from "../../utils/tmtCart";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
+import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import { rupees } from "../../utils/priceDisplay";
 
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, tmtVendors: cartTmtVendors, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -40,15 +41,15 @@ export default function Checkout() {
   }, [products, items, syncTmtRates]);
 
   // Agar user "Buy Now" se aaya hai toh sirf directItem lo, warna regular cart items lo
-  const { items: checkoutItems, tmtVendors } = useMemo(() => {
+  const { items: checkoutItems, tmtVendors, looseShort } = useMemo(() => {
     if (directItem) {
       const qty = directItem.qty || directItem.quantity || 1;
       const item = { ...directItem, qty, quantity: qty };
       const liveTmt = isTmtItem(item) ? products.find((p) => p.id === item.productId)?.tmt : null;
       return priceCartItems([liveTmt ? { ...item, tmt: liveTmt } : item]);
     }
-    return { items, tmtVendors: cartTmtVendors };
-  }, [directItem, items, cartTmtVendors, products]);
+    return { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort };
+  }, [directItem, items, cartTmtVendors, cartLooseShort, products]);
 
   const checkoutSubtotal = useMemo(() => {
     if (directItem) {
@@ -244,6 +245,9 @@ export default function Checkout() {
   const deliveryCharge = delivery.charge;
   const tmtMart = findMart(marts, "tmt");
   const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
+  const hasTmtKind = tmtVendors.some((v) => !v.loose);
+  const hasLooseKind = tmtVendors.some((v) => v.loose);
+  const sizedDeliveryText = hasTmtKind && hasLooseKind ? "TMT, sand and gitti delivery goes by quantity" : hasLooseKind ? "Sand and gitti delivery goes by quantity" : "TMT delivery goes by weight";
   const directTmt = directItem && isTmtItem(directItem) ? products.find((p) => p.id === directItem.productId && p.tmt) : null;
   const moveToCart = () => {
     addTmt(directTmt, directItem.sizeMm, Number(directItem.qty));
@@ -943,6 +947,7 @@ export default function Checkout() {
             )}
 
             {shortfalls.length > 0 && <div className="mb-3"><TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart.minQty} onMoveToCart={directTmt ? moveToCart : undefined} /></div>}
+            {looseShort.length > 0 && <div className="mb-3"><LooseMinimumNote shortfalls={looseShort} /></div>}
             {tmtVendors.length > 0 && <div className="mb-3"><TmtDeliveryNote vendors={tmtVendors} /></div>}
 
             {/* Free Delivery Threshold Goal Tracker */}
@@ -1010,7 +1015,7 @@ export default function Checkout() {
               <div className="flex justify-between items-center text-slate-500">
                 <div className="flex flex-col">
                   <span>Delivery Fee</span>
-                  {tmtVendors.length > 0 && <span className="text-[11px] text-slate-400 font-normal">TMT delivery goes by weight</span>}
+                  {tmtVendors.length > 0 && <span className="text-[11px] text-slate-400 font-normal">{sizedDeliveryText}</span>}
                   {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                     <span className="text-[10px] text-slate-400 font-normal">
                       Free above ₹{freeDeliveryThreshold.toLocaleString("en-IN")}
@@ -1039,7 +1044,7 @@ export default function Checkout() {
 
             <button
               onClick={handlePlaceOrder}
-              disabled={placing || shortfalls.length > 0}
+              disabled={placing || shortfalls.length > 0 || looseShort.length > 0}
               className="w-full mt-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-sm font-bold rounded-xl py-3.5 shadow-md transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {placing ? (

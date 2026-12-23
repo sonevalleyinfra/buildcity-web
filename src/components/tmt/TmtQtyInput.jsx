@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { MinusIcon, PlusIcon } from "../ui/Icons";
 
-/** Typed quantity in kg or bars. An empty or zero box falls back to the last good quantity when you leave it. */
-export default function TmtQtyInput({ value, max, perKg, label, onChange, disabled = false, size = "md" }) {
+/** Typed quantity in kg, bars or CFT. An empty or zero box falls back to the last good quantity when you leave it. */
+export default function TmtQtyInput({ value, max, perKg, label, onChange, disabled = false, size = "md", unit = perKg ? "kg" : "bars" }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
 
@@ -33,7 +33,7 @@ export default function TmtQtyInput({ value, max, perKg, label, onChange, disabl
         onBlur={() => setText(String(value))}
         className={`${size === "sm" ? "h-9 w-14" : "h-11 w-20"} bg-transparent text-center text-base sm:text-sm font-semibold text-navy-950 tabular-nums outline-none`}
       />
-      <span className="pr-1 text-sm text-slate-500">{perKg ? "kg" : "bars"}</span>
+      <span className="pr-1 text-sm text-slate-500">{unit}</span>
       <button
         type="button" disabled={disabled || value >= top} onClick={() => onChange(Math.min(top, value + step))}
         aria-label={`Increase ${label}`} className={`${button} rounded-r-xl`}

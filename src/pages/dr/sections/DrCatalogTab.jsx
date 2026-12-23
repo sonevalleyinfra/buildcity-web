@@ -18,7 +18,7 @@ import {
 } from "../../vendor/ui/primitives";
 import { inr, cx } from "../../vendor/ui/format";
 import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
-import { formatQty } from "../../../utils/steelPricing";
+import { formatQty, isLoose } from "../../../utils/steelPricing";
 
 const CATALOG_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -193,7 +193,7 @@ export default function DrCatalogTab({
                             Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                           )}
                         >
-                          {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock
+                          {isLoose(p.tmt) ? "Supplied to order" : `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock`}
                         </span>
                       </div>
 
@@ -321,7 +321,7 @@ export default function DrCatalogTab({
                                   Number(p.stockQty) > 0 ? "text-emerald-700" : "text-rose-600"
                                 )}
                               >
-                                {Number(p.stockQty) > 0 ? `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : Number(p.stockQty).toLocaleString("en-IN")} in stock` : "Out of stock"}
+                                {isLoose(p.tmt) ? "Supplied to order" : Number(p.stockQty) > 0 ? `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : Number(p.stockQty).toLocaleString("en-IN")} in stock` : "Out of stock"}
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-right">

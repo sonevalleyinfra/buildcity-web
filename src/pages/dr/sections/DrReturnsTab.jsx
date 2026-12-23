@@ -5,7 +5,7 @@ import { RotateCcwIcon } from "../DrShell";
 import { Card, StatusBadge, EmptyState, Spinner } from "../../vendor/ui/primitives";
 import { cx } from "../../vendor/ui/format";
 import { orderQtyText } from "../../../utils/tmtCart";
-import { formatQty, unitWord } from "../../../utils/steelPricing";
+import { formatQty, isLoose, unitWord } from "../../../utils/steelPricing";
 
 const toExact = (num) => Number(num || 0);
 
@@ -76,7 +76,9 @@ export default function DrReturnsTab({
     const key = it.id || it.vendorProductId || it.productName;
     const orderedQty = Number(it.quantity || 1);
     const alreadyRetQty = Number(selectedReturnOrder?.returnedQtyMap?.[key] || 0);
-    const maxReturnable = Math.max(0, orderedQty - alreadyRetQty);
+    // Sand and gitti are not taken back once unloaded (docs/rules.md 7.7)
+    const noReturn = isLoose(it.sellUnit);
+    const maxReturnable = noReturn ? 0 : Math.max(0, orderedQty - alreadyRetQty);
     const selectedQty = Math.min(maxReturnable, Math.max(0, Number(returnQuantities[key] || 0)));
     const unitPrice = Number(it.priceAtPurchase || it.price || 0);
     const lineReturnVal = selectedQty * unitPrice;
@@ -85,6 +87,7 @@ export default function DrReturnsTab({
       key,
       orderedQty,
       alreadyRetQty,
+      noReturn,
       maxReturnable,
       selectedQty,
       unitPrice,
@@ -423,6 +426,11 @@ export default function DrReturnsTab({
                           Rate: <strong className="text-slate-900">{inr(item.unitPrice)}</strong> / {item.sellUnit ? unitWord(item.sellUnit) : "unit"}
                         </span>
                         {item.vendorName && <span className="text-brand-700">Vendor: {item.vendorName}</span>}
+                        {item.noReturn && (
+                          <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                            Can't be returned once unloaded
+                          </span>
+                        )}
                         {item.alreadyRetQty > 0 && (
                           <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                             Already Returned: {item.sellUnit ? formatQty(item.sellUnit, item.alreadyRetQty) : item.alreadyRetQty}

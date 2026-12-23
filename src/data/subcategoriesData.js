@@ -15,6 +15,7 @@ export const DEFAULT_SUBCATEGORIES = {
   sanitary: ["Wash Basins", "WC & Commodes", "Kitchen Sinks", "Bath Accessories"],
   hardware: ["Locks & Hinges", "Power Tools", "Fasteners & Nails", "Adhesives & Sealants"],
   "crushed stone": ["Aggregates & Gitti", "River Sand & Balu", "Stone Dust & Bricks"],
+  "sand & gitti": ["Sand", "Gitti", "Stone Dust"],
 };
 
 const SUBCATEGORY_RULES = {
@@ -80,6 +81,11 @@ const SUBCATEGORY_RULES = {
     { name: "River Sand & Balu", include: ["sand", "balu", "morrum", "son"] },
     { name: "Stone Dust & Bricks", include: ["dust", "brick", "aac", "block"] },
     { name: "Aggregates & Gitti", include: ["gitti", "aggregate", "crushed", "20mm", "10mm", "stone"] },
+  ],
+  "sand & gitti": [
+    { name: "Stone Dust", include: ["dust"] },
+    { name: "Sand", include: ["sand", "balu", "morang", "morrum"] },
+    { name: "Gitti", include: ["gitti", "aggregate", "crushed", "stone"] },
   ],
 };
 

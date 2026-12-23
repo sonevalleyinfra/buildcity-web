@@ -1,10 +1,15 @@
 // What a customer types in Search -> the listings that match. Pure, so the Search page stays thin.
 // Every word typed must start a word in the product's name, brand, category, type, grade, thicknesses, pack, shop or description.
 
+import { isLoose, NO_SIZE } from "./steelPricing.js";
+
 // Words builders use for the same thing. A typed word matches if it or its other name is found.
 const OTHER_NAMES = {
   sariya: "tmt", saria: "tmt", sarya: "tmt", rod: "tmt", rods: "tmt", bar: "tmt", bars: "tmt", rebar: "tmt", rebars: "tmt",
   "सरिया": "tmt", "छड़": "tmt", "सीमेंट": "cement", siment: "cement", "स्टील": "steel", bori: "bag", "बोरी": "bag",
+  balu: "sand", baalu: "sand", ret: "sand", reta: "sand", bajri: "sand", "बालू": "sand", "रेत": "sand",
+  giti: "gitti", gitty: "gitti", rodi: "gitti", aggregate: "gitti", aggregates: "gitti", "गिट्टी": "gitti",
+  moram: "morang", morrum: "morang", "मोरंग": "morang",
 };
 
 // Values the app fills in when a vendor left a field empty: nobody searches for these
@@ -29,10 +34,12 @@ const kept = (value) => (value && !FILLERS.has(String(value).toLowerCase().trim(
 
 // The words a listing can be found by. main: what the product is; rest: its description and shop.
 function listingWords(p) {
-  const sizes = (p.tmt?.sizes || []).filter((s) => s.active).map((s) => `${s.mm}mm`);
+  // Sand with one rate has no size to search by
+  const sizes = (p.tmt?.sizes || []).filter((s) => s.active && !(isLoose(p.tmt) && s.mm === NO_SIZE)).map((s) => `${s.mm}mm`);
   const main = [p.name, kept(p.brand), p.categoryName || p.category?.name, p.subCategoryName, kept(p.type), kept(p.grade), kept(p.unit), ...sizes];
   const rest = [p.desc || p.description, kept(p.vendorName || p.vendor?.shopName)];
-  return { main: main.flatMap(words), rest: rest.flatMap(words) };
+  // name: what the product itself is called, ahead of the category it sits in ("gitti" before sand in "Sand & Gitti")
+  return { name: [p.name, p.subCategoryName].flatMap(words), main: main.flatMap(words), rest: rest.flatMap(words) };
 }
 
 const starts = (list, word) => list.some((w) => w.startsWith(word));
@@ -40,13 +47,13 @@ const found = (list, word) => starts(list, word) || (OTHER_NAMES[word] ? starts(
 
 function matchAll(indexed, typed) {
   const hits = indexed
-    .map(({ listing, main, rest }) => {
+    .map(({ listing, name, main, rest }) => {
       if (!typed.every((w) => found(main, w) || found(rest, w))) return null;
-      return { listing, strong: typed.every((w) => found(main, w)) };
+      return { listing, rank: typed.every((w) => found(name, w)) ? 0 : typed.every((w) => found(main, w)) ? 1 : 2 };
     })
     .filter(Boolean);
-  // Products that are the thing searched for come before those that only mention it
-  return [...hits.filter((h) => h.strong), ...hits.filter((h) => !h.strong)].map((h) => h.listing);
+  // Products named for what was searched come first, then those that are it, then those that only mention it
+  return [0, 1, 2].flatMap((rank) => hits.filter((h) => h.rank === rank)).map((h) => h.listing);
 }
 
 // Letters that differ between two words, counting a swap of neighbours as one (Damerau-Levenshtein)

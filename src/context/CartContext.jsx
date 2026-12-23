@@ -34,7 +34,7 @@ export function CartProvider({ children }) {
     });
   }, []);
   // TMT lines are priced together on every change, because discount and delivery depend on total weight
-  const { items, tmtVendors } = useMemo(() => priceCartItems(savedItems), [savedItems]);
+  const { items, tmtVendors, looseShort } = useMemo(() => priceCartItems(savedItems), [savedItems]);
   const [lastAddedAt, setLastAddedAt] = useState(0);
   // Set while the server's cart is on its way. Until it arrives nothing is sent to the server, only saved on this device.
   const loadRef = useRef(null);
@@ -405,6 +405,7 @@ export function CartProvider({ children }) {
       value={{
         items,
         tmtVendors,
+        looseShort,
         addItem,
         addTmt,
         syncTmtRates,

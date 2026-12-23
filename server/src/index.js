@@ -52,6 +52,12 @@ const {
   formatQty,
   readSizeRates,
   resolveTmt,
+  isLoose,
+  sizedName,
+  splitLines,
+  looseShortfalls,
+  NO_SIZE,
+  MAX_LOOSE_QTY,
   findSize,
   lowestSize,
   priceTmtLines,
@@ -3312,7 +3318,8 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     // Only staff can publish directly; vendor submissions always go through review
     const isAutoApproved = req.auth.role === "ADMIN" || req.auth.role === "DR";
     const listingPrice = Number(price) || Number(masterProd.suggestedPrice) || 100;
-    const listingStock = stockQty !== undefined && stockQty !== "" ? Number(stockQty) : 100;
+    // Loose material: stock is not counted (docs/rules.md 7.6), so the listing never runs out
+    const listingStock = isLoose(masterSizes) ? MAX_LOOSE_QTY : stockQty !== undefined && stockQty !== "" ? Number(stockQty) : 100;
     if (!(listingPrice > 0) || !Number.isInteger(listingStock) || listingStock < 0) {
       return res.status(400).json({ error: "Invalid price or stock quantity" });
     }
@@ -3452,6 +3459,7 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
         delete updateData.price;
         delete updateData.mrp;
         delete updateData.customPacks;
+        if (isLoose(masterSizes)) delete updateData.stockQty;
         const sent = plainObject(req.body.customPacks).sizeRates;
         if (sent) {
           const checked = validateListingSizeRates(sent, masterSizes);
@@ -4220,6 +4228,8 @@ app.patch("/api/v1/orders/:id/status", requireAuth, requireRole("VENDOR", "DR", 
     // Restore reserved quantity back to the exact listing when order is cancelled
     if (status === "CANCELLED" && previousOrder.status !== "CANCELLED") {
       for (const item of previousOrder.items) {
+        // Loose material was never taken out of stock (docs/rules.md 7.6)
+        if (isLoose(item.sellUnit)) continue;
         const qty = Number(item.quantity || 1);
         if (item.vendorProductId) {
           ops.push(prisma.vendorProduct.updateMany({
@@ -4574,6 +4584,9 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
         );
         if (!orderItem) {
           throw new ClientError(`Item "${reqItem.productName || reqItem.itemId}" not found in this order.`);
+        }
+        if (isLoose(orderItem.sellUnit)) {
+          throw new ClientError(`"${orderItem.productName}" can't be returned: sand and gitti are not taken back once unloaded.`);
         }
         const entry = requestedByItem.get(orderItem.id) || { orderItem, returnQty: 0 };
         entry.returnQty += returnQty;
@@ -5111,18 +5124,26 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       }
 
       if (tmt) {
-        const size = findSize(tmt, item.sizeMm);
+        const loose = isLoose(tmt);
+        // A material without sizes has one rate, so the size need not be sent
+        const wantedMm = item.sizeMm ?? (loose && tmt.sizes.length === 1 && tmt.sizes[0].mm === NO_SIZE ? NO_SIZE : undefined);
+        const size = findSize(tmt, wantedMm);
         if (!size) {
+          const word = loose ? "size" : "thickness";
           throw new ClientError(
-            item.sizeMm
-              ? `${liveVp.name}: ${Number(item.sizeMm) || ""} mm is not available right now. Please choose another thickness.`
-              : `Please open ${liveVp.name} and choose a thickness before ordering.`
+            loose && wantedMm === NO_SIZE
+              ? `${liveVp.name} is not available right now. Please remove it from your cart.`
+              : wantedMm
+                ? `${liveVp.name}: ${Number(wantedMm) || ""} mm is not available right now. Please choose another ${word}.`
+                : `Please open ${liveVp.name} and choose a ${word} before ordering.`
           );
         }
-        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + itemQty);
+        // Loose material is not counted in stock (docs/rules.md 7.6)
+        if (!loose) stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + itemQty);
         validatedItems.push({
           vendorProductId: liveVp.id,
-          productName: `${liveVp.name} (${size.mm} mm)`,
+          productName: sizedName(liveVp.name, tmt.sellBy, size.mm),
+          baseName: liveVp.name,
           quantity: itemQty,
           vendorId: liveVp.vendorId,
           vendor: liveVp.vendor,
@@ -5182,17 +5203,24 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     }
 
     // 3b. TMT lines: rate by size, bulk discount by the listing's total weight, delivery by the vendor's TMT weight
-    const tmtItems = validatedItems.filter((vi) => vi.tmt);
-    const tmtPricing = priceTmtLines(
-      tmtItems.map((vi) => ({ listingId: vi.vendorProductId, vendorId: vi.vendorId, mm: vi.sizeMm, qty: vi.quantity, tmt: vi.tmt }))
-    );
-    tmtItems.forEach((vi, i) => {
-      const line = tmtPricing.lines[i];
-      vi.priceAtPurchase = line.unitRate;
-      vi.totalPrice = line.total;
-      vi.weightKg = line.kg;
-      vi.sellUnit = vi.tmt.sellBy;
-    });
+    // Loose material (sand, gitti) is priced the same way but apart from TMT: its own vehicle and minimum (section 7)
+    const { tmt: tmtItems, loose: looseItems } = splitLines(validatedItems.filter((vi) => vi.tmt));
+    const sizedItems = [...tmtItems, ...looseItems];
+    const priceSized = (list) => {
+      const pricing = priceTmtLines(
+        list.map((vi) => ({ listingId: vi.vendorProductId, vendorId: vi.vendorId, mm: vi.sizeMm, qty: vi.quantity, tmt: vi.tmt }))
+      );
+      list.forEach((vi, i) => {
+        const line = pricing.lines[i];
+        vi.priceAtPurchase = line.unitRate;
+        vi.totalPrice = line.total;
+        vi.weightKg = isLoose(vi.tmt) ? null : line.kg;
+        vi.sellUnit = vi.tmt.sellBy;
+      });
+      return pricing;
+    };
+    const tmtPricing = priceSized(tmtItems);
+    const loosePricing = priceSized(looseItems);
     for (const [vpId, qty] of stockRequested) {
       const vi = validatedItems.find((t) => t.vendorProductId === vpId && (t.tmt || t.packUnits));
       if (!vi) continue;
@@ -5213,14 +5241,29 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         );
       }
     }
-    // Steel rates move daily: never charge a rate or delivery other than the one the customer saw
-    const tmtDeliveryTotal = Object.values(tmtPricing.vendors).reduce((sum, v) => sum + v.charge, 0);
+    // Minimum order of a loose material, per product: all its sizes count together (docs/rules.md 7.3)
+    const [looseShort] = looseShortfalls(loosePricing);
+    if (looseShort) {
+      const vi = looseItems.find((item) => item.vendorProductId === looseShort.listingId);
+      const shop = vi.vendor?.shopName;
+      throw new ClientError(
+        `${vi.baseName}${shop ? ` from ${shop}` : ""} starts at ${formatQty("CFT", looseShort.minQty)}. You have ${formatQty("CFT", looseShort.qty)}: add ${formatQty("CFT", looseShort.add)} more.`
+      );
+    }
+    // Steel, sand and gitti rates move daily: never charge a rate or delivery other than the one the customer saw
+    const sizedDeliveryTotal = [tmtPricing, loosePricing].reduce(
+      (sum, pricing) => sum + Object.values(pricing.vendors).reduce((part, v) => part + v.charge, 0),
+      0
+    );
     const shownDelivery = req.body.tmtDelivery;
     if (
-      tmtItems.some((vi) => vi.shownPrice !== undefined && Math.abs(Number(vi.shownPrice) - vi.priceAtPurchase) > 0.005) ||
-      (tmtItems.length > 0 && shownDelivery !== undefined && Number(shownDelivery) !== tmtDeliveryTotal)
+      sizedItems.some((vi) => vi.shownPrice !== undefined && Math.abs(Number(vi.shownPrice) - vi.priceAtPurchase) > 0.005) ||
+      (sizedItems.length > 0 && shownDelivery !== undefined && Number(shownDelivery) !== sizedDeliveryTotal)
     ) {
-      throw new ClientError("TMT rates have changed since you added them. Please check the new prices in your cart and order again.", 409);
+      throw new ClientError(
+        `${looseItems.length > 0 ? "Rates" : "TMT rates"} have changed since you added them. Please check the new prices in your cart and order again.`,
+        409
+      );
     }
 
     // No district in the request: use the district of the shop the items come from
@@ -5306,8 +5349,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     const settings = await getActiveWalletSettings();
     const cartTotalBeforeWallet = materialsSubtotal;
 
-    // Apply free delivery threshold if qualified. TMT has its own weight-based charge, so its value doesn't count here.
-    const tmtSubtotal = tmtItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
+    // Apply free delivery threshold if qualified. TMT and loose material have their own charge, so their value doesn't count here.
+    const tmtSubtotal = sizedItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
     if (settings.freeDeliveryEnabled !== false && cartTotalBeforeWallet - tmtSubtotal >= (Number(settings.freeDeliveryMinAmount) || 2000)) {
       calculatedDeliveryFee = 0;
     }
@@ -5337,8 +5380,9 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     const orderCreates = Array.from(vendorGroups.values()).map((groupItems, idx) => {
       const groupSubtotal = groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
-      const tmtVendor = tmtPricing.vendors[groupItems[0].vendorId];
-      const groupDeliveryFee = tmtVendor ? tmtVendor.charge : calculatedDeliveryFee;
+      // TMT and loose material each bring their own charge, which replaces the normal fee; both apply if a shop sends both
+      const ownCharges = [tmtPricing, loosePricing].map((pricing) => pricing.vendors[groupItems[0].vendorId]).filter(Boolean);
+      const groupDeliveryFee = ownCharges.length > 0 ? ownCharges.reduce((sum, v) => sum + v.charge, 0) : calculatedDeliveryFee;
       const orderDiscount = idx === 0 ? Math.min(groupSubtotal, verifiedDiscount) : 0;
       const orderWalletPart = idx === 0 ? Math.min(Math.max(0, groupSubtotal - orderDiscount), verifiedWalletDiscount) : 0;
       const orderTotal = Math.round(Math.max(0, groupSubtotal + groupDeliveryFee - orderDiscount - orderWalletPart));

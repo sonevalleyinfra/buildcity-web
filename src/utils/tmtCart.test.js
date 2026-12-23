@@ -60,3 +60,41 @@ test("a size switched off after it was added is flagged, not charged", () => {
   assert.equal(items[0].sizeUnavailable, true);
   assert.equal(items[0].price, 0);
 });
+
+// Sand and gitti, sold loose by the CFT (docs/rules.md section 7)
+const gittiMaster = { sizeRates: { sellBy: "CFT", minQty: 50, sizes: [{ mm: 10, rate: 60 }, { mm: 20, rate: 55 }] } };
+const gittiListing = {
+  sizeRates: {
+    sizes: [{ mm: 10, rate: 60, active: true }, { mm: 20, rate: 52, active: true }],
+    slabs: [{ minKg: 400, pct: 2 }], delivery: { limitKg: 200, below: 500, above: 0 }, minQty: 100,
+  },
+};
+const gitti = (vendorId = "v1") => ({ id: "g1", name: "Gitti", vendorId, vendorName: "Shop", tmt: resolveTmt(gittiMaster, gittiListing) });
+const sand = () => ({
+  id: "s1", name: "River Sand", vendorId: "v1", vendorName: "Shop",
+  tmt: resolveTmt({ sizeRates: { sellBy: "CFT", sizes: [{ mm: 1, rate: 48 }] } }, { sizeRates: { sizes: [{ mm: 1, rate: 45, active: true }], slabs: [], delivery: { limitKg: 100, below: 300, above: 0 }, minQty: 100 } }),
+});
+
+test("gitti sizes reach the vendor's minimum together; one size alone is short", () => {
+  const short = priceCartItems([makeTmtCartItem(gitti(), 20, 60)]);
+  assert.deepEqual(short.looseShort.map((s) => [s.name, s.qty, s.minQty, s.add, s.lineId]), [["Gitti", 60, 100, 40, "g1::20"]]);
+  const enough = priceCartItems([makeTmtCartItem(gitti(), 20, 60), makeTmtCartItem(gitti(), 10, 40)]);
+  assert.deepEqual(enough.looseShort, []);
+  assert.deepEqual(enough.items.map((i) => [i.name, i.price, i.unit]), [["Gitti (20 mm)", 52, "CFT"], ["Gitti (10 mm)", 60, "CFT"]]);
+  assert.deepEqual(enough.tmtVendors.map((v) => [v.loose, v.kg, v.charge, v.next]), [[true, 100, 500, { addKg: 100, charge: 0 }]]);
+});
+
+test("sand with one rate has no size in its name and gets the bulk discount", () => {
+  const { items } = priceCartItems([makeTmtCartItem(sand(), 1, 100)]);
+  assert.deepEqual([items[0].name, items[0].price, items[0].mrp], ["River Sand", 45, 45]);
+  const bulk = priceCartItems([makeTmtCartItem(gitti(), 20, 400)]);
+  assert.deepEqual([bulk.items[0].price, bulk.items[0].pct, bulk.tmtVendors[0].charge], [50.96, 2, 0]);
+});
+
+test("one shop sending TMT and gitti charges each delivery, and neither counts for the other", () => {
+  const priced = priceCartItems([makeTmtCartItem(product(), 12, 700), makeTmtCartItem(gitti(), 20, 100)]);
+  assert.deepEqual(priced.tmtVendors.map((v) => [v.loose, v.kg, v.charge]), [[false, 700, 600], [true, 100, 500]]);
+  assert.equal(priced.items[0].pct, 0); // 700 kg of TMT, not 800
+  const delivery = cartDelivery({ ...priced, baseFee: 49, freeEnabled: true, threshold: 2000 });
+  assert.deepEqual([delivery.tmtCharge, delivery.otherCharge, delivery.charge], [1100, 0, 1100]);
+});

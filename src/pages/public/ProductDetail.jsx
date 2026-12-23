@@ -15,8 +15,9 @@ import { authFetch } from "../../config/authFetch";
 import { API_BASE_URL } from "../../config/api";
 import { generateProductPacks, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
 import { getCategorySpec } from "../../utils/categoryAttributes";
-import { formatQty, resolveTmt, sellableSizes, unitWord } from "../../utils/steelPricing";
+import { formatQty, isLoose, resolveTmt, sellableSizes, sizeText, unitWord } from "../../utils/steelPricing";
 import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
+import LooseBuyPanel from "../../components/tmt/LooseBuyPanel";
 import useTmtMart from "../../components/mart/useTmtMart";
 import { TMT_SHOP_PATH } from "../../config/marts";
 
@@ -330,7 +331,16 @@ export default function ProductDetail() {
           { label: "Brand", value: realProd.brand || "Generic" },
           ...(realProd.type ? [{ label: catSpec.typeLabel || "Product Type", value: realProd.type }] : []),
           ...(realProd.grade ? [{ label: catSpec.gradeLabel || "Grade / Specification", value: realProd.grade }] : []),
-          ...(tmt
+          ...(isLoose(tmt)
+            ? [
+                ...(sellableSizes(tmt).some((s) => sizeText("CFT", s.mm))
+                  ? [{ label: "Sizes", value: sellableSizes(tmt).map((s) => sizeText("CFT", s.mm)).join(", ") }]
+                  : []),
+                { label: "Sold by", value: "CFT (cubic foot), loose" },
+                { label: "Minimum order", value: formatQty("CFT", tmt.minQty) },
+                { label: "Returns", value: "Not returnable once unloaded" },
+              ]
+            : tmt
             ? [
                 { label: "Thicknesses", value: sellableSizes(tmt).map((s) => `${s.mm} mm`).join(", ") || "Not available" },
                 { label: "Bar length", value: `${tmt.barLengthM} m` },
@@ -342,7 +352,8 @@ export default function ProductDetail() {
           ...(realProd.customPacks?.availablePackSizes && Array.isArray(realProd.customPacks.availablePackSizes)
             ? [{ label: "Available Pack Sizes", value: realProd.customPacks.availablePackSizes.join(", ") }]
             : []),
-          { label: "Available Stock", value: tmt ? formatQty(tmt.sellBy, resolvedStockQty) : `${resolvedStockQty} units` },
+          // Sand and gitti are supplied to order: no stock count (docs/rules.md 7.6)
+          ...(isLoose(tmt) ? [] : [{ label: "Available Stock", value: tmt ? formatQty(tmt.sellBy, resolvedStockQty) : `${resolvedStockQty} units` }]),
         ],
         reviewsList: [],
       };
@@ -771,6 +782,7 @@ export default function ProductDetail() {
 
   const { isOpen: isMartOpen } = useTmtMart();
   const canBuyTmt = Boolean(product?.tmt && product.isDeliverable && !isVendorSuspended);
+  const loose = isLoose(product?.tmt);
   const handleBuyTmtNow = (line) => {
     navigate("/checkout", { state: { directItem: { ...line, addedRegionId: region?.id || null, addedRegionName: region?.name || null } } });
   };
@@ -1022,7 +1034,7 @@ export default function ProductDetail() {
                 <div className="space-y-1">
                   <span className="text-sm text-emerald-700 flex items-center gap-1.5">
                     <TruckIcon className="h-4 w-4 shrink-0" />
-                    {product.tmt && product.stockQty <= 0 ? "Out of stock" : "In stock"} · Site delivery in {region?.name || "your area"}
+                    {loose ? "Available" : product.tmt && product.stockQty <= 0 ? "Out of stock" : "In stock"} · Site delivery in {region?.name || "your area"}
                   </span>
                   {product?.switchedVendor && (
                     <p className="text-xs text-slate-500">
@@ -1033,12 +1045,14 @@ export default function ProductDetail() {
               )}
             </div>
 
-            {canBuyTmt && isMartOpen && (
+            {canBuyTmt && !loose && isMartOpen && (
               <Link to={TMT_SHOP_PATH} className="-mt-3 mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-600">
                 Compare all TMT brands
               </Link>
             )}
-            {canBuyTmt && <TmtBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />}
+            {canBuyTmt && (loose
+              ? <LooseBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />
+              : <TmtBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />)}
 
             {/* Steel Rebar MM-Wise Diameter Selector (ONLY if vendor turned mm pricing ON) */}
             {isSteelProduct && isMmPricingOn && (

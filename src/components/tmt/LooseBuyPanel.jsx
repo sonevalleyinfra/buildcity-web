@@ -91,16 +91,16 @@ export default function LooseBuyPanel({ product, onBuyNow }) {
 
       <div>
         <span className="mb-1.5 block text-sm font-medium text-slate-700">Quantity</span>
-        <div className="flex flex-wrap items-center gap-2">
-          <TmtQtyInput value={qty} max={MAX_LOOSE_QTY} perKg unit="CFT" label="quantity in CFT" onChange={setWantedQty} />
+        <TmtQtyInput value={qty} max={MAX_LOOSE_QTY} perKg unit="CFT" label="quantity in CFT" onChange={setWantedQty} />
+        <div className="mt-2 flex flex-wrap gap-2">
           {LOOSE_LOADS.filter((load) => load.qty >= tmt.minQty).map((load) => (
             <button
               key={load.name} type="button" onClick={() => setWantedQty(load.qty)} aria-pressed={qty === load.qty}
-              className={`h-11 cursor-pointer rounded-xl px-3 text-sm font-medium transition-colors tabular-nums ${
+              className={`h-10 cursor-pointer rounded-xl px-3 text-sm font-medium transition-colors tabular-nums ${
                 qty === load.qty ? "bg-brand-50 text-brand-800 ring-2 ring-brand-600" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
               }`}
             >
-              {load.name} <span className="text-slate-500">{load.qty}</span>
+              {load.name}, {load.qty} CFT
             </button>
           ))}
         </div>

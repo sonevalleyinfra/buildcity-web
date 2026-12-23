@@ -85,3 +85,21 @@ test("suggestions are the categories on sale, then the brands, without filler", 
   assert.deepEqual(searchSuggestions([cement("X", { brand: "BuildCity Certified" })]), ["Cement"]);
   assert.deepEqual(searchSuggestions([]), []);
 });
+
+test("sand and gitti are found by the words builders use", () => {
+  const loose = (name, sizes) => ({ id: name, name, brand: "Sone River", categoryName: "Sand & Gitti", unit: "CFT", tmt: { sellBy: "CFT", sizes } });
+  const list = [
+    ...LISTINGS,
+    loose("River Sand (Balu)", [{ mm: 1, active: true }]),
+    loose("Gitti", [{ mm: 10, active: true }, { mm: 20, active: true }]),
+  ];
+  const names = (q) => searchProducts(list, q).results.map((p) => p.name);
+  // Both sit in "Sand & Gitti", so both are found; the one named for the word comes first
+  assert.deepEqual(names("balu"), ["River Sand (Balu)", "Gitti"]);
+  assert.deepEqual(names("ret")[0], "River Sand (Balu)");
+  assert.deepEqual(names("बालू")[0], "River Sand (Balu)");
+  assert.deepEqual(names("gitti"), ["Gitti", "River Sand (Balu)"]);
+  assert.deepEqual(names("aggregate")[0], "Gitti");
+  assert.deepEqual(names("गिट्टी 20mm"), ["Gitti"]);
+  assert.deepEqual(names("1mm"), []); // one-rate sand has no size
+});

@@ -77,7 +77,7 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
       {/* Phone: price on the right */}
       <div className="text-right md:hidden">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
-          {product.tmt && <span className="text-xs font-normal text-slate-500">From </span>}
+          {product.tmt && sellableSizes(product.tmt).length > 1 && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
           {product.tmt && <span className="text-xs font-normal text-slate-500">/{product.unit}</span>}
         </p>
@@ -92,7 +92,7 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
       {/* Desktop columns */}
       <div className="hidden md:block">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
-          {product.tmt && <span className="text-xs font-normal text-slate-500">From </span>}
+          {product.tmt && sellableSizes(product.tmt).length > 1 && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
           <span className="font-normal text-slate-400"> / {product.unit || "unit"}</span>
         </p>

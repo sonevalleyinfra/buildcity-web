@@ -38,7 +38,8 @@ function listingWords(p) {
   const sizes = (p.tmt?.sizes || []).filter((s) => s.active && !(isLoose(p.tmt) && s.mm === NO_SIZE)).map((s) => `${s.mm}mm`);
   const main = [p.name, kept(p.brand), p.categoryName || p.category?.name, p.subCategoryName, kept(p.type), kept(p.grade), kept(p.unit), ...sizes];
   const rest = [p.desc || p.description, kept(p.vendorName || p.vendor?.shopName)];
-  return { main: main.flatMap(words), rest: rest.flatMap(words) };
+  // name: what the product itself is called, ahead of the category it sits in ("gitti" before sand in "Sand & Gitti")
+  return { name: [p.name, p.subCategoryName].flatMap(words), main: main.flatMap(words), rest: rest.flatMap(words) };
 }
 
 const starts = (list, word) => list.some((w) => w.startsWith(word));
@@ -46,13 +47,13 @@ const found = (list, word) => starts(list, word) || (OTHER_NAMES[word] ? starts(
 
 function matchAll(indexed, typed) {
   const hits = indexed
-    .map(({ listing, main, rest }) => {
+    .map(({ listing, name, main, rest }) => {
       if (!typed.every((w) => found(main, w) || found(rest, w))) return null;
-      return { listing, strong: typed.every((w) => found(main, w)) };
+      return { listing, rank: typed.every((w) => found(name, w)) ? 0 : typed.every((w) => found(main, w)) ? 1 : 2 };
     })
     .filter(Boolean);
-  // Products that are the thing searched for come before those that only mention it
-  return [...hits.filter((h) => h.strong), ...hits.filter((h) => !h.strong)].map((h) => h.listing);
+  // Products named for what was searched come first, then those that are it, then those that only mention it
+  return [0, 1, 2].flatMap((rank) => hits.filter((h) => h.rank === rank)).map((h) => h.listing);
 }
 
 // Letters that differ between two words, counting a swap of neighbours as one (Damerau-Levenshtein)

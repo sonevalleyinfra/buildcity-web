@@ -2,7 +2,7 @@
 // minimum and delivery charge. Amounts follow docs/rules.md section 7.
 import path from "node:path";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
-import { ADMIN, DR, REGION_NAME, VENDOR, apiFetch, partnerToken, passwordFor } from "../api.mjs";
+import { ADMIN, DR, REGION_NAME, VENDOR, apiFetch, customerToken, partnerToken, passwordFor } from "../api.mjs";
 import { STATE_DIR, runId } from "../state.mjs";
 
 const GITTI = `E2E Gitti ${runId()}`;
@@ -128,6 +128,11 @@ test("DR sees the rates and minimum, and approves both", async ({ page }) => {
 
 test.describe("customer", () => {
   test.use({ storageState: path.join(STATE_DIR, "customer.json") });
+
+  // Earlier specs may leave TMT in the saved cart; these totals are for sand and gitti alone
+  test.beforeAll(async () => {
+    expect((await apiFetch("/api/v1/cart", { method: "PUT", token: customerToken(), body: { items: [] } })).status).toBe(200);
+  });
 
   test("two gitti sizes reach the minimum together and pay the vendor's delivery", async ({ page }) => {
     await autoPickRegion(page, REGION_NAME);

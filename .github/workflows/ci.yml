@@ -53,6 +53,8 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      - name: Unit tests
+        run: npm run test:unit
       - name: Server security tests
         run: npm run test:security
         working-directory: server

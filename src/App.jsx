@@ -150,11 +150,15 @@ function ScrollToTop() {
   const { pathname } = useLocation();
   const navType = useNavigationType();
 
+  const lastPath = useRef(null);
+
   useEffect(() => {
-    // Only scroll to top on forward navigation ("PUSH"), never on back ("POP")
-    if (navType !== "POP") {
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    }
+    const samePage = lastPath.current === pathname;
+    lastPath.current = pathname;
+    // Only scroll to top on forward navigation ("PUSH"), never on back ("POP").
+    // A page that rewrites its own address (a filter kept in the query, "REPLACE") stays where it is.
+    if (navType === "POP" || (navType === "REPLACE" && samePage)) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname, navType]);
 
   return null;

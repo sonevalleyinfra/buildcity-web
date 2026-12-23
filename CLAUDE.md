@@ -17,3 +17,13 @@ Every task is a GitHub issue in this repo, and every project sits on one board: 
 - When you stop, write the exact next step as a comment on the issue.
 - The existing `office:*`, `p1`-`p3` and `role:*` labels stay in use; the board mirrors them.
 - On Sumit's PC the board is updated with `~/.claude/board.ps1` (see the global `~/.claude/CLAUDE.md`). Cloud sessions cannot reach the board: file the issue and say the board was not updated.
+
+## How we build
+
+1. **Never push to `main`.** Work on a branch and open a PR. Only PRs with green checks merge.
+2. **Spec first.** The issue states in a few lines what changes, who uses it, how we will know it works, what is left out, and the rough size. Do not start building until the person who owns the task has said yes on the issue.
+3. **Small PRs.** Keep a PR under about 400 changed lines, not counting lockfiles and images (the `pr-size` check warns above that). Split bigger work into PRs that each ship on their own.
+4. **Two open agent PRs at most.** Finish or close one before opening another.
+5. **Tests first for rules.** Rules from `docs/rules.md` (prices, delivery charges, limits) get a test before the code. Before pushing, run `npm run lint`, `npm run build`, `npm run test:unit` and the server tests that touch your change.
+6. **Red means stop.** Never weaken, skip or delete a test to get green. Fix the cause, or stop and say what is failing.
+7. **Plain PR text.** Fill the PR template in plain words, with the Vercel preview link and the page to open, so the reviewer can check it in a couple of minutes.

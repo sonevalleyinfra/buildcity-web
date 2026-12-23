@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 
 // Calm empty/zero-result block: icon in a soft circle, one line of title, one of help, one action.
-export default function EmptyState({ icon: Icon, title, description, actionLabel, actionTo, onAction, className = "" }) {
+// children: anything extra to offer, shown between the help and the action.
+export default function EmptyState({ icon: Icon, title, description, actionLabel, actionTo, onAction, className = "", children }) {
   const actionClass =
     "mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-navy-950 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98]";
   return (
@@ -13,6 +14,7 @@ export default function EmptyState({ icon: Icon, title, description, actionLabel
       )}
       <h2 className="text-base font-semibold text-navy-950">{title}</h2>
       {description && <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-slate-500">{description}</p>}
+      {children}
       {actionLabel && actionTo && (
         <Link to={actionTo} className={actionClass}>
           {actionLabel}

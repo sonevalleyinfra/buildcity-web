@@ -121,7 +121,7 @@ check "no user holds 2000000001 (u10 not issued it)" '[ "$(q fx -c "SELECT count
 # 3c. Idempotency keys digit-free, still unique, NULL kept; carts emptied, NULL kept
 check "idempotency keys unique, digit-free, stg_ prefixed" '[ "$(q fx -c "SELECT count(DISTINCT \"idempotencyKey\") = count(*) AND count(*) = 2 AND bool_and(\"idempotencyKey\" !~ '"'[0-9]'"' AND \"idempotencyKey\" LIKE '"'stg_%'"') FROM orders WHERE \"idempotencyKey\" IS NOT NULL")" = t ]'
 check "NULL idempotency key stays NULL" '[ "$(q fx -c "SELECT \"idempotencyKey\" IS NULL FROM orders WHERE id = '"'o2'"'")" = t ]'
-check "carts emptied, NULL cart stays NULL" '[ "$(q fx -c "SELECT \"cartItems\" = '"'[]'"'::jsonb FROM users WHERE id = '"'u1'"'")" = t ] && [ "$(q fx -c "SELECT \"cartItems\" IS NULL FROM users WHERE id = '"'u5'"'")" = t ]'
+check "filled cart emptied, empty cart stays [], NULL cart stays NULL" '[ "$(q fx -c "SELECT count(*) FROM users WHERE id IN ('"'u1','u6'"') AND \"cartItems\" = '"'[]'"'::jsonb")" = 2 ] && [ "$(q fx -c "SELECT \"cartItems\" IS NULL FROM users WHERE id = '"'u5'"'")" = t ]'
 
 # 4. Re-run is a no-op and still verifies
 snap fx >"$work/snap1"

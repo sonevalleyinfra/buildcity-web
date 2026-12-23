@@ -1,10 +1,15 @@
 // What a customer types in Search -> the listings that match. Pure, so the Search page stays thin.
 // Every word typed must start a word in the product's name, brand, category, type, grade, thicknesses, pack, shop or description.
 
+import { isLoose, NO_SIZE } from "./steelPricing.js";
+
 // Words builders use for the same thing. A typed word matches if it or its other name is found.
 const OTHER_NAMES = {
   sariya: "tmt", saria: "tmt", sarya: "tmt", rod: "tmt", rods: "tmt", bar: "tmt", bars: "tmt", rebar: "tmt", rebars: "tmt",
   "सरिया": "tmt", "छड़": "tmt", "सीमेंट": "cement", siment: "cement", "स्टील": "steel", bori: "bag", "बोरी": "bag",
+  balu: "sand", baalu: "sand", ret: "sand", reta: "sand", bajri: "sand", "बालू": "sand", "रेत": "sand",
+  giti: "gitti", gitty: "gitti", rodi: "gitti", aggregate: "gitti", aggregates: "gitti", "गिट्टी": "gitti",
+  moram: "morang", morrum: "morang", "मोरंग": "morang",
 };
 
 // Values the app fills in when a vendor left a field empty: nobody searches for these
@@ -29,7 +34,8 @@ const kept = (value) => (value && !FILLERS.has(String(value).toLowerCase().trim(
 
 // The words a listing can be found by. main: what the product is; rest: its description and shop.
 function listingWords(p) {
-  const sizes = (p.tmt?.sizes || []).filter((s) => s.active).map((s) => `${s.mm}mm`);
+  // Sand with one rate has no size to search by
+  const sizes = (p.tmt?.sizes || []).filter((s) => s.active && !(isLoose(p.tmt) && s.mm === NO_SIZE)).map((s) => `${s.mm}mm`);
   const main = [p.name, kept(p.brand), p.categoryName || p.category?.name, p.subCategoryName, kept(p.type), kept(p.grade), kept(p.unit), ...sizes];
   const rest = [p.desc || p.description, kept(p.vendorName || p.vendor?.shopName)];
   return { main: main.flatMap(words), rest: rest.flatMap(words) };

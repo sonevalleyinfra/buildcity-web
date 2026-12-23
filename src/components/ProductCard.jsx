@@ -6,7 +6,7 @@ import { cleanProductImage } from "../utils/productImage";
 import { cldImage } from "../utils/cloudinary";
 import { MinusIcon, PlusIcon } from "./ui/Icons";
 import { discountPercent, realMrp, rupees } from "../utils/priceDisplay";
-import { lowestSize, unitWord } from "../utils/steelPricing";
+import { isLoose, lowestSize, NO_SIZE, unitWord } from "../utils/steelPricing";
 
 export default function ProductCard({ product, className = "" }) {
   const { items, addItem, updateQty, removeItem } = useCart();
@@ -31,6 +31,8 @@ export default function ProductCard({ product, className = "" }) {
   // TMT is bought by thickness on its own page; the card shows the cheapest size
   const { tmt } = product;
   const fromSize = tmt ? lowestSize(tmt) : null;
+  // Sand with one rate has no size to choose, only a quantity
+  const oneRate = isLoose(tmt) && fromSize?.mm === NO_SIZE;
 
   const isUnavailable =
     (tmt && !fromSize) ||
@@ -126,7 +128,7 @@ export default function ProductCard({ product, className = "" }) {
       {/* Price + add */}
       <div className="flex flex-1 flex-col justify-end gap-2.5 px-3 pb-3 pt-2">
         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          {fromSize && <span className="text-xs text-slate-500">From</span>}
+          {fromSize && !oneRate && <span className="text-xs text-slate-500">From</span>}
           <span className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">
             ₹{rupees(price)}
           </span>
@@ -148,10 +150,10 @@ export default function ProductCard({ product, className = "" }) {
         ) : tmt ? (
           <Link
             to={`/product/${product.id}`}
-            aria-label={`Choose a thickness of ${product.name}`}
+            aria-label={isLoose(tmt) ? `Choose ${oneRate ? "a quantity" : "a size"} of ${product.name}` : `Choose a thickness of ${product.name}`}
             className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-[13px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
           >
-            Choose size
+            {oneRate ? "Choose quantity" : "Choose size"}
           </Link>
         ) : qty > 0 ? (
           <div className="flex h-9 select-none items-center justify-between rounded-xl bg-brand-600 p-0.5 text-white" aria-label={`${qty} in cart`}>

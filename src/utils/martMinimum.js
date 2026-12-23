@@ -6,5 +6,6 @@ export const findMart = (marts, slug) => (marts || []).find((m) => m.slug === sl
 export const missingKg = (kg, mart) => (mart?.isActive && kg < mart.minQty ? Math.ceil(mart.minQty - kg) : 0);
 
 // Shops whose TMT in this cart is below the minimum. tmtVendors comes from priceCartItems.
+// Loose material (sand, gitti) has its own minimum per product and never counts here.
 export const tmtShortfalls = (tmtVendors, mart) =>
-  tmtVendors.map((v) => ({ vendorId: v.vendorId, vendorName: v.vendorName, kg: v.kg, addKg: missingKg(v.kg, mart) })).filter((v) => v.addKg > 0);
+  tmtVendors.filter((v) => !v.loose).map((v) => ({ vendorId: v.vendorId, vendorName: v.vendorName, kg: v.kg, addKg: missingKg(v.kg, mart) })).filter((v) => v.addKg > 0);

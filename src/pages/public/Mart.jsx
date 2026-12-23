@@ -19,15 +19,17 @@ import { MARTS } from "../../config/marts";
 import { useAdmin } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
 import { countLabel, rupees } from "../../utils/priceDisplay";
-import { round2 } from "../../utils/steelPricing";
+import { isLoose, round2 } from "../../utils/steelPricing";
 import { isTmtItem } from "../../utils/tmtCart";
 import { tmtShortfalls } from "../../utils/martMinimum";
 import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
 
 // The load is the TMT part of the cart: there is no second basket
 function useLoad(listings, mart, districtName) {
-  const { items, tmtVendors, hasRegionMismatch, cartRegionName, addTmt, updateQty, removeItem } = useCart();
-  const lines = items.filter(isTmtItem).map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
+  const { items, tmtVendors: sizedVendors, hasRegionMismatch, cartRegionName, addTmt, updateQty, removeItem } = useCart();
+  // Sand and gitti in the cart are priced the same way but are not part of the TMT load
+  const tmtVendors = sizedVendors.filter((v) => !v.loose);
+  const lines = items.filter((i) => isTmtItem(i) && !isLoose(i.tmt)).map((line, _, all) => ({ ...line, problem: lineProblem(line, all, listings, districtName) }));
   const hasProblems = lines.some((i) => i.problem);
   // The cart holds another district's rates; only the cart page can move them over
   const otherDistrict = hasRegionMismatch ? cartRegionName : null;

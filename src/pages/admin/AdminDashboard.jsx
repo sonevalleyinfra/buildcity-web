@@ -2897,7 +2897,7 @@ export default function AdminDashboard() {
         {tab === "Categories" && (
           <div className="space-y-4">
             <MartSettings />
-            <div className="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <div data-testid="categories-header" className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
               <div>
                 <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Categories</h2>
                 <p className="text-xs text-slate-500">Categories &amp; subcategories shown on the storefront and catalog.</p>

@@ -45,6 +45,7 @@ those hosts. Do not weaken either.
 8. `08-bulk-packs`: the customer orders a pack of 5 and plain binding wire; the order holds 5 bags at the pack price.
 9. `09-tmt-mart`: nothing shows while the mart is off; on a phone the customer opens TMT Mart from the landing page and orders 519.8 kg of two brands as one order; on a computer a click on a rate adds it to the load; a load that is over stock or from another district says so and can be fixed; two brands are compared side by side and the guide turns bars into kg.
 10. `10-admin-categories-header`: in admin > Categories the title and both buttons stay inside the header card on phones from 320 px, 'Add category' opens and closes the form, and on a computer they share one row.
+11. `11-booking-and-wallet-truth`: on a phone a service booking says it is not sent until the customer sends it on WhatsApp, before and after WhatsApp is opened; Profile shows the balance the server returns, not the sum of the latest 50 transactions.
 
 CI: `.github/workflows/e2e-local.yml` (check `e2e-local`). Trace is kept on failure only; the HTML report is an
 artifact for 7 days (staging/test data only).

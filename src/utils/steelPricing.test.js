@@ -107,3 +107,107 @@ test("vendor rate validation", () => {
   assert.match(check({ delivery: { limitKg: 1000, below: "", above: 0 } }).error, /delivery charges/);
   assert.match(check({ delivery: { limitKg: 0, below: 1, above: 0 } }).error, /weight limit/);
 });
+
+// ---- Loose materials: sand and gitti by the CFT (docs/rules.md section 7) ----
+const gittiMaster = { sizeRates: { sellBy: "CFT", minQty: 50, sizes: [{ mm: 10, kgPerBar: 1, rate: 62 }, { mm: 20, kgPerBar: 1, rate: 60 }, { mm: 40, kgPerBar: 1, rate: 55 }] } };
+const sandMaster = { sizeRates: { sellBy: "CFT", minQty: 50, sizes: [{ mm: web.NO_SIZE, kgPerBar: 1, rate: 48 }] } };
+const gittiListing = (over = {}) => ({
+  sizeRates: {
+    sizes: [{ mm: 10, rate: 60, active: true }, { mm: 20, rate: 58, active: true }, { mm: 40, rate: 54, active: false }],
+    slabs: [{ minKg: 400, pct: 5 }],
+    delivery: { limitKg: 100, below: 500, above: 0 },
+    minQty: 100,
+    ...over,
+  },
+});
+const sandListing = { sizeRates: { sizes: [{ mm: web.NO_SIZE, rate: 45, active: true }], slabs: [], delivery: { limitKg: 200, below: 800, above: 300 }, minQty: 100 } };
+const gitti = web.resolveTmt(gittiMaster, gittiListing());
+const sand = web.resolveTmt(sandMaster, sandListing);
+
+test("loose: resolved by the CFT, with the vendor's minimum never below the admin's", () => {
+  assert.equal(gitti.sellBy, "CFT");
+  assert.ok(web.isLoose(gitti) && web.isLoose("CFT") && web.isLoose(gittiMaster.sizeRates));
+  assert.ok(!web.isLoose(kg) && !web.isLoose(null) && !web.isLoose("KG"));
+  assert.deepEqual(web.sellableSizes(gitti).map((s) => s.mm), [10, 20]);
+  assert.equal(gitti.minQty, 100);
+  assert.equal(web.resolveTmt(gittiMaster, gittiListing({ minQty: 10 })).minQty, 50);
+  assert.equal(web.resolveTmt(gittiMaster, null).minQty, 50);
+  assert.equal(kg.minQty, undefined); // TMT's minimum is the mart's, not the listing's
+  assert.deepEqual(web.resolveTmt(gittiMaster, null).delivery, { limitKg: 100, below: 0, above: 0 });
+});
+
+test("loose: wording for quantities and sizes", () => {
+  assert.equal(web.unitWord("CFT"), "CFT");
+  assert.equal(web.formatQty("CFT", 1200), "1,200 CFT");
+  assert.equal(web.sizedName("Dala Gitti", "CFT", 20), "Dala Gitti (20 mm)");
+  assert.equal(web.sizedName("Sone Sand", "CFT", web.NO_SIZE), "Sone Sand");
+  assert.equal(web.sizedName("Rungta", "KG", 12), "Rungta (12 mm)");
+});
+
+test("loose: quantity x rate, delivery by the vendor's limit (example in rule 7.5)", () => {
+  const at60 = web.priceTmtLines([line(gitti, 20, 60)]);
+  assert.equal(at60.lines[0].total, 3480);
+  assert.equal(at60.vendors.V1.charge, 500);
+  const at100 = web.priceTmtLines([line(gitti, 20, 100)]);
+  assert.equal(at100.lines[0].total, 5800);
+  assert.equal(at100.vendors.V1.charge, 0);
+});
+
+test("loose: sizes of one product add up for the discount and the minimum (rule 7.3 example)", () => {
+  const mixed = web.priceTmtLines([line(gitti, 10, 60), line(gitti, 20, 40)]);
+  assert.equal(mixed.listingKg.L1, 100);
+  assert.deepEqual(web.looseShortfalls(mixed), []);
+  const short = web.priceTmtLines([line(gitti, 10, 59), line(gitti, 20, 40)]);
+  assert.deepEqual(web.looseShortfalls(short), [{ listingId: "L1", vendorId: "V1", qty: 99, minQty: 100, add: 1 }]);
+  const bulk = web.priceTmtLines([line(gitti, 10, 200), line(gitti, 20, 200)]);
+  assert.equal(bulk.lines[0].pct, 5);
+  assert.equal(bulk.lines[0].unitRate, 57);
+  assert.equal(bulk.lines[1].total, 11020);
+});
+
+test("loose: sand and gitti from one shop share the delivery quantity, each keeps its own minimum", () => {
+  const both = web.priceTmtLines([line(gitti, 20, 100, "G1"), line(sand, web.NO_SIZE, 50, "S1")]);
+  assert.equal(both.vendors.V1.kg, 150);
+  // gitti rule at 150 CFT is free, sand rule at 150 CFT is 800: the higher charge applies
+  assert.equal(both.vendors.V1.charge, 800);
+  assert.deepEqual(web.looseShortfalls(both).map((s) => [s.listingId, s.add]), [["S1", 50]]);
+});
+
+test("loose and TMT are split before pricing", () => {
+  const parts = web.splitLines([line(kg, 12, 700), line(gitti, 20, 100), line(sand, web.NO_SIZE, 100)]);
+  assert.equal(parts.tmt.length, 1);
+  assert.equal(parts.loose.length, 2);
+});
+
+test("loose: admin setup validation", () => {
+  const ok = web.validateMasterSizeRates({ sellBy: "CFT", minQty: 50, sizes: [{ mm: 20, rate: 60 }, { mm: 10, rate: "62" }] });
+  assert.deepEqual(ok.value, { sellBy: "CFT", minQty: 50, sizes: [{ mm: 10, kgPerBar: 1, rate: 62 }, { mm: 20, kgPerBar: 1, rate: 60 }] });
+  assert.deepEqual(web.validateMasterSizeRates({ sellBy: "CFT", sizes: [{ mm: web.NO_SIZE, rate: 48 }] }).value, { sellBy: "CFT", minQty: 1, sizes: [{ mm: 1, kgPerBar: 1, rate: 48 }] });
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", sizes: [] }).error, /suggested rate/);
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", sizes: [{ mm: 1, rate: 48 }, { mm: 20, rate: 60 }] }).error, /not both/);
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", sizes: [{ mm: 200, rate: 48 }] }).error, /between 2 and 150/);
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", sizes: [{ mm: 20, rate: 0 }] }).error, /rate for 20 mm/);
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", sizes: [{ mm: 1, rate: 0 }] }).error, /^Enter the suggested rate\.$/);
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", minQty: 0, sizes: [{ mm: 20, rate: 60 }] }).error, /lowest minimum/);
+  assert.match(web.validateMasterSizeRates({ sellBy: "CFT", minQty: 2.5, sizes: [{ mm: 20, rate: 60 }] }).error, /lowest minimum/);
+});
+
+test("loose: vendor rate validation", () => {
+  const m = gittiMaster.sizeRates;
+  const ok = web.validateListingSizeRates({ ...gittiListing().sizeRates, sizes: [{ mm: 20, rate: 58, mrp: 90 }, { mm: 10, rate: 60 }, { mm: 99, rate: 1 }] }, m);
+  // No MRP on loose material: whatever is sent, the MRP is the rate
+  assert.deepEqual(ok.value.sizes, [{ mm: 10, rate: 60, mrp: 60, active: true }, { mm: 20, rate: 58, mrp: 58, active: true }]);
+  assert.equal(ok.value.minQty, 100);
+  assert.match(web.validateListingSizeRates(gittiListing({ minQty: 49 }).sizeRates, m).error, /from 50 to 10,000 CFT/);
+  assert.match(web.validateListingSizeRates(gittiListing({ minQty: undefined }).sizeRates, m).error, /minimum order/);
+  assert.match(web.validateListingSizeRates(gittiListing({ minQty: 20000 }).sizeRates, m).error, /minimum order/);
+  assert.match(web.validateListingSizeRates(gittiListing({ delivery: { limitKg: 0, below: 0, above: 0 } }).sizeRates, m).error, /limit in CFT/);
+  assert.match(web.validateListingSizeRates(gittiListing({ slabs: [{ minKg: 0, pct: 5 }] }).sizeRates, m).error, /quantity/);
+  assert.match(web.validateListingSizeRates(gittiListing({ sizes: [{ mm: 20, rate: "", active: true }] }).sizeRates, m).error, /rate for 20 mm or switch it off/);
+  assert.match(web.validateListingSizeRates(gittiListing({ sizes: [{ mm: 20, rate: 58, active: false }] }).sizeRates, m).error, /at least one size/);
+  assert.match(web.validateListingSizeRates({ ...sandListing.sizeRates, sizes: [{ mm: 1, rate: "" }] }, sandMaster.sizeRates).error, /^Enter your rate\.$/);
+  // TMT listings are untouched: no minimum of their own, MRP kept
+  const tmtOk = web.validateListingSizeRates(listing().sizeRates, masterKg.sizeRates);
+  assert.equal(tmtOk.value.minQty, undefined);
+  assert.equal(tmtOk.value.sizes[0].mrp, 68);
+});

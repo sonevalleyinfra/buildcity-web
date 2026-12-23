@@ -181,3 +181,47 @@ These rules apply to products that the admin has set up with thicknesses. The se
 - Each shop's part of a mixed cart must reach the minimum by itself, because each shop sends its own vehicle.
 - It applies to every TMT order, from the cart or with Buy Now. The server refuses an order below it.
 - Example: minimum 500 kg. 200 kg of one brand and 300 kg of another from the same shop is accepted; 499 kg is refused.
+
+---
+
+## 7. Sand & Gitti (Loose Materials): Rates, Minimum Order & Delivery
+
+These rules apply to products that the admin has set up as sold by the CFT (cubic foot). The same module as TMT calculates every amount (`server/src/steelPricing.js`, shown by `src/utils/steelPricing.js`). Section 6 does not apply to them, and they never count as TMT.
+
+### Rule 7.1: Who Sets What
+- **Admin:** one product per material (for example Sone river sand, Dala gitti), the sizes where the material has them (gitti: 6, 10, 20, 40 mm) or a single rate where it does not (sand, stone dust), a suggested rate, and the lowest minimum order a vendor may set.
+- **Vendor (or the DR on their behalf):** own rate per size, which sizes are on sale, the minimum order, bulk discount steps and delivery charges. An admin edit never overwrites vendor rates.
+- There is no MRP. The rate is the price, and no "% off" is shown.
+- The selling unit is locked once any vendor lists the product (same as Rule 6.1).
+
+### Rule 7.2: Quantity
+- Whole CFT, at most 10,000 CFT per line.
+- "Trolley" (100 CFT) and "Dumper" (400 CFT) are shortcuts for entering a quantity. The price is always quantity × rate.
+
+### Rule 7.3: Minimum Order
+- The vendor sets a minimum per product, never below the admin's lowest minimum.
+- All sizes of the same product in the order count together.
+- It applies to every order, from the cart or with Buy Now. The server refuses an order below it.
+- Example: minimum 100 CFT. 60 CFT of 10 mm and 40 CFT of 20 mm of the same gitti is accepted; 99 CFT is refused.
+
+### Rule 7.4: Bulk Discount
+- Rule 6.2 applies with CFT in place of kg: the discount quantity is all sizes of the same product in the order.
+
+### Rule 7.5: Delivery Charge
+- Delivery quantity = all the sand and gitti in that vendor's order.
+- At or above the vendor's limit the "above" charge applies, otherwise the "below" charge. 0 means free.
+- If two loose products from one vendor have different rules, the higher resulting charge applies.
+- Loose material is outside the free-delivery offer in both directions, like TMT (Rule 6.3).
+- If one vendor's order has loose material and other goods, the loose charge replaces the normal delivery fee for that order.
+- If one vendor's order has both loose material and TMT, both charges apply, because they travel on separate vehicles.
+- Example: limit 100 CFT, ₹500 below, ₹0 above. 60 CFT pays ₹500; 100 CFT is free.
+
+### Rule 7.6: Stock
+- Stock is not counted. A size is on sale while the listing is active and the vendor has it switched on. Rules 3.1 to 3.3 do not apply.
+
+### Rule 7.7: Returns
+- Loose material cannot be returned once it is unloaded at site. The return desk refuses it.
+- An order can still be cancelled before delivery in the normal way.
+
+### Rule 7.8: Rate Changes
+- Rule 6.6 applies unchanged.

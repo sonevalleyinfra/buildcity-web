@@ -1,0 +1,76 @@
+// Checkout never sells more than the shop has: refused whole, also when two orders race (docs/rules.md 3.1, issue #93).
+const path = require("path");
+const jwt = require("jsonwebtoken");
+const { execFileSync } = require("child_process");
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
+const BASE = `http://localhost:${process.env.TEST_PORT || 5055}/api/v1`;
+let pass = 0, fail = 0;
+const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail++; console.log("FAIL", n, x !== undefined ? JSON.stringify(x).slice(0, 400) : ""); } };
+
+(async () => {
+  const ids = JSON.parse(execFileSync("node", [path.join(__dirname, "fixture.js")]).toString().trim().split("\n").pop());
+  const session = (sub, phone) => jwt.sign({ sub, role: "CUSTOMER", phone, tv: 1 }, process.env.JWT_SECRET.trim(), { expiresIn: "1h" });
+  const c1 = session(ids.c1, "8000000001");
+  const c2 = session(ids.c2, "8000000002");
+  const buy = async (token, items, extra = {}) => {
+    const r = await fetch(`${BASE}/orders/checkout`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ items, regionId: ids.reg, ...extra }) });
+    return { status: r.status, body: await r.json() };
+  };
+  const a = (quantity) => ({ id: ids.la, name: "Cement Bag", quantity });
+  const b = (quantity) => ({ id: ids.lb, name: "Cement Bag", quantity });
+  const setStock = (id, stockQty) => prisma.vendorProduct.update({ where: { id }, data: { stockQty } });
+  const stock = async (id) => (await prisma.vendorProduct.findUnique({ where: { id } })).stockQty;
+  const orders = () => prisma.order.count();
+  const balance = async (id) => Number((await prisma.user.findUnique({ where: { id } })).walletBalance);
+  const redemptions = (userId) => prisma.walletTransaction.count({ where: { userId, type: "ORDER_REDEMPTION" } });
+  // The wallet balance is the sum of its transactions
+  await prisma.walletTransaction.createMany({ data: [ids.c1, ids.c2].map((userId) => ({ userId, amount: 1000, type: "ADMIN_ADJUST", description: "Test" })) });
+  await prisma.user.updateMany({ where: { id: { in: [ids.c1, ids.c2] } }, data: { walletBalance: 1000 } });
+  const wallet = { useWallet: true, walletDiscount: 20 };
+
+  // ---- One shop
+  await setStock(ids.la, 5);
+  const before = await orders();
+  const six = await buy(c1, [a(6)], wallet);
+  ok(six.status === 400 && /Only 5 .*Cement Bag left in stock/.test(six.body.error), "6 of 5 refused: the message names the product and what is left", six);
+  const split = await buy(c1, [a(3), a(3)]);
+  ok(split.status === 400, "the same product on two lines counts together", split);
+  ok((await orders()) === before && (await stock(ids.la)) === 5 && (await balance(ids.c1)) === 1000, "a refused order leaves no order, stock or wallet change");
+  const five = await buy(c1, [a(5)], wallet);
+  ok(five.status === 201 && (await stock(ids.la)) === 0 && (await balance(ids.c1)) === 980, "exactly what is left can be ordered", five.body);
+  const none = await buy(c1, [a(1)]);
+  ok(none.status === 400 && /Cement Bag.*none left in stock/.test(none.body.error) && (await stock(ids.la)) === 0, "nothing left: refused", none);
+
+  // ---- Two shops in one cart
+  await setStock(ids.la, 5);
+  await setStock(ids.lb, 2);
+  const beforeMixed = await orders();
+  const mixed = await buy(c1, [a(1), b(3)]);
+  ok(mixed.status === 400 && (await orders()) === beforeMixed && (await stock(ids.la)) === 5 && (await stock(ids.lb)) === 2, "one shop short: no order for either shop, no stock moves", mixed);
+
+  // ---- Two customers at the same time. The race is only sometimes hit, so it is run several times.
+  const race = async (name, itemsOne, itemsTwo, reset) => {
+    const wrong = [];
+    for (let i = 0; i < 15; i++) {
+      await reset();
+      const start = { orders: await orders(), b1: await balance(ids.c1), b2: await balance(ids.c2), r1: await redemptions(ids.c1), r2: await redemptions(ids.c2) };
+      const [one, two] = await Promise.all([buy(c1, itemsOne, wallet), buy(c2, itemsTwo, wallet)]);
+      const paid = [start.b1 - (await balance(ids.c1)), start.b2 - (await balance(ids.c2))];
+      const logged = [(await redemptions(ids.c1)) - start.r1, (await redemptions(ids.c2)) - start.r2];
+      const won = [one, two].map((r) => r.status === 201);
+      const loser = won[0] ? two : one;
+      const good = won[0] !== won[1] && loser.status === 400 && /left in stock/.test(loser.body.error) &&
+        won.every((w, n) => paid[n] === (w ? 20 : 0) && logged[n] === (w ? 1 : 0)) &&
+        (await orders()) === start.orders + new Set(itemsOne.map((it) => it.id)).size && (await stock(ids.la)) === 0;
+      if (!good) wrong.push({ s: [one.status, two.status], e: loser.body.error, paid, logged, left: await stock(ids.la) });
+    }
+    ok(wrong.length === 0, name, wrong);
+  };
+  await race("two orders for the last units: one wins, the other gets a stock message and keeps its wallet money", [a(5)], [a(5)], () => setStock(ids.la, 5));
+  await race("the same two products in opposite order: still one winner, never a server error", [a(5), b(5)], [b(5), a(5)], async () => { await setStock(ids.la, 5); await setStock(ids.lb, 5); });
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await prisma.$disconnect();
+  process.exit(fail ? 1 : 0);
+})().catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(2); });

@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
 import { OrderProvider } from "./context/OrderContext";
@@ -18,6 +18,7 @@ import CategoryListing from "./pages/public/CategoryListing";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
 import SearchResults from "./pages/public/SearchResults";
+import Mart from "./pages/public/Mart";
 import Cart from "./pages/customer/Cart";
 import Checkout from "./pages/customer/Checkout";
 import Orders from "./pages/customer/Orders";
@@ -28,6 +29,8 @@ import VendorDashboard from "./pages/vendor/VendorDashboard";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import DrDashboard from "./pages/dr/DrDashboard";
 import LegalPolicyPage from "./pages/public/LegalPolicyPage";
+import ServiceBooking from "./pages/public/ServiceBooking";
+import ServicesHub from "./pages/public/ServicesHub";
 
 import BottomNav from "./components/BottomNav";
 import { isVendorApp } from "./config/appMode";
@@ -35,34 +38,52 @@ import { isVendorApp } from "./config/appMode";
 function NativeBackButtonHandler() {
   const navigate = useNavigate();
   const location = useLocation();
+  const pathnameRef = useRef(location.pathname);
+  const navigateRef = useRef(navigate);
+
+  pathnameRef.current = location.pathname;
+  navigateRef.current = navigate;
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
-    let sub;
+    let cancelled = false;
+    let sub = null;
+
     CapApp.addListener("backButton", ({ canGoBack }) => {
+      // 0. If any modal (e.g. Image Zoom) is open, close modal first
+      if (typeof window.__buildcity_modal_back_handler === "function") {
+        const handled = window.__buildcity_modal_back_handler();
+        if (handled) return;
+      }
       // 1. If Vendor Dashboard has an open modal or tab history, let it handle back press first!
       if (typeof window.__buildcity_vendor_back_handler === "function") {
         const handled = window.__buildcity_vendor_back_handler();
         if (handled) return;
       }
 
+      const currentPath = pathnameRef.current;
       const exitRoutes = ["/", "/login", "/vendor/login", "/vendor/dashboard"];
-      if (exitRoutes.includes(location.pathname)) {
+      if (exitRoutes.includes(currentPath)) {
         CapApp.exitApp();
-      } else if (canGoBack) {
-        navigate(-1);
+      } else if (canGoBack || window.history.length > 1) {
+        navigateRef.current(-1);
       } else {
-        CapApp.exitApp();
+        navigateRef.current(isVendorApp ? "/vendor/dashboard" : "/", { replace: true });
       }
     }).then((s) => {
-      sub = s;
+      if (cancelled) {
+        s.remove();
+      } else {
+        sub = s;
+      }
     });
 
     return () => {
+      cancelled = true;
       if (sub) sub.remove();
     };
-  }, [location.pathname, navigate]);
+  }, []);
 
   return null;
 }
@@ -118,19 +139,27 @@ function CatchAll() {
   return <Navigate to={target} replace />;
 }
 
-// Keeps the first-visit delivery-location picker off the vendor web login page.
+// Keeps the first-visit delivery-location picker off the partner login and the vendor / admin / DR dashboards.
 function StorefrontLocationModal() {
   const { pathname } = useLocation();
-  if (pathname === "/vendor/login") return null;
+  if (pathname.startsWith("/vendor") || pathname.startsWith("/admin") || pathname.startsWith("/dr")) return null;
   return <FirstTimeLocationModal />;
 }
 
 function ScrollToTop() {
   const { pathname } = useLocation();
+  const navType = useNavigationType();
+
+  const lastPath = useRef(null);
 
   useEffect(() => {
+    const samePage = lastPath.current === pathname;
+    lastPath.current = pathname;
+    // Only scroll to top on forward navigation ("PUSH"), never on back ("POP").
+    // A page that rewrites its own address (a filter kept in the query, "REPLACE") stays where it is.
+    if (navType === "POP" || (navType === "REPLACE" && samePage)) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname]);
+  }, [pathname, navType]);
 
   return null;
 }
@@ -193,7 +222,11 @@ export default function App() {
                   <Route path="/categories" element={isVendorApp ? <VendorRoot /> : <Categories />} />
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
+                  <Route path="/mart/:slug" element={isVendorApp ? <VendorRoot /> : <Mart />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
+                  <Route path="/services" element={isVendorApp ? <VendorRoot /> : <ServicesHub />} />
+                  <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />
+                  <Route path="/services/:serviceId" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />
 
                   {/* Public Legal & Compliance Routes (Play Store & Statutory Compliant) */}
                   <Route path="/privacy" element={<LegalPolicyPage defaultPolicyId="privacy" />} />

@@ -77,6 +77,7 @@ model OTPVerification {
   phone     String
   otp       String
   isVerified Boolean  @default(false)
+  attempts  Int      @default(0)
   expiresAt DateTime
   createdAt DateTime @default(now())
 
@@ -112,7 +113,12 @@ model DR {
   region      Region   @relation(fields: [regionId], references: [id])
   status      String   @default("ACTIVE")
   joinedOn    DateTime @default(now())
+  // Soft delete: set together with status "DISABLED"; the row and its history stay
+  disabledAt  DateTime? @map("disabled_at")
 
+  // Also a partial unique index district_representatives_phone_live_key ON (phone) WHERE disabled_at IS NULL,
+  // managed at boot by ensureStaffSchema (src/staff.js): Prisma cannot express partial indexes, so `db push`
+  // may drop it and the next boot recreates it.
   @@index([userId])
   @@index([phone])
   @@map("district_representatives")
@@ -133,10 +139,15 @@ model Vendor {
   commissionRate Decimal      @default(10.00)
   addedByDr      String?
   joinedOn       DateTime     @default(now())
+  // Soft delete: set together with status SUSPENDED (no new enum value, so an old client can still read the row)
+  disabledAt     DateTime?    @map("disabled_at")
 
   vendorProducts VendorProduct[]
   orderItems     OrderItem[]
 
+  // Also a partial unique index vendors_phone_live_key ON (phone) WHERE disabled_at IS NULL, managed at boot by
+  // ensureStaffSchema (src/staff.js): Prisma cannot express partial indexes, so `db push` may drop it and the next
+  // boot recreates it.
   @@index([userId])
   @@index([phone])
   @@map("vendors")
@@ -150,28 +161,48 @@ model Category {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
+  subCategories  SubCategory[]
   masterProducts ProductMaster[]
 
   @@map("categories")
 }
 
+// 6b. SubCategory Entity (Child of Category, e.g. Interior / Exterior under Paints)
+model SubCategory {
+  id         String   @id @default(uuid())
+  name       String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  masterProducts ProductMaster[]
+
+  @@unique([categoryId, name])
+  @@index([categoryId])
+  @@map("sub_categories")
+}
+
 // 7. Canonical Product Master Entity (Owned by Admin/DR)
 model ProductMaster {
-  id             String   @id @default(uuid())
-  name           String
-  categoryId     String
-  category       Category @relation(fields: [categoryId], references: [id])
-  brand          String   @default("Generic")
-  type           String   @default("Standard")
-  grade          String   @default("Standard Grade")
-  unit           String   @default("Unit")
-  suggestedPrice Decimal  @default(100.00)
-  imageUrl       String   @default("")
-  description    String?
-  mrp            Decimal? @default(0)
-  customPacks    Json?    @map("custom_packs")
-  addedBy        String   @default("Admin")
-  createdAt      DateTime @default(now())
+  id              String       @id @default(uuid())
+  name            String
+  categoryId      String
+  category        Category     @relation(fields: [categoryId], references: [id])
+  subCategoryId   String?
+  subCategory     SubCategory? @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  subCategoryName String?
+  brand           String       @default("Generic")
+  type            String       @default("Standard")
+  grade           String       @default("Standard Grade")
+  unit            String       @default("Unit")
+  suggestedPrice  Decimal      @default(100.00)
+  imageUrl        String       @default("")
+  description     String?
+  mrp             Decimal?     @default(0)
+  customPacks     Json?        @map("custom_packs")
+  addedBy         String       @default("Admin")
+  createdAt       DateTime     @default(now())
 
   vendorProducts ProductImage[]
   listings       VendorProduct[]
@@ -202,6 +233,8 @@ model VendorProduct {
   name            String
   categoryId      String
   categoryName    String
+  subCategoryId   String?
+  subCategoryName String?
   brand           String
   type            String
   grade           String
@@ -314,6 +347,10 @@ model OrderItem {
   sgstAmount      Decimal       @default(0.00)
   quantity        Int
   totalPrice      Decimal
+  // TMT bars only: thickness, "KG" or "PIECE", and the weight of the line
+  sizeMm          Float?        @map("size_mm")
+  sellUnit        String?       @map("sell_unit")
+  weightKg        Float?        @map("weight_kg")
 
   @@index([orderId])
   @@index([vendorId])
@@ -341,6 +378,8 @@ model Notification {
   title     String
   message   String
   isRead    Boolean  @default(false)
+  // Admin broadcast (shown to every customer). Self-provisioned at boot by ensureNotificationSchema (src/notifications.js)
+  isBroadcast Boolean @default(false) @map("is_broadcast")
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -440,5 +479,14 @@ model VendorFcmToken {
   @@map("vendor_fcm_tokens")
 }
 
+// 21. Mart settings the admin has saved, one row per material ("tmt"). Table created at boot by ensureMartSchema;
+// defaults are in server/src/marts.js.
+// minQty is the smallest order per shop in the mart's unit (kg for TMT), enforced only while isActive.
+model Mart {
+  slug      String   @id
+  isActive  Boolean  @default(false) @map("is_active")
+  minQty    Int      @map("min_qty")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
-
+  @@map("marts")
+}

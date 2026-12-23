@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { withMrp, withDiscount, withPrice } from "../utils/pricing";
 import { getDefaultPacksForProduct } from "../../../utils/productPacks";
+import { checkTmtDraft, draftForMaster } from "../../../components/tmt/tmtDraft";
 
 const DEFAULT_DISCOUNT = 10;
 const EMPTY_OFFER = { mrp: "", discountPct: DEFAULT_DISCOUNT, price: "" };
@@ -18,6 +19,8 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
   const [stockQty, setStockQty] = useState(100);
   const [bulkEnabled, setBulkEnabled] = useState(false);
   const [customPacks, setCustomPacks] = useState([]);
+  // TMT bars: rates by thickness instead of one price (null for everything else)
+  const [tmtDraft, setTmtDraft] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const q = search.toLowerCase();
@@ -35,6 +38,7 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
       return;
     }
     setSelected(mp);
+    setTmtDraft(draftForMaster(mp));
     setOffer(withMrp(EMPTY_OFFER, Number(mp.suggestedPrice) || 390));
     setStockQty(100);
     setBulkEnabled(false);
@@ -89,8 +93,34 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     }
   };
 
+  const submitTmt = async () => {
+    const { value, error } = checkTmtDraft(tmtDraft);
+    if (error) {
+      showAlert({ title: "Check your rates", message: error, type: "warning" });
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const { sizeRates, stockQty: stock, price, mrp } = value;
+      await submitListing({ masterProduct: selected, price, mrp, stockQty: stock, customPacks: { sizeRates } });
+      const name = selected.name;
+      setSelected(null);
+      showAlert({
+        title: "Submitted for review",
+        message: `${name} will go live once your district team approves it.`,
+        type: "success",
+        buttonText: "Done",
+      });
+    } catch (err) {
+      showAlert({ title: "Couldn't submit", message: err.message || "Please try again.", type: "warning" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
+    if (selected && tmtDraft) return submitTmt();
     if (!selected || !offer.price) return;
     setIsSubmitting(true);
     try {
@@ -149,6 +179,8 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     selectedId: selected?.id,
     toggleSelect,
     form: {
+      tmtDraft,
+      onTmtChange: setTmtDraft,
       mrp: offer.mrp,
       discountPct: offer.discountPct,
       sellingPrice: offer.price,

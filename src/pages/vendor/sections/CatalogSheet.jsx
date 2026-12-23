@@ -4,9 +4,12 @@ import { CheckIcon, SearchIcon } from "../ui/icons";
 import { Sheet, SearchField, Chip, ChipRow, Button, Field, EmptyState, Spinner } from "../ui/primitives";
 import { cx, inr } from "../ui/format";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
+import TmtRateForm from "../../../components/tmt/TmtRateForm";
 
 function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
   const {
+    tmtDraft,
+    onTmtChange,
     mrp,
     discountPct,
     sellingPrice,
@@ -37,6 +40,8 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
       ref={formRef}
       className="vd-page space-y-4 border-t border-brand-100 bg-brand-50/50 px-4 py-4 sm:px-5"
     >
+      {tmtDraft ? <TmtRateForm value={tmtDraft} onChange={onTmtChange} /> : (
+      <>
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="MRP"
@@ -101,7 +106,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
       <div className="pt-2 border-t border-brand-200/60">
         <div className="flex items-center justify-between mb-2">
           <div>
-            <p className="text-xs font-bold text-navy-900 uppercase tracking-wider">Bulk Rates / Pack Sizes</p>
+            <p className="text-sm font-semibold text-navy-900">Bulk rates / pack sizes</p>
           </div>
           <button
             type="button"
@@ -132,20 +137,20 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
                 <div key={idx} className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-extrabold text-slate-900">{pack.label}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">({pack.qty}x base)</span>
+                      <span className="text-xs font-semibold text-slate-900">{pack.label}</span>
+                      <span className="text-[11px] text-slate-400 font-mono">({pack.qty}x base)</span>
                     </div>
                     {discountPctVal > 0 ? (
-                      <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-200">
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-200">
                         {discountPctVal}% OFF
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-400">No discount</span>
+                      <span className="text-[11px] text-slate-400">No discount</span>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Selling Price (₹)</label>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Selling Price (₹)</label>
                       <input
                         type="number"
                         min="1"
@@ -156,7 +161,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Stock</label>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Stock</label>
                       <input
                         type="number"
                         min="0"
@@ -167,7 +172,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
                       />
                     </div>
                   </div>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[11px] text-slate-400">
                     Cut-off MRP: <strong className="text-slate-600">{inr(packMrp)}</strong>
                   </p>
                 </div>
@@ -176,6 +181,8 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
           </div>
         )}
       </div>
+      </>
+      )}
 
       <div className="flex gap-2">
         <Button variant="secondary" onClick={onCancel} className="flex-1 sm:flex-none">
@@ -254,7 +261,9 @@ export default function CatalogSheet({
                       {mp.brand ? meta.slice(String(mp.brand).length) : meta}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      MRP <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
+                      {mp.customPacks?.sizeRates ? "Suggested from " : "MRP "}
+                      <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
+                      {mp.customPacks?.sizeRates && ` / ${mp.unit}`}
                     </p>
                   </div>
                   {inStore ? (

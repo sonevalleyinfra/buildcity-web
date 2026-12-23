@@ -1,6 +1,7 @@
 import { authFetch } from "../config/authFetch";
 import { createContext, useContext, useEffect, useState } from "react";
 import { API_BASE_URL } from "../config/api";
+import { pickServedRegion } from "../utils/servedRegion";
 
 const RegionContext = createContext(null);
 const STORAGE_KEY = "buildcity_region";
@@ -24,7 +25,7 @@ export function RegionProvider({ children }) {
 
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
 
-  const [regions, setRegions] = useState(() => {
+  const [cachedRegions] = useState(() => {
     try {
       const saved = localStorage.getItem("buildcity_all_regions");
       if (saved) {
@@ -32,8 +33,14 @@ export function RegionProvider({ children }) {
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch {}
-    return DEFAULT_REGIONS;
+    return null;
   });
+
+  const [regions, setRegions] = useState(cachedRegions || DEFAULT_REGIONS);
+  // The list is "known" once it came from the server (now or on an earlier visit),
+  // and "settled" once this visit's request has finished either way.
+  const [regionsKnown, setRegionsKnown] = useState(Boolean(cachedRegions));
+  const [regionsSettled, setRegionsSettled] = useState(false);
 
   const [region, setRegionState] = useState(() => {
     try {
@@ -101,11 +108,26 @@ export function RegionProvider({ children }) {
                 } catch {}
               }
             }
+
+            setRegionsKnown(true);
+            // A district that has been switched off (or was never chosen) falls back to
+            // one we do serve. This is not the customer's own choice, so it is not
+            // recorded as one: the prompt can still ask once a second district opens.
+            const current = savedSearch ? { id: savedSearch, name: savedSearch } : null;
+            const fallback = pickServedRegion(activeRegs, current);
+            if (fallback) {
+              setRegionState(fallback);
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback));
+              } catch {}
+            }
           }
         }
       }
     } catch (err) {
       console.warn("Live DB Region fetch note:", err.message);
+    } finally {
+      setRegionsSettled(true);
     }
   };
 
@@ -175,6 +197,8 @@ export function RegionProvider({ children }) {
         region,
         setRegion,
         regions,
+        // There is only something to choose when we serve more than one district.
+        canChooseRegion: regionsSettled && regionsKnown && regions.length > 1,
         hasExplicitlySelectedLocation,
         isLocationModalOpen,
         setIsLocationModalOpen,

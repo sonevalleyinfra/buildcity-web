@@ -1,51 +1,23 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useCart } from "../../context/CartContext";
-import { useAuth } from "../../context/AuthContext";
+import { useNavigate, useSearchParams, useNavigationType } from "react-router-dom";
 import { useAdmin } from "../../context/AdminContext";
 import { useRegion } from "../../context/RegionContext";
 import Navbar from "../../components/Navbar";
-import RegionPicker from "../../components/RegionPicker";
-import NotificationPanel from "../../components/NotificationPanel";
 import ProductCard from "../../components/ProductCard";
+import MobileHeader from "../../components/ui/MobileHeader";
+import { countLabel } from "../../utils/priceDisplay";
+import SearchField from "../../components/ui/SearchField";
+import SectionHeader from "../../components/ui/SectionHeader";
+import EmptyState from "../../components/ui/EmptyState";
+import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
+import { GridIcon, PackageIcon } from "../../components/ui/Icons";
 import Footer from "../../components/Footer";
+import MartCard from "../../components/mart/MartCard";
 import { Capacitor } from "@capacitor/core";
 import { resolveCategoryBubbleImage } from "../vendor/utils/productImage";
-
-const bannerSlides = [
-  {
-    tag: "BUILD YOUR DREAM SPACE",
-    line1: "Quality Products.",
-    line2: "Best Prices.",
-    line3: "Reliable Service.",
-    targetCat: "All",
-    img: "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791020539/banner_5.png.png",
-  },
-  {
-    tag: "DIRECT SITE DELIVERY",
-    line1: "Wholesale Rates.",
-    line2: "Zero Middlemen.",
-    line3: "Direct Delivery.",
-    targetCat: "Cement",
-    img: "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791019964/banner_4.png.png",
-  },
-  {
-    tag: "100% CERTIFIED MATERIALS",
-    line1: "Lab Tested.",
-    line2: "Site Delivered.",
-    line3: "Pay On Delivery.",
-    targetCat: "Steel",
-    img: "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791021553/banner_6.png.png",
-  },
-  {
-    tag: "LUXURY INTERIORS & PAINTS",
-    line1: "Royale Emulsions.",
-    line2: "Waterproof Coats.",
-    line3: "Modern Finishes.",
-    targetCat: "Paints",
-    img: "https://res.cloudinary.com/lbwxvqmg/image/upload/v1788938503/banner3.png",
-  },
-];
+import { availableFirst } from "../../utils/availability";
+import { chosenCategory, withChoice } from "../../utils/categoryChoice";
+import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const category8Grid = [
   { name: "Cement", countTag: "Cement", img: "/categories/cement.png" },
@@ -53,25 +25,24 @@ const category8Grid = [
   { name: "Steel", countTag: "Steel", img: "/categories/steel.png" },
   { name: "Crushed Stone", countTag: "Crushed Stone", img: "/categories/crushed_stone.png" },
   { name: "Plumbing", countTag: "Plumbing", img: "/categories/plumbing.png" },
-  { name: "Electrical", countTag: "Electrical", img: "/categories/steel.png" },
-  { name: "Sanitary", countTag: "Sanitary", img: "/categories/plumbing.png" },
-  { name: "Hardware", countTag: "Hardware", img: "/categories/rebars.png" },
+  { name: "Electrical", countTag: "Electrical", img: "/categories/electrical.webp" },
+  { name: "Sanitary", countTag: "Sanitary", img: "/categories/sanitary.webp" },
+  { name: "Hardware", countTag: "Hardware", img: "/categories/hardware.webp" },
   { name: "Tiles", countTag: "Tiles", img: "/categories/tiles.png" },
 ];
 
 export default function Categories() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const initialCat = searchParams.get("cat") || "All";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navType = useNavigationType();
+  // The choice lives in the address, so Back from a product, a refresh or a shared link returns to it
+  const { cat: activePill, sub: activeSubPill } = chosenCategory(searchParams);
+  const choose = (choice) => setSearchParams(withChoice(searchParams, choice), { replace: true });
+  const setActiveSubPill = (name) => choose({ sub: name });
 
-  const { user } = useAuth();
-  const { count, addItem } = useCart();
-  const { products = [], productsLoading, categories = [] } = useAdmin();
+  const { products = [], subCategories = [], productsLoading } = useAdmin();
   const { region } = useRegion();
-  const [activePill, setActivePill] = useState(initialCat);
   const [searchQuery, setSearchQuery] = useState("");
-  const [justAddedId, setJustAddedId] = useState(null);
-  const [slide, setSlide] = useState(0);
   const productsSectionRef = useRef(null);
 
   const scrollToProducts = () => {
@@ -85,7 +56,7 @@ export default function Categories() {
   };
 
   const handleSelectCategory = (catName, shouldScroll = true) => {
-    setActivePill(catName);
+    choose({ cat: catName });
     if (shouldScroll) {
       setTimeout(() => {
         scrollToProducts();
@@ -93,44 +64,17 @@ export default function Categories() {
     }
   };
 
-  // If page loads with a specific category query parameter like ?cat=Cement, auto-scroll to products
+  // Arriving by a link like /categories?cat=Cement: scroll to its products.
+  // Not on Back (POP), and not for a choice made on this page (REPLACE), which scrolls itself.
   useEffect(() => {
-    const catFromUrl = searchParams.get("cat");
-    if (catFromUrl) {
-      setActivePill(catFromUrl);
-      setTimeout(() => {
-        scrollToProducts();
-      }, 250);
-    }
-  }, [searchParams]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSlide((s) => (s + 1) % 4);
-    }, 4000);
-    return () => clearInterval(timer);
-  }, []);
+    if (navType !== "PUSH" || !searchParams.get("cat")) return undefined;
+    const timer = setTimeout(scrollToProducts, 250);
+    return () => clearTimeout(timer);
+  }, [searchParams, navType]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     navigate(searchQuery ? `/search?q=${encodeURIComponent(searchQuery)}` : "/search");
-  };
-
-  const handleAddToCart = (p) => {
-    addItem(
-      {
-        id: p.id,
-        name: p.name,
-        price: p.price !== undefined ? p.price : (p.suggestedPrice || 100),
-        brand: p.brand,
-        img: p.imageUrl || p.img,
-        vendorId: p.vendorId,
-        vendorName: p.vendorName || "District Vendor",
-      },
-      1
-    );
-    setJustAddedId(p.id);
-    setTimeout(() => setJustAddedId(null), 1500);
   };
 
   // Real Database products filtered by district
@@ -162,7 +106,7 @@ export default function Categories() {
         });
       }
     });
-    return Array.from(map.values());
+    return availableFirst(Array.from(map.values()));
   }, [products, region]);
 
   // Strict Category Filter — Only show products matching selected category!
@@ -205,13 +149,50 @@ export default function Categories() {
     });
   }, [districtProducts, activePill]);
 
+  const getProductSubCat = (p) =>
+    p.subCategoryName ||
+    p.masterProduct?.subCategoryName ||
+    inferSubCategoryName(activePill !== "All" ? activePill : p.categoryName, p) ||
+    "";
+
+  const availableSubCategories = useMemo(() => {
+    if (!activePill || activePill === "All" || activePill === "More") return [];
+    const baseList = getSubCategoriesForCategory(activePill, subCategories);
+    const seen = new Set(baseList.map((n) => n.toLowerCase()));
+    const combined = [...baseList];
+
+    filteredCategoryProducts.forEach((p) => {
+      const sc = getProductSubCat(p);
+      if (sc && !seen.has(sc.toLowerCase())) {
+        seen.add(sc.toLowerCase());
+        combined.push(sc);
+      }
+    });
+
+    const withCounts = combined.map((name) => {
+      const count = filteredCategoryProducts.filter(
+        (p) => getProductSubCat(p).toLowerCase() === name.toLowerCase()
+      ).length;
+      return { name, count };
+    });
+    return availableFirst(withCounts, (sub) => sub.count > 0);
+  }, [activePill, subCategories, filteredCategoryProducts]);
+
+  const displayedProducts = useMemo(() => {
+    if (!activeSubPill || activeSubPill === "All") return filteredCategoryProducts;
+    const targetSub = activeSubPill.toLowerCase().trim();
+    return filteredCategoryProducts.filter(
+      (p) => getProductSubCat(p).toLowerCase().trim() === targetSub
+    );
+  }, [filteredCategoryProducts, activeSubPill]);
+
   // Dynamic counts for each of the category cards from live database + All option
   const dynamic8Cards = useMemo(() => {
     const allCard = {
       name: "All",
       isAll: true,
       count: (districtProducts || []).length,
-      countLabel: `${(districtProducts || []).length} Products`,
+      countLabel: countLabel((districtProducts || []).length, "product"),
       isComingSoon: false,
     };
 
@@ -235,86 +216,29 @@ export default function Categories() {
       return {
         ...c,
         count,
-        countLabel: count > 0 ? `${count} Products` : "Coming soon",
+        countLabel: count > 0 ? countLabel(count, "product") : "Coming soon",
         isComingSoon: count === 0,
       };
     });
 
-    return [allCard, ...list];
+    return [allCard, ...availableFirst(list, (c) => !c.isComingSoon)];
   }, [districtProducts]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-sans w-full max-w-full overflow-x-clip flex flex-col justify-between">
-      {/* Desktop navbar */}
+    <div data-storefront className="min-h-screen bg-[#F8FAFC] font-sans w-full max-w-full overflow-x-clip flex flex-col justify-between">
       <div className="hidden lg:block">
         <Navbar />
       </div>
 
-      {/* Mobile screen ke liye categories header */}
-      <div className="lg:hidden bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Link
-              to="/"
-              className="p-1.5 -ml-1.5 rounded-xl hover:bg-slate-100 text-navy-900 active:scale-95 transition-all flex items-center justify-center"
-              title="Back to Home"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </Link>
-            <h1 className="font-extrabold text-navy-900 text-base tracking-tight">Categories</h1>
-          </div>
+      <MobileHeader title="Categories">
+        <SearchField value={searchQuery} onChange={setSearchQuery} onSubmit={handleSearch} />
+      </MobileHeader>
 
-          <div className="flex items-center gap-3">
-            <NotificationPanel className="relative text-navy-900 hover:text-brand-600 transition-colors cursor-pointer" />
-            <Link to="/cart" className="relative text-navy-900 hover:text-brand-600 transition-colors p-1" title="Cart">
-              <CartIcon />
-              {count > 0 && (
-                <span className="absolute -top-1 -right-1.5 h-4.5 w-4.5 rounded-full bg-brand-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
-                  {count}
-                </span>
-              )}
-            </Link>
-          </div>
-        </div>
+      <main className="bc-fade-in max-w-6xl w-full mx-auto px-4 pt-4 sm:pt-6 pb-24 lg:pb-12 space-y-7 flex-1">
+        <section className="space-y-3">
+          <SectionHeader title="Shop by category" />
 
-        {/* Search bar input box */}
-        <form onSubmit={handleSearch} className="max-w-6xl mx-auto px-4 pb-3">
-          <div className="w-full flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-2 border border-slate-200 focus-within:border-brand-500 focus-within:bg-white transition-all shadow-2xs">
-            <SearchIcon />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search cement, steel, paints, pipes..."
-              className="w-full bg-transparent text-xs text-navy-900 font-medium outline-none placeholder:text-slate-400"
-            />
-            {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery("")} className="text-slate-400 hover:text-slate-600 text-xs">
-                ✕
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
-
-      <main className="max-w-6xl w-full mx-auto px-4 pt-4 sm:pt-6 pb-24 sm:pb-12 space-y-6 flex-1">
-
-        {/* 2. Shop by category cards grid */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm sm:text-base font-extrabold text-navy-900 tracking-tight">Shop by Category</h3>
-            <button
-              type="button"
-              onClick={() => handleSelectCategory("All")}
-              className="text-xs font-bold text-[#c2410c] hover:text-[#9a3412] hover:underline cursor-pointer"
-            >
-              View all
-            </button>
-          </div>
-
-          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 sm:gap-3">
+          <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2 sm:gap-3" role="listbox" aria-label="Categories">
             {dynamic8Cards.map((c) => {
               const isSelected = activePill.toLowerCase() === c.name.toLowerCase();
               const isComingSoon = c.isComingSoon;
@@ -323,122 +247,142 @@ export default function Categories() {
                 <button
                   key={c.name}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => handleSelectCategory(c.name)}
-                  className={`rounded-xl sm:rounded-2xl p-2 sm:p-2.5 flex flex-col items-center justify-between text-center transition-all duration-200 group active:scale-95 shadow-2xs hover:shadow-xs cursor-pointer min-h-[105px] sm:min-h-[125px] ${
+                  className={`group flex min-h-[108px] cursor-pointer flex-col items-center rounded-2xl p-2 pt-2.5 text-center transition-[box-shadow,background-color] duration-200 active:scale-[0.97] ${
                     isSelected
-                      ? "bg-blue-50/90 border-2 border-[#0284C7] ring-2 ring-blue-200 shadow-xs"
+                      ? "bg-brand-50 ring-2 ring-brand-500"
                       : isComingSoon
-                      ? "bg-slate-50/80 border border-slate-200/60 opacity-85 hover:opacity-100"
-                      : "bg-white border border-slate-200/70 hover:border-slate-300"
+                      ? "bg-slate-50 ring-1 ring-slate-200/70"
+                      : "bg-white ring-1 ring-slate-200/80 hover:ring-slate-300 hover:shadow-[0_10px_24px_-16px_rgba(15,23,42,0.35)]"
                   }`}
                 >
-                  <div className="w-full flex-1 flex items-center justify-center p-0.5 mb-1.5">
-                    <div
-                      className={`w-12 h-12 sm:w-15 sm:h-15 rounded-full flex items-center justify-center p-1 overflow-hidden transition-all duration-300 ${
-                        c.isAll
-                          ? isSelected
-                            ? "bg-[#0284C7] text-white shadow-xs"
-                            : "bg-sky-50 text-[#0284C7] border border-sky-200/80 group-hover:scale-110"
-                          : isComingSoon
-                          ? "bg-slate-100 grayscale-[40%] border border-slate-200/60"
-                          : "bg-slate-50 shadow-2xs border border-slate-100 group-hover:scale-110 group-hover:shadow-xs"
-                      }`}
-                    >
-                      {c.isAll ? (
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                        </svg>
-                      ) : (
-                        <img
-                          src={c.img}
-                          alt={c.name}
-                          className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-300"
-                          onError={(e) => {
-                            e.target.src = resolveCategoryBubbleImage(c.name);
-                          }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="w-full">
-                    <h4
-                      className={`text-[11px] sm:text-xs font-black leading-tight truncate max-w-full ${
-                        isSelected
-                          ? "text-[#0284C7]"
-                          : isComingSoon
-                          ? "text-slate-400 group-hover:text-slate-600"
-                          : "text-navy-950 group-hover:text-[#0284C7]"
-                      }`}
-                    >
-                      {c.name}
-                    </h4>
-                    {isComingSoon ? (
-                     <span className="inline-block mt-0.5 text-[11px] sm:text-[12px] font-semibold text-slate-900 px-1 rounded-sm leading-tight tracking-tight"> 
-  Coming soon 
-</span>
-
+                  <span
+                    className={`mb-2 flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full sm:h-14 sm:w-14 ${
+                      c.isAll ? (isSelected ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600") : isComingSoon ? "bg-slate-100 opacity-60 grayscale" : "bg-slate-50"
+                    }`}
+                  >
+                    {c.isAll ? (
+                      <GridIcon className="h-6 w-6" />
                     ) : (
-                      <p className="text-[8.5px] sm:text-[9.5px] text-slate-400 font-medium mt-0.5 truncate">
-                        {c.countLabel}
-                      </p>
+                      <img
+                        src={c.img}
+                        alt=""
+                        className="h-full w-full rounded-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        onError={(e) => {
+                          e.target.src = resolveCategoryBubbleImage(c.name);
+                        }}
+                      />
                     )}
-                  </div>
+                  </span>
+                  <span
+                    className={`line-clamp-2 text-xs font-medium leading-tight ${
+                      isSelected ? "text-brand-800" : isComingSoon ? "text-slate-500" : "text-navy-950"
+                    }`}
+                  >
+                    {c.name}
+                  </span>
+                  <span className={`mt-0.5 text-[11px] leading-tight ${isComingSoon ? "text-slate-400" : "text-slate-500"} tabular-nums`}>
+                    {isComingSoon ? "Soon" : c.countLabel}
+                  </span>
                 </button>
               );
             })}
           </div>
         </section>
 
-        {/* 3. Filtered products ki grid list */}
         <section ref={productsSectionRef} id="products-section" className="space-y-3 scroll-mt-20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm sm:text-base font-extrabold text-navy-900 tracking-tight">
-                {activePill === "All" ? "Best Selling Products" : `${activePill} Products`}
-              </h3>
-              <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-200">
-                {filteredCategoryProducts.length} Live
-              </span>
+          <SectionHeader
+            title={activePill === "All" ? "All products" : activeSubPill !== "All" ? `${activePill} · ${activeSubPill}` : activePill}
+            badge={
+              !productsLoading && displayedProducts.length > 0 ? (
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
+                  {displayedProducts.length}
+                </span>
+              ) : null
+            }
+          />
+          {activePill !== "All" && (
+            <div className="space-y-2 -mt-1">
+              {availableSubCategories.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="Subcategories">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubPill("All")}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      activeSubPill === "All"
+                        ? "bg-navy-950 text-white shadow-xs"
+                        : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    All ({filteredCategoryProducts.length})
+                  </button>
+                  {availableSubCategories.map((sub) => {
+                    const isSubActive = activeSubPill.toLowerCase() === sub.name.toLowerCase();
+                    return (
+                      <button
+                        key={sub.name}
+                        type="button"
+                        onClick={() => setActiveSubPill(sub.name)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          isSubActive
+                            ? "bg-brand-600 text-white shadow-xs"
+                            : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        {sub.name} {sub.count > 0 ? `(${sub.count})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory("All", false)}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 cursor-pointer"
+                >
+                  {activePill}
+                  <span aria-hidden="true" className="text-slate-400">×</span>
+                  <span className="sr-only">Clear category filter</span>
+                </button>
+                {activeSubPill !== "All" && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubPill("All")}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-orange-50 px-3 text-[11px] font-semibold text-brand-700 ring-1 ring-orange-200 transition-colors hover:bg-orange-100 cursor-pointer"
+                  >
+                    {activeSubPill}
+                    <span aria-hidden="true" className="text-brand-500">×</span>
+                  </button>
+                )}
+              </div>
             </div>
-            {activePill !== "All" && (
-              <button
-                type="button"
-                onClick={() => handleSelectCategory("All", false)}
-                className="text-xs font-bold text-[#c2410c] hover:text-[#9a3412] hover:underline cursor-pointer"
-              >
-                Clear Filter (View All)
-              </button>
-            )}
-          </div>
+          )}
+
+          {activePill.toLowerCase() === "steel" && <MartCard />}
 
           {productsLoading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3.5 animate-pulse">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                <div key={n} className="bg-white rounded-2xl p-3 border border-slate-200 h-44" />
-              ))}
-            </div>
-          ) : filteredCategoryProducts.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 text-center text-xs font-bold text-slate-500 border border-slate-200 space-y-2">
-              <span className="text-3xl block">⏳</span>
-              <p className="text-sm font-black text-navy-950">
-                {activePill} Products Coming Soon!
-              </p>
-              <p className="text-slate-400 max-w-sm mx-auto">
-                Hum jald hi {activePill} ke certified products {region?.name || "aapke region"} me launch kar rahe hain.
-              </p>
-              <button
-                onClick={() => handleSelectCategory("All", false)}
-                className="inline-block mt-2 px-4 py-2 bg-sky-50 text-[#0284C7] hover:bg-sky-100 font-black rounded-xl text-xs transition-colors cursor-pointer"
-              >
-                Explore All Available Products →
-              </button>
+            <ProductGridSkeleton />
+          ) : displayedProducts.length === 0 ? (
+            <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
+              <EmptyState
+                icon={PackageIcon}
+                title={activeSubPill !== "All" ? `No ${activeSubPill} products found` : `${activePill} is coming soon`}
+                description={
+                  activeSubPill !== "All"
+                    ? `Try viewing all ${activePill.toLowerCase()} products or check another subcategory.`
+                    : `We're adding verified ${activePill.toLowerCase()} suppliers in ${region?.name || "your district"}.`
+                }
+                actionLabel={activeSubPill !== "All" ? `Show all ${activePill}` : "Browse all products"}
+                onAction={() => (activeSubPill !== "All" ? setActiveSubPill("All") : handleSelectCategory("All", false))}
+              />
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-3">
-              {filteredCategoryProducts.map((p) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4">
+              {displayedProducts.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
             </div>
@@ -447,52 +391,5 @@ export default function Categories() {
       </main>
       {!Capacitor.isNativePlatform() && <Footer />}
     </div>
-  );
-}
-
-function PinIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-      <circle cx="12" cy="10" r="3" />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  );
-}
-
-function ScanIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-    </svg>
-  );
-}
-
-function CartIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="8" cy="21" r="1" />
-      <circle cx="19" cy="21" r="1" />
-      <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-    </svg>
   );
 }

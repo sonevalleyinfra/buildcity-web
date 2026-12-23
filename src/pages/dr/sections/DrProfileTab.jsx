@@ -68,7 +68,7 @@ export default function DrProfileTab({
 
       {/* Quick Actions */}
       <section>
-        <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+        <h2 className="mb-2 px-1 text-sm font-medium text-slate-500">
           Quick onboarding actions
         </h2>
         <div className="grid grid-cols-2 gap-2.5">
@@ -86,14 +86,14 @@ export default function DrProfileTab({
             className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 active:scale-[0.98] cursor-pointer"
           >
             <PlusIcon className="h-4 w-4 text-slate-600" strokeWidth={2.25} />
-            Add Product
+            Add Listing
           </button>
         </div>
       </section>
 
       {/* Representative Details */}
       <section>
-        <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+        <h2 className="mb-2 px-1 text-sm font-medium text-slate-500">
           Representative details
         </h2>
         <Card className="divide-y divide-slate-100">

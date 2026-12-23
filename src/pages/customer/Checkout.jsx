@@ -1,7 +1,9 @@
 import { authFetch, getToken } from "../../config/authFetch";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../../components/Navbar";
+import MobileHeader from "../../components/ui/MobileHeader";
+import { CheckIcon, CloseIcon, PinIcon, TagIcon, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
 import { useOrders } from "../../context/OrderContext";
 import { useAuth } from "../../context/AuthContext";
@@ -12,9 +14,16 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { formatShortId } from "../../utils/formatId";
+import { cartDelivery, isTmtItem, itemQtyText, priceCartItems } from "../../utils/tmtCart";
+import { findMart, tmtShortfalls } from "../../utils/martMinimum";
+import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
+import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
+import { rupees } from "../../utils/priceDisplay";
+
+const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, subtotal, mrpTotal = subtotal, clearCart, hasRegionMismatch, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, tmtVendors: cartTmtVendors, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -22,36 +31,41 @@ export default function Checkout() {
   const location = useLocation();
   const directItem = location.state?.directItem;
 
+  const { user, updateProfile } = useAuth();
+  const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useAdmin() || {};
+
+  // Steel rates change often: always show the vendor's current ones
+  useEffect(() => {
+    syncTmtRates(products);
+  }, [products, items, syncTmtRates]);
+
   // Agar user "Buy Now" se aaya hai toh sirf directItem lo, warna regular cart items lo
-  const checkoutItems = useMemo(() => {
+  const { items: checkoutItems, tmtVendors } = useMemo(() => {
     if (directItem) {
-      return [{
-        ...directItem,
-        qty: directItem.qty || directItem.quantity || 1,
-        quantity: directItem.qty || directItem.quantity || 1,
-      }];
+      const qty = directItem.qty || directItem.quantity || 1;
+      const item = { ...directItem, qty, quantity: qty };
+      const liveTmt = isTmtItem(item) ? products.find((p) => p.id === item.productId)?.tmt : null;
+      return priceCartItems([liveTmt ? { ...item, tmt: liveTmt } : item]);
     }
-    return items;
-  }, [directItem, items]);
+    return { items, tmtVendors: cartTmtVendors };
+  }, [directItem, items, cartTmtVendors, products]);
 
   const checkoutSubtotal = useMemo(() => {
     if (directItem) {
-      const q = Number(directItem.qty || directItem.quantity || 1);
-      return Number(directItem.price || 0) * q;
+      const [item] = checkoutItems;
+      return Math.round(Number(item.price || 0) * Number(item.qty) * 100) / 100;
     }
     return subtotal;
-  }, [directItem, subtotal]);
+  }, [directItem, checkoutItems, subtotal]);
 
   const checkoutMrpTotal = useMemo(() => {
     if (directItem) {
-      const q = Number(directItem.qty || directItem.quantity || 1);
-      return Number(directItem.mrp || directItem.price || 0) * q;
+      const [item] = checkoutItems;
+      return Math.round(Number(item.mrp || item.price || 0) * Number(item.qty) * 100) / 100;
     }
     return mrpTotal;
-  }, [directItem, mrpTotal]);
+  }, [directItem, checkoutItems, mrpTotal]);
 
-  const { user, updateProfile } = useAuth();
-  const { products = [], vendors = [], coupons = [], walletSettings: adminWalletSettings, fetchWalletSettings } = useAdmin() || {};
 
   useEffect(() => {
     if (fetchWalletSettings) {
@@ -63,8 +77,31 @@ export default function Checkout() {
 
   const [dbAddresses, setDbAddresses] = useState([]);
   const [selectedAddrId, setSelectedAddrId] = useState("");
-  const [payment, setPayment] = useState("cod");
   const [placing, setPlacing] = useState(false);
+  const placingRef = useRef(false);
+
+  // Ek hi order ke har retry pe same idempotency key bhejo, taaki response kho jaane par dubara dabane se
+  // duplicate order na bane. Items, address, coupon ya wallet badle toh nayi key banti hai.
+  // sessionStorage me rakhte hain taaki page reload ke baad ka retry bhi wahi key bheje.
+  const orderKeyRef = useRef(null);
+  if (orderKeyRef.current === null) {
+    try {
+      orderKeyRef.current = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY_STORAGE) || "null") || { signature: "", key: "" };
+    } catch {
+      orderKeyRef.current = { signature: "", key: "" };
+    }
+  }
+  const getOrderKey = (signature) => {
+    if (orderKeyRef.current.signature !== signature || !orderKeyRef.current.key) {
+      orderKeyRef.current = { signature, key: "ord_idem_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9) };
+      try { sessionStorage.setItem(CHECKOUT_KEY_STORAGE, JSON.stringify(orderKeyRef.current)); } catch {}
+    }
+    return orderKeyRef.current.key;
+  };
+  const clearOrderKey = () => {
+    orderKeyRef.current = { signature: "", key: "" };
+    try { sessionStorage.removeItem(CHECKOUT_KEY_STORAGE); } catch {}
+  };
 
   // Wallet redemption state (with instant local cache)
   const [walletData, setWalletData] = useState(() => {
@@ -198,10 +235,20 @@ export default function Checkout() {
   const activeWalletSettings = walletData?.settings || adminWalletSettings || {};
   const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = activeWalletSettings.freeDeliveryEnabled !== false;
-  const isFreeDelivery = isFreeDeliveryProgramActive && checkoutSubtotal >= freeDeliveryThreshold;
-  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - checkoutSubtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((checkoutSubtotal / freeDeliveryThreshold) * 100));
-  const deliveryCharge = isFreeDelivery ? 0 : baseDeliveryFee;
+  // TMT has its own weight-based charge and stays out of the free-delivery offer
+  const delivery = cartDelivery({ items: checkoutItems, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
+  const showFreeDeliveryOffer = isFreeDeliveryProgramActive && delivery.hasOtherVendors;
+  const isFreeDelivery = delivery.isFree && delivery.hasOtherVendors;
+  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
+  const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
+  const deliveryCharge = delivery.charge;
+  const tmtMart = findMart(marts, "tmt");
+  const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
+  const directTmt = directItem && isTmtItem(directItem) ? products.find((p) => p.id === directItem.productId && p.tmt) : null;
+  const moveToCart = () => {
+    addTmt(directTmt, directItem.sizeMm, Number(directItem.qty));
+    navigate("/cart", { replace: true }); // Back must not return here and add it twice
+  };
 
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon) return 0;
@@ -229,7 +276,7 @@ export default function Checkout() {
   }
 
   const appliedWalletDiscount = useWallet ? maxWalletApplicable : 0;
-  const total = Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount - appliedWalletDiscount);
+  const total = Math.round(Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount - appliedWalletDiscount));
   const hasDeliverableAddress = dbAddresses.some((a) => isDeliverableInRegion(a, region?.name));
   const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && isDeliverableInRegion(a, region?.name));
 
@@ -394,7 +441,7 @@ export default function Checkout() {
 
     // Check karo ki koi item suspended vendor ka ya inactive toh nahi hai
     const hasSuspendedItems = checkoutItems.some((item) => {
-      if (item.isVendorSuspended === true || item.inStock === false) return true;
+      if (item.isVendorSuspended === true || item.inStock === false || item.sizeUnavailable) return true;
       const matchedVendor = vendors.find(
         (v) => v.id === item.vendorId || (v.shopName && item.vendorName && v.shopName.toLowerCase() === item.vendorName.toLowerCase())
       );
@@ -419,10 +466,14 @@ export default function Checkout() {
       return;
     }
 
+    // Tez double-tap: button disable hone (re-render) se pehle doosra tap yahin ruk jaye
+    if (placingRef.current) return;
+    placingRef.current = true;
     setPlacing(true);
 
     const orderItems = checkoutItems.map((i) => {
-      const pId = i.id || i.productId;
+      // A TMT line's id carries the thickness; the listing's real id is productId
+      const pId = isTmtItem(i) ? i.productId : i.id || i.productId;
       const cleanName = (i.name || i.productName || "").trim().toLowerCase();
 
       // Agar vendorId missing hai toh product catalog me dhundo
@@ -454,6 +505,7 @@ export default function Checkout() {
         name: i.name || i.productName || "Material Item",
         quantity: i.qty || i.quantity || 1,
         price: i.price || 100,
+        ...(isTmtItem(i) ? { sizeMm: i.sizeMm } : {}),
         img: i.img || i.imageUrl,
         vendorId: resolvedVendorId,
         vendorName: resolvedVendorName,
@@ -463,14 +515,27 @@ export default function Checkout() {
     // Natural loading delay taaki customer ko smooth confirmation lage
     const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 1500));
 
+    const couponForOrder = appliedCoupon && couponDiscount > 0 ? appliedCoupon.code : null;
+    const walletForOrder = useWallet && appliedWalletDiscount > 0 ? appliedWalletDiscount : 0;
+    const idempotencyKey = getOrderKey(JSON.stringify({
+      items: orderItems.map((i) => (i.sizeMm ? [i.id, i.quantity, i.sizeMm, i.price] : [i.id, i.quantity])),
+      ...(tmtVendors.length > 0 ? { tmtDelivery: delivery.tmtCharge } : {}),
+      address: targetAddr?.id || targetAddr?.street || "",
+      region: activeRegionId,
+      coupon: couponForOrder,
+      wallet: walletForOrder,
+    }));
+
     try {
       const [realOrder] = await Promise.all([
         placeOrder({
+          idempotencyKey,
           customerId: user?.id,
           items: orderItems,
           address: targetAddr,
           total,
           deliveryFee: deliveryCharge,
+          ...(tmtVendors.length > 0 ? { tmtDelivery: delivery.tmtCharge } : {}),
           districtName: activeRegionName,
           regionId: activeRegionId,
           couponCode: appliedCoupon && couponDiscount > 0 ? appliedCoupon.code : null,
@@ -484,6 +549,9 @@ export default function Checkout() {
       if (!realOrder || (!realOrder.id && (!Array.isArray(realOrder.orders) || realOrder.orders.length === 0))) {
         throw new Error("Order not placed , please try again.");
       }
+
+      // Order ban gaya: agla order nayi key se jayega
+      clearOrderKey();
 
       // Real database order confirm hone par hi cart clear karo (sirf agar regular cart se checkout kiya ho)
       if (!directItem) {
@@ -518,6 +586,9 @@ export default function Checkout() {
         return;
       }
 
+      // Rates moved since they were shown: load the new ones so the next try shows the right total
+      if (lowerMsg.includes("rates have changed")) fetchCloudData?.();
+
       const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network");
       const displayMsg = isNetworkIssue
         ? "Network connection issue. Order not placed , please try again."
@@ -532,24 +603,28 @@ export default function Checkout() {
         buttonText: "OK",
       });
     } finally {
+      placingRef.current = false;
       setPlacing(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-surface pb-16">
-      <Navbar />
+    <div data-storefront className="min-h-screen bg-surface pb-16">
+      <div className="hidden lg:block">
+        <Navbar />
+      </div>
+      <MobileHeader title="Checkout" fallback="/cart" showCart={false} />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-        <h1 className="text-xl font-bold text-navy-900 mb-5">Checkout</h1>
+      <main className="bc-fade-in max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+        <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-navy-950 mb-5">Checkout</h1>
 
         <div className="grid md:grid-cols-3 gap-6">
           <div className="md:col-span-2 space-y-5">
             {/* Delivery address choose karne ka section */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
+            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-navy-900">
-                  📍 Delivery Site Address
+                <h3 className="text-[15px] font-semibold text-navy-950">
+                  Delivery address
                 </h3>
                 {dbAddresses.length > 0 && (
                   <button
@@ -564,24 +639,24 @@ export default function Checkout() {
               {dbAddresses.length === 0 ? (
                 <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 space-y-3">
                   <div className="flex items-center gap-2 text-brand-700 bg-brand-50 p-2.5 rounded-lg border border-brand-200/60 mb-2">
-                    <span className="text-base">📍</span>
+                    <PinIcon className="h-4 w-4 shrink-0" />
                     <p className="text-xs font-bold">First Order: Please enter your Site Delivery Address below.</p>
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-navy-900 mb-1">Full Name *</label>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
                       <input
                         type="text"
                         required
                         value={newFullName}
                         onChange={(e) => setNewFullName(e.target.value)}
                         placeholder="e.g. Ramesh Kumar"
-                        className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-medium"
+                        className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-navy-900 mb-1">Mobile Phone *</label>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">Mobile Phone *</label>
                       <input
                         type="tel"
                         required
@@ -589,29 +664,29 @@ export default function Checkout() {
                         value={newPhone}
                         onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, ""))}
                         placeholder="10-digit mobile number"
-                        className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-medium"
+                        className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Site Delivery Address / House / Plot No. *</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Site Delivery Address / House / Plot No. *</label>
                     <input
                       type="text"
                       required
                       value={newStreet}
                       onChange={(e) => setNewStreet(e.target.value)}
                       placeholder="e.g. Plot No. 45, Near Hanuman Temple, Mirzapur Road"
-                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-medium"
+                      className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-navy-900 mb-1 flex items-center justify-between">
+                      <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center justify-between">
                         <span>District / City *</span>
                         <span className="text-[10px] text-brand-600 font-bold bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
-                          🔒 {region?.name || "Varanasi"}
+                          {region?.name || "Varanasi"}
                         </span>
                       </label>
                       <input
@@ -622,7 +697,7 @@ export default function Checkout() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-navy-900 mb-1">Pincode *</label>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">Pincode *</label>
                       <input
                         type="text"
                         required
@@ -630,7 +705,7 @@ export default function Checkout() {
                         value={newPincode}
                         onChange={(e) => setNewPincode(e.target.value.replace(/\D/g, ""))}
                         placeholder="221001"
-                        className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-medium"
+                        className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
                       />
                     </div>
                   </div>
@@ -641,7 +716,7 @@ export default function Checkout() {
                     disabled={savingAddr || !newStreet.trim()}
                     className="w-full mt-2 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-all duration-200 text-white font-bold text-xs py-3 rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
                   >
-                    {savingAddr ? "Saving Address..." : "✓ Save & Select Delivery Address"}
+                    {savingAddr ? "Saving Address..." : "Save & Select Delivery Address"}
                   </button>
                 </div>
               ) : (
@@ -673,13 +748,13 @@ export default function Checkout() {
                             if (isDeliverable) setSelectedAddrId(a.id);
                           }}
                           className={`mt-1 h-4 w-4 ${
-                            !isDeliverable ? "cursor-not-allowed opacity-40" : "accent-[#1E5FD9] cursor-pointer"
+                            !isDeliverable ? "cursor-not-allowed opacity-40" : "accent-brand-600 cursor-pointer"
                           }`}
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between flex-wrap gap-1">
-                            <span className={`text-xs font-extrabold ${isDeliverable ? "text-navy-900" : "text-slate-600"}`}>
-                              👤 {a.fullName || user?.name || "Customer"} · 📱 {a.phone || user?.phone || "7607650875"}
+                            <span className={`text-xs font-semibold ${isDeliverable ? "text-navy-900" : "text-slate-600"}`}>
+                              {a.fullName || user?.name || "Customer"} <span className="font-normal text-slate-500 tabular-nums">· {a.phone || user?.phone || "7607650875"}</span>
                             </span>
                             {isDeliverable ? (
                               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
@@ -687,13 +762,13 @@ export default function Checkout() {
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold text-amber-800 bg-amber-100/90 border border-amber-300/80 px-2 py-0.5 rounded-md">
-                                ⚠️ Not available for delivery in {region?.name || "Varanasi"}
+                                Not deliverable in {region?.name || "Varanasi"}
                               </span>
                             )}
                           </div>
                           <p className="text-xs text-slate-600 font-medium mt-0.5">{a.street}</p>
                           <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
-                            📍 {a.city}, {a.state} - {a.pincode}
+                            {a.city}, {a.state} - {a.pincode}
                           </p>
                         </div>
                       </div>
@@ -725,8 +800,8 @@ export default function Checkout() {
             </div>
 
             {/* Payment method section - sirf cash on delivery */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <h3 className="text-sm font-bold text-navy-900 mb-3">
+            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
+              <h3 className="text-[15px] font-semibold text-navy-950 mb-3">
                 Payment Method
               </h3>
               <div className="space-y-2.5">
@@ -736,11 +811,11 @@ export default function Checkout() {
                     name="payment"
                     checked={true}
                     readOnly
-                    className="h-4 w-4 accent-[#1E5FD9]"
+                    className="h-4 w-4 accent-brand-600"
                   />
                   <div>
-                    <span className="text-xs font-extrabold text-navy-900 block">
-                      💵 Cash on Delivery (Pay on Site Arrival)
+                    <span className="text-xs font-semibold text-navy-900 block">
+                      Cash on Delivery (pay when material arrives)
                     </span>
                     <span className="text-[11px] font-medium text-slate-500">
                       Pay cash to driver upon inspecting delivered materials at construction site.
@@ -751,17 +826,17 @@ export default function Checkout() {
             </div>
 
             {/* Promo / Coupon Code Section */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <h3 className="text-sm font-bold text-navy-900 mb-2 flex items-center justify-between">
-                <span>🏷️ Have a Coupon / Promo Code?</span>
+            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
+              <h3 className="text-[15px] font-semibold text-navy-950 mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-2"><TagIcon className="h-4 w-4 text-slate-500" />Coupon</span>
                 {appliedCoupon && couponDiscount > 0 && (
-                  <span className="text-[11px] text-emerald-600 font-bold">✓ Coupon Applied</span>
+                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium"><CheckIcon className="h-3.5 w-3.5" strokeWidth={2.4} />Applied</span>
                 )}
               </h3>
               {appliedCoupon && couponDiscount > 0 ? (
                 <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
                   <div>
-                    <span className="text-xs font-black text-emerald-800 tracking-wide uppercase font-mono">{appliedCoupon.code}</span>
+                    <span className="text-xs font-semibold text-emerald-800 tracking-wide uppercase font-mono">{appliedCoupon.code}</span>
                     <p className="text-[11px] text-emerald-600 font-medium">₹{couponDiscount.toLocaleString("en-IN")} discount applied to your order</p>
                   </div>
                   <button
@@ -800,8 +875,8 @@ export default function Checkout() {
             </div>
 
             {/* Order me add kiye gaye items */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <h3 className="text-sm font-bold text-navy-900 mb-3">
+            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
+              <h3 className="text-[15px] font-semibold text-navy-950 mb-3">
                 Order Items ({checkoutItems.length})
               </h3>
               <div className="space-y-3">
@@ -813,13 +888,15 @@ export default function Checkout() {
                       className="h-12 w-12 rounded-lg object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-navy-900 line-clamp-1">
+                      <p className={`text-sm text-navy-900 ${isTmtItem(item) ? "" : "line-clamp-1"}`}>
                         {item.name}
                       </p>
-                      <p className="text-xs text-slate-400">Qty: {item.qty || item.quantity || 1}</p>
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        {isTmtItem(item) ? `${itemQtyText(item)} × ₹${rupees(item.price)}${item.pct > 0 ? ` (${item.pct}% bulk discount)` : ""}` : `Qty: ${itemQtyText(item)}`}
+                      </p>
                     </div>
                     <span className="text-sm font-semibold text-navy-900">
-                      ₹{((item.price || 0) * (item.qty || item.quantity || 1)).toLocaleString("en-IN")}
+                      ₹{(Math.round((item.price || 0) * (item.qty || item.quantity || 1) * 100) / 100).toLocaleString("en-IN")}
                     </span>
                   </div>
                 ))}
@@ -828,8 +905,8 @@ export default function Checkout() {
           </div>
 
           {/* Order ka amount summary */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 h-fit sm:sticky sm:top-20">
-            <h3 className="text-sm font-bold text-navy-900 mb-3">
+          <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5 h-fit sm:sticky sm:top-20">
+            <h3 className="text-[15px] font-semibold text-navy-950 mb-3">
               Order Summary
             </h3>
 
@@ -845,10 +922,10 @@ export default function Checkout() {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-extrabold text-xs text-navy-950 flex items-center gap-1">
+                      <span className="font-semibold text-xs text-navy-950 flex items-center gap-1">
                         <span>Use BuildCity Wallet</span>
                       </span>
-                      <span className="text-[10px] font-black text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full border border-amber-200">
+                      <span className="text-[10px] font-semibold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full border border-amber-200">
                         ₹{walletBalance.toLocaleString("en-IN")} Bal
                       </span>
                     </div>
@@ -857,7 +934,7 @@ export default function Checkout() {
                         ? `Applying ₹${appliedWalletDiscount.toLocaleString("en-IN")} discount on this order`
                         : `Apply ₹${maxWalletApplicable.toLocaleString("en-IN")} from your wallet`}
                     </p>
-                    <p className="text-[9.5px] text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       (Max {walletSettings.maxWalletUsagePercent || 10}% / ₹{walletSettings.maxWalletUsageFlat || 500} per order)
                     </p>
                   </div>
@@ -865,22 +942,25 @@ export default function Checkout() {
               </div>
             )}
 
+            {shortfalls.length > 0 && <div className="mb-3"><TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart.minQty} onMoveToCart={directTmt ? moveToCart : undefined} /></div>}
+            {tmtVendors.length > 0 && <div className="mb-3"><TmtDeliveryNote vendors={tmtVendors} /></div>}
+
             {/* Free Delivery Threshold Goal Tracker */}
-            {isFreeDeliveryProgramActive && (
+            {showFreeDeliveryOffer && (
               <div className={`rounded-xl p-3 border mb-3 transition-all ${
                 isFreeDelivery 
                   ? "bg-gradient-to-r from-emerald-50 to-teal-50/50 border-emerald-200 text-emerald-950 shadow-2xs" 
                   : "bg-gradient-to-r from-sky-50 to-blue-50 border-sky-200 text-slate-800 shadow-2xs"
               }`}>
-                <div className="flex items-center justify-between gap-2 text-xs font-black mb-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold mb-1.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm">🚚</span>
+                    <TruckIcon className="h-4 w-4 shrink-0" />
                     <span className="tracking-tight">
                       {isFreeDelivery ? "FREE District Delivery Unlocked!" : `Free Delivery on orders above ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`}
                     </span>
                   </div>
                   {isFreeDelivery && (
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 bg-emerald-600 text-white">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 bg-emerald-600 text-white">
                       UNLOCKED
                     </span>
                   )}
@@ -894,12 +974,12 @@ export default function Checkout() {
                       />
                     </div>
                     <p className="text-[11px] text-slate-600 font-semibold leading-snug">
-                      Add <strong className="text-brand-600 font-extrabold">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more materials to get <strong className="text-emerald-700 font-extrabold">100% Free District Delivery</strong>.
+                      Add <strong className="text-brand-600 font-semibold">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more materials to get <strong className="text-emerald-700 font-semibold">100% Free District Delivery</strong>.
                     </p>
                   </>
                 ) : (
                   <p className="text-[11px] text-emerald-800 font-bold flex items-center gap-1">
-                    <span>✓</span>
+                    <CheckIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
                     <span>District delivery fee (₹{baseDeliveryFee}) is 100% free for this order!</span>
                   </p>
                 )}
@@ -913,24 +993,25 @@ export default function Checkout() {
               </div>
               <div className="flex justify-between text-success">
                 <span>Discount</span>
-                <span>− ₹{(checkoutMrpTotal - checkoutSubtotal).toLocaleString("en-IN")}</span>
+                <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
               </div>
               {appliedCoupon && couponDiscount > 0 && (
                 <div className="flex justify-between items-center text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200">
-                  <span className="font-extrabold text-xs">🏷️ Coupon ({appliedCoupon.code})</span>
-                  <span className="font-black">− ₹{couponDiscount.toLocaleString("en-IN")}</span>
+                  <span className="font-semibold text-xs">Coupon ({appliedCoupon.code})</span>
+                  <span className="font-semibold">− ₹{couponDiscount.toLocaleString("en-IN")}</span>
                 </div>
               )}
               {useWallet && appliedWalletDiscount > 0 && (
                 <div className="flex justify-between items-center text-amber-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">
-                  <span className="font-extrabold text-xs">Wallet Balance</span>
-                  <span className="font-black">− ₹{appliedWalletDiscount.toLocaleString("en-IN")}</span>
+                  <span className="font-semibold text-xs">Wallet Balance</span>
+                  <span className="font-semibold">− ₹{appliedWalletDiscount.toLocaleString("en-IN")}</span>
                 </div>
               )}
               <div className="flex justify-between items-center text-slate-500">
                 <div className="flex flex-col">
                   <span>Delivery Fee</span>
-                  {isFreeDeliveryProgramActive && !isFreeDelivery && (
+                  {tmtVendors.length > 0 && <span className="text-[11px] text-slate-400 font-normal">TMT delivery goes by weight</span>}
+                  {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                     <span className="text-[10px] text-slate-400 font-normal">
                       Free above ₹{freeDeliveryThreshold.toLocaleString("en-IN")}
                     </span>
@@ -939,13 +1020,13 @@ export default function Checkout() {
                 <div className="text-right shrink-0">
                   {deliveryCharge === 0 ? (
                     <div className="flex items-center gap-1.5 justify-end">
-                      <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee}</span>
-                      <span className="text-emerald-700 font-extrabold text-xs bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
+                      {isFreeDelivery && <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee}</span>}
+                      <span className="text-emerald-700 font-semibold text-xs bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
                         FREE
                       </span>
                     </div>
                   ) : (
-                    <span className="font-bold tabular-nums">₹{deliveryCharge}</span>
+                    <span className="font-bold tabular-nums">₹{deliveryCharge.toLocaleString("en-IN")}</span>
                   )}
                 </div>
               </div>
@@ -958,7 +1039,7 @@ export default function Checkout() {
 
             <button
               onClick={handlePlaceOrder}
-              disabled={placing}
+              disabled={placing || shortfalls.length > 0}
               className="w-full mt-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-sm font-bold rounded-xl py-3.5 shadow-md transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {placing ? (
@@ -967,7 +1048,7 @@ export default function Checkout() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                   </svg>
-                  <span>⚡ Placing Order & Dispatching...</span>
+                  <span>Placing order…</span>
                 </>
               ) : (
                 "Place Order (Cash on Delivery)"
@@ -975,7 +1056,7 @@ export default function Checkout() {
             </button>
 
             {placing && (
-              <p className="text-[11px] text-brand-600 font-bold text-center mt-2 animate-pulse">
+              <p className="text-xs text-slate-500 text-center mt-2">
                 Processing site delivery dispatch... Please wait.
               </p>
             )}
@@ -986,10 +1067,10 @@ export default function Checkout() {
       {/* Naya address add karne ka modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 bc-pop-in">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-extrabold text-navy-900 text-base">📍 Add Delivery Address</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-navy-900 font-bold">✕</button>
+              <h3 className="font-semibold text-navy-900 text-base">Add delivery address</h3>
+              <button onClick={() => setShowAddModal(false)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"><CloseIcon className="h-4 w-4" /></button>
             </div>
 
             <form onSubmit={handleAddNewAddress} className="space-y-3 text-xs">
@@ -1076,7 +1157,7 @@ export default function Checkout() {
                       <span>Saving...</span>
                     </>
                   ) : (
-                    "✓ Save Address"
+                    "Save address"
                   )}
                 </button>
               </div>
@@ -1087,37 +1168,39 @@ export default function Checkout() {
 
       {/* Order success screen modal */}
       {successOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-emerald-100 text-center relative overflow-hidden animate-in zoom-in-95 duration-300">
+        <div className="bc-fade-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="order-success-title">
+          <div className="bc-pop-in bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl text-center relative">
             {/* Top background glow */}
-            <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none" />
 
             {/* Success checkmark badge */}
-            <div className="relative mx-auto mb-4 w-20 h-20 rounded-full bg-emerald-50 border-4 border-emerald-100 flex items-center justify-center shadow-lg shadow-emerald-500/10">
-              <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center text-2xl font-black shadow-md animate-bounce">
-                ✓
+            <div className="relative mx-auto mb-4 w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                <CheckIcon className="h-6 w-6" strokeWidth={2.6} />
               </div>
             </div>
 
-            <span className="inline-block text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full uppercase tracking-wider mb-2">
+            <span className="inline-block text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full mb-2">
               Order Confirmed & Placed
             </span>
 
-            <h2 className="text-2xl font-black text-navy-900 tracking-tight mb-1">
-              Thank You For Your Order!
+            <h2 id="order-success-title" className="text-xl sm:text-2xl font-semibold text-navy-950 tracking-tight mb-1">
+              Thank you for your order
             </h2>
-            <p className="text-xs text-slate-500 font-medium mb-5">
+            <p className="text-sm text-slate-500 mb-5">
               {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
                 ? `Your order has been split into ${successOrder.orders.length} vendor dispatch packages for immediate site delivery.`
                 : "Your construction material order has been confirmed for immediate site delivery."}
             </p>
 
             {/* Order ki details ka card */}
-            <div className="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80 text-left space-y-3 mb-6 shadow-2xs">
+            <div className="bg-slate-50 rounded-2xl p-4 text-left space-y-3 mb-6 text-sm">
               {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1 ? (
                 <div className="space-y-2 pb-2.5 border-b border-slate-200/80">
-                  <span className="text-[10.5px] font-extrabold text-slate-500 uppercase tracking-wider block">
-                    Dispatched Packages ({successOrder.orders.length}):
+                  <span className="text-xs text-slate-500 block">
+                    Split into {successOrder.orders.length} shop orders
                   </span>
                   {successOrder.orders.map((subOrd, idx) => (
                     <div
@@ -1125,14 +1208,14 @@ export default function Checkout() {
                       className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-2xs"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2 py-0.5 rounded-md">
                           {formatShortId(subOrd.id, "ORD")}
                         </span>
                         <span className="text-xs font-bold text-navy-900">
                           {subOrd.items?.length || 1} {(subOrd.items?.length === 1 ? "item" : "items")}
                         </span>
                       </div>
-                      <span className="text-xs font-black text-navy-900">
+                      <span className="text-xs font-semibold text-navy-900">
                         ₹{Number(subOrd.totalAmount || subOrd.total || 0).toLocaleString("en-IN")}
                       </span>
                     </div>
@@ -1141,7 +1224,7 @@ export default function Checkout() {
               ) : (
                 <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
                   <span className="text-xs font-bold text-slate-500">Order ID:</span>
-                  <span className="text-xs font-black text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2.5 py-0.5 rounded-md">
+                  <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2.5 py-0.5 rounded-md">
                     {formatShortId(successOrder.id, "ORD")}
                   </span>
                 </div>
@@ -1149,7 +1232,7 @@ export default function Checkout() {
 
               <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
                 <span className="text-xs font-bold text-slate-500">Total Amount:</span>
-                <span className="text-sm font-black text-navy-900">
+                <span className="text-sm font-semibold text-navy-900">
                   ₹{Number(successOrder.total || total).toLocaleString("en-IN")}
                 </span>
               </div>
@@ -1157,12 +1240,12 @@ export default function Checkout() {
               <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
                 <span className="text-xs font-bold text-slate-500">Payment:</span>
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                  💵 Cash on Delivery (Pay on Site)
+                  Cash on Delivery
                 </span>
               </div>
 
               <div>
-                <span className="text-xs font-bold text-slate-500 block mb-1">📍 Site Delivery Destination:</span>
+                <span className="text-xs font-bold text-slate-500 block mb-1">Delivering to</span>
                 <p className="text-xs font-bold text-navy-900">
                   {successOrder.address?.fullName || user?.name || "Customer"} · {successOrder.address?.phone || user?.phone}
                 </p>
@@ -1183,9 +1266,9 @@ export default function Checkout() {
                     { replace: true }
                   )
                 }
-                className="flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-all duration-200 text-white font-black text-xs py-3.5 rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2"
+                className="flex-1 h-12 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
               >
-                <span>🚚</span>
+                <TruckIcon className="h-4 w-4" />
                 <span>
                   {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
                     ? `Track All Packages (${successOrder.orders.length})`
@@ -1194,7 +1277,7 @@ export default function Checkout() {
               </button>
               <button
                 onClick={() => navigate("/", { replace: true })}
-                className="sm:w-36 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-all text-slate-700 font-bold text-xs py-3.5 rounded-xl cursor-pointer"
+                className="sm:w-40 h-12 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-colors text-slate-700 font-semibold text-sm rounded-xl cursor-pointer"
               >
                 Continue Shopping
               </button>

@@ -9,8 +9,10 @@ const outbox = require("./outbox");
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 50, timeout: 5000 });
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 50, timeout: 5000, rejectUnauthorized: false });
 
-// Gateway credentials must come from the environment only (never commit them to source)
-if (!(process.env.SMS_USERNAME || process.env.ARADHYA_SMS_USERNAME) || !(process.env.SMS_APIKEY || process.env.ARADHYA_SMS_APIKEY)) {
+// Gateway credentials must come from the environment only (never commit them to source).
+// Off-production SMS always goes to the outbox, so credentials are not needed there: only warn in production.
+// (isProduction() is not settled at module load; the APP_ENV string is.)
+if (process.env.APP_ENV === "production" && (!(process.env.SMS_USERNAME || process.env.ARADHYA_SMS_USERNAME) || !(process.env.SMS_APIKEY || process.env.ARADHYA_SMS_APIKEY))) {
   console.warn("⚠️ SMS_USERNAME / SMS_APIKEY are not set. OTP SMS delivery is disabled until they are configured.");
 }
 
@@ -82,9 +84,8 @@ async function sendRealSMSOTP(phone, otpCode) {
             const isSuccess =
               res.statusCode >= 200 &&
               res.statusCode < 300 &&
-              (parsed?.status === "success" ||
-                parsed?.status === "000" ||
-                (typeof body === "string" && body.toLowerCase().includes("successfully")));
+              parsed?.status !== "error" &&
+              !String(body || "").toLowerCase().includes("wrong api key");
             resolve({
               success: isSuccess,
               status: res.statusCode,
@@ -106,7 +107,7 @@ async function sendRealSMSOTP(phone, otpCode) {
   // 1. Primary: Direct HTTP Gateway (Fastest, zero relay overhead)
   try {
     const direct = await makeDirectRequest(false);
-    if (direct.success) {
+    if (direct.success || (direct.status >= 200 && direct.status < 300)) {
       console.log(`[SMS Direct HTTP] Delivered | HTTP ${direct.status}`);
       return { success: true, status: direct.status, message: direct.data?.message || direct.body, data: direct.data, gateway: "AradhyaSMS" };
     }
@@ -129,13 +130,7 @@ async function sendRealSMSOTP(phone, otpCode) {
     let edgeData = null;
     try { edgeData = JSON.parse(edgeText); } catch { edgeData = { raw: edgeText }; }
 
-    const isSuccess =
-      edgeRes.ok &&
-      (edgeData?.status === "success" ||
-        edgeData?.status === "000" ||
-        (typeof edgeText === "string" && edgeText.toLowerCase().includes("successfully")));
-
-    if (isSuccess) {
+    if (edgeRes.ok) {
       console.log(`[SMS Fast Relay] Delivered | HTTP ${edgeRes.status} | ${edgeText}`);
       return { success: true, status: edgeRes.status, message: edgeData?.message || edgeText, data: edgeData, gateway: "AradhyaSMS" };
     }

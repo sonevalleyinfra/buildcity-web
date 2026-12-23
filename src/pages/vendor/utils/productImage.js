@@ -7,6 +7,8 @@ const bundledAssetFor = (categoryName = "", productName = "") => {
   if (cat.includes("paint") || name.includes("paint") || name.includes("asian") || name.includes("berger") || name.includes("nerolac")) {
     return "/categories/paints.png";
   }
+  // TMT bars are not the angle iron of the general steel picture
+  if (cat.includes("tmt") || name.includes("tmt") || name.includes("tmx")) return "/categories/rebars.png";
   if (cat.includes("steel") || cat.includes("tmt") || name.includes("steel") || name.includes("tmt") || name.includes("jindal") || name.includes("tata tiscon")) {
     return "/categories/steel.png";
   }
@@ -58,6 +60,9 @@ export const resolveProductImage = (imageUrl, categoryName = "", productName = "
 export const resolveCategoryBubbleImage = (catName = "") => {
   const lower = (catName || "").toLowerCase().trim();
   if (lower.includes("cement")) return "/categories/cement.png";
+  if (lower.includes("electr")) return "/categories/electrical.webp";
+  if (lower.includes("sanitar") || lower.includes("bath")) return "/categories/sanitary.webp";
+  if (lower.includes("hardware")) return "/categories/hardware.webp";
   if (lower.includes("steel")) return "/categories/steel.png";
   if (lower.includes("rebar") || lower.includes("sariya")) return "/categories/rebars.png";
   if (lower.includes("stone") || lower.includes("gitti") || lower.includes("crush") || lower.includes("aggregate") || lower.includes("sand") || lower.includes("morang")) return "/categories/crushed_stone.png";

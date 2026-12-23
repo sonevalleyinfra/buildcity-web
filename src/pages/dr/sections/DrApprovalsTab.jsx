@@ -15,6 +15,8 @@ import {
 } from "../../vendor/ui/primitives";
 import { inr, cx } from "../../vendor/ui/format";
 import { cleanProductImage } from "../../../utils/productImage";
+import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
+import { formatQty } from "../../../utils/steelPricing";
 
 const APPROVAL_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -74,14 +76,14 @@ export default function DrApprovalsTab({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold text-slate-900">
-                Vendor Listings & Approvals ({districtName})
+                Listings & approvals
               </h2>
               <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
                 {districtProducts.length}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Review vendor product requests, selling prices, and stock availability for {districtName}
+              Review the products, prices and stock vendors in {districtName} want to sell.
             </p>
           </div>
           <div className="w-full sm:w-72">
@@ -152,19 +154,21 @@ export default function DrApprovalsTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
+                    {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : (
                     <div>
                       <span className="text-slate-500">Selling Price: </span>
                       <span className="font-bold text-slate-900">{inr(p.price)}</span>
                       <span className="text-slate-400"> / {p.unit || "unit"}</span>
                     </div>
+                    )}
                     <span
                       className={cx(
-                        "rounded-md px-2 py-0.5 font-semibold",
+                        "shrink-0 rounded-md px-2 py-0.5 font-semibold",
                         Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                       )}
                     >
-                      {p.stockQty} in stock
+                      {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock
                     </span>
                   </div>
 
@@ -225,16 +229,16 @@ export default function DrApprovalsTab({
           {/* Desktop Table View */}
           <Card className="hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[860px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="py-3.5 px-4">Vendor Shop</th>
-                    <th className="py-3.5 px-4">Product Name</th>
-                    <th className="py-3.5 px-4">Category & Brand</th>
-                    <th className="py-3.5 px-4">Selling Price</th>
-                    <th className="py-3.5 px-4">Stock Qty</th>
-                    <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
+                    <th className="whitespace-nowrap py-3.5 px-4">Vendor Shop</th>
+                    <th className="whitespace-nowrap py-3.5 px-4">Product Name</th>
+                    <th className="whitespace-nowrap py-3.5 px-4">Category & Brand</th>
+                    <th className="whitespace-nowrap py-3.5 px-4">Selling Price</th>
+                    <th className="whitespace-nowrap py-3.5 px-4">Stock Qty</th>
+                    <th className="whitespace-nowrap py-3.5 px-4">Status</th>
+                    <th className="whitespace-nowrap py-3.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -269,10 +273,10 @@ export default function DrApprovalsTab({
                           {p.categoryName || "Category"} · {p.brand} ({p.grade})
                         </td>
                         <td className="py-3.5 px-4 font-bold tabular-nums text-slate-900">
-                          {inr(p.price)}
+                          {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : inr(p.price)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-700">
-                          {p.stockQty} {p.unit || "units"}
+                          {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${p.stockQty} ${p.unit || "units"}`}
                         </td>
                         <td className="py-3.5 px-4">
                           <StatusPill status={st} />

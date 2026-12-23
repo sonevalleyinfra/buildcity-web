@@ -3,6 +3,27 @@ import { useAuth } from "./AuthContext";
 import { authFetch } from "../config/authFetch";
 import { API_BASE_URL } from "../config/api";
 import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
+import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
+import { masterFieldsForListing } from "../utils/masterEdit";
+import { resolveTmt, lowestSize, unitWord, readSizeRates } from "../utils/steelPricing";
+
+// TMT listing: attach the resolved sizes and rates, and let unit and headline price follow them (docs/rules.md section 6)
+const withTmt = (item, listingId, masterCustomPacks, listingCustomPacks) => {
+  const tmt = resolveTmt(masterCustomPacks, listingCustomPacks);
+  if (!tmt) return item;
+  const lowest = lowestSize(tmt);
+  return {
+    ...item,
+    id: listingId,
+    tmt,
+    unit: unitWord(tmt.sellBy),
+    customPacks: null,
+    bulkEnabled: false,
+    mmPricingEnabled: false,
+    mmRates: null,
+    ...(lowest ? { price: lowest.rate, mrp: lowest.mrp } : {}),
+  };
+};
 
 const areVendorsEqual = (listA, listB) => {
   if (listA === listB) return true;
@@ -54,9 +75,6 @@ const areDrsEqual = (listA, listB) => {
 
 const AdminContext = createContext(null);
 
-const seedDrs = [];
-const seedVendors = [];
-
 const seedCategories = [
   { id: "c1", name: "Cement", productCount: 120, isActive: true },
   { id: "c2", name: "Paints", productCount: 150, isActive: true },
@@ -65,10 +83,6 @@ const seedCategories = [
   { id: "c5", name: "Electrical", productCount: 120, isActive: true },
 ];
 
-const seedRegions = [];
-
-const seedMasterProducts = [];
-const seedProducts = [];
 const seedUsers = [];
 
 const CATS_STORAGE_KEY = "buildcity_admin_categories";
@@ -254,9 +268,11 @@ export function AdminProvider({ children }) {
   const olderUsersLoadedRef = useRef(false);
   const [orders, setOrders] = useState(loadInitialOrders);
   const [categories, setCategories] = useState(loadInitialCategories);
+  const [subCategories, setSubCategories] = useState([]);
   const [regions, setRegions] = useState(loadInitialRegions);
   const [coupons, setCoupons] = useState(loadInitialCoupons);
   const [banners, setBanners] = useState(loadInitialBanners);
+  const [marts, setMarts] = useState([]);
   const [masterProducts, setMasterProducts] = useState(loadInitialMasterProducts);
   const [products, setProducts] = useState(loadInitialProducts);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -319,13 +335,16 @@ export function AdminProvider({ children }) {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
+      let subCatsRes = [];
       if (unifiedRes) {
         catsRes = unifiedRes.categories || [];
+        subCatsRes = unifiedRes.subCategories || [];
         regsRes = unifiedRes.regions || [];
         listingsRes = unifiedRes.listings || [];
         couponsRes = unifiedRes.coupons || [];
         masterRes = unifiedRes.masterProducts || [];
         bannersRes = unifiedRes.banners || [];
+        if (unifiedRes.marts?.length) setMarts(unifiedRes.marts);
       } else {
         // agar single endpoint fail hua toh alag alag individual endpoints se data mangwa lenge
         const [c, r, l, cp, m, bn] = await Promise.all([
@@ -346,16 +365,49 @@ export function AdminProvider({ children }) {
 
       if (Array.isArray(catsRes) && catsRes.length > 0) {
         setCategories(catsRes);
+        const mergedSubs = [];
+        const seenSub = new Set();
+        const pushSub = (sc, catObj) => {
+          if (!sc || !sc.name) return;
+          const cId = sc.categoryId || catObj?.id;
+          const cName = sc.categoryName || catObj?.name || "";
+          const key = `${cId}:${sc.name.toLowerCase().trim()}`;
+          if (seenSub.has(key)) return;
+          seenSub.add(key);
+          mergedSubs.push({
+            id: sc.id || `sub-${cId}-${sc.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+            name: sc.name,
+            categoryId: cId,
+            categoryName: cName,
+            isActive: sc.isActive !== false,
+          });
+        };
+        subCatsRes.forEach((sc) => pushSub(sc, catsRes.find((c) => c.id === sc.categoryId)));
+        catsRes.forEach((cat) => {
+          (cat.subCategories || []).forEach((sc) => pushSub(sc, cat));
+          const defs = DEFAULT_SUBCATEGORIES[(cat.name || "").toLowerCase().trim()] || [];
+          if (!cat.subCategories || cat.subCategories.length === 0) {
+            defs.forEach((name) => pushSub({ name, categoryId: cat.id, categoryName: cat.name }, cat));
+          }
+        });
+        setSubCategories(mergedSubs);
       }
       if (Array.isArray(regsRes) && regsRes.length > 0) {
         setRegions(regsRes);
       }
       if (Array.isArray(masterRes) && masterRes.length > 0) {
-        const formattedMaster = masterRes.map((mp) => ({
-          ...mp,
-          categoryName: mp.category?.name || mp.categoryName || "General",
-          description: mp.description || null,
-        }));
+        const formattedMaster = masterRes.map((mp) => {
+          const catName = mp.category?.name || mp.categoryName || "General";
+          const resolvedSubName =
+            mp.subCategoryName || mp.subCategory?.name || inferSubCategoryName(catName, mp) || "";
+          return {
+            ...mp,
+            categoryName: catName,
+            subCategoryId: mp.subCategoryId || mp.subCategory?.id || null,
+            subCategoryName: resolvedSubName,
+            description: mp.description || null,
+          };
+        });
         setMasterProducts(formattedMaster);
         try {
           localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, JSON.stringify(formattedMaster));
@@ -365,9 +417,15 @@ export function AdminProvider({ children }) {
         const masterList = Array.isArray(masterRes) && masterRes.length > 0 ? masterRes : masterProducts;
         let storedCustomPacksMap = {};
         let storedMrpsMap = {};
+        let storedBulkMap = {};
+        let storedMmMap = {};
+        let storedMmRatesMap = {};
         try {
           storedCustomPacksMap = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
           storedMrpsMap = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
+          storedBulkMap = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+          storedMmMap = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+          storedMmRatesMap = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
         } catch {}
 
         const formattedListings = listingsRes.map((l) => {
@@ -381,28 +439,69 @@ export function AdminProvider({ children }) {
           const matchedMaster = masterList.find((m) => m.id === l.masterProductId) || {};
 
           const rawCp = l.customPacks || l.custom_packs;
-          const parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
+          let parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
           const fallbackCp = storedCustomPacksMap[l.id];
-          const resolvedCustomPacks = (Array.isArray(parsedCp) && parsedCp.length > 0)
-            ? parsedCp
-            : (Array.isArray(fallbackCp) && fallbackCp.length > 0 ? fallbackCp : (l.masterProduct?.customPacks || null));
+          if (!parsedCp && fallbackCp) parsedCp = fallbackCp;
+
+          let resolvedCustomPacks = null;
+          let isBulkEnabled = false;
+          let isMmPricingEnabled = false;
+
+          if (parsedCp && typeof parsedCp === "object" && !Array.isArray(parsedCp)) {
+            isBulkEnabled = Boolean(parsedCp.bulkEnabled);
+            isMmPricingEnabled = Boolean(parsedCp.mmPricingEnabled);
+            resolvedCustomPacks = Array.isArray(parsedCp.packs) ? parsedCp.packs : null;
+          } else if (Array.isArray(parsedCp) && parsedCp.length > 0) {
+            isBulkEnabled = true;
+            resolvedCustomPacks = parsedCp;
+          }
+
+          if (storedBulkMap[l.id] !== undefined) {
+            isBulkEnabled = Boolean(storedBulkMap[l.id]);
+          }
+          if (storedMmMap[l.id] !== undefined) {
+            isMmPricingEnabled = Boolean(storedMmMap[l.id]);
+          }
+
+          let resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
+          if (storedMmRatesMap[l.id]) {
+            resolvedMmRates = storedMmRatesMap[l.id];
+          }
 
           const rawMrp = Number(l.mrp || l.masterProduct?.mrp || matchedMaster.mrp || 0);
           const fallbackMrp = Number(storedMrpsMap[l.id] || 0);
           const resolvedMrp = rawMrp > 0 ? rawMrp : (fallbackMrp > 0 ? fallbackMrp : 0);
 
-          return {
+          const item = {
             id: l.id,
             masterProductId: l.masterProductId,
             name: l.name || l.masterProduct?.name || matchedMaster.name || "Product",
             categoryId: l.categoryId || l.masterProduct?.categoryId || matchedMaster.categoryId,
             categoryName: l.categoryName || l.masterProduct?.category?.name || matchedMaster.categoryName || "Material",
+            subCategoryId: l.subCategoryId || l.masterProduct?.subCategoryId || matchedMaster.subCategoryId || null,
+            subCategoryName:
+              l.subCategoryName ||
+              l.masterProduct?.subCategoryName ||
+              matchedMaster.subCategoryName ||
+              inferSubCategoryName(
+                l.categoryName || l.masterProduct?.category?.name || matchedMaster.categoryName,
+                {
+                  name: l.name || l.masterProduct?.name || matchedMaster.name,
+                  type: l.type || l.masterProduct?.type || matchedMaster.type,
+                  grade: l.grade || l.masterProduct?.grade || matchedMaster.grade,
+                  description: l.description || l.masterProduct?.description || matchedMaster.description,
+                }
+              ) ||
+              "",
             brand: l.brand || l.masterProduct?.brand || matchedMaster.brand || "Generic",
             type: l.type || l.masterProduct?.type || matchedMaster.type || "Standard",
             grade: l.grade || l.masterProduct?.grade || matchedMaster.grade || "Standard Grade",
             unit: l.unit || l.masterProduct?.unit || matchedMaster.unit || "Unit",
             description: l.description || l.masterProduct?.description || matchedMaster.description || null,
             customPacks: resolvedCustomPacks,
+            bulkEnabled: isBulkEnabled,
+            mmPricingEnabled: isMmPricingEnabled,
+            mmRates: resolvedMmRates,
             vendorId: l.vendorId,
             vendorName: l.vendor?.shopName || l.vendorName || "District Vendor",
             regionId: resolvedRegionId,
@@ -423,6 +522,7 @@ export function AdminProvider({ children }) {
             isVendorSuspended: Boolean(isVendorSuspended),
             addedBy: l.addedBy || "Vendor",
           };
+          return withTmt(item, l.id, l.masterProduct?.customPacks || matchedMaster.customPacks, rawCp);
         });
         setProducts(formattedListings);
         try {
@@ -644,11 +744,16 @@ export function AdminProvider({ children }) {
 
       if (masterRes && Array.isArray(masterRes)) {
         const formattedMaster = masterRes.map((m) => {
+          const catName = m.category?.name || "General";
+          const resolvedSubName =
+            m.subCategoryName || m.subCategory?.name || inferSubCategoryName(catName, m) || "";
           let item = {
             id: m.id,
             name: m.name,
             categoryId: m.categoryId,
-            categoryName: m.category?.name || "General",
+            categoryName: catName,
+            subCategoryId: m.subCategoryId || m.subCategory?.id || null,
+            subCategoryName: resolvedSubName,
             brand: m.brand || "Generic",
             type: m.type || "Standard",
             grade: m.grade || "Standard Grade",
@@ -674,6 +779,7 @@ export function AdminProvider({ children }) {
             name: c.name,
             productCount: c.productCount || 0,
             isActive: c.isActive !== false,
+            subCategories: c.subCategories || [],
           };
           const recent = getRecentEdit(c.id);
           if (recent) item = { ...item, ...recent };
@@ -688,7 +794,38 @@ export function AdminProvider({ children }) {
         setCategories(deduplicated);
         localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(deduplicated));
         window.dispatchEvent(new Event("buildcity_categories_updated"));
+
+        const mergedSubs = [];
+        const seenSub = new Set();
+        const pushSub = (sc, catObj) => {
+          if (!sc || !sc.name) return;
+          const cId = sc.categoryId || catObj?.id;
+          const cName = sc.categoryName || catObj?.name || "";
+          const key = `${cId}:${sc.name.toLowerCase().trim()}`;
+          if (seenSub.has(key)) return;
+          seenSub.add(key);
+          mergedSubs.push({
+            id: sc.id || `sub-${cId}-${sc.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+            name: sc.name,
+            categoryId: cId,
+            categoryName: cName,
+            isActive: sc.isActive !== false,
+          });
+        };
+        (syncRes.subCategories || []).forEach((sc) =>
+          pushSub(sc, deduplicated.find((c) => c.id === sc.categoryId))
+        );
+        deduplicated.forEach((cat) => {
+          (cat.subCategories || []).forEach((sc) => pushSub(sc, cat));
+          const defs = DEFAULT_SUBCATEGORIES[(cat.name || "").toLowerCase().trim()] || [];
+          if (!cat.subCategories || cat.subCategories.length === 0) {
+            defs.forEach((name) => pushSub({ name, categoryId: cat.id, categoryName: cat.name }, cat));
+          }
+        });
+        setSubCategories(mergedSubs);
       }
+
+      if (syncRes?.marts?.length) setMarts(syncRes.marts);
 
       let fetchedRegsList = regionsRes;
       if (!Array.isArray(fetchedRegsList) || fetchedRegsList.length === 0) {
@@ -735,9 +872,15 @@ export function AdminProvider({ children }) {
       if (listingsRes && Array.isArray(listingsRes)) {
         let storedCustomPacksMap = {};
         let storedMrpsMap = {};
+        let storedBulkMap = {};
+        let storedMmMap = {};
+        let storedMmRatesMap = {};
         try {
           storedCustomPacksMap = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
           storedMrpsMap = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
+          storedBulkMap = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+          storedMmMap = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+          storedMmRatesMap = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
         } catch {}
 
         const formattedListings = listingsRes.map((l) => {
@@ -750,11 +893,34 @@ export function AdminProvider({ children }) {
           const isListingApproved = l.approvalStatus === "APPROVED" || !l.approvalStatus || l.approvalStatus === "";
 
           const rawCp = l.customPacks || l.custom_packs;
-          const parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
+          let parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
           const fallbackCp = storedCustomPacksMap[l.id];
-          const resolvedCustomPacks = (Array.isArray(parsedCp) && parsedCp.length > 0)
-            ? parsedCp
-            : (Array.isArray(fallbackCp) && fallbackCp.length > 0 ? fallbackCp : (l.masterProduct?.customPacks || null));
+          if (!parsedCp && fallbackCp) parsedCp = fallbackCp;
+
+          let resolvedCustomPacks = null;
+          let isBulkEnabled = false;
+          let isMmPricingEnabled = false;
+
+          if (parsedCp && typeof parsedCp === "object" && !Array.isArray(parsedCp)) {
+            isBulkEnabled = Boolean(parsedCp.bulkEnabled);
+            isMmPricingEnabled = Boolean(parsedCp.mmPricingEnabled);
+            resolvedCustomPacks = Array.isArray(parsedCp.packs) ? parsedCp.packs : null;
+          } else if (Array.isArray(parsedCp) && parsedCp.length > 0) {
+            isBulkEnabled = true;
+            resolvedCustomPacks = parsedCp;
+          }
+
+          if (storedBulkMap[l.id] !== undefined) {
+            isBulkEnabled = Boolean(storedBulkMap[l.id]);
+          }
+          if (storedMmMap[l.id] !== undefined) {
+            isMmPricingEnabled = Boolean(storedMmMap[l.id]);
+          }
+
+          let resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
+          if (storedMmRatesMap[l.id]) {
+            resolvedMmRates = storedMmRatesMap[l.id];
+          }
 
           const rawMrp = Number(l.mrp || l.masterProduct?.mrp || 0);
           const fallbackMrp = Number(storedMrpsMap[l.id] || 0);
@@ -766,12 +932,26 @@ export function AdminProvider({ children }) {
             name: l.name || l.masterProduct?.name || "Product",
             categoryId: l.categoryId || l.masterProduct?.categoryId,
             categoryName: l.categoryName || l.masterProduct?.category?.name || "Material",
+            subCategoryId: l.subCategoryId || l.masterProduct?.subCategoryId || null,
+            subCategoryName:
+              l.subCategoryName ||
+              l.masterProduct?.subCategoryName ||
+              inferSubCategoryName(l.categoryName || l.masterProduct?.category?.name, {
+                name: l.name || l.masterProduct?.name,
+                type: l.type || l.masterProduct?.type,
+                grade: l.grade || l.masterProduct?.grade,
+                description: l.description || l.masterProduct?.description,
+              }) ||
+              "",
             brand: l.brand || l.masterProduct?.brand || "Generic",
             type: l.type || l.masterProduct?.type || "Standard",
             grade: l.grade || l.masterProduct?.grade || "Standard Grade",
             unit: l.unit || l.masterProduct?.unit || "Unit",
             description: l.description || l.masterProduct?.description || null,
             customPacks: resolvedCustomPacks,
+            bulkEnabled: isBulkEnabled,
+            mmPricingEnabled: isMmPricingEnabled,
+            mmRates: resolvedMmRates,
             vendorId: l.vendorId,
             vendorName: l.vendor?.shopName || matchedVendor?.shopName || l.vendorName || "District Vendor",
             regionId: resolvedRegionId,
@@ -780,7 +960,7 @@ export function AdminProvider({ children }) {
             price: Number(l.price) || 100,
             mrp: resolvedMrp,
             stockQty: l.stockQty !== undefined && l.stockQty !== null ? Number(l.stockQty) : (l.masterProduct?.stockQty !== undefined && l.masterProduct?.stockQty !== null ? Number(l.masterProduct.stockQty) : 100),
-            imageUrl: (l.imageUrl && !l.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || (l.masterProduct?.imageUrl && !l.masterProduct.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || "",
+            imageUrl: [l.imageUrl, l.masterProduct?.imageUrl].find((u) => u && !u.includes("photo-1589939705384-5185137a7f0f")) || "",
             images: Array.isArray(l.images) && l.images.length > 0
               ? l.images.filter((img) => !String(img).includes("photo-1589939705384-5185137a7f0f"))
               : (l.imageUrl || l.masterProduct?.imageUrl || "")
@@ -792,9 +972,12 @@ export function AdminProvider({ children }) {
             isVendorSuspended: Boolean(isVendorSuspended),
             addedBy: l.addedBy || "Vendor",
           };
-          const recent = getRecentEdit(l.id) || (l.masterProductId ? getRecentEdit(l.masterProductId) : null);
-          if (recent) item = { ...item, ...recent };
-          return item;
+          const recentMaster = l.masterProductId ? getRecentEdit(l.masterProductId) : null;
+          item = { ...item, ...masterFieldsForListing(recentMaster), ...getRecentEdit(l.id) };
+          const masterCp = readSizeRates(recentMaster?.customPacks)
+            ? recentMaster.customPacks
+            : l.masterProduct?.customPacks || masterRes?.find?.((m) => m.id === l.masterProductId)?.customPacks;
+          return withTmt(item, l.id, masterCp, rawCp);
         });
         try {
           localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(formattedListings));
@@ -817,7 +1000,8 @@ export function AdminProvider({ children }) {
               p.isActive !== f.isActive ||
               p.name !== f.name ||
               p.vendorName !== f.vendorName ||
-              JSON.stringify(p.customPacks) !== JSON.stringify(f.customPacks)
+              JSON.stringify(p.customPacks) !== JSON.stringify(f.customPacks) ||
+              JSON.stringify(p.tmt) !== JSON.stringify(f.tmt)
             ) {
               hasChanged = true;
               return f;
@@ -911,21 +1095,47 @@ export function AdminProvider({ children }) {
     };
   }, [user, userRole]);
 
-  const addDr = async (drData) => {
+  // Staff create: a non-2xx answer is thrown as { message, code } for the form (no local fallback row).
+  // A customer's number is only converted after the admin/DR confirms the server's question.
+  // confirmConvert: async (message) => boolean; absent means the conversion is cancelled.
+  const postStaffCreate = async (path, body, confirmConvert) => {
+    const send = (extra) => authFetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, ...extra }),
+    });
+    let res = await send({});
+    if (res.ok) return res;
+    let data = await res.json().catch(() => ({}));
+    if (data.code === "CONVERT_CONFIRM_REQUIRED") {
+      const ok = confirmConvert ? await confirmConvert(data.error) : false;
+      if (!ok) {
+        throw Object.assign(new Error(data.error), { code: data.code, staffError: true, cancelled: true });
+      }
+      res = await send({ confirmConvert: true });
+      if (res.ok) return res;
+      data = await res.json().catch(() => ({}));
+    }
+    throw await staffRequestError(res, data);
+  };
+
+  // Non-2xx staff answer -> Error carrying the server's { error, code } (shown by the calling form)
+  const staffRequestError = async (res, data) => {
+    const body = data || (await res.json().catch(() => ({})));
+    return Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, staffError: true });
+  };
+
+  const addDr = async (drData, { confirmConvert } = {}) => {
     const regionObj = regions.find((r) => r.id === drData.regionId) || {};
     const targetRegionName = regionObj.name || drData.regionName || "Varanasi";
 
     try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/drs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: drData.name,
-          phone: drData.phone.trim(),
-          password: drData.password ? drData.password.trim() : "dr123",
-          regionId: drData.regionId,
-        }),
-      });
+      const res = await postStaffCreate("/api/v1/drs", {
+        name: drData.name,
+        phone: drData.phone.trim(),
+        password: (drData.password || "").trim(),
+        regionId: drData.regionId,
+      }, confirmConvert);
       if (res.ok) {
         const created = await res.json();
         const formattedNewDr = {
@@ -948,6 +1158,7 @@ export function AdminProvider({ children }) {
         return formattedNewDr;
       }
     } catch (err) {
+      if (err.staffError) throw err;
       console.warn("DB DR add note:", err.message);
     }
 
@@ -1009,10 +1220,10 @@ export function AdminProvider({ children }) {
           regionId: drData.regionId,
         }),
       });
-      if (res.ok) {
-        fetchCloudData();
-      }
+      fetchCloudData();
+      if (!res.ok) throw await staffRequestError(res);
     } catch (err) {
+      if (err.staffError) throw err;
       console.warn("Update DR error:", err.message);
     }
   };
@@ -1049,38 +1260,33 @@ export function AdminProvider({ children }) {
       return updated;
     });
     try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/drs/${id}`, {
+      await authFetch(`${API_BASE_URL}/api/v1/drs/${id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        fetchCloudData();
-      }
+      // Success shows the server's list; a refusal reverts the optimistic removal
+      fetchCloudData();
     } catch (err) {
       console.warn("Delete DR error:", err.message);
     }
   };
 
-  const addVendor = async (vendorData) => {
+  const addVendor = async (vendorData, { confirmConvert } = {}) => {
     const regionObj = regions.find((r) => r.id === vendorData.regionId || r.name?.toLowerCase() === (vendorData.regionName || "").toLowerCase()) || {};
     const targetRegionName = regionObj.name || vendorData.regionName || vendorData.districtName || "Mirzapur";
 
     try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendors`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopName: vendorData.shopName,
-          ownerName: vendorData.ownerName,
-          phone: vendorData.phone,
-          password: vendorData.password,
-          status: vendorData.status || "APPROVED",
-          regionId: vendorData.regionId,
-          regionName: targetRegionName,
-          districtName: targetRegionName,
-          commissionRate: vendorData.commissionRate,
-          addedByDr: vendorData.addedByDr,
-        }),
-      });
+      const res = await postStaffCreate("/api/v1/vendors", {
+        shopName: vendorData.shopName,
+        ownerName: vendorData.ownerName,
+        phone: vendorData.phone,
+        password: vendorData.password,
+        status: vendorData.status || "APPROVED",
+        regionId: vendorData.regionId,
+        regionName: targetRegionName,
+        districtName: targetRegionName,
+        commissionRate: vendorData.commissionRate,
+        addedByDr: vendorData.addedByDr,
+      }, confirmConvert);
       if (res.ok) {
         const createdV = await res.json();
         const formattedNewVendor = {
@@ -1106,6 +1312,7 @@ export function AdminProvider({ children }) {
         return formattedNewVendor;
       }
     } catch (err) {
+      if (err.staffError) throw err;
       console.warn("Add vendor DB note:", err.message);
     }
 
@@ -1181,8 +1388,12 @@ export function AdminProvider({ children }) {
           return freshList;
         });
         fetchCloudData();
+      } else {
+        fetchCloudData();
+        throw await staffRequestError(res);
       }
     } catch (err) {
+      if (err.staffError) throw err;
       console.warn("Update vendor error:", err.message);
     }
   };
@@ -1224,6 +1435,8 @@ export function AdminProvider({ children }) {
           } catch {}
           return updated;
         });
+      } else {
+        fetchCloudData();
       }
     } catch (err) {
       console.warn("Set vendor status error:", err.message);
@@ -1253,6 +1466,32 @@ export function AdminProvider({ children }) {
       }
     } catch (err) {
       console.warn("Delete vendor network error:", err.message);
+      await fetchCloudData();
+      throw err;
+    }
+  };
+
+  const removeCustomer = async (id) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/users/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setUsers((prev) => {
+          const updated = prev.filter((u) => u.id !== id && u.phone !== id);
+          try {
+            localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+        await fetchCloudData();
+        return { success: true };
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to delete customer from database");
+      }
+    } catch (err) {
+      console.warn("Delete customer error:", err.message);
       await fetchCloudData();
       throw err;
     }
@@ -1361,6 +1600,82 @@ export function AdminProvider({ children }) {
         body: JSON.stringify({ isActive: nextState }),
       }).catch((err) => console.warn("Toggle category DB note:", err.message));
     }
+  };
+
+  const addSubCategory = async ({ categoryId, name }) => {
+    const trimmed = (name || "").trim();
+    if (!categoryId || !trimmed) return null;
+    const parentCat = categories.find((c) => c.id === categoryId);
+    const localItem = {
+      id: `sub-${categoryId}-${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      name: trimmed,
+      categoryId,
+      categoryName: parentCat?.name || "",
+      isActive: true,
+    };
+
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/subcategories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categoryId, name: trimmed }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        const finalItem = { ...localItem, ...created, categoryName: created.categoryName || parentCat?.name || "" };
+        setSubCategories((prev) => {
+          const exists = prev.some(
+            (s) => s.categoryId === finalItem.categoryId && s.name.toLowerCase() === finalItem.name.toLowerCase()
+          );
+          return exists ? prev : [...prev, finalItem];
+        });
+        return finalItem;
+      }
+    } catch (err) {
+      console.warn("Add subcategory DB note:", err.message);
+    }
+
+    setSubCategories((prev) => {
+      const exists = prev.some(
+        (s) => s.categoryId === categoryId && s.name.toLowerCase() === trimmed.toLowerCase()
+      );
+      return exists ? prev : [...prev, localItem];
+    });
+    return localItem;
+  };
+
+  const removeSubCategory = async (subCatId) => {
+    if (!subCatId) return;
+    setSubCategories((prev) => prev.filter((s) => s.id !== subCatId));
+    setMasterProducts((prev) =>
+      prev.map((mp) => (mp.subCategoryId === subCatId ? { ...mp, subCategoryId: null, subCategoryName: "" } : mp))
+    );
+    setProducts((prev) =>
+      prev.map((p) => (p.subCategoryId === subCatId ? { ...p, subCategoryId: null, subCategoryName: "" } : p))
+    );
+    try {
+      await authFetch(`${API_BASE_URL}/api/v1/subcategories/${encodeURIComponent(subCatId)}`, {
+        method: "DELETE",
+      });
+    } catch (err) {
+      console.warn("Delete subcategory DB note:", err.message);
+    }
+  };
+
+  const backfillSubCategories = async () => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/subcategories/backfill`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        const summary = await res.json();
+        fetchCloudData();
+        return summary;
+      }
+    } catch (err) {
+      console.warn("Backfill subcategories DB note:", err.message);
+    }
+    return null;
   };
 
   const addRegion = async (regionData) => {
@@ -1846,6 +2161,17 @@ export function AdminProvider({ children }) {
     }
   };
 
+  const updateMart = async (slug, changes) => {
+    const res = await authFetch(`${API_BASE_URL}/api/v1/marts/${slug}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error(data?.error || "Please try again.");
+    setMarts((prev) => prev.map((m) => (m.slug === slug ? data : m)));
+  };
+
   const fetchWalletUsers = async (search = "") => {
     try {
       const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-users?search=${encodeURIComponent(search)}`);
@@ -1883,6 +2209,35 @@ export function AdminProvider({ children }) {
     }
   };
 
+    const fetchReferralNetwork = async (userId) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/referral-network/${userId}`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn("fetchReferralNetwork note:", err.message);
+    }
+    return null;
+  };
+
+  const fetchWalletHistory = async (userId) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-history/${userId}`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn("fetchWalletHistory note:", err.message);
+    }
+    return null;
+  };
+
+  const readServerError = async (res, fallback) => {
+    const data = await res.json().catch(() => null);
+    return data?.error || data?.message || `${fallback} (${res.status})`;
+  };
+
   const addMasterProduct = async (mpData) => {
     const catObj = categories.find((c) => c.id === mpData.categoryId) || {};
     const catName = catObj.name || mpData.categoryName || "General";
@@ -1900,6 +2255,8 @@ export function AdminProvider({ children }) {
           name: created.name,
           categoryId: created.categoryId,
           categoryName: created.category?.name || catName,
+          subCategoryId: created.subCategoryId || mpData.subCategoryId || null,
+          subCategoryName: created.subCategoryName || created.subCategory?.name || mpData.subCategoryName || "",
           brand: created.brand || mpData.brand || "Generic",
           type: created.type || mpData.type || "Standard",
           grade: created.grade || mpData.grade || "Standard Grade",
@@ -1918,35 +2275,37 @@ export function AdminProvider({ children }) {
         fetchCloudData();
         return formattedNewMp;
       }
+      throw new Error(await readServerError(res, "Failed to add master product"));
     } catch (err) {
       console.warn("DB Master product add note:", err.message);
+      throw err;
     }
-
-    const fallbackMp = {
-      id: mpData.id || "mp-" + Date.now(),
-      name: mpData.name,
-      categoryId: mpData.categoryId || "c1",
-      categoryName: catName,
-      brand: mpData.brand || "Generic",
-      type: mpData.type || "Standard",
-      grade: mpData.grade || "Standard Grade",
-      unit: mpData.unit || "Unit",
-      customPacks: mpData.customPacks || null,
-      suggestedPrice: Number(mpData.suggestedPrice) || 100,
-      imageUrl: (mpData.imageUrl && !mpData.imageUrl.includes("photo-1589939705384-5185137a7f0f")) ? mpData.imageUrl : "",
-      description: mpData.description || null,
-      addedBy: mpData.addedBy || "Admin",
-    };
-    setMasterProducts((prev) => {
-      const updated = [fallbackMp, ...prev];
-      try { localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    return fallbackMp;
   };
 
   const updateMasterProduct = async (id, updates) => {
     const targetPrice = Number(updates.suggestedPrice !== undefined ? updates.suggestedPrice : updates.price);
+    // Snapshots so a rejected edit can be rolled back
+    const prevMasterProducts = masterProducts;
+    const prevProducts = products;
+    const prevRecentEdit = recentEditsRef.current.get(String(id));
+    const readStored = (key) => {
+      try { return localStorage.getItem(key); } catch { return null; }
+    };
+    const prevStoredMasterProducts = readStored(MASTER_PRODUCTS_STORAGE_KEY);
+    const prevStoredProducts = readStored(PRODUCTS_STORAGE_KEY);
+    const rollback = () => {
+      setMasterProducts(prevMasterProducts);
+      setProducts(prevProducts);
+      if (prevRecentEdit) recentEditsRef.current.set(String(id), prevRecentEdit);
+      else recentEditsRef.current.delete(String(id));
+      try {
+        if (prevStoredMasterProducts === null) localStorage.removeItem(MASTER_PRODUCTS_STORAGE_KEY);
+        else localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, prevStoredMasterProducts);
+        if (prevStoredProducts === null) localStorage.removeItem(PRODUCTS_STORAGE_KEY);
+        else localStorage.setItem(PRODUCTS_STORAGE_KEY, prevStoredProducts);
+      } catch {}
+    };
+
     markRecentEdit(id, {
       ...updates,
       suggestedPrice: !isNaN(targetPrice) && targetPrice > 0 ? targetPrice : updates.suggestedPrice,
@@ -1961,20 +2320,25 @@ export function AdminProvider({ children }) {
     setProducts((prev) => {
       const updated = prev.map((p) => {
         if (p.masterProductId === id || p.id === id) {
-          return {
+          let mergedCp = updates.customPacks !== undefined ? updates.customPacks : p.customPacks;
+          if (
+            updates.customPacks !== undefined &&
+            p.customPacks &&
+            typeof p.customPacks === "object" &&
+            !Array.isArray(p.customPacks) &&
+            typeof updates.customPacks === "object" &&
+            !Array.isArray(updates.customPacks)
+          ) {
+            mergedCp = { ...p.customPacks, ...updates.customPacks };
+          }
+          const item = {
             ...p,
-            ...(updates.imageUrl ? { imageUrl: updates.imageUrl } : {}),
-            ...(updates.images ? { images: updates.images } : updates.imageUrl ? { images: updates.imageUrl.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
-            ...(updates.name ? { name: updates.name } : {}),
-            ...(updates.brand ? { brand: updates.brand } : {}),
-            ...(updates.type ? { type: updates.type } : {}),
-            ...(updates.grade ? { grade: updates.grade } : {}),
-            ...(updates.unit ? { unit: updates.unit } : {}),
-            ...(updates.customPacks !== undefined ? { customPacks: updates.customPacks } : {}),
-            ...(updates.description !== undefined ? { description: updates.description } : {}),
+            ...masterFieldsForListing(updates),
+            ...(updates.customPacks !== undefined ? { customPacks: mergedCp } : {}),
             // NOTE: Master product edit only updates suggestedPrice reference; vendors retain their individual selling prices (p.price)
             ...(!isNaN(targetPrice) && targetPrice > 0 ? { suggestedPrice: targetPrice } : {}),
           };
+          return withTmt(item, p.id, updates.customPacks, p.tmt ? { sizeRates: p.tmt } : null);
         }
         return p;
       });
@@ -1992,11 +2356,14 @@ export function AdminProvider({ children }) {
         }),
       });
 
-      if (res.ok) {
-        fetchCloudData();
+      if (!res.ok) {
+        throw new Error(await readServerError(res, "Failed to update master product"));
       }
+      fetchCloudData();
     } catch (err) {
       console.warn("Update master product error:", err.message);
+      rollback();
+      throw err;
     }
   };
 
@@ -2028,7 +2395,8 @@ export function AdminProvider({ children }) {
     const mp = masterProducts.find((m) => m.id === masterProductId);
 
     const tempId = "temp-" + Date.now();
-    const optimisticListing = {
+    const tmtSetup = readSizeRates(mp?.customPacks);
+    const optimisticListing = withTmt({
       id: tempId,
       masterProductId: masterProductId || mp?.id,
       name: mp ? mp.name : "Construction Material Product",
@@ -2052,7 +2420,7 @@ export function AdminProvider({ children }) {
       isActive: (addedBy === "Admin" || addedBy === "DR") ? true : false,
       approvalStatus: (addedBy === "Admin" || addedBy === "DR") ? "APPROVED" : "PENDING_REVIEW",
       addedBy: addedBy || "Vendor",
-    };
+    }, tempId, tmtSetup ? mp.customPacks : null, customPacks);
 
     // screen par bina ruke turant change dikhane ke liye optimistic update kiya hai
     setProducts((prev) => [optimisticListing, ...prev]);
@@ -2081,7 +2449,7 @@ export function AdminProvider({ children }) {
       if (res.ok) {
         const createdItem = await res.json().catch(() => null);
         if (createdItem && createdItem.id) {
-          const resolvedItem = {
+          const resolvedItem = withTmt({
             ...optimisticListing,
             ...createdItem,
             id: createdItem.id,
@@ -2092,16 +2460,20 @@ export function AdminProvider({ children }) {
             price: Number(createdItem.price || price),
             stockQty: Number(createdItem.stockQty !== undefined ? createdItem.stockQty : stockQty),
             customPacks: createdItem.customPacks || createdItem.custom_packs || customPacks || null,
-          };
+          }, createdItem.id, tmtSetup ? mp.customPacks : null, createdItem.customPacks || customPacks);
           setProducts((prev) => {
             const updated = prev.map((p) => (p.id === tempId ? resolvedItem : p));
             try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
             return updated;
           });
         }
+      } else {
+        throw new Error(await readServerError(res, "Failed to add listing"));
       }
     } catch (err) {
       console.warn("Assign master product error:", err.message);
+      setProducts((prev) => prev.filter((p) => p.id !== tempId));
+      throw err;
     }
   };
 
@@ -2111,12 +2483,38 @@ export function AdminProvider({ children }) {
     // Vendor ke custom packs aur mrp ko local storage map me turant persist karte hai
     try {
       const storedPacks = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-      if (updates.customPacks && Array.isArray(updates.customPacks) && updates.customPacks.length > 0) {
-        storedPacks[id] = updates.customPacks;
-      } else if (updates.customPacks === null) {
-        delete storedPacks[id];
+      if (updates.customPacks !== undefined) {
+        if (updates.customPacks === null) {
+          delete storedPacks[id];
+        } else {
+          storedPacks[id] = updates.customPacks;
+        }
       }
       localStorage.setItem("buildcity_custom_packs", JSON.stringify(storedPacks));
+    } catch {}
+
+    try {
+      if (updates.bulkEnabled !== undefined) {
+        const storedBulk = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
+        storedBulk[id] = Boolean(updates.bulkEnabled);
+        localStorage.setItem("buildcity_bulk_enabled", JSON.stringify(storedBulk));
+      }
+    } catch {}
+
+    try {
+      if (updates.mmPricingEnabled !== undefined) {
+        const storedMm = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
+        storedMm[id] = Boolean(updates.mmPricingEnabled);
+        localStorage.setItem("buildcity_mm_pricing", JSON.stringify(storedMm));
+      }
+    } catch {}
+
+    try {
+      if (updates.mmRates !== undefined) {
+        const storedMmRates = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
+        storedMmRates[id] = updates.mmRates;
+        localStorage.setItem("buildcity_mm_rates", JSON.stringify(storedMmRates));
+      }
     } catch {}
 
     try {
@@ -2150,6 +2548,26 @@ export function AdminProvider({ children }) {
     } catch (err) {
       console.warn("Live listing price update note:", err.message);
     }
+  };
+
+  // TMT rates decide what customers are charged, so nothing changes on screen until the server has accepted them
+  const saveTmtListing = async (id, { sizeRates, stockQty, isActive }) => {
+    const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customPacks: { sizeRates }, stockQty, isActive }),
+    });
+    if (!res.ok) throw new Error(await readServerError(res, "Failed to save the rates"));
+    const saved = await res.json();
+    setProducts((prev) => {
+      const updated = prev.map((p) => {
+        if (p.id !== id) return p;
+        return withTmt({ ...p, stockQty: Number(saved.stockQty), isActive: saved.isActive !== false }, id, saved.masterProduct?.customPacks, saved.customPacks);
+      });
+      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+    fetchCloudData();
   };
 
   const removeVendorProductListing = (id) => {
@@ -2230,22 +2648,34 @@ export function AdminProvider({ children }) {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
-    // 1. Instant optimistic update (zero flicker, immediate UI update)
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+    const previousStatus = orders.find((o) => o.id === orderId)?.status;
+    const applyStatus = (status) => setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
 
+    // 1. Instant optimistic update (zero flicker, immediate UI update)
+    applyStatus(newStatus);
+
+    let res;
     try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/orders/${orderId}/status`, {
+      res = await authFetch(`${API_BASE_URL}/api/v1/orders/${orderId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
-        return;
-      }
     } catch (err) {
       console.warn("Admin update status note:", err.message);
+      if (previousStatus !== undefined) applyStatus(previousStatus);
+      throw new Error(err.message || "Could not reach the server. Please try again.");
     }
+
+    if (res.ok) {
+      window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
+      return;
+    }
+
+    // 2. Server refused: show the real status again and pass its reason to the screen
+    const errData = await res.json().catch(() => ({}));
+    if (previousStatus !== undefined) applyStatus(previousStatus);
+    throw new Error(errData.error || "Failed to update order status.");
   };
 
   return (
@@ -2260,8 +2690,8 @@ export function AdminProvider({ children }) {
         ordersSummary,
         orders,
         categories,
+        subCategories,
         regions,
-        users,
         coupons,
         masterProducts,
         products,
@@ -2275,10 +2705,14 @@ export function AdminProvider({ children }) {
         updateVendor,
         setVendorStatus,
         removeVendor,
+        removeCustomer,
         addCategory,
         updateCategory,
         removeCategory,
         toggleCategoryActive,
+        addSubCategory,
+        removeSubCategory,
+        backfillSubCategories,
         addRegion,
         updateRegion,
         removeRegion,
@@ -2298,6 +2732,7 @@ export function AdminProvider({ children }) {
         removeMasterProduct,
         assignMasterProductToVendor,
         updateVendorProductListing,
+        saveTmtListing,
         removeVendorProductListing,
         updateListingApprovalStatus,
         updateOrderStatus,
@@ -2307,9 +2742,13 @@ export function AdminProvider({ children }) {
         loadingWalletSettings,
         fetchWalletSettings,
         updateWalletSettings,
+        marts,
+        updateMart,
         walletUsers,
         fetchWalletUsers,
         adjustUserWallet,
+        fetchReferralNetwork,
+        fetchWalletHistory,
       }}
     >
       {children}

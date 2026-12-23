@@ -81,7 +81,7 @@ function resolveTmt(masterCustomPacks, listingCustomPacks) {
     slabs: own && Array.isArray(own.slabs) ? own.slabs : [],
     delivery: own && isObject(own.delivery) ? own.delivery : { limitKg: loose ? DEFAULT_LOOSE_MIN_QTY : DEFAULT_DELIVERY_LIMIT_KG, below: 0, above: 0 },
     // Loose material only: the vendor's minimum order in CFT, never below the admin's lowest minimum (rule 7.3)
-    ...(loose ? { minQty: Math.max(Number(own && own.minQty) || 0, Number(master.minQty) || 1) } : {}),
+    ...(loose ? { minQty: Math.max(Number(own && own.minQty) || 0, Number(master.minQty) || 1), lowestMinQty: Number(master.minQty) || 1 } : {}),
     ready: sizes.some((s) => s.active),
   };
 }

@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { CloseIcon, PlusIcon } from "../ui/Icons";
-import { STANDARD_SIZES, DEFAULT_BAR_LENGTH_M, round2, standardBarKg } from "../../utils/steelPricing";
+import { STANDARD_SIZES, DEFAULT_BAR_LENGTH_M, isLoose, round2, standardBarKg } from "../../utils/steelPricing";
 import { newSize } from "./tmtDraft";
+import LooseSizeEditor from "./LooseSizeEditor";
 
 const inputCls =
   "w-full min-h-[40px] bg-white text-sm border border-slate-200 rounded-lg px-2.5 outline-none focus:border-brand-500 font-semibold tabular-nums text-navy-950";
 
+// Admin's setup of a product priced by size: TMT by thickness, or sand and gitti by the CFT
+export default function TmtSizeEditor(props) {
+  return isLoose(props.value) ? <LooseSizeEditor value={props.value} onChange={props.onChange} /> : <SteelSizeEditor {...props} />;
+}
+
 // Admin's list of thicknesses for one TMT brand: how it is sold, what each bar weighs and the suggested rate
-export default function TmtSizeEditor({ value, onChange, sellByLocked = false }) {
+function SteelSizeEditor({ value, onChange, sellByLocked = false }) {
   const [custom, setCustom] = useState("");
   const { sellBy, sizes } = value;
   const lengthM = Number(value.barLengthM) || DEFAULT_BAR_LENGTH_M;

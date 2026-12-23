@@ -23,13 +23,16 @@ const category8Grid = [
   { name: "Cement", countTag: "Cement", img: "/categories/cement.png" },
   { name: "Paints", countTag: "Paints", img: "/categories/paints.png" },
   { name: "Steel", countTag: "Steel", img: "/categories/steel.png" },
-  { name: "Crushed Stone", countTag: "Crushed Stone", img: "/categories/crushed_stone.png" },
+  { name: "Sand & Gitti", countTag: "Sand & Gitti", img: "/categories/crushed_stone.png" },
   { name: "Plumbing", countTag: "Plumbing", img: "/categories/plumbing.png" },
   { name: "Electrical", countTag: "Electrical", img: "/categories/electrical.webp" },
   { name: "Sanitary", countTag: "Sanitary", img: "/categories/sanitary.webp" },
   { name: "Hardware", countTag: "Hardware", img: "/categories/hardware.webp" },
   { name: "Tiles", countTag: "Tiles", img: "/categories/tiles.png" },
 ];
+
+// The admin may name the category "Sand & Gitti", "Crushed Stone" or "Aggregates": all fill the same tile
+const isSandGitti = (cat) => ["sand", "gitti", "stone", "aggregate"].some((word) => cat.includes(word));
 
 export default function Categories() {
   const navigate = useNavigate();
@@ -144,6 +147,7 @@ export default function Categories() {
       if (target === "tiles") {
         return cat.includes("tile") || cat.includes("ceramic") || name.includes("tile") || brand.includes("kajaria") || brand.includes("somany") || brand.includes("johnson");
       }
+      if (target === "sand & gitti") return isSandGitti(cat);
 
       return cat.includes(target) || name.includes(target) || brand.includes(target);
     });
@@ -210,6 +214,7 @@ export default function Categories() {
         if (target === "sanitary") return cat.includes("sanitar") || cat.includes("bath");
         if (target === "hardware") return cat.includes("hardware") || cat.includes("tool");
         if (target === "tiles") return cat.includes("tile") || cat.includes("ceramic");
+        if (target === "sand & gitti") return isSandGitti(cat);
         return cat.includes(target) || name.includes(target);
       }).length;
 

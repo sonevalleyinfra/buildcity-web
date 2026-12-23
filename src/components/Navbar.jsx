@@ -5,6 +5,7 @@ import RegionPicker from "./RegionPicker";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import NotificationPanel from "./NotificationPanel";
+import useSearchText from "./ui/useSearchText";
 import { Capacitor } from "@capacitor/core";
 import {
   CartIcon,
@@ -19,9 +20,10 @@ import {
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { count } = useCart();
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [query, setQuery] = useState(() => (pathname === "/search" ? new URLSearchParams(search).get("q") || "" : ""));
+  // On the Search page the results follow what is typed; elsewhere the box searches when submitted
+  const [query, setQuery] = useSearchText(pathname === "/search");
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -39,7 +41,8 @@ export default function Navbar() {
   const handleSearch = (e) => {
     e.preventDefault();
     const q = query.trim();
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+    // Already on Search: the results are showing, so Enter must not add a second step for Back
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search", { replace: pathname === "/search" });
   };
 
   const navLinkClass = ({ isActive }) =>
@@ -80,7 +83,7 @@ export default function Navbar() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               type="search"
-              placeholder="Search cement, TMT, bricks, paints…"
+              placeholder="Search cement, TMT, brands…"
               className="h-full w-full min-w-0 bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (

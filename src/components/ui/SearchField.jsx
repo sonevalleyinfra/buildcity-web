@@ -5,7 +5,7 @@ export default function SearchField({
   value,
   onChange,
   onSubmit,
-  placeholder = "Search cement, steel, paints, pipes…",
+  placeholder = "Search cement, TMT, brands…",
   autoFocus = false,
   className = "",
 }) {

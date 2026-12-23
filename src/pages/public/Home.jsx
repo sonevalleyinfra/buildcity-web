@@ -282,7 +282,7 @@ export default function Home() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search cement, steel, paints, pipes…"
+              placeholder="Search cement, TMT, brands…"
               aria-label="Search materials"
               className="w-full bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-500 min-w-0"
             />

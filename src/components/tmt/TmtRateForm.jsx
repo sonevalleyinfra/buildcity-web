@@ -1,23 +1,8 @@
 import { CloseIcon, PlusIcon } from "../ui/Icons";
-import { round2, unitWord } from "../../utils/steelPricing";
+import { isLoose, round2, unitWord } from "../../utils/steelPricing";
 import { rupees } from "../../utils/priceDisplay";
-
-const inputCls =
-  "h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 text-base sm:text-sm font-medium tabular-nums text-slate-900 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10 disabled:bg-slate-50 disabled:text-slate-400";
-
-function NumberInput({ label, prefix, suffix, className = "", ...props }) {
-  return (
-    <span className={`relative block min-w-0 ${className}`}>
-      {prefix && <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-sm text-slate-400">{prefix}</span>}
-      <input
-        type="number" inputMode="decimal" min="0" step="any" aria-label={label}
-        className={`${inputCls} ${prefix ? "pl-6" : ""} ${suffix ? "pr-9" : ""}`}
-        {...props}
-      />
-      {suffix && <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-slate-400">{suffix}</span>}
-    </span>
-  );
-}
+import NumberInput from "./NumberInput";
+import LooseRateForm from "./LooseRateForm";
 
 function SizeRow({ size, perKg, onChange }) {
   const rate = Number(size.rate);
@@ -54,8 +39,13 @@ function SizeRow({ size, perKg, onChange }) {
 /**
  * One vendor's rates for a TMT brand: rate per thickness, total stock, bulk discount and delivery.
  * Used by the vendor's add and edit sheets and by the DR's add-listing form (docs/rules.md section 6).
+ * Sand and gitti, sold by the CFT, get their own form (section 7).
  */
 export default function TmtRateForm({ value, onChange }) {
+  return isLoose(value) ? <LooseRateForm value={value} onChange={onChange} /> : <SteelRateForm value={value} onChange={onChange} />;
+}
+
+function SteelRateForm({ value, onChange }) {
   const perKg = value.sellBy !== "PIECE";
   const unit = unitWord(value.sellBy);
   const set = (patch) => onChange({ ...value, ...patch });

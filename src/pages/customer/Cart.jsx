@@ -13,10 +13,11 @@ import { useAuth } from "../../context/AuthContext";
 import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
 import { cleanProductImage } from "../../utils/productImage";
-import { formatQty } from "../../utils/steelPricing";
+import { formatQty, isLoose, unitWord } from "../../utils/steelPricing";
 import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
+import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
 import { TMT_SHOP_PATH } from "../../config/marts";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtQtyInput from "../../components/tmt/TmtQtyInput";
@@ -32,6 +33,7 @@ export default function Cart() {
   const { 
     items, 
     tmtVendors,
+    looseShort,
     syncTmtRates,
     updateQty, 
     removeItem, 
@@ -313,6 +315,16 @@ export default function Cart() {
   const tmtMart = findMart(marts, "tmt");
   const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
   const tmtToAdd = shortfalls.reduce((sum, s) => sum + s.addKg, 0);
+  // Sand and gitti: each product needs its shop's minimum (docs/rules.md 7.3). One tap raises it to that.
+  const looseToAdd = looseShort.reduce((sum, s) => sum + s.add, 0);
+  const raiseToMinimum = (short) => {
+    const line = items.find((i) => i.id === short.lineId);
+    if (line) updateQty(line.id, (Number(line.qty) || 0) + short.add);
+  };
+  const fixLooseMinimums = () => looseShort.forEach(raiseToMinimum);
+  const hasTmtKind = tmtVendors.some((v) => !v.loose);
+  const hasLooseKind = tmtVendors.some((v) => v.loose);
+  const sizedDeliveryText = hasTmtKind && hasLooseKind ? "TMT, sand and gitti delivery goes by quantity" : hasLooseKind ? "Sand and gitti delivery goes by quantity" : "TMT delivery goes by weight";
   const couponDiscount = appliedCoupon ? Number(appliedCoupon.discountAmount) || 0 : 0;
   const total = Math.round(Math.max(0, subtotal + deliveryCharge - couponDiscount));
   const mrpDiscount = Math.max(0, Math.round((Number(mrpTotal || 0) - Number(subtotal || 0)) * 100) / 100);
@@ -467,10 +479,11 @@ export default function Cart() {
                         <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
                           ₹{rupees(itemPrice)} / {item.unit}
                           {item.tmt.sellBy === "PIECE" && ` · ${item.kg.toLocaleString("en-IN")} kg`}
+                          {isLoose(item.tmt) && item.tmt.minQty > 1 && ` · minimum ${formatQty("CFT", item.tmt.minQty)}`}
                           {item.pct > 0 && <span className="font-medium text-emerald-700"> · {item.pct}% bulk discount</span>}
                           {item.nextStep && (
                             <span className="block">
-                              Add {Number((item.nextStep.minKg - item.listingKg).toFixed(2)).toLocaleString("en-IN")} kg more of this brand for {item.nextStep.pct}% off
+                              Add {Number((item.nextStep.minKg - item.listingKg).toFixed(2)).toLocaleString("en-IN")} {isLoose(item.tmt) ? "CFT more of this" : "kg more of this brand"} for {item.nextStep.pct}% off
                             </span>
                           )}
                         </p>
@@ -497,6 +510,7 @@ export default function Cart() {
                           value={item.qty}
                           max={Number.isFinite(stockLeft) ? Math.max(stockLeft, 1) : 50000}
                           perKg={item.tmt.sellBy !== "PIECE"}
+                          unit={item.tmt.sellBy === "KG" ? "kg" : item.tmt.sellBy === "PIECE" ? "bars" : unitWord(item.tmt.sellBy)}
                           label={`${item.name} quantity`}
                           disabled={isItemUnavailable}
                           onChange={(q) => updateQty(item.id, q)}
@@ -653,6 +667,7 @@ export default function Cart() {
             </div>
 
             <TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart?.minQty} />
+            <LooseMinimumNote shortfalls={looseShort} onAdd={raiseToMinimum} />
             <TmtDeliveryNote vendors={tmtVendors} />
 
             {/* Free Delivery Threshold Goal Tracker */}
@@ -723,7 +738,7 @@ export default function Cart() {
                 <div className="flex justify-between items-center text-slate-600 gap-2">
                   <div className="flex flex-col">
                     <span className="truncate">Delivery fee</span>
-                    {tmtVendors.length > 0 && <span className="text-xs text-slate-400">TMT delivery goes by weight</span>}
+                    {tmtVendors.length > 0 && <span className="text-xs text-slate-400">{sizedDeliveryText}</span>}
                     {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                       <span className="text-xs text-slate-400">
                         Free above ₹{freeDeliveryThreshold.toLocaleString("en-IN")}
@@ -769,7 +784,7 @@ export default function Cart() {
 
               <button
                 disabled={hasUnavailableItems || hasRegionMismatch}
-                onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : handleProceedToCheckout}
+                onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : looseToAdd > 0 ? fixLooseMinimums : handleProceedToCheckout}
                 className={`w-full h-12 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 ${
                   hasUnavailableItems
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed"
@@ -784,6 +799,8 @@ export default function Cart() {
                   ? `Update prices to continue`
                   : tmtToAdd > 0
                   ? `Add ${rupees(tmtToAdd)} kg more TMT`
+                  : looseToAdd > 0
+                  ? `Add ${rupees(looseToAdd)} CFT to reach the minimum`
                   : <>Proceed to Checkout <ArrowRightIcon className="h-4 w-4" /></>}
               </button>
 
@@ -818,7 +835,7 @@ export default function Cart() {
 
           <button
             disabled={hasUnavailableItems || hasRegionMismatch}
-            onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : handleProceedToCheckout}
+            onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : looseToAdd > 0 ? fixLooseMinimums : handleProceedToCheckout}
             className={`h-12 text-sm font-semibold px-6 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:scale-[0.98] ${
               hasUnavailableItems || hasRegionMismatch
                 ? "bg-slate-100 text-slate-400 cursor-not-allowed"
@@ -827,6 +844,8 @@ export default function Cart() {
           >
             {tmtToAdd > 0 && !hasUnavailableItems && !hasRegionMismatch
               ? <span className="tabular-nums">Add {rupees(tmtToAdd)} kg TMT</span>
+              : looseToAdd > 0 && !hasUnavailableItems && !hasRegionMismatch
+              ? <span className="tabular-nums">Add {rupees(looseToAdd)} CFT</span>
               : <><span>Checkout</span><ArrowRightIcon className="h-4 w-4" /></>}
           </button>
         </div>

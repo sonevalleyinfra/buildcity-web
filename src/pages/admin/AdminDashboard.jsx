@@ -7,9 +7,9 @@ import { useNotifications } from "../../context/NotificationContext";
 import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
 import { cleanProductImage } from "../../utils/productImage";
 import { getCategorySpec } from "../../utils/categoryAttributes";
-import { readSizeRates, unitWord, validateMasterSizeRates } from "../../utils/steelPricing";
+import { isLoose, readSizeRates, sizeText, unitWord, validateMasterSizeRates } from "../../utils/steelPricing";
 import TmtSizeEditor from "../../components/tmt/TmtSizeEditor";
-import { emptySizeRates } from "../../components/tmt/tmtDraft";
+import { emptyRatesFor } from "../../components/tmt/tmtDraft";
 import { orderQtyText } from "../../utils/tmtCart";
 import { rupees } from "../../utils/priceDisplay";
 import TmtRateSummary from "../../components/tmt/TmtRateSummary";
@@ -76,13 +76,15 @@ const withCheckedSizes = (product) => {
 };
 
 // Steel that isn't sold by thickness (binding wire, angles) keeps the normal unit and price
-function PriceByThicknessToggle({ checked, onChange }) {
+function PriceByThicknessToggle({ checked, onChange, loose = false }) {
   return (
     <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 cursor-pointer">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-600" />
       <span>
-        <span className="block text-xs font-bold text-navy-900">TMT bars, priced by thickness</span>
-        <span className="block text-[11px] text-slate-500">Turn off for other steel such as binding wire or angles.</span>
+        <span className="block text-xs font-bold text-navy-900">{loose ? "Sand or gitti, sold loose by the CFT" : "TMT bars, priced by thickness"}</span>
+        <span className="block text-[11px] text-slate-500">
+          {loose ? "Turn off for packed goods such as bricks or blocks." : "Turn off for other steel such as binding wire or angles."}
+        </span>
       </span>
     </label>
   );
@@ -2003,7 +2005,7 @@ export default function AdminDashboard() {
                             customPacks: spec.availablePackSizes
                               ? { availablePackSizes: [...spec.availablePackSizes] }
                               : spec.sizePricing
-                              ? { sizeRates: emptySizeRates() }
+                              ? { sizeRates: emptyRatesFor(spec) }
                               : null,
                           });
                         }}
@@ -2188,8 +2190,9 @@ export default function AdminDashboard() {
                   {activeSpec.sizePricing && (
                     <div className="space-y-2">
                       <PriceByThicknessToggle
+                        loose={Boolean(activeSpec.loosePricing)}
                         checked={Boolean(productForm.customPacks?.sizeRates)}
-                        onChange={(on) => setProductForm((f) => ({ ...f, customPacks: on ? { ...f.customPacks, sizeRates: emptySizeRates() } : null }))}
+                        onChange={(on) => setProductForm((f) => ({ ...f, customPacks: on ? { ...f.customPacks, sizeRates: emptyRatesFor(activeSpec) } : null }))}
                       />
                       {productForm.customPacks?.sizeRates && (
                         <TmtSizeEditor
@@ -2497,7 +2500,9 @@ export default function AdminDashboard() {
                             )}
                             {p.customPacks?.sizeRates && (
                               <span className="bg-blue-50 text-blue-700 text-[11px] font-bold px-1.5 py-0.5 rounded border border-blue-200 inline-block tabular-nums">
-                                {p.customPacks.sizeRates.sizes.map((s) => s.mm).join(", ")} mm
+                                {isLoose(p.customPacks.sizeRates)
+                                  ? p.customPacks.sizeRates.sizes.map((s) => sizeText("CFT", s.mm) || "Loose, one rate").join(", ")
+                                  : `${p.customPacks.sizeRates.sizes.map((s) => s.mm).join(", ")} mm`}
                               </span>
                             )}
                             {p.customPacks?.diameter && !p.customPacks?.sizeRates && (
@@ -4507,11 +4512,12 @@ export default function AdminDashboard() {
                   <div className="space-y-2">
                     {!readSizeRates(masterProducts.find((m) => m.id === editingProduct.id)?.customPacks) && (
                       <PriceByThicknessToggle
+                        loose={Boolean(editSpec.loosePricing)}
                         checked={Boolean(editingProduct.customPacks?.sizeRates)}
                         onChange={(on) =>
                           setEditingProduct((p) => {
                             const { sizeRates: _removed, ...rest } = p.customPacks || {};
-                            return { ...p, customPacks: on ? { ...rest, sizeRates: emptySizeRates() } : rest };
+                            return { ...p, customPacks: on ? { ...rest, sizeRates: emptyRatesFor(editSpec) } : rest };
                           })
                         }
                       />

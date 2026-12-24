@@ -15,6 +15,7 @@ import { useAdmin } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
 import { availableFirst, isAvailable } from "../../utils/availability";
 import { searchProducts, searchSuggestions } from "../../utils/productSearch";
+import { isLoose } from "../../utils/steelPricing";
 
 // Things on sale here that a customer can tap instead of typing
 function Suggestions({ names }) {
@@ -127,7 +128,7 @@ export default function SearchResults() {
         ) : (
           <div className="space-y-4">
             {/* A search that found TMT: offer the mart, where every brand's rates are side by side */}
-            {results.some((p) => p.tmt) && <MartCard />}
+            {results.some((p) => p.tmt && !isLoose(p.tmt)) && <MartCard />}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
               {results.map((p) => (
                 <ProductCard key={p.id} product={p} />

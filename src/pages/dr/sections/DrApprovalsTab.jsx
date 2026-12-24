@@ -16,7 +16,7 @@ import {
 import { inr, cx } from "../../vendor/ui/format";
 import { cleanProductImage } from "../../../utils/productImage";
 import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
-import { formatQty } from "../../../utils/steelPricing";
+import { formatQty, isLoose } from "../../../utils/steelPricing";
 
 const APPROVAL_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -168,7 +168,7 @@ export default function DrApprovalsTab({
                         Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                       )}
                     >
-                      {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock
+                      {isLoose(p.tmt) ? "Supplied to order" : `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock`}
                     </span>
                   </div>
 
@@ -276,7 +276,7 @@ export default function DrApprovalsTab({
                           {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : inr(p.price)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-700">
-                          {p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${p.stockQty} ${p.unit || "units"}`}
+                          {isLoose(p.tmt) ? "Supplied to order" : p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${p.stockQty} ${p.unit || "units"}`}
                         </td>
                         <td className="py-3.5 px-4">
                           <StatusPill status={st} />

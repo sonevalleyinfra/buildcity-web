@@ -1,5 +1,5 @@
 // What TMT Mart shows: the brands on sale in one district, side by side for the same need.
-import { findSize, formatQty, lineKg, priceTmtLines, round2, sellableSizes } from "./steelPricing.js";
+import { findSize, formatQty, isLoose, lineKg, priceTmtLines, round2, sellableSizes } from "./steelPricing.js";
 import { barsFor, isTmtItem, maxTmtQty } from "./tmtCart.js";
 
 // "Fe 550D (High Ductility)", "FE550D" and "Fe-550 D" are one grade to a customer. Null when no Fe grade is given.
@@ -15,6 +15,7 @@ export function tmtListings(products, region) {
   return (products || []).filter(
     (p) =>
       p.tmt?.ready &&
+      !isLoose(p.tmt) &&
       p.approvalStatus === "APPROVED" &&
       p.isActive !== false &&
       !p.isVendorSuspended &&

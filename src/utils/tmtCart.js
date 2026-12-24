@@ -1,21 +1,25 @@
 // TMT lines in the customer's cart: one line per thickness, always priced together because
 // the bulk discount and the delivery charge depend on the total weight (docs/rules.md section 6).
-import { deliveryCharge, formatQty, MAX_TMT_KG_QTY, nextSlab, priceTmtLines, round2, unitWord } from "./steelPricing.js";
+// Sand and gitti (loose material, by the CFT) are lines of the same kind, priced apart from TMT (section 7).
+import {
+  deliveryCharge, formatQty, isLoose, looseShortfalls, MAX_LOOSE_QTY, MAX_TMT_KG_QTY, nextSlab, priceTmtLines, round2, sizedName, splitLines, unitWord,
+} from "./steelPricing.js";
 
 export const isTmtItem = (item) => Boolean(item && item.sizeMm && item.tmt);
 
 // The line id is unique per thickness; productId is the real listing id that checkout needs
 export const tmtLineId = (listingId, mm) => `${listingId}::${mm}`;
 
+// Loose material is not counted in stock, so only the size of one order limits it
 export const maxTmtQty = (tmt, stockQty) =>
-  Math.min(tmt.sellBy === "PIECE" ? 10000 : MAX_TMT_KG_QTY, Math.max(0, Math.floor(Number(stockQty) || 0)));
+  isLoose(tmt) ? MAX_LOOSE_QTY : Math.min(tmt.sellBy === "PIECE" ? 10000 : MAX_TMT_KG_QTY, Math.max(0, Math.floor(Number(stockQty) || 0)));
 
 export function makeTmtCartItem(product, mm, qty) {
   return {
     id: tmtLineId(product.id, mm),
     productId: product.id,
     masterProductId: product.masterProductId || null,
-    name: `${product.name} (${mm} mm)`,
+    name: sizedName(product.name, product.tmt.sellBy, mm),
     baseName: product.name,
     brand: product.brand,
     img: product.images?.[0] || product.img || product.imageUrl || "",
@@ -29,17 +33,22 @@ export function makeTmtCartItem(product, mm, qty) {
   };
 }
 
-// Fills in the discounted price, weight and MRP of every TMT line. Other items come back untouched.
+// Fills in the discounted price, weight and MRP of every TMT and loose line. Other items come back untouched.
+// tmtVendors: delivery per shop, one entry for its TMT and one for its loose material (loose: true).
+// looseShort: loose products still below their shop's minimum order.
 export function priceCartItems(items) {
   const tmtItems = items.filter(isTmtItem);
-  if (tmtItems.length === 0) return { items, tmtVendors: [] };
-  const priced = priceTmtLines(
-    tmtItems.map((i) => ({ listingId: i.productId, vendorId: i.vendorId, mm: i.sizeMm, qty: Number(i.qty) || 0, tmt: i.tmt }))
+  if (tmtItems.length === 0) return { items, tmtVendors: [], looseShort: [] };
+  const parts = splitLines(
+    tmtItems.map((i) => ({ id: i.id, listingId: i.productId, vendorId: i.vendorId, mm: i.sizeMm, qty: Number(i.qty) || 0, tmt: i.tmt }))
   );
-  const byId = new Map(tmtItems.map((item, index) => [item.id, priced.lines[index]]));
+  const pricedTmt = priceTmtLines(parts.tmt);
+  const pricedLoose = priceTmtLines(parts.loose);
+  const byId = new Map([pricedTmt, pricedLoose].flatMap((priced) => priced.lines.map((line) => [line.id, { line, priced }])));
   const pricedItems = items.map((item) => {
-    const line = byId.get(item.id);
-    if (!line) return item;
+    const found = byId.get(item.id);
+    if (!found || !isTmtItem(item)) return item;
+    const { line, priced } = found;
     const kg = priced.listingKg[item.productId] || 0;
     return {
       ...item,
@@ -54,14 +63,22 @@ export function priceCartItems(items) {
       sizeUnavailable: !line.size,
     };
   });
-  const tmtVendors = Object.entries(priced.vendors).map(([vendorId, v]) => ({
-    vendorId,
-    vendorName: tmtItems.find((i) => i.vendorId === vendorId)?.vendorName || "",
-    kg: v.kg,
-    charge: v.charge,
-    next: cheaperDelivery(v),
-  }));
-  return { items: pricedItems, tmtVendors };
+  const vendorName = (vendorId) => tmtItems.find((i) => i.vendorId === vendorId)?.vendorName || "";
+  const tmtVendors = [[pricedTmt, false], [pricedLoose, true]].flatMap(([priced, loose]) =>
+    Object.entries(priced.vendors).map(([vendorId, v]) => ({
+      vendorId,
+      vendorName: vendorName(vendorId),
+      loose,
+      kg: v.kg,
+      charge: v.charge,
+      next: cheaperDelivery(v),
+    }))
+  );
+  const looseShort = looseShortfalls(pricedLoose).map((short) => {
+    const first = tmtItems.find((i) => i.productId === short.listingId);
+    return { ...short, lineId: first.id, name: first.baseName, vendorName: first.vendorName || "" };
+  });
+  return { items: pricedItems, tmtVendors, looseShort };
 }
 
 // The nearest weight at which this vendor's TMT delivery gets cheaper, or null

@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { authFetch } from "../config/authFetch";
+import { saveToServer } from "../config/saveToServer";
+import { broadcastTitle, readNotice } from "../utils/noticeType";
 import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { playOrderAlertChime } from "../utils/orderAlertSound";
@@ -113,17 +115,15 @@ export function NotificationProvider({ children }) {
       const formattedDb = dbList
         .filter((n) => !isDismissed(n, dismissedSet))
         .map((n) => {
-          const titleLower = (n.title || "").toLowerCase();
-          const isOrder = titleLower.includes("order") || titleLower.includes("📦");
-          const isPrice = titleLower.includes("price") || titleLower.includes("rate") || titleLower.includes("🏷️");
+          const { type, title } = readNotice(n);
           return {
             id: n.id,
-            title: n.title,
+            title,
             message: n.message,
-            link: n.link || (isOrder ? "/orders" : "/categories"),
+            link: n.link || (type === "order" ? "/orders" : "/categories"),
             timestamp: new Date(n.createdAt).getTime() || Date.now(),
             read: Boolean(n.isRead) || readIds.has(n.id),
-            type: isOrder ? "order" : isPrice ? "price" : "offer",
+            type,
           };
         });
 
@@ -304,56 +304,34 @@ export function NotificationProvider({ children }) {
     return newNotif;
   };
 
-  // Admin broadcast message bhejne ka function
+  // Admin message to every customer. Throws when the server did not save it.
+  // It appears in the app and on the website; it is not a phone push.
   const sendBroadcastNotification = async ({ title, message, type = "offer" }) => {
-    if (!title || !message) return false;
     setIsSending(true);
-
     try {
-      let createdNotif = null;
-      try {
-        const res = await authFetch(`${API_BASE_URL}/api/v1/notifications`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title, message, type }),
-        });
-        if (res.ok) {
-          const rData = await res.json();
-          createdNotif = rData.notification;
-        }
-      } catch {}
-
-      const createdObj = {
-        id: createdNotif?.id || "broadcast-" + Date.now(),
-        title: title.startsWith("📢") || title.startsWith("🎁") || title.startsWith("🏷️") ? title : `${type === "offer" ? "🎁" : type === "price" ? "🏷️" : "📢"} ${title}`,
+      const { notification } = await saveToServer("POST", "/api/v1/notifications", { title: broadcastTitle(title, type), message, type });
+      const sent = {
+        id: notification.id,
+        title,
         message,
         timestamp: Date.now(),
         read: false,
-        type: type || "offer",
+        type,
         link: "/categories",
         isBroadcast: true,
       };
-
-      if (!isAdmin) {
-        setNotifications((prev) => [createdObj, ...prev.filter((p) => p.id !== createdObj.id)]);
-        showToast(createdObj);
-      }
+      if (isAdmin) setNotifications((prev) => [sent, ...prev.filter((p) => p.id !== sent.id)]);
 
       try {
         if (typeof window !== "undefined" && "BroadcastChannel" in window) {
           const bc = new BroadcastChannel("buildcity_notifications_channel");
-          bc.postMessage({ type: "NEW_NOTIFICATION", notification: createdObj });
+          bc.postMessage({ type: "NEW_NOTIFICATION", notification: sent });
           bc.close();
         }
       } catch {}
-
-      return true;
-    } catch (err) {
-      console.warn("Broadcast send note:", err.message);
     } finally {
       setIsSending(false);
     }
-    return false;
   };
 
   const markAsRead = async (id) => {

@@ -292,6 +292,51 @@ html:has(dialog[open]) {
   animation: bc-shimmer 1.4s linear infinite;
 }
 
+/* Admin tables: a row becomes a card where the columns don't fit, so its status and buttons never scroll away */
+@media (max-width: 79.99rem) {
+  .admin-table,
+  .admin-table tbody,
+  .admin-table td {
+    display: block;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.625rem 1rem;
+    padding: 0.875rem 0.75rem;
+  }
+  .admin-table td {
+    order: 1;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+  }
+  .admin-table td:first-child {
+    order: -1;
+  }
+  .admin-table td.admin-table-top {
+    order: 0;
+  }
+  .admin-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.3125rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--color-slate-500);
+  }
+  .admin-table td > .justify-end {
+    justify-content: flex-start;
+  }
+  .admin-table td[data-empty] {
+    text-align: center;
+  }
+}
+
 /* Keyboard focus ring for storefront controls (mouse/touch clicks stay clean) */
 [data-storefront] a:focus-visible,
 [data-storefront] button:focus-visible,

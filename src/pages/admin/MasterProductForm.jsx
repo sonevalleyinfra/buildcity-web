@@ -161,7 +161,7 @@ export default function MasterProductForm({ product, startCategory = "", onClose
       onClose();
       showAlert({ title: product ? "Product updated" : "Product added", message: `"${checked.value.name}" is saved.`, type: "success" });
     } catch (err) {
-      setError(`Not saved: ${err.message || err}`);
+      setError(`Not saved. ${err.message || err}`);
       setSaving(false);
     }
   };

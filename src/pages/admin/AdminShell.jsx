@@ -152,7 +152,7 @@ export default function AdminShell({ tab, onTabChange, user, onLogout, badges, c
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const attention = (badges?.Listings?.count || 0) + (badges?.Orders?.count || 0);
+  const attention = (badges?.Listings?.count || 0) + (badges?.Orders?.count || 0) + (badges?.Vendors?.count || 0);
 
   return (
     <div data-storefront className="min-h-dvh bg-slate-50 text-navy-950 font-sans">

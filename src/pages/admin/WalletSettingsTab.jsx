@@ -21,6 +21,12 @@ const USUAL_SETTINGS = {
   maxWalletUsageFlat: 500.0,
 };
 
+const PERCENT_FIELDS = [
+  ["cashbackValue", "Cashback rate"],
+  ["referrerReward", "Referrer commission"],
+  ["maxWalletUsagePercent", "Wallet use per cart"],
+];
+
 export default function WalletSettingsTab() {
   const { showAlert } = useAlert();
   const {
@@ -144,6 +150,23 @@ export default function WalletSettingsTab() {
     submitting: false,
   });
 
+  const popupOpen = referralModal.open || walletHistoryModal.open;
+  useEffect(() => {
+    if (!popupOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setReferralModal((m) => ({ ...m, open: false }));
+      setWalletHistoryModal((m) => ({ ...m, open: false }));
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [popupOpen]);
+
   // Sync settings when loaded
   useEffect(() => {
     fetchWalletSettings();
@@ -158,6 +181,11 @@ export default function WalletSettingsTab() {
 
   const handleSaveSettings = async (e) => {
     e?.preventDefault();
+    const overHundred = PERCENT_FIELDS.find(([key]) => Number(form[key]) > 100);
+    if (overHundred) {
+      showAlert({ title: "Check the percentages", message: `${overHundred[1]} can't be more than 100%.`, type: "warning" });
+      return;
+    }
     setSaving(true);
     setSaveSuccess(false);
     try {
@@ -434,7 +462,7 @@ export default function WalletSettingsTab() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                Cashback net materials price par banta hai (Delivery fee aur BuildCity Due wallet discount hatane ke baad).
+                Cashback is worked out on the price of the materials, after wallet money is taken off and without the delivery fee.
               </p>
             </div>
 
@@ -494,8 +522,8 @@ export default function WalletSettingsTab() {
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-[11px] space-y-1">
               <span className="font-bold text-navy-950 block">Live Calculator Example:</span>
               <p className="text-slate-600">
-                Agar customer <strong className="text-navy-900">₹{previewOrderAmount.toLocaleString("en-IN")}</strong> net materials ka order karta hai, toh uske wallet mein{" "}
-                <strong className="text-emerald-700 font-semibold">₹{calculatedCashback.toLocaleString("en-IN")}</strong> credit hoga. (Delivery charges excluded).
+                If a customer orders materials worth <strong className="text-navy-900">₹{previewOrderAmount.toLocaleString("en-IN")}</strong>, their wallet gets{" "}
+                <strong className="text-emerald-700 font-semibold">₹{calculatedCashback.toLocaleString("en-IN")}</strong>. The delivery fee is not counted.
               </p>
             </div>
           </div>
@@ -549,7 +577,7 @@ export default function WalletSettingsTab() {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Referee ke har qualifying delivered order par net materials price ka ye % referrer ke wallet me credit hoga (Lifetime Commission).
+                  The referrer gets this share of the materials price on every qualifying delivered order of the customer they brought in.
                 </p>
               </div>
 
@@ -572,7 +600,7 @@ export default function WalletSettingsTab() {
                     <strong className="text-navy-900 font-bold">{Number(form.referrerReward || 0)}%</strong>
                   </div>
                   <div className="flex justify-between text-navy-950 font-semibold text-xs pt-1 border-t border-slate-100">
-                    <span>Referrer ko Milega:</span>
+                    <span>The referrer gets:</span>
                     <span className="text-emerald-600 font-semibold text-sm">
                       ₹{((100000 * Number(form.referrerReward || 0)) / 100).toLocaleString("en-IN")}
                     </span>
@@ -580,9 +608,9 @@ export default function WalletSettingsTab() {
                 </div>
 
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Referee ko uske order ka normal Cashback net materials price par milega.<br />
-                  Referrer ko referee ke <strong>har qualifying delivered order</strong> par lifetime commission seedha wallet me milega.<br />
-                  Delivery fee aur BuildCity Due wallet discount hatane ke baad strictly final materials price par commission calculate hota hai.
+                  The new customer still gets the normal cashback on their own order.<br />
+                  The referrer is paid into their wallet on <strong>every qualifying delivered order</strong> of that customer.<br />
+                  The reward is worked out on the materials price, after wallet money is taken off and without the delivery fee.
                 </p>
               </div>
 
@@ -687,7 +715,7 @@ export default function WalletSettingsTab() {
 
         {/* Customer Table with Internal Fixed Scroll (Whole page does not scroll) */}
         <div className="max-h-[440px] overflow-y-auto overflow-x-auto rounded-xl border border-slate-200/80">
-          <table className="w-full min-w-[960px] text-left text-xs">
+          <table className="admin-table w-full text-left text-xs">
             <thead className="sticky top-0 bg-slate-50 z-10 shadow-2xs">
               <tr className="border-b border-slate-200 text-slate-500 font-bold text-[11px]">
                 <th className="whitespace-nowrap py-2.5 px-3">Customer</th>
@@ -701,7 +729,7 @@ export default function WalletSettingsTab() {
             <tbody className="divide-y divide-slate-100 text-slate-700 bg-white">
               {walletUsers.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-slate-400">
+                  <td data-empty colSpan="6" className="py-8 text-center text-slate-400">
                     No customers found matching search criteria.
                   </td>
                 </tr>
@@ -709,11 +737,11 @@ export default function WalletSettingsTab() {
                 walletUsers.slice(0, visibleWalletUsersCount).map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-3 font-bold text-navy-950">{u.name || "Customer"}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">{u.phone}</td>
-                    <td className="py-3 px-3 font-mono font-semibold text-brand-600">
+                    <td className="py-3 px-3 font-mono text-slate-600" data-label="Phone">{u.phone}</td>
+                    <td className="py-3 px-3 font-mono font-semibold text-brand-600" data-label="Referral code">
                       {u.referralCode || "—"}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3" data-label="Referred by">
                       {(() => {
                         const isLinked = Boolean(u.referredBy);
                         const downlineCount = walletUsers.filter(
@@ -746,7 +774,7 @@ export default function WalletSettingsTab() {
                         );
                       })()}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-3" data-label="Balance">
                       <button
                         type="button"
                         onClick={() => handleOpenWalletHistoryModal(u)}
@@ -895,10 +923,10 @@ export default function WalletSettingsTab() {
     
       {/* 3. Referral Connection Network Modal */}
       {referralModal.open && (
-        <div className="bc-fade-in fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-navy-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bc-pop-in bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+        <div className="bc-fade-in fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-navy-950/70 backdrop-blur-xs">
+          <div role="dialog" aria-modal="true" aria-label="Referral connections" className="bc-pop-in max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
             {/* Header */}
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3.5">
+            <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 pb-3.5 pt-5 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center text-xl shrink-0 shadow-2xs">
                   <LinkIcon className="h-[1em] w-[1em]" />
@@ -920,7 +948,8 @@ export default function WalletSettingsTab() {
               <button
                 type="button"
                 onClick={() => setReferralModal({ ...referralModal, open: false })}
-                className="text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg p-1.5 transition-colors cursor-pointer"
+                aria-label="Close"
+                className="shrink-0 rounded-lg bg-slate-100 p-2.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -947,11 +976,11 @@ export default function WalletSettingsTab() {
               </div>
             </div>
 
-            {/* Block 1: JISNE JODA HAI (Referred By / Upline) */}
+            {/* Block 1: who referred this customer */}
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-slate-600">
-                  1. Jisne Joda Hai (Referred By / Upline)
+                  1. Who referred this customer
                 </span>
               </div>
 
@@ -994,23 +1023,23 @@ export default function WalletSettingsTab() {
                 <div className="p-3.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center gap-3 text-slate-600">
                   <span className="text-xl"><UserIcon className="h-[1em] w-[1em]" /></span>
                   <div>
-                    <div className="text-xs font-bold text-navy-950">Direct Registration (Bina kisi referral ke)</div>
+                    <div className="text-xs font-bold text-navy-950">Signed up without a referral</div>
                     <div className="text-[11px] text-slate-500">
-                      Yeh user kisi ke referral link se nahi juda, isne directly sign up kiya hai.
+                      This customer did not use anyone's referral code.
                     </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Block 2: JINKO ISNE JODA HAI (Accounts Referred / Downline) */}
+            {/* Block 2: customers this customer referred */}
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-600">
-                  2. Jinko Isne Joda Hai (Invited Accounts / Downline)
+                  2. Customers they referred
                 </span>
                 <span className="text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200">
-                  {referralModal.network?.referees?.length || 0} Accounts Linked
+                  {referralModal.network?.referees?.length || 0} linked
                 </span>
               </div>
 
@@ -1075,9 +1104,9 @@ export default function WalletSettingsTab() {
               ) : (
                 <div className="p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center space-y-1">
                   <div className="text-xl"><MailIcon className="h-[1em] w-[1em]" /></div>
-                  <div className="text-xs font-bold text-slate-700">Koi account link nahi hai</div>
+                  <div className="text-xs font-bold text-slate-700">No linked customers</div>
                   <div className="text-[11px] text-slate-500">
-                    Abhi tak kisi bhi naye customer ne is user ka referral code ({referralModal.user?.referralCode || "N/A"}) use nahi kiya hai.
+                    No new customer has used this referral code ({referralModal.user?.referralCode || "N/A"}) yet.
                   </div>
                 </div>
               )}
@@ -1086,7 +1115,7 @@ export default function WalletSettingsTab() {
             {/* Modal Footer */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100">
               <span className="text-[11px] text-slate-400 font-medium">
-                Referral bonus customer ke pehle order deliver hone par milta hai.
+                Referral rewards are paid when an order is delivered.
               </span>
               <button
                 type="button"
@@ -1102,10 +1131,10 @@ export default function WalletSettingsTab() {
 
       {/* 4. Full Wallet Passbook / Ledger History Modal */}
       {walletHistoryModal.open && (
-        <div className="bc-fade-in fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-navy-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bc-pop-in bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+        <div className="bc-fade-in fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-navy-950/70 backdrop-blur-xs">
+          <div role="dialog" aria-modal="true" aria-label="Wallet passbook" className="bc-pop-in max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
             {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3.5">
+            <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 pb-3.5 pt-5 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center text-xl shrink-0 shadow-2xs">
                   <WalletIcon className="h-[1em] w-[1em]" />
@@ -1127,7 +1156,8 @@ export default function WalletSettingsTab() {
               <button
                 type="button"
                 onClick={() => setWalletHistoryModal({ ...walletHistoryModal, open: false })}
-                className="text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg p-1.5 transition-colors cursor-pointer"
+                aria-label="Close"
+                className="shrink-0 rounded-lg bg-slate-100 p-2.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -1305,7 +1335,7 @@ export default function WalletSettingsTab() {
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          Qualifying orders par 2% cashback se wallet me credit hua initial balance.
+                          Cashback from earlier qualifying orders.
                         </div>
                       </div>
                     </div>
@@ -1317,15 +1347,15 @@ export default function WalletSettingsTab() {
                   </div>
                   <div className="text-[11px] text-emerald-700 font-medium px-1 flex items-center gap-1.5">
                     <span>ℹ️</span>
-                    <span>Yeh balance pichle delivered order ke percentage cashback calculation (2%) se account me directly add hua hai.</span>
+                    <span>This balance was added when an earlier order was delivered.</span>
                   </div>
                 </div>
               ) : (
                 <div className="p-6 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center space-y-1">
                   <div className="text-2xl"><MailIcon className="h-[1em] w-[1em]" /></div>
-                  <div className="text-xs font-bold text-slate-700">Koi transaction entry nahi mili</div>
+                  <div className="text-xs font-bold text-slate-700">No transactions yet</div>
                   <div className="text-[11px] text-slate-500">
-                    Is customer ke wallet me abhi tak koi cashback, referral ya adjustment record nahi hua hai.
+                    No cashback, referral reward or adjustment has been recorded in this wallet.
                   </div>
                 </div>
               )}
@@ -1333,7 +1363,7 @@ export default function WalletSettingsTab() {
             {/* Modal Footer */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100">
               <span className="text-[11px] text-slate-400 font-medium">
-                Passbook me sabhi real-time automatic aur manual entries audit hoti hain.
+                Shows every automatic and manual entry.
               </span>
               <button
                 type="button"

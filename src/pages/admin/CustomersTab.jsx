@@ -89,7 +89,7 @@ export default function CustomersTab() {
       {/* Customers Table */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-xs">
+          <table className="admin-table w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
               <tr>
                 <th className="whitespace-nowrap p-3.5 pl-4">Customer Details</th>
@@ -118,10 +118,10 @@ export default function CustomersTab() {
                           </div>
                         </div>
                       </td>
-                      <td className="p-3.5 font-bold text-slate-800 font-mono">
+                      <td className="p-3.5 font-bold text-slate-800 font-mono" data-label="Mobile">
                         {u.phone}
                       </td>
-                      <td className="p-3.5 max-w-xs">
+                      <td className="p-3.5 max-w-xs" data-label="Address">
                         <div className="flex items-start gap-1.5 text-xs text-navy-900 font-medium leading-snug">
                           <span className="text-sm shrink-0"><PinIcon className="h-[1em] w-[1em]" /></span>
                           <span className={!address ? "text-slate-400 italic" : "font-bold text-slate-800"}>
@@ -129,14 +129,14 @@ export default function CustomersTab() {
                           </span>
                         </div>
                       </td>
-                      <td className="p-3.5">
+                      <td className="p-3.5" data-label="Orders">
                         <div className="flex items-center gap-2 text-[11px] font-bold">
                           <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded border border-emerald-200">
                             {orderCount} {orderCount === 1 ? "order" : "orders"}
                           </span>
                         </div>
                       </td>
-                      <td className="p-3.5 text-slate-500 font-medium text-[11px]">
+                      <td className="p-3.5 text-slate-500 font-medium text-[11px]" data-label="Registered">
                         {u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Recently"}
                       </td>
                       <td className="p-3.5 pr-4 text-right">
@@ -169,7 +169,7 @@ export default function CustomersTab() {
               })}
               {found.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-10 text-center text-sm text-slate-500">
+                  <td data-empty colSpan={6} className="p-10 text-center text-sm text-slate-500">
                     {searchTerm.trim() ? `No loaded customers match “${searchTerm.trim()}”.` : "No customer accounts yet."}
                   </td>
                 </tr>

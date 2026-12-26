@@ -60,8 +60,9 @@ function isActiveStatus(s) {
   return String(s || "ACTIVE").toUpperCase() === "ACTIVE";
 }
 
-// user: the User for the phone; dr / vendor: that user's live (ACTIVE / APPROVED, not disabled) row, or null.
-// Exactly one compare on every path; callers answer every denial with the same PARTNER_LOGIN_ERROR.
+// user: the User for the phone; dr / vendor: that user's live (ACTIVE / APPROVED or PENDING, not disabled) row, or null.
+// Exactly one compare on every path; callers answer every denial with the same PARTNER_LOGIN_ERROR, except
+// { pending: true }: the password was right and the shop is still waiting for approval.
 async function decidePartnerLogin({ phone10, password, user, dr, vendor }, compare) {
   let allowed = false;
   let kind = null;
@@ -85,7 +86,8 @@ async function decidePartnerLogin({ phone10, password, user, dr, vendor }, compa
   } catch {
     match = false;
   }
-  return allowed && stored && match ? { ok: true, kind } : { ok: false };
+  if (!(allowed && stored && match)) return { ok: false };
+  return kind === "VENDOR" && vendor.status === "PENDING" ? { ok: false, pending: true } : { ok: true, kind };
 }
 
 // The user whose password "forgot password" may change: an active DR or vendor who could log in with that number.

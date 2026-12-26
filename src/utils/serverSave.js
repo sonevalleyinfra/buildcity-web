@@ -7,10 +7,10 @@ export function createSave(send) {
     try {
       res = await send(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     } catch {
-      throw new Error("Not saved. We couldn't reach the server. Check your internet and try again.");
+      throw new Error("We couldn't reach the server. Check your internet and try again.");
     }
     const data = await res.json().catch(() => null);
     if (res.ok) return data;
-    throw Object.assign(new Error(data?.error || data?.message || `Not saved. Please try again. (Error ${res.status})`), { code: data?.code, status: res.status });
+    throw Object.assign(new Error(data?.error || data?.message || `Please try again. (Error ${res.status})`), { code: data?.code, status: res.status });
   };
 }

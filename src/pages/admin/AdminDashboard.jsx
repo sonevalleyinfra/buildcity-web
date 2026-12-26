@@ -26,7 +26,6 @@ import {
   PlusIcon,
   ArrowRightIcon,
   BadgeCheckIcon,
-  CheckIcon,
   ChevronRightIcon,
   CloseIcon,
   MegaphoneIcon,
@@ -53,6 +52,12 @@ const STATUS_STYLE = {
 };
 
 // Admin yahan se DRs assign karta hai, Vendors approve/suspend karta hai, Master products manage karta hai, aur Categories/Regions configure karta hai.
+const NOTIF_CATEGORIES = [
+  { id: "offer", label: "Offer & Discounts", color: "border-emerald-300 bg-emerald-50 text-emerald-800" },
+  { id: "price", label: "Price Drop / Rates", color: "border-blue-300 bg-blue-50 text-blue-800" },
+  { id: "info", label: "General Announcement", color: "border-slate-300 bg-slate-50 text-slate-800" },
+];
+
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const { showAlert, showConfirm } = useAlert();
@@ -229,38 +234,29 @@ export default function AdminDashboard() {
   const [notifTitle, setNotifTitle] = useState("");
   const [notifMessage, setNotifMessage] = useState("");
   const [notifCategory, setNotifCategory] = useState("offer");
-  const [notifStatusMsg, setNotifStatusMsg] = useState("");
   const [deletingNotifId, setDeletingNotifId] = useState(null);
   const [isClearingAllNotifs, setIsClearingAllNotifs] = useState(false);
 
-  const handleSendBroadcast = async (e) => {
+  const handleSendBroadcast = (e) => {
     e.preventDefault();
-    if (!notifTitle.trim() || !notifMessage.trim()) {
+    const notice = { title: notifTitle.trim(), message: notifMessage.trim(), type: notifCategory };
+    if (!notice.title || !notice.message) {
       showAlert({ title: "Missing Information", message: "Please provide both a Title and Message for the broadcast.", type: "warning" });
       return;
     }
-
-    try {
-      const ok = await sendBroadcastNotification({
-        title: notifTitle.trim(),
-        message: notifMessage.trim(),
-        type: notifCategory,
-      });
-
-      if (ok) {
-        setNotifStatusMsg("Notification sent to customers.");
+    const category = NOTIF_CATEGORIES.find((c) => c.id === notifCategory).label;
+    showConfirm({
+      title: "Send to every customer?",
+      message: `${category}\n\n"${notice.title}"\n${notice.message}`,
+      confirmText: "Send to everyone",
+      cancelText: "Go back",
+      onConfirm: async () => {
+        if (!(await run("broadcast", () => sendBroadcastNotification(notice), "Not sent"))) return;
         setNotifTitle("");
         setNotifMessage("");
-        showAlert({
-          title: "Notification sent",
-          message: "It has been saved and pushed to customer devices.",
-          type: "success",
-        });
-        setTimeout(() => setNotifStatusMsg(""), 5000);
-      }
-    } catch (err) {
-      showAlert({ title: "Broadcast Error", message: err.message || "Failed to send broadcast.", type: "error" });
-    }
+        showAlert({ title: "Sent", message: "Customers will see it in their BuildCity notifications the next time they open the app or website.", type: "success" });
+      },
+    });
   };
 
   const [isSubmittingVendor, setIsSubmittingVendor] = useState(false);
@@ -772,15 +768,15 @@ export default function AdminDashboard() {
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-left border-collapse text-xs">
+              <table className="admin-table w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/90 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
-                    <th className="whitespace-nowrap py-3 px-4">DR Representative</th>
-                    <th className="whitespace-nowrap py-3 px-4">Assigned Mobile</th>
-                    <th className="whitespace-nowrap py-3 px-4">Assigned District</th>
-                    <th className="whitespace-nowrap py-3 px-4">Status</th>
-                    <th className="whitespace-nowrap py-3 px-4">Onboarded Stats</th>
-                    <th className="whitespace-nowrap py-3 px-4 text-right">Actions</th>
+                    <th className="whitespace-nowrap py-3 px-3">DR Representative</th>
+                    <th className="whitespace-nowrap py-3 px-3">Assigned Mobile</th>
+                    <th className="whitespace-nowrap py-3 px-3">Assigned District</th>
+                    <th className="whitespace-nowrap py-3 px-3">Status</th>
+                    <th className="whitespace-nowrap py-3 px-3">Onboarded Stats</th>
+                    <th className="whitespace-nowrap py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 {productsLoading ? (
@@ -789,22 +785,22 @@ export default function AdminDashboard() {
                   <tbody className="divide-y divide-slate-100">
                     {drs.map((d) => (
                       <tr key={d.id} className="hover:bg-slate-50/80 transition-colors duration-150">
-                        <td className="py-3.5 px-4 font-bold text-navy-900">{d.name}</td>
-                        <td className="py-3.5 px-4 font-semibold text-slate-700">{d.phone}</td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-3 font-bold text-navy-900">{d.name}</td>
+                        <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Mobile">{d.phone}</td>
+                        <td className="py-3.5 px-3" data-label="District">
                           <span className="bg-slate-100 text-slate-800 font-bold px-2.5 py-0.5 rounded text-[11px]">
                             {d.regionName}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-3" data-label="Status">
                           <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[d.status]}`}>
                             {d.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-slate-600">
+                        <td className="py-3.5 px-3 text-slate-600" data-label="Onboarded">
                           {d.vendorCount || 0} Vendors · {d.productCount || 0} Products
                         </td>
-                        <td className="py-3.5 px-4 text-right">
+                        <td className="py-3.5 px-3 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => setEditingDr({ ...d })}
@@ -1034,16 +1030,16 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[960px] text-left border-collapse text-xs">
+                    <table className="admin-table w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-200/90 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
-                          <th className="whitespace-nowrap py-3 px-4">Shop Name</th>
-                          <th className="whitespace-nowrap py-3 px-4">Owner & Mobile</th>
-                          <th className="whitespace-nowrap py-3 px-4">District</th>
-                          <th className="whitespace-nowrap py-3 px-4">Products Added</th>
-                          <th className="whitespace-nowrap py-3 px-4">Status</th>
-                          <th className="whitespace-nowrap py-3 px-4">Commission Rate</th>
-                          <th className="whitespace-nowrap py-3 px-4 text-right">Actions</th>
+                          <th className="whitespace-nowrap py-3 px-3">Shop Name</th>
+                          <th className="whitespace-nowrap py-3 px-3">Owner & Mobile</th>
+                          <th className="whitespace-nowrap py-3 px-3">District</th>
+                          <th className="whitespace-nowrap py-3 px-3">Products Added</th>
+                          <th className="whitespace-nowrap py-3 px-3">Status</th>
+                          <th className="whitespace-nowrap py-3 px-3">Commission Rate</th>
+                          <th className="whitespace-nowrap py-3 px-3 text-right">Actions</th>
                         </tr>
                       </thead>
                       {productsLoading ? (
@@ -1051,7 +1047,7 @@ export default function AdminDashboard() {
                       ) : filteredVendors.length === 0 ? (
                         <tbody>
                           <tr>
-                            <td colSpan={7} className="py-12 text-center text-slate-400 font-medium">
+                            <td data-empty colSpan={7} className="py-12 text-center text-slate-400 font-medium">
                               {vendorStatusTabFilter === "PENDING"
                                 ? "No pending partner registration requests at this time."
                                 : "No vendors match the selected filter."}
@@ -1067,28 +1063,28 @@ export default function AdminDashboard() {
 
                             return (
                         <tr key={v.id} className="hover:bg-slate-50/80 transition-colors duration-150">
-                          <td className="py-3.5 px-4 font-bold text-navy-900">{v.shopName}</td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3 font-bold text-navy-900">{v.shopName}</td>
+                          <td className="py-3.5 px-3" data-label="Owner">
                             <p className="font-semibold text-slate-800">{v.ownerName}</p>
                             <p className="text-[11px] text-slate-500">{v.phone}</p>
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3" data-label="District">
                             <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">
                               {v.regionName}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-navy-900">
+                          <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Products">
                             <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded text-[11px]">
                               {vItemCount} Items
                             </span>
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3" data-label="Status">
                             <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[v.status]}`}>
                               {v.status}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-navy-900">{v.commissionRate ?? 10}%</td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-3.5 px-3 font-bold text-navy-900" data-label="Commission">{v.commissionRate ?? 10}%</td>
+                          <td className="py-3.5 px-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => setEditingVendor({ ...v })}
@@ -1195,16 +1191,16 @@ export default function AdminDashboard() {
               <div className="text-center py-10 text-xs text-slate-500 font-medium">No product listings found for selected filter status ({listingFilter}).</div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[960px] text-left border-collapse text-xs">
+                <table className="admin-table w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                      <th className="whitespace-nowrap py-3 px-4">Vendor Shop</th>
-                      <th className="whitespace-nowrap py-3 px-4">Product Name</th>
-                      <th className="whitespace-nowrap py-3 px-4">Category & Brand</th>
-                      <th className="whitespace-nowrap py-3 px-4">Selling Price</th>
-                      <th className="whitespace-nowrap py-3 px-4">Stock Qty</th>
-                      <th className="whitespace-nowrap py-3 px-4">Approval Status</th>
-                      <th className="whitespace-nowrap py-3 px-4 text-right">Actions</th>
+                      <th className="whitespace-nowrap py-3 px-3">Vendor Shop</th>
+                      <th className="whitespace-nowrap py-3 px-3">Product Name</th>
+                      <th className="whitespace-nowrap py-3 px-3">Category & Brand</th>
+                      <th className="whitespace-nowrap py-3 px-3">Selling Price</th>
+                      <th className="whitespace-nowrap py-3 px-3">Stock Qty</th>
+                      <th className="whitespace-nowrap py-3 px-3">Approval Status</th>
+                      <th className="whitespace-nowrap py-3 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1219,10 +1215,11 @@ export default function AdminDashboard() {
 
                       return (
                         <tr key={p.id} className="hover:bg-slate-50">
-                          <td className="py-3.5 px-4 font-bold text-navy-900">
+                          <td className="py-3.5 px-3 font-bold text-navy-900" data-label="Shop">
                             {p.vendorName || "Shree Cement Traders"}
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-slate-800 flex items-center gap-2">
+                          <td className="py-3.5 px-3 font-semibold text-slate-800">
+                            <div className="flex items-center gap-2">
                             <img
                               src={cleanProductImage(p)}
                               alt={p.name}
@@ -1233,21 +1230,22 @@ export default function AdminDashboard() {
                               }}
                             />
                             <span>{p.name}</span>
+                            </div>
                           </td>
-                          <td className="py-3.5 px-4 text-slate-600">
+                          <td className="py-3.5 px-3 text-slate-600" data-label="Category">
                             {p.categoryName || "Category"} · {p.brand} ({p.grade})
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-navy-900">
-                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : `₹${p.price}`}
+                          <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Price">
+                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : `₹${rupees(p.price)}`}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-700">{p.stockQty} {p.unit || "units"}</td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3 font-bold text-slate-700" data-label="Stock">{p.stockQty} {p.unit || "units"}</td>
+                          <td className="py-3.5 px-3" data-label="Status">
                             <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${stBadge}`}>
                               {st === "APPROVED" ? "APPROVED" : st === "REJECTED" ? "REJECTED" : "PENDING REVIEW"}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
+                          <td className="py-3.5 px-3 text-right">
+                            <div className="flex items-center justify-end gap-2 xl:flex-col xl:items-end">
                               <button
                                 disabled={busy !== null || st === "APPROVED"}
                                 onClick={() => reviewListing(p.id, "APPROVED")}
@@ -1320,7 +1318,7 @@ export default function AdminDashboard() {
                     {totalOrdersCount} total
                   </span>
                 </h2>
-                <p className="text-xs text-slate-500">Every customer order across all districts. Change an order's status from the right-hand column.</p>
+                <p className="text-xs text-slate-500">Every customer order across all districts. Change an order's status here.</p>
               </div>
             </div>
 
@@ -1332,15 +1330,15 @@ export default function AdminDashboard() {
               </div>
             ) : (
               <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                <table className="w-full min-w-[960px] text-left text-xs">
+                <table className="admin-table w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
                     <tr>
-                      <th className="whitespace-nowrap py-3 px-4">Order ID & Date</th>
-                      <th className="whitespace-nowrap py-3 px-4">Customer Info</th>
-                      <th className="whitespace-nowrap py-3 px-4">Delivery Address</th>
-                      <th className="whitespace-nowrap py-3 px-4">Ordered Items & Vendor</th>
-                      <th className="whitespace-nowrap py-3 px-4">Total Amount</th>
-                      <th className="whitespace-nowrap py-3 px-4">Status & Control</th>
+                      <th className="whitespace-nowrap py-3 px-3">Order ID & Date</th>
+                      <th className="whitespace-nowrap py-3 px-3">Customer Info</th>
+                      <th className="whitespace-nowrap py-3 px-3">Delivery Address</th>
+                      <th className="whitespace-nowrap py-3 px-3">Ordered Items & Vendor</th>
+                      <th className="whitespace-nowrap py-3 px-3">Total Amount</th>
+                      <th className="whitespace-nowrap py-3 px-3">Status & Control</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1375,21 +1373,21 @@ export default function AdminDashboard() {
 
                       return (
                         <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3.5 px-3 whitespace-nowrap">
                             <span className="font-mono font-medium text-navy-950 block text-xs">{formatShortId(o.id || o.orderNumber, "ORD")}</span>
                             <span className="text-[11px] text-slate-500">{dateStr}</span>
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3" data-label="Customer">
                             <span className="font-bold text-navy-900 block">{custName}</span>
                             <span className="text-[11px] text-slate-500 font-semibold">{custPhone || "No phone"}</span>
                           </td>
-                          <td className="py-3.5 px-4 min-w-[220px]">
+                          <td className="py-3.5 px-3" data-label="Address">
                             <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
                               <p className="font-bold text-navy-900 leading-snug whitespace-normal break-words">{streetAddr}</p>
                               <p className="text-[11px] text-slate-600 font-medium mt-0.5">{cityAddr} {pincodeAddr ? `- ${pincodeAddr}` : ""}</p>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 min-w-[220px]">
+                          <td className="py-3.5 px-3" data-label="Items">
                             {Array.isArray(o.items) && o.items.length > 0 ? (
                               <div className="space-y-2">
                                 {o.items.map((it, idx) => {
@@ -1422,7 +1420,7 @@ export default function AdminDashboard() {
                               <span className="text-slate-500 font-medium">Construction Materials Order</span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3" data-label="Total">
                             <span className="font-semibold text-navy-900 text-sm">₹{displayAmt.toLocaleString("en-IN")}</span>
                             <span className="block text-[11px] font-medium text-slate-500">COD</span>
                             {o.couponCode && (
@@ -1431,14 +1429,14 @@ export default function AdminDashboard() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-3 admin-table-top" data-label="Status">
                             {(() => {
                               const stUpper = (o.status || "PENDING").toUpperCase();
                               const isLocked = stUpper === "COMPLETED";
                               const isUpdatingThis = updatingOrderStatusId === o.id;
 
                               return (
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${statusStyle}`}>
                                     {isLocked ? "COMPLETED" : (o.status || "PENDING")}
                                   </span>
@@ -1503,16 +1501,9 @@ export default function AdminDashboard() {
         {/* NOTIFICATIONS BROADCAST TAB */}
         {tab === "Notifications" && (
           <div className="space-y-5 font-sans">
-            {notifStatusMsg && (
-              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold px-4 py-3 rounded-2xl shadow-2xs flex items-center gap-2 animate-in fade-in duration-200">
-                <span><CheckIcon className="h-[1em] w-[1em]" /></span>
-                <span>{notifStatusMsg}</span>
-              </div>
-            )}
-
             <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
               <div className="flex items-center gap-3 border-b border-slate-100 pb-4 mb-5">
-                <span className="h-10 w-10 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-center text-xl shadow-2xs">
+                <span className="h-10 w-10 shrink-0 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-center text-xl shadow-2xs">
                   <MegaphoneIcon className="h-[1em] w-[1em]" />
                 </span>
                 <div>
@@ -1520,7 +1511,7 @@ export default function AdminDashboard() {
                     Send a notification
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Send offers, price updates or announcements to every customer's phone.
+                    Every customer sees it in their notifications in the app and on the website. It does not ring their phone.
                   </p>
                 </div>
               </div>
@@ -1531,11 +1522,7 @@ export default function AdminDashboard() {
                     Notification Category / Section *
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {[
-                      { id: "offer", label: "Offer & Discounts", color: "border-emerald-300 bg-emerald-50 text-emerald-800" },
-                      { id: "price", label: "Price Drop / Rates", color: "border-blue-300 bg-blue-50 text-blue-800" },
-                      { id: "info", label: "General Announcement", color: "border-slate-300 bg-slate-50 text-slate-800" },
-                    ].map((cat) => (
+                    {NOTIF_CATEGORIES.map((cat) => (
                       <button
                         key={cat.id}
                         type="button"
@@ -1655,7 +1642,7 @@ export default function AdminDashboard() {
                 </div>
               ) : adminNotifs.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-400">
-                  No active broadcast notifications sent yet. Use the form above to send your first real-time alert!
+                  No active broadcast notifications sent yet. Use the form above to send the first one.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">

@@ -31,3 +31,17 @@ export function finishCartLoad({ server, shown, current }) {
   }
   return [...result, ...now.values()];
 }
+
+// Changes made on this device that the server never confirmed, applied to the cart it sent.
+// `mayHave` is what the server could still hold from before them, `mine` is this device's cart.
+export function keepUnsaved({ server, mayHave, mine }) {
+  const before = byId(mayHave);
+  const now = byId(mine);
+  return (server || []).flatMap((line) => {
+    const was = before.get(line?.id);
+    if (!was) return [line]; // from another device
+    const is = now.get(line.id);
+    if (!is) return []; // removed here
+    return [is.qty === was.qty ? line : { ...line, qty: is.qty }];
+  });
+}

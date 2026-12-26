@@ -91,9 +91,10 @@ test("a single bag already in the cart must be swapped for a pack", async ({ pag
   await setPacks(true, packCement.id);
   await page.goto("/cart");
   await expect(page.getByText(/Sold only in packs now/)).toBeVisible();
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && r.request().postDataJSON().items.length === 0);
   await page.getByRole("button", { name: `Remove ${CEMENT}` }).click();
   await expect(page.getByText(/Sold only in packs now/)).toHaveCount(0);
-  await page.waitForTimeout(1500); // the emptied cart is saved before the next test
+  await saved; // the emptied cart is saved before the next test
 });
 
 test("a pack of 5 and binding wire can be ordered", async ({ page }) => {

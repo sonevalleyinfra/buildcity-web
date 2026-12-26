@@ -55,3 +55,37 @@ test("changes made while the cart is loading are kept", async ({ page }) => {
   expect(await savedAfter(page, release)).toEqual([]);
   await expect(page.getByText("Your cart is empty")).toBeVisible();
 });
+
+test("a change made just before leaving the page is kept (issue #192)", async ({ page }) => {
+  await autoPickRegion(page, REGION_NAME);
+  const nextSave = () => page.waitForResponse((r) => isCart(r.url()) && r.request().method() === "PUT");
+  // Leaves with the change unsaved, comes back, and returns what is then saved
+  const leaveAndReturn = async () => {
+    await page.reload();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const saved = nextSave();
+    await page.reload();
+    return (await (await saved).json()).cartItems.map((i) => [i.name, i.qty]);
+  };
+  const stopSaves = () => page.route((url) => isCart(url.href), (route) => (route.request().method() === "PUT" ? route.abort() : route.continue()));
+
+  await page.goto("/categories?cat=Cement");
+  await page.locator('a[href*="/product/"]').filter({ hasText: PRODUCT_NAME }).first().click();
+  await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
+  await page.goto("/cart");
+  const two = page.waitForResponse((r) => isCart(r.url()) && r.request().method() === "PUT" && r.request().postDataJSON().items[0]?.qty === 2);
+  await page.getByRole("button", { name: "Increase quantity" }).first().click();
+  await two;
+
+  // A lower quantity
+  await stopSaves();
+  await page.getByRole("button", { name: "Decrease quantity" }).first().click();
+  expect(await leaveAndReturn()).toEqual([[PRODUCT_NAME, 1]]);
+
+  // A removed product
+  await stopSaves();
+  await page.getByRole("button", { name: `Remove ${PRODUCT_NAME}` }).first().click();
+  expect(await leaveAndReturn()).toEqual([]);
+  await expect(page.getByText("Your cart is empty")).toBeVisible();
+});

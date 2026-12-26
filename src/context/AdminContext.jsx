@@ -204,6 +204,8 @@ const MASTER_PRODUCTS_STORAGE_KEY = "buildcity_admin_master_products";
 const ORDERS_STORAGE_KEY = "buildcity_admin_orders";
 // focus ya window change par baar baar sync na ho isliye throttle lagaya hai
 const EVENT_SYNC_MIN_INTERVAL_MS = 5000;
+// Moving between shop pages within this time reuses the storefront catalog already loaded
+const STOREFRONT_FRESH_MS = 60000;
 
 const loadInitialUsers = () => {
   try {
@@ -300,6 +302,13 @@ export function AdminProvider({ children }) {
   const fetchCloudDataRef = useRef(null);
   const lastEventSyncRef = useRef(0);
   const recentEditsRef = useRef(new Map());
+  // A vendor's or DR's sync carries only their own listings, for their dashboard. The shop pages need every
+  // shop's, so those roles get the public catalog in a separate copy (see useStorefront).
+  const hasScopedSync = userRole === "vendor" || userRole === "dr";
+  const [storefront, setStorefront] = useState(null);
+  const storefrontViewersRef = useRef(0);
+  const storefrontLoadedAtRef = useRef(0);
+  const isFetchingStorefrontRef = useRef(false);
 
   const markRecentEdit = (id, updates) => {
     if (!id || !updates) return;
@@ -321,7 +330,9 @@ export function AdminProvider({ children }) {
   };
 
   // normal customer aur visitors ke liye public catalog laane ka function
-  const fetchPublicCatalog = async () => {
+  // forStorefront: fill only the separate storefront copy and leave the dashboard's data alone
+  const fetchPublicCatalog = async ({ forStorefront = false } = {}) => {
+    const loaded = {};
     try {
       let catsRes = [];
       let regsRes = [];
@@ -363,7 +374,7 @@ export function AdminProvider({ children }) {
         bannersRes = bn;
       }
 
-      if (Array.isArray(catsRes) && catsRes.length > 0) {
+      if (!forStorefront && Array.isArray(catsRes) && catsRes.length > 0) {
         setCategories(catsRes);
         const mergedSubs = [];
         const seenSub = new Set();
@@ -392,10 +403,10 @@ export function AdminProvider({ children }) {
         });
         setSubCategories(mergedSubs);
       }
-      if (Array.isArray(regsRes) && regsRes.length > 0) {
+      if (!forStorefront && Array.isArray(regsRes) && regsRes.length > 0) {
         setRegions(regsRes);
       }
-      if (Array.isArray(masterRes) && masterRes.length > 0) {
+      if (!forStorefront && Array.isArray(masterRes) && masterRes.length > 0) {
         const formattedMaster = masterRes.map((mp) => {
           const catName = mp.category?.name || mp.categoryName || "General";
           const resolvedSubName =
@@ -524,16 +535,24 @@ export function AdminProvider({ children }) {
           };
           return withTmt(item, l.id, l.masterProduct?.customPacks || matchedMaster.customPacks, rawCp);
         });
-        setProducts(formattedListings);
-        try {
-          localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(formattedListings));
-        } catch {}
+        if (forStorefront) {
+          loaded.products = formattedListings;
+        } else {
+          setProducts(formattedListings);
+          try {
+            localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(formattedListings));
+          } catch {}
+        }
       }
       if (Array.isArray(couponsRes)) {
-        setCoupons(couponsRes);
-        try {
-          localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(couponsRes));
-        } catch {}
+        if (forStorefront) {
+          loaded.coupons = couponsRes;
+        } else {
+          setCoupons(couponsRes);
+          try {
+            localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(couponsRes));
+          } catch {}
+        }
       }
       if (Array.isArray(bannersRes) && bannersRes.length > 0) {
         const formattedBanners = bannersRes.map((b) => {
@@ -550,8 +569,27 @@ export function AdminProvider({ children }) {
     } catch (e) {
       console.warn("Public catalog sync note:", e.message);
     } finally {
-      setProductsLoading(false);
+      if (forStorefront) setStorefront((prev) => ({ products: [], coupons: [], ...prev, ...loaded }));
+      else setProductsLoading(false);
     }
+  };
+
+  const refreshStorefront = async () => {
+    if (isFetchingStorefrontRef.current) return;
+    isFetchingStorefrontRef.current = true;
+    try {
+      await fetchPublicCatalog({ forStorefront: true });
+      storefrontLoadedAtRef.current = Date.now();
+    } finally {
+      isFetchingStorefrontRef.current = false;
+    }
+  };
+
+  // Called by each shop component a vendor or DR has open; returns the cleanup
+  const openStorefront = () => {
+    storefrontViewersRef.current += 1;
+    if (Date.now() - storefrontLoadedAtRef.current > STOREFRONT_FRESH_MS) refreshStorefront();
+    return () => { storefrontViewersRef.current -= 1; };
   };
 
   // supabase cloud db se live data sync karne ka main logic (admin, dr aur vendor ke liye)
@@ -582,6 +620,8 @@ export function AdminProvider({ children }) {
       }
       return;
     }
+
+    if (storefrontViewersRef.current > 0) refreshStorefront();
 
     try {
       // fast cached cloud sync endpoint se data la rahe hai
@@ -2696,6 +2736,9 @@ export function AdminProvider({ children }) {
         masterProducts,
         products,
         productsLoading,
+        storefront,
+        hasScopedSync,
+        openStorefront,
         stats,
         addDr,
         updateDr,
@@ -2760,4 +2803,26 @@ export function useAdmin() {
   const ctx = useContext(AdminContext);
   if (!ctx) throw new Error("useAdmin must be used within AdminProvider");
   return ctx;
+}
+
+const NO_ITEMS = [];
+
+/**
+ * useAdmin for the shop pages (home, categories, search, product, cart): always every shop's products and the
+ * live coupons, also when a vendor or DR is signed in. Dashboards keep using useAdmin.
+ */
+export function useStorefront() {
+  const admin = useAdmin();
+  const { hasScopedSync, storefront, openStorefront } = admin;
+  useEffect(() => {
+    if (hasScopedSync) return openStorefront();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasScopedSync]);
+  if (!hasScopedSync) return admin;
+  return {
+    ...admin,
+    products: storefront?.products || NO_ITEMS,
+    coupons: storefront?.coupons || NO_ITEMS,
+    productsLoading: !storefront,
+  };
 }

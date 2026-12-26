@@ -9,7 +9,7 @@ import FilterSidebar from "../../components/FilterSidebar";
 import Footer from "../../components/Footer";
 import { Capacitor } from "@capacitor/core";
 import { useRegion } from "../../context/RegionContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
 import { availableFirst, isAvailable } from "../../utils/availability";
 import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
@@ -50,7 +50,7 @@ const PAGE_SIZE = 9;
 export default function CategoryListing() {
   const { slug } = useParams();
   const { region } = useRegion();
-  const { products = [], subCategories = [] } = useAdmin();
+  const { products = [], subCategories = [] } = useStorefront();
   const label = CATEGORY_LABELS[slug] || slug || "Products";
 
   const allProducts = useMemo(() => {

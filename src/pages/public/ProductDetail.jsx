@@ -8,7 +8,7 @@ import ProductCard from "../../components/ProductCard";
 import ProductImageSlider, { getProductImages } from "../../components/ProductImageSlider";
 import { useCart } from "../../context/CartContext";
 import { useRegion } from "../../context/RegionContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
 import { authFetch } from "../../config/authFetch";
@@ -55,7 +55,7 @@ export default function ProductDetail() {
   const isCustomer = Boolean(user && !isPartner);
   const { addItem } = useCart();
   const { region } = useRegion();
-  const { products = [], masterProducts = [], vendors = [], productsLoading } = useAdmin();
+  const { products = [], masterProducts = [], vendors = [], productsLoading } = useStorefront();
   const { orders = [] } = useOrders();
 
   const [directProduct, setDirectProduct] = useState(null);

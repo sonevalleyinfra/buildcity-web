@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import { useAlert } from "../../context/AlertContext";
@@ -161,7 +161,7 @@ export default function ServiceBooking() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { products = [] } = useAdmin();
+  const { products = [] } = useStorefront();
   const { showAlert } = useAlert();
 
   const initialServiceId = routeServiceId || searchParams.get("service") || "construction";

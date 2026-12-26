@@ -6,7 +6,7 @@ import { realMrp, rupees } from "../../utils/priceDisplay";
 import EmptyState from "../../components/ui/EmptyState";
 import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, MinusIcon, PinIcon, PlusIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
 import { useRegion } from "../../context/RegionContext";
 import { useAuth } from "../../context/AuthContext";
@@ -47,7 +47,7 @@ export default function Cart() {
     applyCoupon,
     removeCoupon,
   } = useCart();
-  const { coupons: adminCoupons = [], products = [], vendors = [], marts, walletSettings, fetchWalletSettings } = useAdmin();
+  const { coupons: adminCoupons = [], products = [], vendors = [], marts, walletSettings, fetchWalletSettings } = useStorefront();
   const { region } = useRegion();
   const { showAlert } = useAlert();
   const navigate = useNavigate();

@@ -976,14 +976,9 @@ export default function Checkout() {
                   <div className="flex items-center gap-1.5">
                     <TruckIcon className="h-4 w-4 shrink-0" />
                     <span className="tracking-tight">
-                      {isFreeDelivery ? "FREE District Delivery Unlocked!" : `Free Delivery on orders above ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`}
+                      {isFreeDelivery ? "Free delivery unlocked" : `Free delivery above ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`}
                     </span>
                   </div>
-                  {isFreeDelivery && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 bg-emerald-600 text-white">
-                      UNLOCKED
-                    </span>
-                  )}
                 </div>
                 {!isFreeDelivery ? (
                   <>
@@ -994,13 +989,13 @@ export default function Checkout() {
                       />
                     </div>
                     <p className="text-[11px] text-slate-600 font-semibold leading-snug">
-                      Add <strong className="text-brand-600 font-semibold">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more materials to get <strong className="text-emerald-700 font-semibold">100% Free District Delivery</strong>.
+                      Add <strong className="text-brand-600 font-semibold">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more to get free delivery.
                     </p>
                   </>
                 ) : (
                   <p className="text-[11px] text-emerald-800 font-bold flex items-center gap-1">
                     <CheckIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-                    <span>District delivery fee (₹{baseDeliveryFee}) is 100% free for this order!</span>
+                    <span>The ₹{baseDeliveryFee} district delivery fee is waived for this order.</span>
                   </p>
                 )}
               </div>
@@ -1011,10 +1006,12 @@ export default function Checkout() {
                 <span>Total MRP</span>
                 <span>₹{checkoutMrpTotal.toLocaleString("en-IN")}</span>
               </div>
-              <div className="flex justify-between text-success">
-                <span>Discount</span>
-                <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
-              </div>
+              {checkoutMrpTotal > checkoutSubtotal && (
+                <div className="flex justify-between text-success">
+                  <span>Discount on MRP</span>
+                  <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
+                </div>
+              )}
               {appliedCoupon && couponDiscount > 0 && (
                 <div className="flex justify-between items-center text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200">
                   <span className="font-semibold text-xs">Coupon ({appliedCoupon.code})</span>
@@ -1080,7 +1077,7 @@ export default function Checkout() {
 
             {placing && (
               <p className="text-xs text-slate-500 text-center mt-2">
-                Processing site delivery dispatch... Please wait.
+                Sending your order to the shop. Please wait.
               </p>
             )}
           </div>

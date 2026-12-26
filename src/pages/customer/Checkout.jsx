@@ -14,6 +14,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { formatShortId } from "../../utils/formatId";
+import { checkAddress } from "../../utils/addressCheck";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
@@ -335,6 +336,11 @@ export default function Checkout() {
   const handleAddNewAddress = async (e) => {
     e.preventDefault();
     if (!newStreet || !newCity) return;
+    const problem = checkAddress({ phone: newPhone || user?.phone, street: newStreet, pincode: newPincode });
+    if (problem) {
+      showAlert({ title: "Check the address", message: problem, type: "warning", buttonText: "OK" });
+      return;
+    }
 
     setSavingAddr(true);
 
@@ -440,15 +446,9 @@ export default function Checkout() {
       };
     }
 
-    // The shop calls this number to deliver
-    if (!/^\d{10}$/.test(String(targetAddr.phone || "").replace(/\D/g, "").slice(-10))) {
-      showAlert({
-        title: "Mobile number needed",
-        message: "Please add a 10-digit mobile number to the delivery address, so the shop can reach you.",
-        type: "warning",
-        buttonText: "Add Address",
-      });
-      setShowAddModal(true);
+    const addressProblem = checkAddress({ ...targetAddr, pincode: targetAddr.pincode || "221001" });
+    if (addressProblem) {
+      showAlert({ title: "Check the address", message: addressProblem, type: "warning", buttonText: "OK" });
       return;
     }
 
@@ -1286,18 +1286,18 @@ export default function Checkout() {
                     { replace: true }
                   )
                 }
-                className="flex-1 h-12 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
+                className="h-12 shrink-0 sm:flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
               >
                 <TruckIcon className="h-4 w-4" />
                 <span>
                   {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                    ? `Track All Packages (${successOrder.orders.length})`
-                    : "Track Live Order Status"}
+                    ? `View all orders (${successOrder.orders.length})`
+                    : "View order"}
                 </span>
               </button>
               <button
                 onClick={() => navigate("/", { replace: true })}
-                className="sm:w-40 h-12 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-colors text-slate-700 font-semibold text-sm rounded-xl cursor-pointer"
+                className="sm:w-40 h-12 shrink-0 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-colors text-slate-700 font-semibold text-sm rounded-xl cursor-pointer"
               >
                 Continue Shopping
               </button>

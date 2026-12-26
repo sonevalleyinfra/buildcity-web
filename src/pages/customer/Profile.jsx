@@ -1,3 +1,4 @@
+import { SUPPORT_PHONES } from "../../config/support";
 import { indiaDay } from "../../utils/indiaDay";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -36,7 +37,7 @@ const accountLinks = [
 
 // These used to be inert rows; they now open the support line and the terms page.
 const supportLinks = [
-  { label: "Help & support", icon: HeadsetIcon, href: "tel:+919956886527", sub: "Call the BuildCity support team" },
+  ...SUPPORT_PHONES.map((phone) => ({ label: `Call ${phone.display}`, icon: HeadsetIcon, href: phone.href, sub: "BuildCity help & support" })),
   { label: "About BuildCity", icon: InfoIcon, to: "/terms", sub: "Terms, policies and company details" },
 ];
 

@@ -97,7 +97,7 @@ test.describe("customer", () => {
     await expect(page).toHaveURL(new RegExp(`/orders/${order.id}$`));
     await expect(page.getByText(shortId(order.id)).first()).toBeVisible();
     await expect(page.getByText(/^Sold by/)).toContainText("E2E Test Store");
-    await expect(page.getByRole("link", { name: "Call us" })).toHaveAttribute("href", /^tel:\+91\d{10}$/);
+    for (const phone of ["+919956886527", "+916291782061"]) await expect(page.locator(`a[href="tel:${phone}"]`)).toBeVisible();
     await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/91\d{10}\?text=/);
     await noSideScroll(page);
 

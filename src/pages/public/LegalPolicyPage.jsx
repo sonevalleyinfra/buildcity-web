@@ -1,3 +1,4 @@
+import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import Logo from "../../components/Logo";
@@ -212,7 +213,7 @@ export default function LegalPolicyPage({ defaultPolicyId }) {
 
               <div className="flex flex-col gap-2 pt-1">
                 <a
-                  href={`https://wa.me/${COMPANY_CONTACT.supportWhatsApp}?text=Hello%20BuildCity%20Compliance%20Support`}
+                  href={whatsAppLink("Hello BuildCity Compliance Support")}
                   target="_blank"
                   rel="noreferrer"
                   className="w-full h-11 px-4 rounded-xl bg-[#128C7E] hover:bg-[#075E54] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
@@ -220,13 +221,16 @@ export default function LegalPolicyPage({ defaultPolicyId }) {
                   <WhatsAppIcon className="h-4 w-4" />
                   <span>Chat on WhatsApp</span>
                 </a>
+                {SUPPORT_PHONES.map((phone) => (
                 <a
-                  href={`tel:${COMPANY_CONTACT.supportPhone}`}
+                  key={phone.href}
+                  href={phone.href}
                   className="w-full h-11 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
                 >
                   <PhoneIcon className="h-4 w-4" />
-                  <span>Call support</span>
+                  <span className="tabular-nums">Call {phone.display}</span>
                 </a>
+                ))}
               </div>
             </div>
           </aside>

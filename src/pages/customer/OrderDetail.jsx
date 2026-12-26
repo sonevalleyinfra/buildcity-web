@@ -5,7 +5,7 @@ import MobileHeader from "../../components/ui/MobileHeader";
 import { CheckIcon, ClockIcon, CloseIcon, PhoneIcon, PinIcon, StoreIcon, WhatsAppIcon } from "../../components/ui/Icons";
 import { useAlert } from "../../context/AlertContext";
 import { useOrders } from "../../context/OrderContext";
-import { SUPPORT_PHONE } from "../vendor/support";
+import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
 import { canCustomerCancel, returnedItemText } from "../../utils/orderActions";
 import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
 import { orderQtyText } from "../../utils/tmtCart";
@@ -94,7 +94,7 @@ function OrderPageFrame({ title, children }) {
 }
 
 function OrderHelp({ orderId }) {
-  const text = encodeURIComponent(`Hello BuildCity Team, I need help with my order ${formatShortId(orderId, "ORD")}`);
+  const text = `Hello BuildCity Team, I need help with my order ${formatShortId(orderId, "ORD")}`;
   return (
     <section className={card} aria-label="Help with this order">
       <h2 className="text-sm font-semibold text-navy-950">Need help with this order?</h2>
@@ -102,11 +102,13 @@ function OrderHelp({ orderId }) {
         Tell us the order number <span className="font-mono text-navy-950">{formatShortId(orderId, "ORD")}</span>.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <a href={`tel:${SUPPORT_PHONE}`} className={helpButton}>
-          <PhoneIcon className="h-4 w-4 text-sky-600" />
-          Call us
-        </a>
-        <a href={`https://wa.me/${SUPPORT_PHONE.replace("+", "")}?text=${text}`} target="_blank" rel="noopener noreferrer" className={helpButton}>
+        {SUPPORT_PHONES.map((phone) => (
+          <a key={phone.href} href={phone.href} aria-label={`Call ${phone.display}`} className={`${helpButton} whitespace-nowrap tabular-nums`}>
+            <PhoneIcon className="h-4 w-4 shrink-0 text-sky-600" />
+            {phone.display}
+          </a>
+        ))}
+        <a href={whatsAppLink(text)} target="_blank" rel="noopener noreferrer" className={helpButton}>
           <WhatsAppIcon className="h-4 w-4 text-emerald-600" />
           WhatsApp
         </a>

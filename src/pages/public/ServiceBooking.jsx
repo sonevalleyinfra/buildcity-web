@@ -1,3 +1,4 @@
+import { whatsAppLink } from "../../config/support";
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -34,7 +35,6 @@ import { renderServiceLogo } from "../../data/serviceIcons";
 import { cleanProductImage } from "../../utils/productImage";
 
 const FLOOR_OPTIONS = ["Ground (G)", "G + 1", "G + 2", "G + 3"];
-const WHATSAPP_NUMBER = "919956886527";
 
 const TIER_VISUALS = {
   basic: {
@@ -598,7 +598,7 @@ export default function ServiceBooking() {
       `Contact: ${bookingSuccess.customerName} (+91 ${bookingSuccess.customerPhone})`,
       bookingSuccess.specialNotes ? `Notes: ${bookingSuccess.specialNotes}` : null,
     ].filter(Boolean);
-    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+    return whatsAppLink(lines.join("\n"));
   }, [bookingSuccess, service.unit]);
 
   const currentMaterialGroup = materialGroups[activeMaterialIdx] || null;

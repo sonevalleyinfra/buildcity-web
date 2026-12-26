@@ -13,7 +13,7 @@ const STAT_TONES = {
   sky: { chip: "bg-sky-50 text-sky-600 ring-sky-600/15", edge: "bg-sky-500", hover: "hover:border-sky-200" },
   indigo: { chip: "bg-indigo-50 text-indigo-600 ring-indigo-600/15", edge: "bg-indigo-500", hover: "hover:border-indigo-200" },
 };
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP } from "../support";
+import { SUPPORT_PHONES, SUPPORT_PHONES_TEXT, whatsAppLink } from "../../../config/support";
 
 function Stat({ icon: IconCmp, label, value, format, note, noteClass = "text-slate-500", onClick, index, tone = "sky" }) {
   const Tag = onClick ? "button" : "div";
@@ -231,14 +231,16 @@ export default function OverviewTab({
       <Card className="flex flex-col gap-3 border-emerald-200/70 bg-gradient-to-br from-emerald-50/70 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
           <p className="text-sm font-semibold text-emerald-950">Need help?</p>
-          <p className="mt-0.5 text-sm text-slate-500">Talk to your district team · {SUPPORT_PHONE_DISPLAY}</p>
+          <p className="mt-0.5 text-sm text-slate-500">Talk to your district team · {SUPPORT_PHONES_TEXT}</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button as="a" href={`tel:${SUPPORT_PHONE}`} variant="success" size="sm">
-            <PhoneIcon className="h-4 w-4" />
-            Call
-          </Button>
-          <Button as="a" href={SUPPORT_WHATSAPP} target="_blank" rel="noopener noreferrer" variant="success" size="sm">
+          {SUPPORT_PHONES.map((phone) => (
+            <Button key={phone.href} as="a" href={phone.href} aria-label={`Call ${phone.display}`} variant="success" size="sm">
+              <PhoneIcon className="h-4 w-4" />
+              {phone.display}
+            </Button>
+          ))}
+          <Button as="a" className="col-span-2" href={whatsAppLink("Hello BuildCity Team, I am a Vendor Partner and need assistance")} target="_blank" rel="noopener noreferrer" variant="success" size="sm">
             <ChatIcon className="h-4 w-4" />
             WhatsApp
           </Button>

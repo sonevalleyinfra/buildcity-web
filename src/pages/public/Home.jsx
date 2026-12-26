@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { useRegion } from "../../context/RegionContext";
 import Navbar from "../../components/Navbar";
 import Logo from "../../components/Logo";
@@ -64,7 +64,7 @@ const FALLBACK_BANNER = "https://res.cloudinary.com/pvzxcmsk/image/upload/v17910
 export default function Home() {
   const { user } = useAuth();
   const { region } = useRegion();
-  const { products = [], productsLoading, banners = [] } = useAdmin();
+  const { products = [], productsLoading, banners = [] } = useStorefront();
   const navigate = useNavigate();
 
   const activeSlides = useMemo(() => {

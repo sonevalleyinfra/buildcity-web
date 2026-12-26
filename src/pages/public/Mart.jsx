@@ -16,7 +16,7 @@ import { LoadBar, LoadPanel } from "../../components/mart/MartLoad";
 import { RIBS } from "../../components/mart/ribs";
 import useTmtMart from "../../components/mart/useTmtMart";
 import { MARTS } from "../../config/marts";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
 import { countLabel, rupees } from "../../utils/priceDisplay";
 import { isLoose, round2 } from "../../utils/steelPricing";
@@ -67,7 +67,7 @@ export default function Mart() {
 
 function TmtMart() {
   const { mart, listings, region, loading } = useTmtMart();
-  const { products } = useAdmin();
+  const { products } = useStorefront();
   const { items, syncTmtRates } = useCart();
   const districtName = region?.name || "your district";
   const load = useLoad(listings, mart, districtName);

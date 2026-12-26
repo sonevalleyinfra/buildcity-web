@@ -7,7 +7,7 @@ import { CheckIcon, CloseIcon, PinIcon, TagIcon, TruckIcon } from "../../compone
 import { useCart } from "../../context/CartContext";
 import { useOrders } from "../../context/OrderContext";
 import { useAuth } from "../../context/AuthContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { useRegion } from "../../context/RegionContext";
 import { useAddresses } from "../../context/AddressContext";
 import { useAlert } from "../../context/AlertContext";
@@ -33,7 +33,7 @@ export default function Checkout() {
   const directItem = location.state?.directItem;
 
   const { user, updateProfile } = useAuth();
-  const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useAdmin() || {};
+  const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useStorefront() || {};
 
   // Steel rates change often: always show the vendor's current ones
   useEffect(() => {

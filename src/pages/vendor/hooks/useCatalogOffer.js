@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { priceAboveMrp } from "../../../utils/listingChanges";
 import { withMrp, withDiscount, withPrice } from "../utils/pricing";
 import { getDefaultPacksForProduct } from "../../../utils/productPacks";
 import { checkTmtDraft, draftForMaster } from "../../../components/tmt/tmtDraft";
@@ -122,27 +123,29 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     e.preventDefault();
     if (selected && tmtDraft) return submitTmt();
     if (!selected || !offer.price) return;
+    let sanitizedPacks = null;
+    if (bulkEnabled && activePacks.length > 0) {
+      sanitizedPacks = activePacks
+        .filter((pk) => Number(pk.qty) > 1)
+        .map((pk) => {
+          const qty = Number(pk.qty) || 5;
+          const packMrp = Math.round(unitMrp * qty);
+          const numPrice = pk.price === "" || pk.price === undefined ? 0 : Number(pk.price);
+          const numStock = pk.stock === "" || pk.stock === undefined ? 0 : Number(pk.stock);
+          return {
+            label: pk.label && String(pk.label).trim() ? String(pk.label).trim() : `${selected.unit || "Unit"}, Pack of ${qty}`,
+            qty,
+            price: numPrice >= 0 ? numPrice : 0,
+            mrp: packMrp,
+            stock: numStock >= 0 ? numStock : 0,
+          };
+        });
+    }
+    const tooHigh = priceAboveMrp({ ...offer, packs: sanitizedPacks });
+    if (tooHigh) return showAlert({ title: "Check the price", message: tooHigh, type: "warning" });
+
     setIsSubmitting(true);
     try {
-      let sanitizedPacks = null;
-      if (bulkEnabled && activePacks.length > 0) {
-        sanitizedPacks = activePacks
-          .filter((pk) => Number(pk.qty) > 1)
-          .map((pk) => {
-            const qty = Number(pk.qty) || 5;
-            const packMrp = Math.round(unitMrp * qty);
-            const numPrice = pk.price === "" || pk.price === undefined ? 0 : Number(pk.price);
-            const numStock = pk.stock === "" || pk.stock === undefined ? 0 : Number(pk.stock);
-            return {
-              label: pk.label && String(pk.label).trim() ? String(pk.label).trim() : `${selected.unit || "Unit"}, Pack of ${qty}`,
-              qty,
-              price: numPrice >= 0 ? numPrice : 0,
-              mrp: packMrp,
-              stock: numStock >= 0 ? numStock : 0,
-            };
-          });
-      }
-
       await submitListing({
         masterProduct: selected,
         price: Number(offer.price),

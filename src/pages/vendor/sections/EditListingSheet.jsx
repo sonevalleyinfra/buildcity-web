@@ -58,10 +58,6 @@ function EditListingSheetInner({
     if (product.customPacks && typeof product.customPacks === "object" && !Array.isArray(product.customPacks)) {
       if (product.customPacks.mmPricingEnabled !== undefined) return Boolean(product.customPacks.mmPricingEnabled);
     }
-    try {
-      const stored = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-      if (stored[product.id] !== undefined) return Boolean(stored[product.id]);
-    } catch {}
     return false;
   });
 
@@ -94,10 +90,6 @@ function EditListingSheetInner({
     if (product.customPacks && typeof product.customPacks === "object" && !Array.isArray(product.customPacks)) {
       if (product.customPacks.bulkEnabled !== undefined) return Boolean(product.customPacks.bulkEnabled);
     }
-    try {
-      const stored = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-      if (stored[product.id] !== undefined) return Boolean(stored[product.id]);
-    } catch {}
     return Boolean(parsedCustomPacks && parsedCustomPacks.length > 0);
   });
 
@@ -244,9 +236,10 @@ function EditListingSheetInner({
               label="MRP"
               prefix="₹"
               type="number"
-              inputMode="numeric"
+              inputMode="decimal"
               required
-              min="1"
+              min="0.01"
+              step="0.01"
               value={product.mrp ?? ""}
               onChange={(e) => onMrpChange(e.target.value)}
             />
@@ -270,9 +263,10 @@ function EditListingSheetInner({
               label="Selling price"
               prefix="₹"
               type="number"
-              inputMode="numeric"
+              inputMode="decimal"
               required
-              min="1"
+              min="0.01"
+              step="0.01"
               value={product.price ?? ""}
               onChange={(e) => onPriceChange(e.target.value)}
             />
@@ -398,7 +392,8 @@ function EditListingSheetInner({
                                 <span className="absolute left-2 text-[11px] text-slate-400 font-bold">₹</span>
                                 <input
                                   type="number"
-                                  min="1"
+                                  min="0.01"
+                                  step="0.01"
                                   value={diaPrice}
                                   onChange={(e) => onMmRateChange?.(dia, "price", e.target.value)}
                                   placeholder="e.g. 680"
@@ -414,7 +409,8 @@ function EditListingSheetInner({
                                 <span className="absolute left-2 text-[11px] text-slate-400 font-bold">₹</span>
                                 <input
                                   type="number"
-                                  min="1"
+                                  min="0.01"
+                                  step="0.01"
                                   value={diaMrp}
                                   onChange={(e) => onMmRateChange?.(dia, "mrp", e.target.value)}
                                   placeholder="e.g. 750"
@@ -553,7 +549,8 @@ function EditListingSheetInner({
                           <span className="absolute left-2.5 text-xs text-slate-400 font-bold">₹</span>
                           <input
                             type="number"
-                            min="1"
+                            min="0.01"
+                            step="0.01"
                             placeholder="e.g. 1850"
                             value={pack.price !== undefined ? pack.price : ""}
                             onChange={(e) => handlePackPriceChange(idx, e.target.value)}
@@ -580,7 +577,7 @@ function EditListingSheetInner({
                     <p className="text-[11px] text-slate-400 font-medium flex items-center justify-between pt-1 border-t border-slate-100">
                       <span>Cut-off MRP: <strong className="font-semibold text-slate-600">{inr(packMrp)}</strong></span>
                       {packPrice > 0 && packQty > 1 && (
-                        <span>₹{Math.round(packPrice / packQty)} / {product.unit || "unit"}</span>
+                        <span>{inr(packPrice / packQty)} / {product.unit || "unit"}</span>
                       )}
                     </p>
                   </div>

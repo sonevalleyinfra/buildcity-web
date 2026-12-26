@@ -273,6 +273,9 @@ model Address {
   pincode    String
   isDefault  Boolean  @default(false)
   createdAt  DateTime @default(now())
+  // Set = hidden from the customer's list, kept only for the orders placed with it. Self-provisioned at boot by
+  // ensureAddressSchema (src/orderAddress.js)
+  archivedAt DateTime? @map("archived_at")
 
   orders Order[]
 
@@ -393,7 +396,7 @@ model Coupon {
   title          String
   discountAmount Decimal  @default(100.00)
   minOrder       Decimal  @default(1000.00)
-  expiryDate     String?  @default("2026-12-31")
+  expiryDate     String?  // YYYY-MM-DD, empty for no end date
   desc           String?
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
@@ -435,7 +438,7 @@ model WalletTransaction {
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   amount      Decimal
-  type        String   // REFERRAL_BONUS | ORDER_CASHBACK | ORDER_REDEMPTION | ADMIN_ADJUST
+  type        String   // REFERRAL_BONUS | ORDER_CASHBACK | ORDER_REDEMPTION | ORDER_REFUND | ADMIN_ADJUST
   status      String   @default("COMPLETED")
   orderId     String?
   description String

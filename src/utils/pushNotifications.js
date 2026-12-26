@@ -5,6 +5,9 @@ import { API_BASE_URL } from "../config/api";
 import { getToken } from "../config/authFetch";
 import { playOrderAlertChime, triggerOrderVibration } from "./orderAlertSound";
 
+// A cancelled or returned order also rings, but must not show up as a new order. Older servers send no type.
+const isNewOrder = (data) => !data.type || data.type === "NEW_ORDER";
+
 let isRegistered = false;
 
 // FCM token endpoints are bound to the logged-in vendor's session
@@ -258,7 +261,7 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
           try {
             localStorage.setItem("buildcity_pending_highlight_order", String(orderId));
             localStorage.setItem("buildcity_pending_highlight_time", Date.now().toString());
-            localStorage.setItem("buildcity_instant_incoming_order", JSON.stringify({
+            if (isNewOrder(data)) localStorage.setItem("buildcity_instant_incoming_order", JSON.stringify({
               orderId: String(orderId),
               orderNumber: String(cleanOrderNumber || orderId),
               amount: data.amount || 0,
@@ -280,7 +283,7 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
           try {
             localStorage.setItem("buildcity_pending_highlight_order", String(orderId));
             localStorage.setItem("buildcity_pending_highlight_time", Date.now().toString());
-            localStorage.setItem("buildcity_instant_incoming_order", JSON.stringify({
+            if (isNewOrder(data)) localStorage.setItem("buildcity_instant_incoming_order", JSON.stringify({
               orderId: String(orderId),
               orderNumber: String(cleanOrderNumber || orderId),
               amount: data.amount || 0,
@@ -302,13 +305,14 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
 }
 
 /**
- * Cleanly unlinks and unregisters the FCM Push Token from the vendor on logout.
+ * Unlinks this phone's FCM Push Token from the vendor on logout; the shop's other phones keep ringing.
  * Ensures the logged-out vendor will NEVER receive notifications on this phone!
  */
 export async function unregisterVendorPushNotifications(vendorId) {
   try {
     const cachedToken = localStorage.getItem("buildcity_permanent_device_token") || localStorage.getItem("vendor_fcm_token");
-    if (cachedToken || vendorId) {
+    // Without a device token (a browser) there is nothing to unlink
+    if (cachedToken) {
       await fetch(`${API_BASE_URL}/api/v1/vendor/fcm-token/deregister`, {
         method: "POST",
         headers: pushApiHeaders(),
@@ -447,7 +451,7 @@ export async function unregisterCustomerPushNotifications(userId) {
     const cachedToken =
       localStorage.getItem("customer_fcm_token") ||
       localStorage.getItem("buildcity_permanent_device_token");
-    if (cachedToken || userId) {
+    if (cachedToken) {
       await fetch(`${API_BASE_URL}/api/v1/notifications/device-token/deregister`, {
         method: "POST",
         headers: pushApiHeaders(),

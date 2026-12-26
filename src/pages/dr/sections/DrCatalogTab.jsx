@@ -155,7 +155,7 @@ export default function DrCatalogTab({
                   const isRejecting = busyListingAction?.id === p.id && busyListingAction?.action === "REJECTED";
 
                   return (
-                    <Card key={p.id} style={{ "--i": idx }} className="p-4 space-y-3">
+                    <Card key={p.id} style={{ "--i": idx }} className="min-w-0 p-4 space-y-3">
                       <div className="flex items-start gap-3">
                         <img
                           src={cleanProductImage(p)}
@@ -170,9 +170,9 @@ export default function DrCatalogTab({
                           <div className="flex items-center gap-1.5">
                             <p className="truncate text-sm font-semibold text-slate-900">{p.name}</p>
                           </div>
-                          <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-brand-700">
+                          <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-brand-700">
                             <StoreIcon className="h-3.5 w-3.5 shrink-0" />
-                            {p.vendorName}
+                            <span className="truncate">{p.vendorName}</span>
                           </p>
                           <p className="mt-0.5 truncate text-xs text-slate-500">
                             {p.categoryName || "General"} · {p.brand || "Generic"} · {p.grade || "Standard"}
@@ -403,7 +403,7 @@ export default function DrCatalogTab({
               {/* Mobile Master Catalog Cards */}
               <div className="vd-stagger grid gap-3 sm:grid-cols-2 lg:hidden">
                 {filteredMasterProducts.map((p, idx) => (
-                  <Card key={p.id} style={{ "--i": idx }} className="p-4 space-y-3">
+                  <Card key={p.id} style={{ "--i": idx }} className="min-w-0 p-4 space-y-3">
                     <div className="flex items-start gap-3">
                       <img
                         src={cleanProductImage(p)}

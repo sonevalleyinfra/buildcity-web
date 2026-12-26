@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
 import { useAuth } from "../../context/AuthContext";
+import { saveToServer } from "../../config/saveToServer";
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation(); // its state carries a Buy Now item on to checkout
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
   const initialPhone = searchParams.get("phone") || "";
@@ -60,8 +62,8 @@ export default function Register() {
       return;
     }
 
-    if (!/^[a-zA-Z\s]+$/.test(name.trim())) {
-      setError("Please enter a valid name (only letters and spaces allowed)");
+    if (!/^[\p{L}\p{M}\s.'-]+$/u.test(name.trim())) {
+      setError("Please enter a valid name (letters, spaces, dots, hyphens and apostrophes)");
       return;
     }
 
@@ -73,6 +75,12 @@ export default function Register() {
 
     setLoading(true);
     try {
+      // A code can't be added later, so a mistyped one is caught here
+      if (referralCode) {
+        await saveToServer("POST", "/api/v1/wallet/validate-code", { code: referralCode }).catch((err) => {
+          throw err.status === 404 ? new Error("This referral code was not found. Correct it, or leave the box empty.") : err;
+        });
+      }
       await requestOtp(cleanedMobile, "register");
       setStep("otp");
       const expireTime = Date.now() + 90 * 1000;
@@ -83,7 +91,7 @@ export default function Register() {
         setError(
           <span>
             {err.message || "This mobile number is already registered."}{" "}
-            <Link to={`/login?redirect=${encodeURIComponent(redirectTo)}`} className="underline font-bold text-brand-600">
+            <Link to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state} className="underline font-bold text-brand-600">
               Log in here →
             </Link>
           </span>
@@ -124,7 +132,7 @@ export default function Register() {
       try { sessionStorage.removeItem("buildcity_reg_otp_expire"); } catch {}
 
       // Navigate to destination (e.g. /checkout if coming from cart) or home
-      navigate(redirectTo, { replace: true });
+      navigate(redirectTo, { replace: true, state: location.state });
     } catch (err) {
       setError(err?.message || "Verification failed. Please check OTP and try again.");
     } finally {
@@ -137,7 +145,7 @@ export default function Register() {
       <div className="space-y-6 font-sans">
         <div className="flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/80">
           <Link
-            to={`/login?redirect=${encodeURIComponent(redirectTo)}`}
+            to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state}
             className="flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-navy-900 text-center transition-all"
           >
              Customer Login
@@ -175,7 +183,7 @@ export default function Register() {
                 required
                 placeholder="e.g. Ramesh Kumar"
                 value={name}
-                onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
+                onChange={(e) => setName(e.target.value.replace(/[^\p{L}\p{M}\s.'-]/gu, ""))}
                 className="w-full bg-slate-50 border border-slate-200 text-xs font-bold rounded-xl px-3.5 py-3 outline-none focus:border-brand-500 focus:bg-white transition-all"
               />
             </div>
@@ -286,7 +294,7 @@ export default function Register() {
           <p className="text-xs text-slate-500">
             Already have an account?{" "}
             <Link
-              to={`/login?redirect=${encodeURIComponent(redirectTo)}`}
+              to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state}
               className="font-extrabold text-brand-600 hover:underline"
             >
               Log in directly →

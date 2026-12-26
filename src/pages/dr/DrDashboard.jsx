@@ -15,6 +15,7 @@ import DrReturnsTab from "./sections/DrReturnsTab";
 import DrProfileTab from "./sections/DrProfileTab";
 import DrModals from "./sections/DrModals";
 import { checkTmtDraft, draftForMaster } from "../../components/tmt/tmtDraft";
+import { priceAboveMrp } from "../../utils/listingChanges";
 import { resolveTmt } from "../../utils/steelPricing";
 
 const EMPTY_LISTING_FORM = {
@@ -129,33 +130,8 @@ export default function DrDashboard() {
     assignMasterProductToVendor,
     setVendorStatus,
     updateListingApprovalStatus,
-    markRecentEdit,
   } = useAdmin();
   const { orders: contextOrders = [], updateOrderStatus } = useOrders() || {};
-
-  const recentDrEditsRef = useRef(new Map());
-
-  const markRecentDrEdit = (id, updates) => {
-    if (!id || !updates) return;
-    const key = String(id);
-    const existing = recentDrEditsRef.current.get(key);
-    recentDrEditsRef.current.set(key, {
-      updates: { ...(existing?.updates || {}), ...updates },
-      timestamp: Date.now(),
-    });
-    if (markRecentEdit) {
-      markRecentEdit(id, updates);
-    }
-  };
-
-  const getRecentDrEdit = (id) => {
-    if (!id) return null;
-    const entry = recentDrEditsRef.current.get(String(id));
-    if (entry && Date.now() - entry.timestamp < 6000) {
-      return entry.updates;
-    }
-    return null;
-  };
 
   // Direct live orders state from DB with zero-flicker persistent cache
   const [directOrders, setDirectOrders] = useState(() => {
@@ -291,8 +267,6 @@ export default function DrDashboard() {
         const data = await res.json();
         if (Array.isArray(data)) {
           const merged = data.map((v) => {
-            const recent = getRecentDrEdit(v.id);
-            if (recent) return { ...v, ...recent };
             return v;
           });
           setDirectVendors((prev) => {
@@ -340,7 +314,7 @@ export default function DrDashboard() {
               districtName: resolvedRegionName,
               mrp: Number(l.mrp || l.masterProduct?.suggestedPrice || Math.round((Number(l.price) || 100) * 1.2)),
               price: Number(l.price) || 100,
-              stockQty: Number(l.stockQty) || 100,
+              stockQty: Number(l.stockQty) || 0,
               imageUrl:
                 l.imageUrl ||
                 l.masterProduct?.imageUrl ||
@@ -350,8 +324,6 @@ export default function DrDashboard() {
               isVendorSuspended: Boolean(isVendorSuspended),
               addedBy: l.addedBy || "Vendor",
             };
-            const recent = getRecentDrEdit(l.id) || (l.masterProductId ? getRecentDrEdit(l.masterProductId) : null);
-            if (recent) item = { ...item, ...recent };
             return item;
           });
 
@@ -590,7 +562,8 @@ export default function DrDashboard() {
   };
 
   const handleReturnQtyChange = (itemKey, newVal, maxQty) => {
-    const clean = Math.min(maxQty, Math.max(0, Math.floor(Number(newVal) || 0)));
+    // A typed fraction stays as typed: the form asks for a whole number instead of cutting it down
+    const clean = Math.min(maxQty, Math.max(0, Number(newVal) || 0));
     setReturnQuantities((prev) => ({ ...prev, [itemKey]: clean }));
   };
 
@@ -629,23 +602,23 @@ export default function DrDashboard() {
           deliveryDeductReason: deliveryDeductReason?.trim() || "Return Delivery / Logistics Charge",
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        showAlert(data?.error || "Failed to process return.", "Return Error", "error");
+        showAlert(data?.error || "Something went wrong on our side. Nothing you entered is lost. Please try again.", "Return not saved", "error");
         return;
       }
 
-      const walletCredited = Number(data.summary?.walletToCredit || 0);
-      const walletSettled = Number(data.summary?.totalWalletSettled || 0);
+      const walletCredited = Number(data?.summary?.walletToCredit || 0);
+      const walletSettled = Number(data?.summary?.totalWalletSettled || 0);
       const walletNote =
         walletCredited > 0
           ? ` Wallet Credited: +₹${walletCredited.toLocaleString("en-IN")} (Total Wallet Settled: ₹${walletSettled.toLocaleString("en-IN")}).`
           : "";
 
       showAlert(
-        `Return recorded successfully. Net Cash to refund customer: ₹${Number(data.summary?.netRefundCash || 0).toLocaleString("en-IN")}.${walletNote} Vendor stock has been restored.`,
-        "Return Completed",
-        "success"
+        `${data?.repeated ? "This return was already recorded the first time, so nothing new was added. Give the customer the cash only once." : "Return recorded successfully."} Net Cash to refund customer: ₹${Number(data?.summary?.netRefundCash || 0).toLocaleString("en-IN")}.${walletNote} Vendor stock has been restored.`,
+        data?.repeated ? "Return already recorded" : "Return Completed",
+        data?.repeated ? "warning" : "success"
       );
 
       await fetchProcessedReturns();
@@ -653,7 +626,7 @@ export default function DrDashboard() {
       fetchLiveOrdersDirect();
       await searchOrderByIdForReturn(returnSearchQuery);
     } catch {
-      showAlert("Network error while filing return.", "Error", "error");
+      showAlert("We couldn't reach the server, so this return may not be saved. Check your internet, then look in the saved return records below before you try again.", "Couldn't confirm the return", "error");
     } finally {
       setIsSubmittingReturn(false);
     }
@@ -974,6 +947,10 @@ export default function DrDashboard() {
       (v) => String(v?.status || "APPROVED").toUpperCase() === "APPROVED"
     ).length;
 
+    const pendingVendorsCount = districtVendors.filter(
+      (v) => String(v?.status || "").toUpperCase() === "PENDING"
+    ).length;
+
     const pendingApprovalsCount = districtProducts.filter(
       (p) => (p.approvalStatus || (p.isActive ? "APPROVED" : "PENDING_REVIEW")) === "PENDING_REVIEW"
     ).length;
@@ -984,6 +961,7 @@ export default function DrDashboard() {
       activeOrdersCount,
       totalVendorsCount: districtVendors.length,
       approvedVendorsCount,
+      pendingVendorsCount,
       totalProductsCount: districtProducts.length,
       pendingApprovalsCount,
       returnsCount: processedReturns.length,
@@ -999,33 +977,42 @@ export default function DrDashboard() {
 
   const handleListingAction = async (listingId, nextStatus) => {
     if (busyListingAction) return;
-    const isApproved = nextStatus === "APPROVED";
     setBusyListingAction({ id: listingId, action: nextStatus });
-    markRecentDrEdit(listingId, { approvalStatus: nextStatus, isActive: isApproved });
-    setDirectProducts((prev) =>
-      prev.map((item) => (item.id === listingId ? { ...item, approvalStatus: nextStatus, isActive: isApproved } : item))
-    );
     try {
       await updateListingApprovalStatus(listingId, nextStatus);
       await fetchLiveProductsDirect();
       window.dispatchEvent(new CustomEvent("buildcity_products_updated"));
+    } catch (err) {
+      showAlert({ title: "Not saved", message: err.message, type: "error" });
     } finally {
       setBusyListingAction(null);
     }
   };
 
-  const handleToggleVendorStatus = async (vendorId, nextStatus) => {
+  const saveVendorStatus = async (vendorId, nextStatus) => {
     if (updatingVendorStatus) return;
-    markRecentDrEdit(vendorId, { status: nextStatus });
     setUpdatingVendorStatus({ id: vendorId, action: nextStatus });
     try {
-      setDirectVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, status: nextStatus } : v)));
       await setVendorStatus(vendorId, nextStatus);
       await fetchLiveVendorsDirect();
       window.dispatchEvent(new CustomEvent("buildcity_vendors_updated"));
+    } catch (err) {
+      showAlert({ title: "Not saved", message: err.message, type: "error" });
     } finally {
       setUpdatingVendorStatus(null);
     }
+  };
+
+  const handleToggleVendorStatus = (vendorId, nextStatus) => {
+    if (nextStatus !== "SUSPENDED") return saveVendorStatus(vendorId, nextStatus);
+    const shop = districtVendors.find((v) => v.id === vendorId)?.shopName || "This vendor";
+    showConfirm({
+      title: "Suspend this vendor?",
+      message: `${shop} can't sign in and customers stop seeing its products until you approve it again.`,
+      type: "warning",
+      confirmText: "Suspend",
+      onConfirm: () => saveVendorStatus(vendorId, nextStatus),
+    });
   };
 
   const handleDeleteVendor = async (v) => {
@@ -1120,8 +1107,6 @@ export default function DrDashboard() {
     if (isSubmittingEditVendor) return;
     setIsSubmittingEditVendor(true);
     const vendorToSave = { ...editingVendor };
-    markRecentDrEdit(vendorToSave.id, vendorToSave);
-    setDirectVendors((prev) => prev.map((v) => (v.id === vendorToSave.id ? { ...v, ...vendorToSave } : v)));
 
     try {
       await updateVendor(vendorToSave.id, vendorToSave);
@@ -1130,8 +1115,6 @@ export default function DrDashboard() {
       window.dispatchEvent(new CustomEvent("buildcity_vendors_updated"));
       showAlert({ title: "Vendor Updated", message: "Changes saved.", type: "success" });
     } catch (err) {
-      // Revert the optimistic row to the server's state
-      fetchLiveVendorsDirect();
       showAlert({ title: "Error", message: "Failed to update vendor: " + err.message, type: "error" });
     } finally {
       setIsSubmittingEditVendor(false);
@@ -1156,9 +1139,20 @@ export default function DrDashboard() {
       showAlert({ title: "Validation Error", message: "Choose a product and vendor, and enter a price.", type: "warning" });
       return;
     }
+    if (!productForm.tmtDraft && String(productForm.stockQty).trim() === "") {
+      showAlert({ title: "Enter the stock", message: "Enter how much the vendor has. Use 0 if there is none.", type: "warning" });
+      return;
+    }
     const tmt = productForm.tmtDraft ? checkTmtDraft(productForm.tmtDraft) : null;
     if (tmt?.error) {
       showAlert({ title: "Check the rates", message: tmt.error, type: "warning" });
+      return;
+    }
+
+    const product = masterProducts.find((p) => String(p.id) === String(productForm.masterProductId));
+    const tooHigh = tmt ? null : priceAboveMrp({ price: productForm.price, mrp: product?.mrp });
+    if (tooHigh) {
+      showAlert({ title: "Check the price", message: tooHigh, type: "warning" });
       return;
     }
 
@@ -1172,18 +1166,17 @@ export default function DrDashboard() {
         districtName: districtName,
         ...(tmt
           ? { price: tmt.value.price, mrp: tmt.value.mrp, stockQty: tmt.value.stockQty, customPacks: { sizeRates: tmt.value.sizeRates } }
-          : { price: Number(productForm.price), stockQty: Number(productForm.stockQty) || 100 }),
+          : { price: Number(productForm.price), stockQty: Number(productForm.stockQty) }),
         addedBy: `DR: ${user?.name || "DR"}`,
       });
 
-      const mp = masterProducts.find((p) => String(p.id) === String(productForm.masterProductId));
       setProductForm(EMPTY_LISTING_FORM);
       await fetchLiveProductsDirect();
       window.dispatchEvent(new CustomEvent("buildcity_products_updated"));
       setShowProductModal(false);
       showAlert({
         title: "Listing Added",
-        message: `"${mp?.name || "Product"}" listed in ${districtName}.`,
+        message: `"${product?.name || "Product"}" listed in ${districtName}.`,
         type: "success",
       });
     } catch (err) {

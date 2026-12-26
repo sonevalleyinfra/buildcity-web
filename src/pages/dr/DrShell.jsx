@@ -146,6 +146,7 @@ export default function DrShell({
     activeOrdersCount = 0,
     totalVendorsCount = 0,
     approvedVendorsCount = 0,
+    pendingVendorsCount = 0,
     totalProductsCount = 0,
     pendingApprovalsCount = 0,
   } = stats || {};
@@ -195,9 +196,11 @@ export default function DrShell({
                 ? activeOrdersCount
                 : key === "listings"
                 ? pendingApprovalsCount
+                : key === "vendors"
+                ? pendingVendorsCount
                 : 0;
             const badgeTone =
-              key === "listings"
+              key === "listings" || key === "vendors"
                 ? "bg-amber-500 text-white"
                 : "bg-brand-600 text-white";
 
@@ -325,8 +328,8 @@ export default function DrShell({
                   icon={StoreIcon}
                   label="District vendors"
                   value={totalVendorsCount}
-                  note={`${approvedVendorsCount} approved partners`}
-                  noteClass="text-sky-700"
+                  note={pendingVendorsCount > 0 ? `${pendingVendorsCount} waiting for approval` : `${approvedVendorsCount} approved partners`}
+                  noteClass={pendingVendorsCount > 0 ? "font-medium text-amber-700" : "text-sky-700"}
                   onClick={() => onTabChange("vendors")}
                 />
                 <StatCard
@@ -392,9 +395,11 @@ export default function DrShell({
                 ? activeOrdersCount
                 : key === "listings"
                 ? pendingApprovalsCount
+                : key === "vendors"
+                ? pendingVendorsCount
                 : 0;
             const badgeTone =
-              key === "listings"
+              key === "listings" || key === "vendors"
                 ? "bg-amber-500 text-white"
                 : "bg-brand-600 text-white";
 

@@ -1,0 +1,116 @@
+// Rate limits. Website and app traffic reaches this API through Vercel, so req.ip is usually a Vercel address shared by
+// many customers (and mobile networks share addresses too). Forwarded-for headers can be forged by direct callers, so
+// they are not used. Per-IP limits are therefore only a high backstop; the real limits are per phone or per account,
+// plus one cap on all SMS sent per hour.
+const rateLimit = require("express-rate-limit");
+const { normalizePhone } = require("./otp");
+
+const HOUR_MS = 60 * 60 * 1000;
+const QUARTER_MS = 15 * 60 * 1000;
+
+function envLimit(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+const limiter = (options) => rateLimit({ standardHeaders: true, legacyHeaders: false, validate: false, ...options });
+const phoneOf = (req) => normalizePhone(req.body?.phone);
+// A request without a full phone number is refused by the route itself, so it must not use up a shared limit
+const noPhone = (req) => phoneOf(req).length !== 10;
+
+const otpRequestLimiter = limiter({
+  windowMs: HOUR_MS,
+  max: 5,
+  keyGenerator: (req) => `otp-req:${phoneOf(req)}`,
+  skip: noPhone,
+  message: { error: "Too many OTP requests. Please try again after an hour." },
+});
+
+const otpRequestIpLimiter = limiter({
+  windowMs: HOUR_MS,
+  max: envLimit("OTP_IP_HOURLY_MAX", 1000),
+  keyGenerator: (req) => String(req.ip),
+  message: { error: "Too many OTP requests. Please try again after an hour." },
+});
+
+const otpVerifyLimiter = limiter({
+  windowMs: QUARTER_MS,
+  max: 10,
+  keyGenerator: (req) => `otp-ver:${phoneOf(req)}`,
+  skip: noPhone,
+  message: { error: "Too many attempts. Please try again later." },
+});
+
+// Partner registration and password reset. A form mistake (400) never reaches the OTP check, so it doesn't count.
+const partnerOtpLimiter = limiter({
+  windowMs: QUARTER_MS,
+  max: 10,
+  keyGenerator: (req) => `partner-otp:${phoneOf(req)}`,
+  skip: noPhone,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode === 400,
+  message: { error: "Too many attempts. Please try again after 15 minutes." },
+});
+
+const partnerOtpIpLimiter = limiter({
+  windowMs: QUARTER_MS,
+  max: 300,
+  keyGenerator: (req) => String(req.ip),
+  message: { error: "Too many attempts. Please try again after 15 minutes." },
+});
+
+// Brute-force protection for Partner (Admin / DR / Vendor) password login
+const partnerLoginLimiter = limiter({
+  windowMs: QUARTER_MS,
+  max: 10,
+  keyGenerator: (req) => `${req.ip}|${phoneOf(req)}`,
+  skipSuccessfulRequests: true,
+  message: { error: "Too many login attempts. Please try again after 15 minutes." },
+});
+
+// Goes after requireAuth
+const reviewLimiter = limiter({
+  windowMs: HOUR_MS,
+  max: 10,
+  keyGenerator: (req) => `review:${req.auth.userId}`,
+  message: { error: "Too many reviews in a short time. Please try again after an hour." },
+});
+
+// Counts every SMS this server sends in an hour. take() is false once the cap is reached.
+function createSmsCap({ max, now = Date.now, log = console }) {
+  let startedAt = now();
+  let sent = 0;
+  let refused = 0;
+  return {
+    take() {
+      if (now() - startedAt >= HOUR_MS) {
+        startedAt = now();
+        sent = 0;
+        refused = 0;
+      }
+      if (sent >= max) {
+        refused++;
+        if (refused === 1 || refused % 50 === 0) {
+          log.error(`[SMS ALERT] Hourly cap of ${max} SMS reached: OTPs are NOT being sent (${refused} refused). Raise SMS_HOURLY_CAP if this is real traffic.`);
+        }
+        return false;
+      }
+      sent++;
+      if (sent === Math.ceil(max * 0.8)) log.error(`[SMS ALERT] ${sent} SMS sent this hour, the cap is ${max} (SMS_HOURLY_CAP)`);
+      return true;
+    },
+  };
+}
+const smsCap = createSmsCap({ max: envLimit("SMS_HOURLY_CAP", 1500) });
+
+module.exports = {
+  otpRequestLimiter,
+  otpRequestIpLimiter,
+  otpVerifyLimiter,
+  partnerOtpLimiter,
+  partnerOtpIpLimiter,
+  partnerLoginLimiter,
+  reviewLimiter,
+  createSmsCap,
+  smsCap,
+};

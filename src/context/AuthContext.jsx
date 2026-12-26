@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { authFetch, saveToken, getToken, clearToken } from "../config/authFetch";
+import { saveToServer } from "../config/saveToServer";
 import { unregisterVendorPushNotifications, unregisterCustomerPushNotifications } from "../utils/pushNotifications";
 
 // ye auth context hai, yaha user ka login status, otp verification aur supabase sync sab manage hota hai
@@ -36,7 +37,13 @@ export function AuthProvider({ children }) {
       } catch {}
     };
 
-    window.addEventListener("buildcity_auth_expired", handleAuthExpired);
+    // authFetch reloads the login page right after this event: the partner one for a /vendor address, the customer
+    // one for any other. Staff sign in on the partner page, so the address changes first.
+    const handleExpiredEvent = () => {
+      if (/^\/(admin|dr)(\/|$)/.test(window.location.pathname)) window.history.replaceState(null, "", "/vendor/login");
+      handleAuthExpired();
+    };
+    window.addEventListener("buildcity_auth_expired", handleExpiredEvent);
 
     const saved = localStorage.getItem(STORAGE_KEY);
     const activeToken = getToken();
@@ -113,7 +120,7 @@ export function AuthProvider({ children }) {
     setLoading(false);
 
     return () => {
-      window.removeEventListener("buildcity_auth_expired", handleAuthExpired);
+      window.removeEventListener("buildcity_auth_expired", handleExpiredEvent);
     };
   }, []);
 
@@ -297,36 +304,12 @@ export function AuthProvider({ children }) {
     return userObj;
   };
 
-  const updateProfile = async ({ name, email }) => {
+  // Throws an Error to show when it was not saved
+  const updateProfile = async (changes) => {
     if (!user) return;
-    const cleanName = name !== undefined ? name.trim() : user.name;
-    const cleanEmail = email !== undefined ? email.trim() : user.email;
-
-    const updatedUser = {
-      ...user,
-      name: cleanName,
-      email: cleanEmail,
-    };
-
-    // profile ko state aur local storage dono me update karte hai
+    const saved = await saveToServer("PUT", "/api/v1/users/profile", changes);
+    const updatedUser = { ...user, name: saved.user.name, email: saved.user.email };
     persist(updatedUser);
-
-    // ab nayi profile ko database me update karne ke liye api call bhej rahe hai
-    try {
-      await authFetch(`/api/v1/users/profile`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: user.phone,
-          name: cleanName,
-          email: cleanEmail,
-        }),
-      });
-      console.log("Profile updated in Supabase PostgreSQL Cloud Database!");
-    } catch (err) {
-      console.warn("DB Profile sync note:", err.message);
-    }
-
     return updatedUser;
   };
 

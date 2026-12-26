@@ -253,7 +253,8 @@ export default function DrModals({
                   <input
                     type="number"
                     required
-                    min="1"
+                    min="0.01"
+                    step="0.01"
                     placeholder="390"
                     value={productForm.price}
                     onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
@@ -262,12 +263,14 @@ export default function DrModals({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Stock Quantity
+                    Stock Quantity *
                   </label>
                   <input
                     type="number"
+                    required
                     min="0"
-                    placeholder="100"
+                    step="1"
+                    placeholder="0"
                     value={productForm.stockQty}
                     onChange={(e) => setProductForm({ ...productForm, stockQty: e.target.value })}
                     className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium tabular-nums text-slate-900 outline-none focus:border-brand-500 focus:bg-white"

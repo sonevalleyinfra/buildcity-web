@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAlert } from "../../../context/AlertContext";
 import { formatShortId, formatDateTimeIST } from "../../../utils/formatId";
 import { SearchIcon } from "../../vendor/ui/icons";
 import { RotateCcwIcon } from "../DrShell";
@@ -44,6 +45,7 @@ export default function DrReturnsTab({
   loadingReturnsHistory,
   fetchProcessedReturns,
 }) {
+  const { showConfirm } = useAlert();
   const [showOrderList, setShowOrderList] = useState(false);
 
   // If no order is selected yet, but search results exist, show the list so user can choose
@@ -141,6 +143,25 @@ export default function DrReturnsTab({
   const totalWalletSettled = toExact(cashbackDeductFromCash + walletToCredit);
   const returnDeliveryDeduct = toExact(Math.max(0, Number(deliveryDeductFee || 0)));
   const netCashToRefund = toExact(Math.max(0, refundableMaterialCash - cashbackDeductFromCash - returnDeliveryDeduct));
+
+  const hasFraction = currentReturnItems.some((it) => !Number.isInteger(it.selectedQty));
+
+  const confirmReturn = () => {
+    const lines = currentReturnItems
+      .filter((it) => it.selectedQty > 0)
+      .map((it) => `• ${it.productName || it.name}: ${it.sellUnit ? formatQty(it.sellUnit, it.selectedQty) : it.selectedQty}`);
+    const wallet = [
+      walletToCredit > 0 && `${inr(walletToCredit)} goes back to the customer's wallet.`,
+      cashbackDeductFromCash > 0 && `${inr(cashbackDeductFromCash)} cashback stays in their wallet and is taken off the cash.`,
+    ].filter(Boolean);
+    showConfirm({
+      title: "Record this return?",
+      message: `${lines.join("\n")}\n\nCash to give: ${inr(netCashToRefund)}\nWallet: ${wallet.join(" ") || "no change."}\n\nThis can't be undone.`,
+      confirmText: "Record return",
+      cancelText: "Go back",
+      onConfirm: handleProcessReturn,
+    });
+  };
 
   return (
     <div className="space-y-5">
@@ -445,7 +466,7 @@ export default function DrReturnsTab({
                         <button
                           type="button"
                           disabled={item.selectedQty <= 0}
-                          onClick={() => handleReturnQtyChange(item.key, item.selectedQty - 1, item.maxReturnable)}
+                          onClick={() => handleReturnQtyChange(item.key, Math.ceil(item.selectedQty) - 1, item.maxReturnable)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-base font-bold text-slate-900 shadow-2xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer disabled:opacity-40"
                         >
                           -
@@ -454,6 +475,8 @@ export default function DrReturnsTab({
                           type="number"
                           min="0"
                           max={item.maxReturnable}
+                          aria-label={`Quantity of ${item.productName || item.name} to return`}
+                          aria-invalid={!Number.isInteger(item.selectedQty)}
                           value={item.selectedQty}
                           onChange={(e) => handleReturnQtyChange(item.key, e.target.value, item.maxReturnable)}
                           className="w-16 rounded-lg border border-slate-200 bg-white py-1.5 text-center text-xs font-bold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
@@ -461,7 +484,7 @@ export default function DrReturnsTab({
                         <button
                           type="button"
                           disabled={item.selectedQty >= item.maxReturnable}
-                          onClick={() => handleReturnQtyChange(item.key, item.selectedQty + 1, item.maxReturnable)}
+                          onClick={() => handleReturnQtyChange(item.key, Math.floor(item.selectedQty) + 1, item.maxReturnable)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-base font-bold text-slate-900 shadow-2xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer disabled:opacity-40"
                         >
                           +
@@ -501,6 +524,11 @@ export default function DrReturnsTab({
                         </span>
                       </div>
                     </div>
+                    {!Number.isInteger(item.selectedQty) && (
+                      <p role="alert" className="text-xs font-semibold text-rose-600">
+                        Enter a whole number{item.sellUnit ? ` of ${unitWord(item.sellUnit)}` : ""}. Parts can't be returned.
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -589,7 +617,7 @@ export default function DrReturnsTab({
                     </div>
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Order par Free Delivery mili thi ya pickup/handling kharcha hua hai, toh reason aur amount dono customize kar sakte hain.
+                    If the order had free delivery, or picking up the material cost money, enter the amount and the reason here.
                   </p>
                 </div>
               </div>
@@ -702,8 +730,8 @@ export default function DrReturnsTab({
 
                 <button
                   type="button"
-                  disabled={isSubmittingReturn || totalReturnItemsVal <= 0 || isCashbackOverLimit}
-                  onClick={handleProcessReturn}
+                  disabled={isSubmittingReturn || totalReturnItemsVal <= 0 || isCashbackOverLimit || hasFraction}
+                  onClick={confirmReturn}
                   className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-40"
                 >
                   {isSubmittingReturn ? (

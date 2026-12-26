@@ -1,11 +1,13 @@
+import QtyStepper from "../../components/ui/QtyStepper";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
+import { indiaDay } from "../../utils/indiaDay";
 import { realMrp, rupees } from "../../utils/priceDisplay";
 import { isPackLine, isPackOnly } from "../../utils/productPacks";
 import EmptyState from "../../components/ui/EmptyState";
-import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, MinusIcon, PinIcon, PlusIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
+import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, PinIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
 import { useStorefront } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
@@ -15,6 +17,7 @@ import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
 import { cleanProductImage } from "../../utils/productImage";
 import { formatQty, isLoose, unitWord } from "../../utils/steelPricing";
+import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
@@ -23,19 +26,13 @@ import { TMT_SHOP_PATH } from "../../config/marts";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtQtyInput from "../../components/tmt/TmtQtyInput";
 
-const AVAILABLE_COUPONS = [
-  { code: "BUILDCITY100", title: "Flat ₹100 OFF", minOrder: 1000, discountAmount: 100, expiryDate: "2026-12-31", isActive: true, desc: "Valid on orders above ₹1,000" },
-  { code: "SUPER500", title: "Flat ₹500 OFF", minOrder: 5000, discountAmount: 500, expiryDate: "2026-12-31", isActive: true, desc: "Bulk order discount above ₹5,000" },
-  { code: "WELCOME200", title: "Flat ₹200 OFF", minOrder: 1500, discountAmount: 200, expiryDate: "2026-12-31", isActive: true, desc: "Special welcome coupon for new site orders" },
-];
-
 export default function Cart() {
   const { user } = useAuth();
   const { 
     items, 
     tmtVendors,
     looseShort,
-    syncTmtRates,
+    syncPrices,
     updateQty, 
     removeItem, 
     subtotal, 
@@ -45,6 +42,7 @@ export default function Cart() {
     currentRegionName,
     updateCartToCurrentRegion,
     appliedCoupon,
+    syncCoupon,
     applyCoupon,
     removeCoupon,
   } = useCart();
@@ -59,13 +57,14 @@ export default function Cart() {
     }
   }, [fetchWalletSettings]);
 
-  // Steel rates change often: always show the vendor's current ones
+  // Prices change: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Database se aane wale coupons ka state
   const [dbCoupons, setDbCoupons] = useState(adminCoupons);
+  const [couponsLoaded, setCouponsLoaded] = useState(false);
   const [isUpdatingPrices, setIsUpdatingPrices] = useState(false);
 
   // Apply kiye gaye coupon ka state
@@ -150,6 +149,13 @@ export default function Cart() {
     return set;
   }, [items, products, vendors]);
 
+  // The most of a line the shop can supply today; unknown listings are checked by the server
+  const stockLimit = (item) => {
+    const live = products.find((p) => p.id === item.id || p.id === item.productId);
+    const stock = Number(live?.stockQty);
+    return live && Number.isFinite(stock) ? Math.floor(stock / (isPackLine(item) ? Number(item.packQty) || 1 : 1)) : undefined;
+  };
+
   const hasUnavailableItems = unavailableItemIds.size > 0;
 
   const handleUpdateRegionPrices = async () => {
@@ -217,7 +223,8 @@ export default function Cart() {
         const res = await authFetch(`${API_BASE_URL}/api/v1/coupons`);
         if (res.ok) {
           const data = await res.json();
-          if (isMounted && Array.isArray(data) && data.length > 0) {
+          if (isMounted && Array.isArray(data)) {
+            setCouponsLoaded(true);
             setDbCoupons((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
           }
         }
@@ -249,22 +256,34 @@ export default function Cart() {
     };
   }, []);
 
-  const rawCouponsList = dbCoupons.length > 0 ? dbCoupons : adminCoupons;
   const availableCouponsList = useMemo(() => {
-    const list = rawCouponsList.length > 0 ? rawCouponsList : AVAILABLE_COUPONS;
+    const list = couponsLoaded ? dbCoupons : adminCoupons;
     return list.map((c) => ({
       ...c,
       discountAmount: Number(c.discountAmount) || 0,
       minOrder: Number(c.minOrder) || 0,
     }));
-  }, [rawCouponsList, adminCoupons]);
+  }, [couponsLoaded, dbCoupons, adminCoupons]);
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = indiaDay();
   const validCoupons = availableCouponsList.filter((c) => {
     const isExpired = c.expiryDate && c.expiryDate < todayStr;
     return c.isActive !== false && !isExpired;
   });
   const bestCoupon = validCoupons[0];
+
+  // A coupon left in the cart from an earlier visit may have ended or been deleted since
+  const couponEnded = couponsLoaded && appliedCoupon && !validCoupons.some((c) => c.code === appliedCoupon.code) ? appliedCoupon.code : "";
+  useEffect(() => {
+    if (!couponEnded) return;
+    removeCoupon();
+    setCouponCode("");
+    setCouponNotice(null);
+    setCouponError(`Coupon ${couponEnded} has ended, so we removed it.`);
+  }, [couponEnded, removeCoupon]);
+  useEffect(() => {
+    if (couponsLoaded) syncCoupon(dbCoupons);
+  }, [couponsLoaded, dbCoupons, syncCoupon]);
 
   const handleApplyCoupon = (codeToApply) => {
     const targetCode = (codeToApply || couponCode).trim().toUpperCase();
@@ -305,15 +324,15 @@ export default function Cart() {
     setCouponNotice(null);
   };
 
-  const baseDeliveryFee = Number(region?.baseDeliveryCharge) || 49;
-  const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount) || 2000;
+  const baseDeliveryFee = districtFee(region);
+  const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount ?? 2000);
   const isFreeDeliveryProgramActive = walletSettings?.freeDeliveryEnabled !== false;
   // TMT has its own weight-based charge and stays out of the free-delivery offer
   const delivery = cartDelivery({ items, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
   const showFreeDeliveryOffer = isFreeDeliveryProgramActive && delivery.hasOtherVendors;
   const isFreeDelivery = delivery.isFree && delivery.hasOtherVendors;
   const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
+  const freeDeliveryProgress = freeDeliveryThreshold > 0 ? Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100)) : 100;
   const deliveryCharge = delivery.charge;
   const tmtMart = findMart(marts, "tmt");
   const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
@@ -328,10 +347,11 @@ export default function Cart() {
   const hasTmtKind = tmtVendors.some((v) => !v.loose);
   const hasLooseKind = tmtVendors.some((v) => v.loose);
   const sizedDeliveryText = hasTmtKind && hasLooseKind ? "TMT, sand and gitti delivery goes by quantity" : hasLooseKind ? "Sand and gitti delivery goes by quantity" : "TMT delivery goes by weight";
-  const couponDiscount = appliedCoupon ? Number(appliedCoupon.discountAmount) || 0 : 0;
-  const total = Math.round(Math.max(0, subtotal + deliveryCharge - couponDiscount));
+  const totals = orderTotals(delivery.shops, { coupon: appliedCoupon?.discountAmount });
+  const couponDiscount = totals.discount;
+  const total = totals.total;
   const mrpDiscount = Math.max(0, Math.round((Number(mrpTotal || 0) - Number(subtotal || 0)) * 100) / 100);
-  const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee : 0);
+  const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee * delivery.otherShops : 0);
 
   if (items.length === 0) {
     return (
@@ -459,7 +479,7 @@ export default function Cart() {
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-1.5 w-full min-w-0">
-                        <Link to={productLink} className="text-sm font-medium text-navy-950 line-clamp-2 leading-snug hover:text-brand-700 transition-colors flex-1 min-w-0 pr-1">
+                        <Link to={productLink} className="text-sm font-medium text-navy-950 break-words leading-snug hover:text-brand-700 transition-colors flex-1 min-w-0 pr-1">
                           {item.name}
                         </Link>
                         <button
@@ -496,6 +516,11 @@ export default function Cart() {
                           {stockLeft > 0 ? `Only ${formatQty(item.tmt.sellBy, stockLeft)} left in stock` : "Not enough stock for this thickness too"}
                         </p>
                       )}
+                      {!isTmt && !isItemUnavailable && item.qty > stockLimit(item) && (
+                        <p className="mt-0.5 text-xs font-medium text-amber-700 tabular-nums">
+                          Only {stockLimit(item)} left in stock
+                        </p>
+                      )}
                       {isItemUnavailable && (
                         <div className="mt-1">
                           <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700">
@@ -522,28 +547,7 @@ export default function Cart() {
                           onChange={(q) => updateQty(item.id, q)}
                         />
                       ) : (
-                      <div className="flex items-center rounded-xl ring-1 ring-slate-200 bg-white shrink-0">
-                        <button
-                          onClick={() => updateQty(item.id, item.qty - 1)}
-                          className="w-9 h-9 text-navy-900 rounded-l-xl flex items-center justify-center hover:bg-slate-100 transition-colors active:scale-95 cursor-pointer select-none"
-                          title="Decrease quantity"
-                          aria-label="Decrease quantity"
-                        >
-                          <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                        <span className="min-w-8 text-center text-sm font-semibold text-navy-950 tabular-nums select-none" aria-live="polite">
-                          {item.qty}
-                        </span>
-                        <button
-                          disabled={isItemUnavailable}
-                          onClick={() => updateQty(item.id, item.qty + 1)}
-                          className="w-9 h-9 text-navy-900 rounded-r-xl flex items-center justify-center hover:bg-slate-100 transition-colors active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none"
-                          title="Increase quantity"
-                          aria-label="Increase quantity"
-                        >
-                          <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                      </div>
+                        <QtyStepper size="sm" value={item.qty} max={stockLimit(item)} disabled={isItemUnavailable} label={`${item.name} quantity`} onChange={(q) => updateQty(item.id, q)} />
                       )}
 
                       {/* Pricing aur MRP savings calculation */}
@@ -574,19 +578,22 @@ export default function Cart() {
           {/* Right sidebar: coupon box aur order summary */}
           <div className="space-y-4 w-full min-w-0">
             
-            {/* Coupon code apply karne ka box */}
+            {/* Coupon code apply karne ka box. With no offers there is nothing to enter, so it stays away. */}
+            {(validCoupons.length > 0 || appliedCoupon || couponError) && (
             <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 space-y-3 w-full min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-semibold text-navy-950 truncate">
                   <TagIcon className="h-4 w-4 text-slate-500" />
                   Coupons
                 </span>
-                <button
-                  onClick={() => setShowCouponsModal((v) => !v)}
-                  className="h-8 px-2 -mr-2 rounded-lg text-sm font-medium text-brand-700 hover:bg-brand-50 cursor-pointer shrink-0 tabular-nums"
-                >
-                  View offers ({validCoupons.length})
-                </button>
+                {validCoupons.length > 0 && (
+                  <button
+                    onClick={() => setShowCouponsModal((v) => !v)}
+                    className="h-8 px-2 -mr-2 rounded-lg text-sm font-medium text-brand-700 hover:bg-brand-50 cursor-pointer shrink-0 tabular-nums"
+                  >
+                    View offers ({validCoupons.length})
+                  </button>
+                )}
               </div>
 
               {appliedCoupon ? (
@@ -671,6 +678,7 @@ export default function Cart() {
                 </div>
               )}
             </div>
+            )}
 
             <TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart?.minQty} />
             <LooseMinimumNote shortfalls={looseShort} onAdd={raiseToMinimum} />
@@ -744,6 +752,9 @@ export default function Cart() {
                 <div className="flex justify-between items-center text-slate-600 gap-2">
                   <div className="flex flex-col">
                     <span className="truncate">Delivery fee</span>
+                    {delivery.otherShops > 1 && !isFreeDelivery && (
+                      <span className="text-xs text-slate-400">₹{baseDeliveryFee} for each of {delivery.otherShops} shops</span>
+                    )}
                     {tmtVendors.length > 0 && <span className="text-xs text-slate-400">{sizedDeliveryText}</span>}
                     {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                       <span className="text-xs text-slate-400">
@@ -754,7 +765,7 @@ export default function Cart() {
                   <div className="text-right shrink-0">
                     {deliveryCharge === 0 ? (
                       <div className="flex items-center gap-1.5 justify-end">
-                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee}</span>}
+                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee * delivery.otherShops}</span>}
                         <span className="text-emerald-700 font-semibold text-sm">
                           Free
                         </span>
@@ -882,11 +893,7 @@ export default function Cart() {
             </div>
 
             <div className="space-y-2.5 max-h-[60vh] overflow-y-auto overscroll-contain">
-              {availableCouponsList.filter((c) => {
-                const todayStr = new Date().toISOString().split("T")[0];
-                const isExpired = c.expiryDate && c.expiryDate < todayStr;
-                return c.isActive !== false && !isExpired;
-              }).map((c) => (
+              {validCoupons.map((c) => (
                 <div key={c.code} className="rounded-xl p-3.5 flex items-center justify-between gap-3 ring-1 ring-slate-200 hover:ring-slate-300 transition-shadow">
                   <div className="min-w-0">
                     <span className="font-mono text-xs font-semibold text-navy-950 bg-slate-100 px-2 py-0.5 rounded-md">

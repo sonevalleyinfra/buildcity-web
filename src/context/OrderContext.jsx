@@ -20,6 +20,8 @@ export function OrderProvider({ children }) {
   const [ordersCursor, setOrdersCursor] = useState(null);
   const [hasMoreOrders, setHasMoreOrders] = useState(false);
   const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  // loading | ready | failed: "No orders yet" may only be shown once the orders have really been loaded
+  const [ordersState, setOrdersState] = useState("loading");
   const [ordersSummary, setOrdersSummary] = useState(() => {
     try {
       const saved = localStorage.getItem(`${getRoleStorageKey()}_summary`);
@@ -51,6 +53,7 @@ export function OrderProvider({ children }) {
       const aAmt = Number(a.totalAmount ?? a.total ?? 0);
       const bAmt = Number(b.totalAmount ?? b.total ?? 0);
       if (aAmt !== bAmt) return false;
+      if ((a.returns?.length || 0) !== (b.returns?.length || 0) || Number(a.walletReturned || 0) !== Number(b.walletReturned || 0)) return false;
     }
     return true;
   };
@@ -187,11 +190,13 @@ export function OrderProvider({ children }) {
           setOrdersCursor(page.nextCursor);
           setHasMoreOrders(page.hasMore);
         }
+        setOrdersState("ready");
         return normalized;
       }
     } catch (err) {
       console.warn("Fetch orders role note:", err.message);
     }
+    setOrdersState("failed");
     return orders;
   };
 
@@ -202,6 +207,7 @@ export function OrderProvider({ children }) {
     if (identityKeyRef.current !== identityKey) {
       identityKeyRef.current = identityKey;
       olderPagesLoadedRef.current = false;
+      setOrdersState("loading");
       setOrdersCursor(null);
       setHasMoreOrders(false);
       try {
@@ -245,6 +251,7 @@ export function OrderProvider({ children }) {
     window.addEventListener("visibilitychange", handleFocus);
     window.addEventListener("buildcity_orders_updated", handleOrderEvent);
     window.addEventListener("buildcity_order_placed", handleOrderEvent);
+    window.addEventListener("buildcity_order_notification", handleOrderEvent);
 
     return () => {
       clearInterval(interval);
@@ -252,6 +259,7 @@ export function OrderProvider({ children }) {
       window.removeEventListener("visibilitychange", handleFocus);
       window.removeEventListener("buildcity_orders_updated", handleOrderEvent);
       window.removeEventListener("buildcity_order_placed", handleOrderEvent);
+      window.removeEventListener("buildcity_order_notification", handleOrderEvent);
     };
   }, [user, userRole, userIdent]);
 
@@ -304,6 +312,8 @@ export function OrderProvider({ children }) {
         body: JSON.stringify({
           customerId,
           totalAmount: total,
+          // The server refuses the order if its own total differs from this one
+          shownTotal: total,
           deliveryFee,
           discountAmount: Number(discountAmount || 0),
           couponCode: couponCode ? String(couponCode).toUpperCase() : null,
@@ -367,7 +377,7 @@ export function OrderProvider({ children }) {
         vendorId: firstItem?.vendorId,
         vendorName: firstItem?.vendor?.shopName || firstItem?.vendorName || "District Vendor",
         items: enrichedItems,
-        address: so.address || address,
+        address: { ...address, ...so.address }, // the reply has no name or phone
         customer: so.customer,
         total: Number(so.totalAmount || 0),
         totalAmount: Number(so.totalAmount || 0),
@@ -392,11 +402,12 @@ export function OrderProvider({ children }) {
     });
 
     if (createdOrders.length === 1) {
-      return createdOrders[0];
+      return { ...createdOrders[0], isDuplicate: Boolean(resData.isDuplicate) };
     }
 
     return {
       ...createdOrders[0],
+      isDuplicate: Boolean(resData.isDuplicate),
       isMultiVendor: true,
       orders: createdOrders,
       totalAmount: createdOrders.reduce((sum, o) => sum + Number(o.totalAmount || o.total || 0), 0),
@@ -472,17 +483,39 @@ export function OrderProvider({ children }) {
       try { localStorage.setItem(currentStorageKey, JSON.stringify(next)); } catch {}
       return next;
     });
+    // Refused because someone else changed it first: load what it really is now
+    fetchOrdersForCurrentRole();
     throw new Error(errData.error || "Failed to update order status.");
   };
 
   const getOrder = (id) => orders.find((o) => o.id === id);
 
+  // One order straight from the server: it may be older than the loaded list. null = there is no such order for this customer.
+  const fetchOrderById = async (id) => {
+    const res = await authFetch(`${API_BASE_URL}/api/v1/orders/${encodeURIComponent(id)}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error("Could not load the order.");
+    return normalizeOrder(await res.json());
+  };
+
+  // The customer cancels their own order; returns the cancelled order
+  const cancelOrder = async (id) => {
+    const res = await authFetch(`${API_BASE_URL}/api/v1/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
+    if (!res.ok) throw new Error(data.error || "Could not cancel the order. Please try again.");
+    return normalizeOrder(data);
+  };
+
   return (
     <OrderContext.Provider
       value={{
         orders,
+        ordersState,
         placeOrder,
         getOrder,
+        fetchOrderById,
+        cancelOrder,
         fetchAllOrders: fetchOrdersForCurrentRole,
         fetchOrdersForCurrentRole,
         fetchVendorOrders,

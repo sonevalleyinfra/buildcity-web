@@ -48,6 +48,8 @@ export default function useVendorIdentity(user, vendors) {
           (user?.vendorInfo?.id && itVendorId === user.vendorInfo.id) ||
           (vendor.userId && itVendorId === vendor.userId))
     );
+    // An item that names its shop is decided by that; names are only for old orders saved without the shop's id
+    if (itVendorId) return matchesId;
     const matchesPhone = Boolean(curPhone && itPhone && curPhone.length >= 8 && itPhone.length >= 8 && curPhone.slice(-10) === itPhone.slice(-10));
     const a = itVendorName.toLowerCase();
     const b = curShop.toLowerCase();
@@ -56,7 +58,7 @@ export default function useVendorIdentity(user, vendors) {
     );
     const matchesOwner = Boolean(!isGenericStoreName(curOwner) && curOwner.length > 3 && a.includes(curOwner.toLowerCase()));
 
-    return matchesId || matchesPhone || matchesShop || matchesOwner;
+    return matchesPhone || matchesShop || matchesOwner;
   }, [vendor, vendorId, shopName, ownerName, user]);
 
   return { vendor, shopName, ownerName, vendorPhone, districtName, vendorId, isItemForThisVendor };

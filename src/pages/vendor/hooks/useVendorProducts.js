@@ -15,7 +15,7 @@ const STATIC_CATEGORIES = [
 ];
 
 /** This vendor's listings (flexible DB match), the category list, and the Products tab filters. */
-export default function useVendorProducts({ products, categories, vendorId, vendor, user, shopName, ownerName }) {
+export default function useVendorProducts({ products, categories, vendorId, vendor, user }) {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [hideDisabled, setHideDisabledState] = useState(() => {
@@ -33,18 +33,11 @@ export default function useVendorProducts({ products, categories, vendorId, vend
   };
 
   const vendorProducts = useMemo(() => {
-    const curShop = shopName.toLowerCase().trim();
-    const curOwner = ownerName.toLowerCase().trim();
-    const own = (products || []).filter((p) => {
-      if (!p) return false;
-      const matchesId = p.vendorId && (p.vendorId === vendorId || p.vendorId === vendor.id || p.vendorId === user?.id);
-      const pShop = (p.vendorName || p.vendor?.shopName || "").toLowerCase().trim();
-      const matchesShop = curShop && pShop && (pShop.includes(curShop) || curShop.includes(pShop));
-      const matchesOwner = curOwner && p.vendor?.ownerName && p.vendor.ownerName.toLowerCase().includes(curOwner);
-      return matchesId || matchesShop || matchesOwner;
-    });
+    // By id only: "Sharma Traders" must not list the products of "New Sharma Traders"
+    const ids = [vendorId, vendor.id, user?.id].filter(Boolean);
+    const own = (products || []).filter((p) => p && ids.includes(p.vendorId || p.vendor?.id));
     return liveFirst(own);
-  }, [products, vendorId, vendor.id, user?.id, shopName, ownerName]);
+  }, [products, vendorId, vendor.id, user?.id]);
 
   const allCategories = useMemo(() => {
     const map = new Map();

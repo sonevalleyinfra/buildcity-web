@@ -1,7 +1,8 @@
 // Official BuildCity Legal Policies & Company Compliance Information
-// Verbatim legal source from BuildCity regulatory documentation
+// From BuildCity's regulatory documentation. The refund sections were corrected with the owner's approval on 26 December 2026.
 
 import { WEB_URL } from "../config/api";
+import { SUPPORT_PHONES_TEXT } from "../config/support";
 
 export const COMPANY_CONTACT = {
   companyName: "BuildCity",
@@ -17,8 +18,6 @@ export const COMPANY_CONTACT = {
     contact: "6291782061",
     email: "sonevalleyinfra@gmail.com",
   },
-  supportPhone: "6291782061",
-  supportWhatsApp: "919956886527",
 };
 
 export const POLICIES = {
@@ -27,7 +26,7 @@ export const POLICIES = {
     slug: "refund",
     title: "Return & Refund Policy",
     subtitle: "Simple, transparent, and prompt customer returns and refunds",
-    lastUpdated: "September 2026",
+    lastUpdated: "December 2026",
     sections: [
       {
         heading: "Overview",
@@ -47,22 +46,22 @@ export const POLICIES = {
       {
         heading: "Refund Settlement Process",
         content:
-          "Once approved after inspection, refunds will be processed to the original payment method. For Cash on Delivery (COD) orders, refunds may be provided through an approved alternative method or BuildCity wallet/credit.",
+          "Once a return is approved after inspection, the value of the returned products is refunded in cash by a BuildCity representative. Wallet money used on the returned products goes back to the BuildCity wallet. Cashback already received for them is adjusted in the refund. The delivery charge is not refundable.",
       },
       {
         heading: "Refund Timeline",
         content:
-          "Refund processing time may vary depending on the banking partner, UPI provider, or payment gateway network.",
+          "The refund is made after the products have been inspected and the return is approved. Money returned to the BuildCity wallet appears in the app as soon as the return is recorded.",
       },
       {
         heading: "How to Request a Return / Refund",
         content:
-          "Customers can easily raise a request through the platform:\n👉 Go to My Orders → Select Order → Click Return/Refund → Select Reason → Submit Request.",
+          `Contact BuildCity within the return period and tell us the order number and the problem:\n• Call ${SUPPORT_PHONES_TEXT}\n• Or open the order in My Orders and tap WhatsApp to send us the details and photos.`,
       },
       {
-        heading: "Prohibited Refund Methods",
+        heading: "Refunds Only Through BuildCity",
         content:
-          "Note: Cash refunds or alternative informal payout methods are strictly not permitted under any circumstances.",
+          "Refunds are made only for returns approved by BuildCity. Please do not accept or arrange a refund privately with a driver or shop, because it will not be recorded on your order.",
       },
     ],
   },
@@ -123,7 +122,7 @@ export const POLICIES = {
       {
         heading: "Contact for Privacy Matters",
         content:
-          "For any privacy-related queries or grievances, contact:\nBuildCity Customer Support\nEmail: sonevalleyinfra@gmail.com\nPhone: 6291782061\nAddress: Ganeshpuri Colony, Suswahi, Chitaipur",
+          `For any privacy-related queries or grievances, contact:\nBuildCity Customer Support\nEmail: sonevalleyinfra@gmail.com\nPhone: ${SUPPORT_PHONES_TEXT}\nAddress: Ganeshpuri Colony, Suswahi, Chitaipur`,
       },
     ],
   },

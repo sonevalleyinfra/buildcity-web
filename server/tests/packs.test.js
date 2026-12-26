@@ -38,23 +38,28 @@ const req = async (method, p, { token, body } = {}) => {
   const two = await buy([pack(5, 2, 1862)]);
   ok(money(two).total === 3724 && money(two).fee === 0 && line(two)[1] === 10, "2 packs: 10 bags, free delivery from ₹2,000", money(two));
   ok(money(await buy([pack(10, 1, 4000)])).total === 4000, "a pack without its own price costs its bags at the normal rate");
-  const mixed = await buy([pack(5, 1, 1862), { id: ids.la, name: "Cement Bag", quantity: 1, price: 400 }]);
-  ok(money(mixed).total === 2262 && mixed.body.order.items.length === 2 && (await stock()) === 19, "a pack and a single bag together: both prices, 6 bags out of stock", { m: money(mixed), stock: await stock() });
+  const mixed = await buy([pack(5, 1, 1862), pack(3, 1, 1000)]);
+  ok(money(mixed).total === 2862 && mixed.body.order.items.length === 2 && (await stock()) === 17, "two pack sizes together: both prices, 8 bags out of stock", { m: money(mixed), stock: await stock() });
 
   // ---- Refusals leave stock alone
+  const single = { id: ids.la, name: "Cement Bag", quantity: 1, price: 400 };
+  const alone = await buy([single]);
+  ok(alone.status === 400 && /only in packs/.test(alone.body.error), "a single bag of cement is refused while bulk rates are on", alone);
+  ok((await buy([{ ...single, quantity: 10 }])).status === 400, "ten single bags are refused too: the pack of 10 has its own price");
+  ok((await buy([pack(5, 1, 1862), single])).status === 400, "a single bag next to a pack is refused");
   const changed = await buy([pack(5, 1, 1700)]);
   ok(changed.status === 409 && /1,862/.test(changed.body.error), "a pack price other than the one shown is never charged", changed);
   ok((await buy([pack(7, 1, 2000)])).status === 400, "a pack size the vendor doesn't sell is refused");
-  ok((await buy([pack(5, 4, 1862)])).status === 400, "4 packs need 20 bags: refused with 19 in stock");
+  ok((await buy([pack(5, 4, 1862)])).status === 400, "4 packs need 20 bags: refused with 17 in stock");
   ok((await buy([pack(10, 1001, 4000)])).status === 400, "the 10,000 limit counts bags, not packs");
   await setPacks(packs, false);
   ok((await buy([pack(5, 1, 1862)])).status === 400, "packs are refused once the vendor switches them off");
-  ok((await stock()) === 19, "refused orders leave the stock alone", await stock());
+  ok((await stock()) === 17, "refused orders leave the stock alone", await stock());
   await setPacks(packs);
 
   // ---- Cancel and return (docs/rules.md 3.2, 3.3 and section 1)
   const cancel = await req("PATCH", `/orders/${one.body.order.id}/status`, { token: admin, body: { status: "CANCELLED" } });
-  ok(cancel.status === 200 && (await stock()) === 24, "cancelling a pack of 5 puts 5 bags back", await stock());
+  ok(cancel.status === 200 && (await stock()) === 22, "cancelling a pack of 5 puts 5 bags back", await stock());
   const giveBack = async (order, quantity) => {
     const itemId = order.body.order.items[0].id;
     const r = await req("POST", "/returns", { token: admin, body: { orderId: order.body.order.id, items: [{ itemId, quantity }], returnReason: "Excess" } });
@@ -64,11 +69,15 @@ const req = async (method, p, { token, body } = {}) => {
   const deliver = (order) => req("PATCH", `/orders/${order.body.order.id}/status`, { token: admin, body: { status: "DELIVERED" } });
   await deliver(two);
   const part = await giveBack(two, 4);
-  ok(part.s < 300 && part.amount === 1489.6 && (await stock()) === 28, "4 bags returned: refunded at the pack rate that was paid (₹372.40)", part);
+  ok(part.s < 300 && part.amount === 1489.6 && (await stock()) === 26, "4 bags returned: refunded at the pack rate that was paid (₹372.40)", part);
   const uneven = await buy([pack(3, 1, 1000)]);
   await deliver(uneven);
   const full = await giveBack(uneven, 3);
   ok(money(uneven).total === 1049 && full.amount === 1000, "₹1,000 for 3 bags: charged and refunded exactly", { m: money(uneven), full });
+
+  await setPacks(packs, false);
+  const plain = await buy([single]);
+  ok(plain.status === 201 && money(plain).total === 449, "with bulk rates off a single bag is sold as before", money(plain));
 
   // ---- Steel sold without thicknesses: older apps add a thickness the customer never chose
   const steel = (await req("POST", "/categories", { token: admin, body: { name: "Steel" } })).body;
@@ -77,6 +86,8 @@ const req = async (method, p, { token, body } = {}) => {
   const wireLine = { id: `${wire.id}-12mm`, name: "Binding Wire (12mm)", quantity: 10, price: 80 };
   const wired = await buy([wireLine]);
   ok(wired.status === 201 && line(wired)[0] === "Binding Wire" && money(wired).total === 849, "binding wire can be ordered", { m: money(wired), l: line(wired) });
+  await req("PATCH", `/vendor/listings/${wire.id}`, { token: va, body: { customPacks: { bulkEnabled: true, packs: [{ label: "Pack of 5", qty: 5, price: 380 }] }, bulkEnabled: true } });
+  ok((await buy([{ ...wireLine, id: wire.id }])).status === 201, "only cement is limited to packs: binding wire still sells single");
   await req("PATCH", `/vendor/listings/${wire.id}`, { token: va, body: { customPacks: { mmPricingEnabled: true, mmRates: { "12mm": { active: true, price: 95 } } }, mmPricingEnabled: true } });
   ok((await buy([{ ...wireLine, price: 95 }])).status === 400, "a listing priced by diameter is still refused rather than charged the wrong rate");
 

@@ -12,6 +12,7 @@ import { useRegion } from "../../context/RegionContext";
 import { useStorefront } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
 import { availableFirst, isAvailable } from "../../utils/availability";
+import { lowestPackRate } from "../../utils/productPacks";
 import { getSubCategoriesForCategory, inferSubCategoryName } from "../../data/subcategoriesData";
 
 const CATEGORY_LABELS = {
@@ -71,7 +72,8 @@ export default function CategoryListing() {
       }
 
       const key = (p.masterProductId || p.name || p.id).toLowerCase().trim();
-      const itemPrice = Math.round(Number(p.price || 100));
+      const itemPrice = lowestPackRate(p)?.price ?? Math.round(Number(p.price || 100));
+      const packs = { categoryName: p.categoryName, customPacks: p.customPacks, bulkEnabled: p.bulkEnabled, unit: p.unit };
       const resolvedSub =
         p.subCategoryName ||
         p.masterProduct?.subCategoryName ||
@@ -92,11 +94,13 @@ export default function CategoryListing() {
           vendorName: p.vendorName,
           vendorId: p.vendorId,
           tmt: p.tmt,
+          ...packs,
           stockQty: p.tmt ? p.stockQty : undefined,
         });
       } else {
         const existing = map.get(key);
         if (itemPrice < existing.price) {
+          Object.assign(existing, packs);
           existing.price = itemPrice;
           existing.mrp = Math.round(itemPrice * 1.15);
           existing.id = p.id;

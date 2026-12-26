@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
@@ -13,7 +13,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
 import { authFetch } from "../../config/authFetch";
 import { API_BASE_URL } from "../../config/api";
-import { generateProductPacks, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
+import { discountPercent, rupees } from "../../utils/priceDisplay";
+import { generateProductPacks, isPackOnly, lowestPackRate, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
 import { getCategorySpec } from "../../utils/categoryAttributes";
 import { formatQty, isLoose, resolveTmt, sellableSizes, sizeText, unitWord } from "../../utils/steelPricing";
 import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
@@ -474,18 +475,33 @@ export default function ProductDetail() {
     () => generateProductPacks(diameterAdjustedProduct || product),
     [diameterAdjustedProduct, product]
   );
-  const [selectedPackIndex, setSelectedPackIndex] = useState(0);
+  // Cement with bulk rates on: the customer picks one of the packs, a single bag is not offered
+  const packOnly = useMemo(() => isPackOnly(product), [product]);
+  const packRate = useMemo(() => lowestPackRate(product), [product]);
+  const packListRef = useRef(null);
+  // null until the customer picks one
+  const [selectedPackIndex, setSelectedPackIndex] = useState(null);
 
   // Jab product badle ya diameter badle toh pehla pack select karo
   useEffect(() => {
-    setSelectedPackIndex(0);
+    setSelectedPackIndex(null);
   }, [product?.id, selectedDiameter]);
 
-  const selectedPack = packs[selectedPackIndex] || packs[0];
-  const currentPrice = selectedPack
+  const pickedPack = packs[selectedPackIndex];
+  const selectedPack = packOnly ? (pickedPack?.isBulk ? pickedPack : null) : pickedPack || packs[0];
+  const mustPickPack = packOnly && !selectedPack;
+  const showPacks = () => {
+    packListRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    packListRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  };
+  const currentPrice = mustPickPack
+    ? packRate.price
+    : selectedPack
     ? selectedPack.price
     : (diameterAdjustedProduct ? diameterAdjustedProduct.price : (product?.price || 0));
-  const currentMrp = selectedPack
+  const currentMrp = mustPickPack
+    ? packRate.mrp
+    : selectedPack
     ? selectedPack.mrp
     : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : (product?.mrp || 0));
 
@@ -734,14 +750,16 @@ export default function ProductDetail() {
     return false;
   }, [user, reviewsList, targetProductId]);
 
-  const currentDiscountPct = selectedPack
+  const currentDiscountPct = mustPickPack
+    ? discountPercent(packRate.price, packRate.mrp)
+    : selectedPack
     ? (selectedPack.discountPct || 0)
     : (product?.mrp && Number(product.mrp) > Number(product.price))
     ? Math.round(((Number(product.mrp) - Number(product.price)) / Number(product.mrp)) * 100)
     : 0;
 
   const handleAddToCart = () => {
-    if (!product?.isDeliverable) return;
+    if (!product?.isDeliverable || mustPickPack) return;
     const isCustomPack = selectedPack && selectedPack.qty > 1;
     const effectivePrice = selectedPack ? selectedPack.price : (diameterAdjustedProduct ? diameterAdjustedProduct.price : product.price);
     const effectiveMrp = selectedPack ? selectedPack.mrp : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : product.mrp);
@@ -788,7 +806,7 @@ export default function ProductDetail() {
   };
 
   const handleBuyNow = () => {
-    if (!product?.isDeliverable) return;
+    if (!product?.isDeliverable || mustPickPack) return;
     const isCustomPack = selectedPack && selectedPack.qty > 1;
     const effectivePrice = selectedPack ? selectedPack.price : (diameterAdjustedProduct ? diameterAdjustedProduct.price : product.price);
     const effectiveMrp = selectedPack ? selectedPack.mrp : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : product.mrp);
@@ -1002,14 +1020,16 @@ export default function ProductDetail() {
 
             {!canBuyTmt && (
             <div className="flex items-baseline gap-2.5 mb-1">
-              {product.tmt && <span className="text-sm text-slate-500">From</span>}
+              {(product.tmt || mustPickPack) && <span className="text-sm text-slate-500">From</span>}
               <span className="text-3xl font-semibold text-navy-950 tracking-tight tabular-nums">
-                ₹{Number(currentPrice || 0).toLocaleString("en-IN")}
+                ₹{rupees(currentPrice)}
               </span>
-              {product.unit && <span className="text-sm text-slate-500">/ {product.unit}</span>}
+              {packOnly && selectedPack
+                ? <span className="text-sm text-slate-500">for {selectedPack.qty} bags</span>
+                : product.unit && <span className="text-sm text-slate-500">/ {product.unit}</span>}
               {currentMrp > currentPrice && (
                 <span className="text-sm text-slate-400 line-through tabular-nums">
-                  ₹{Number(currentMrp || 0).toLocaleString("en-IN")}
+                  ₹{rupees(currentMrp)}
                 </span>
               )}
               {currentDiscountPct > 0 && (
@@ -1104,22 +1124,27 @@ export default function ProductDetail() {
 
             {/* Pack ya quantity aur unit selector - ONLY show if vendor turned Bulk ON (more than 1 pack available) */}
             {packs && packs.length > 1 && (
-              <div className="mb-6">
+              <div className="mb-6" ref={packListRef} data-testid="pack-list">
                 <div className="flex items-center justify-between mb-2.5">
+                  {mustPickPack ? (
+                    <span className="text-sm font-semibold text-navy-950">Select quantity</span>
+                  ) : (
                   <span className="text-sm text-slate-600">
                     {isSteelProduct ? "Quantity:" : "Pack:"}{" "}
                     <span className="font-semibold text-navy-950">{selectedPack?.label}</span>
                   </span>
+                  )}
                   {selectedPack?.qty > 1 && selectedPack?.perUnitPrice && (
                     <span className="text-xs text-slate-500 tabular-nums">
-                      (₹{selectedPack.perUnitPrice.toLocaleString("en-IN")} / {selectedPack.unitName})
+                      (₹{packOnly ? `${rupees(Math.round((selectedPack.price / selectedPack.qty) * 100) / 100)} / bag` : `${selectedPack.perUnitPrice.toLocaleString("en-IN")} / ${selectedPack.unitName}`})
                     </span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
                   {packs.map((pk, idx) => {
-                    const isSelected = idx === selectedPackIndex;
+                    if (packOnly && !pk.isBulk) return null;
+                    const isSelected = pk === selectedPack;
                     return (
                       <button
                         key={idx}
@@ -1166,8 +1191,9 @@ export default function ProductDetail() {
             {/* Quantity select karne ka counter */}
             {!canBuyTmt && (
             <>
+            {!mustPickPack && (
             <div className="flex items-center gap-4 mb-5">
-              <span className="text-sm text-slate-600">Quantity</span>
+              <span className="text-sm text-slate-600">{packOnly ? "Number of packs" : "Quantity"}</span>
               <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
                 <button
                   type="button"
@@ -1189,7 +1215,9 @@ export default function ProductDetail() {
                   <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
                 </button>
               </div>
+              {packOnly && <span className="text-sm text-slate-500 tabular-nums">= {(qty * selectedPack.qty).toLocaleString("en-IN")} bags</span>}
             </div>
+            )}
 
             <div className="mb-8">
               {!product?.isDeliverable ? (
@@ -1225,6 +1253,14 @@ export default function ProductDetail() {
                   className="w-full h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-not-allowed"
                 >
                   Unavailable
+                </button>
+              ) : mustPickPack ? (
+                <button
+                  type="button"
+                  onClick={showPacks}
+                  className="w-full h-12 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgba(154,52,18,0.3)] active:scale-[0.98] transition-colors cursor-pointer"
+                >
+                  Select quantity
                 </button>
               ) : (
                 <div className="flex gap-3">

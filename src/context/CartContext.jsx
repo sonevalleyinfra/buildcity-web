@@ -6,7 +6,7 @@ import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
 import { finishCartLoad, mergeCarts } from "../utils/cartMerge";
-import { generateProductPacks } from "../utils/productPacks";
+import { generateProductPacks, isPackOnly } from "../utils/productPacks";
 import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
 
 const readCart = (key) => {
@@ -366,6 +366,9 @@ export function CartProvider({ children }) {
         } else {
           removedItems.push(i.name);
         }
+      } else if (matchingListing && isPackOnly(matchingListing)) {
+        // A single bag, where the new vendor sells only packs
+        removedItems.push(i.name);
       } else if (matchingListing) {
         const newPrice = Number(matchingListing.price) || i.price;
         updatedItems.push({

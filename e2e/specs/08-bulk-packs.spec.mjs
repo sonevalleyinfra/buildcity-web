@@ -1,18 +1,22 @@
+// Cement with bulk rates on is sold only in packs (issue #174).
 // A customer orders a bulk pack and plain steel; the vendor gets the real number of bags (issue #96).
 import path from "node:path";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
 import { ADMIN, REGION_NAME, VENDOR, apiFetch, partnerToken } from "../api.mjs";
 import { PRODUCT_NAME, STATE_DIR, runId } from "../state.mjs";
 
+// The seeded product is not in the Cement category, so it still sells single units next to packs
+const CEMENT = `E2E Packs Cement ${runId()}`;
 const WIRE = `E2E Binding Wire ${runId()}`;
 let vendor;
 let cement;
+let packCement;
 
-const setPacks = (bulkEnabled) =>
-  apiFetch(`/api/v1/vendor/listings/${cement.id}`, {
+const setPacks = (bulkEnabled, id = cement.id) =>
+  apiFetch(`/api/v1/vendor/listings/${id}`, {
     method: "PATCH",
     token: vendor,
-    body: { bulkEnabled, customPacks: { bulkEnabled, packs: bulkEnabled ? [{ label: "50 kg, Pack of 5", qty: 5, price: 1862, mrp: 2000, stock: 100 }] : [] } },
+    body: { bulkEnabled, customPacks: { bulkEnabled, packs: bulkEnabled ? [{ label: "50 kg, Pack of 5", qty: 5, price: 1862, mrp: 2000, stock: 100 }, { label: "50 kg, Pack of 10", qty: 10, price: 3900, mrp: 4000, stock: 100 }] : [] } },
   });
 
 test.use({ storageState: path.join(STATE_DIR, "customer.json") });
@@ -22,6 +26,12 @@ test.beforeAll(async () => {
   const admin = await partnerToken(ADMIN);
   cement = (await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.name === PRODUCT_NAME);
   expect((await setPacks(true)).status).toBe(200);
+  const cementCategory =
+    (await apiFetch("/api/v1/categories")).json.find((c) => c.name === "Cement") ||
+    (await apiFetch("/api/v1/categories", { method: "POST", token: admin, body: { name: "Cement" } })).json;
+  const cementMaster = (await apiFetch("/api/v1/master-products", { method: "POST", token: admin, body: { name: CEMENT, categoryId: cementCategory.id, unit: "Bag", suggestedPrice: 400 } })).json;
+  packCement = (await apiFetch("/api/v1/vendor/listings", { method: "POST", token: admin, body: { masterProductId: cementMaster.id, vendorId: cement.vendorId, price: 400, mrp: 420, stockQty: 1000 } })).json;
+  expect((await setPacks(true, packCement.id)).status).toBe(200);
   const steel =
     (await apiFetch("/api/v1/categories")).json.find((c) => c.name === "Steel") ||
     (await apiFetch("/api/v1/categories", { method: "POST", token: admin, body: { name: "Steel" } })).json;
@@ -30,7 +40,47 @@ test.beforeAll(async () => {
   expect(listed.status).toBe(201);
 });
 
-test.afterAll(() => setPacks(false));
+test.afterAll(async () => {
+  await setPacks(false);
+  await setPacks(false, packCement.id);
+});
+
+test("cement in packs: lowest price per bag, and no way to add a single bag", async ({ page }, info) => {
+  await autoPickRegion(page, REGION_NAME);
+  await page.goto("/categories?cat=Cement");
+  const card = page.locator("[data-storefront]").filter({ has: page.getByRole("link", { name: `Select a quantity of ${CEMENT}` }) }).last();
+  await expect(card).toContainText("From₹372.40");
+  await expect(page.getByRole("button", { name: `Add ${CEMENT} to cart` })).toHaveCount(0);
+  await card.screenshot({ path: info.outputPath("card.png") });
+  await card.getByRole("link", { name: /Select a quantity/ }).click();
+
+  await expect(page.getByRole("heading", { name: CEMENT })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Select quantity" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Add to Cart|Buy Now/ })).toHaveCount(0);
+  await expect(page.getByTestId("pack-list").getByRole("button")).toHaveCount(2);
+  await expect(page.getByText("₹372.40").first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 1100 });
+  await page.screenshot({ path: info.outputPath("before.png") });
+  await page.getByRole("button", { name: "Select quantity" }).click();
+  await page.getByRole("button", { name: /Pack of 10/ }).click();
+  await page.getByRole("button", { name: "Increase quantity" }).click();
+  await expect(page.getByText("= 20 bags")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Cart", exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("after.png") });
+});
+
+test("a single bag already in the cart must be swapped for a pack", async ({ page }) => {
+  await autoPickRegion(page, REGION_NAME);
+  await setPacks(false, packCement.id);
+  await page.goto("/categories?cat=Cement");
+  await page.getByRole("button", { name: `Add ${CEMENT} to cart` }).first().click();
+  await setPacks(true, packCement.id);
+  await page.goto("/cart");
+  await expect(page.getByText(/Sold only in packs now/)).toBeVisible();
+  await page.getByRole("button", { name: `Remove ${CEMENT}` }).click();
+  await expect(page.getByText(/Sold only in packs now/)).toHaveCount(0);
+  await page.waitForTimeout(1500); // the emptied cart is saved before the next test
+});
 
 test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
   await autoPickRegion(page, REGION_NAME);

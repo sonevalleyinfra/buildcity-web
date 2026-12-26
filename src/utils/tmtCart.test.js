@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveTmt } from "./steelPricing.js";
-import { cartDelivery, makeTmtCartItem, priceCartItems } from "./tmtCart.js";
+import { cartDelivery, makeTmtCartItem, priceCartItems, withLivePrice } from "./tmtCart.js";
 
 const master = { sizeRates: { sellBy: "KG", barLengthM: 12, sizes: [{ mm: 8, kgPerBar: 4.74, rate: 68 }, { mm: 12, kgPerBar: 10.66, rate: 64 }] } };
 const listing = (delivery = { limitKg: 1000, below: 600, above: 0 }) => ({
@@ -97,4 +97,25 @@ test("one shop sending TMT and gitti charges each delivery, and neither counts f
   assert.equal(priced.items[0].pct, 0); // 700 kg of TMT, not 800
   const delivery = cartDelivery({ ...priced, baseFee: 49, freeEnabled: true, threshold: 2000 });
   assert.deepEqual([delivery.tmtCharge, delivery.otherCharge, delivery.charge], [1100, 0, 1100]);
+});
+
+test("ordinary goods from two shops pay the district fee twice, or not at all above the free-delivery limit", () => {
+  const items = [{ id: "a", vendorId: "v1", price: 400, qty: 1 }, { id: "b", vendorId: "v2", price: 300, qty: 1 }];
+  const pay = cartDelivery({ items, tmtVendors: [], baseFee: 49, freeEnabled: true, threshold: 2000 });
+  assert.deepEqual([pay.charge, pay.otherShops, pay.shops.map((s) => [s.goods, s.delivery])], [98, 2, [[400, 49], [300, 49]]]);
+  assert.equal(cartDelivery({ items, tmtVendors: [], baseFee: 49, freeEnabled: true, threshold: 700 }).charge, 0);
+});
+
+test("a cart line takes the shop's price today: single unit and pack", () => {
+  const live = { id: "p1", vendorId: "v1", price: 420, mrp: 450, unit: "Bag", customPacks: { bulkEnabled: true, packs: [{ qty: 10, price: 4100, mrp: 4500 }] } };
+  const single = withLivePrice({ id: "p1", price: 400, mrp: 450, qty: 3 }, [live]);
+  assert.deepEqual([single.price, single.mrp, single.qty, single.vendorId], [420, 450, 3, "v1"]);
+  assert.equal(withLivePrice({ id: "p1-pack-10", productId: "p1", price: 3900, qty: 2 }, [live]).price, 4100);
+});
+
+test("a cart line stays the same object when its price is current, its pack is gone or the listing is unknown", () => {
+  const live = { id: "p1", vendorId: "v1", price: 420, mrp: 400 };
+  const current = withLivePrice({ id: "p1", price: 1, qty: 1 }, [live]);
+  assert.equal(withLivePrice(current, [live]), current);
+  for (const line of [{ id: "p1-pack-10", price: 5 }, { id: "gone", price: 5 }]) assert.equal(withLivePrice(line, [live]), line);
 });

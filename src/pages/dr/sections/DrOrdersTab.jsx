@@ -20,9 +20,11 @@ import {
 import { inr, avatarTone, cx, ORDER_STATUS } from "../../vendor/ui/format";
 import ProgressTrack from "../../vendor/sections/order/ProgressTrack";
 import { orderQtyText } from "../../../utils/tmtCart";
+import WaitingOrdersNotice from "../../../components/WaitingOrdersNotice";
+import { statusConfirm } from "../../../utils/orderActions";
 
 const ORDER_FILTERS = [
-  { key: "ALL", label: "All", dot: null },
+  { key: "ALL", label: "All open", dot: null },
   { key: "PENDING", label: "Pending", dot: "bg-amber-400" },
   { key: "PROCESSING", label: "Processing", dot: "bg-sky-500" },
   { key: "OUT_FOR_DELIVERY", label: "Out for delivery", dot: "bg-indigo-500" },
@@ -30,6 +32,8 @@ const ORDER_FILTERS = [
   { key: "COMPLETED", label: "Completed", dot: "bg-teal-500" },
   { key: "CANCELLED", label: "Cancelled", dot: "bg-rose-400" },
 ];
+
+const CLOSED = ["DELIVERED", "COMPLETED", "CANCELLED"];
 
 export default function DrOrdersTab({
   districtName,
@@ -49,26 +53,13 @@ export default function DrOrdersTab({
 }) {
   const [statusTransition, setStatusTransition] = useState(null); // { orderId, targetStatus }
 
+  // Open orders are all loaded, so they are counted from the list (as the Orders badge does). Older closed
+  // orders are loaded page by page, so those counts come from the server.
   const getFilterCount = (st) => {
-    if (st === "ALL") {
-      if (districtSummary?.byStatus) {
-        return Object.entries(districtSummary.byStatus).reduce((sum, [statusKey, count]) => {
-          const upper = String(statusKey).toUpperCase();
-          if (upper !== "DELIVERED" && upper !== "COMPLETED" && upper !== "CANCELLED") {
-            return sum + Number(count || 0);
-          }
-          return sum;
-        }, 0);
-      }
-      return districtOrders.filter((o) => {
-        const ordSt = (o.status || "PENDING").toUpperCase();
-        return ordSt !== "DELIVERED" && ordSt !== "COMPLETED" && ordSt !== "CANCELLED";
-      }).length;
-    }
-    if (districtSummary) {
-      return districtSummary.byStatus?.[st] || 0;
-    }
-    return districtOrders.filter((o) => (o.status || "PENDING").toUpperCase() === st).length;
+    const statusOf = (o) => (o.status || "PENDING").toUpperCase();
+    if (st === "ALL") return districtOrders.filter((o) => !CLOSED.includes(statusOf(o))).length;
+    if (districtSummary && CLOSED.includes(st)) return districtSummary.byStatus?.[st] || 0;
+    return districtOrders.filter((o) => statusOf(o) === st).length;
   };
 
   const handleOrderStatusSelect = (ord, nextSt) => {
@@ -88,22 +79,16 @@ export default function DrOrdersTab({
       }
     };
 
-    if (nextSt === "COMPLETED") {
-      showConfirm({
-        title: "Mark Order as Completed?",
-        message: "Once marked as Completed, this order status cannot be changed again. Confirm completion?",
-        type: "warning",
-        confirmText: "Mark Completed",
-        cancelText: "Cancel",
-        onConfirm: executeTransition,
-      });
-    } else {
-      executeTransition();
-    }
+    // Cancelled, delivered and completed can't be undone
+    const question = statusConfirm(nextSt);
+    if (question) showConfirm({ ...question, onConfirm: executeTransition });
+    else executeTransition();
   };
 
   return (
     <div className="space-y-4">
+      <WaitingOrdersNotice orders={districtOrders} onOpen={() => setOrderStatusFilter("PENDING")} />
+
       {/* Header + Search + Status Filter Chips */}
       <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

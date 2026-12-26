@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CloseIcon, HeadsetIcon, PhoneIcon, WhatsAppIcon } from "./ui/Icons";
+import { SUPPORT_PHONES, whatsAppLink } from "../config/support";
 
-const WHATSAPP_URL =
-  "https://wa.me/919956886527?text=Hello%20BuildCity%20Team,%20I%20have%20an%20inquiry%20regarding%20construction%20materials";
-const PHONE_URL = "tel:+919956886527";
+const WHATSAPP_URL = whatsAppLink("Hello BuildCity Team, I have an inquiry regarding construction materials");
 
 // One "Help" button that opens WhatsApp / Call, instead of two permanent bubbles over the product grid.
 // On phones it sits above the bottom tab bar.
@@ -42,12 +41,14 @@ export default function ContactFab() {
             </span>
             Chat on WhatsApp
           </a>
-          <a href={PHONE_URL} className={option} role="menuitem" onClick={() => setOpen(false)}>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-600 text-white">
-              <PhoneIcon className="h-4 w-4" />
-            </span>
-            Call support
-          </a>
+          {SUPPORT_PHONES.map((phone) => (
+            <a key={phone.href} href={phone.href} className={option} role="menuitem" onClick={() => setOpen(false)}>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-600 text-white">
+                <PhoneIcon className="h-4 w-4" />
+              </span>
+              <span className="tabular-nums">Call {phone.display}</span>
+            </a>
+          ))}
         </div>
       )}
       <button

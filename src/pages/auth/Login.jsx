@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
 import { useAuth } from "../../context/AuthContext";
@@ -7,11 +7,18 @@ import { useAuth } from "../../context/AuthContext";
 import { Capacitor } from "@capacitor/core";
 import { initVendorPushNotifications, getDeviceFcmToken, markFcmTokenSynced } from "../../utils/pushNotifications";
 import { isVendorApp } from "../../config/appMode";
+import { saveToServer } from "../../config/saveToServer";
+
+const postPartner = async (path, body) => {
+  const data = await saveToServer("POST", path, body);
+  if (!data?.success) throw new Error(data?.error || "Something went wrong. Please try again.");
+};
 
 // Login screen component - customer, vendor aur admin sabhi yahan se login karte hain
 // forceVendorMode se web route par direct password login khulta hai
 export default function Login({ forceVendorMode = false }) {
   const navigate = useNavigate();
+  const location = useLocation(); // its state carries a Buy Now item on to checkout
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
 
@@ -28,6 +35,7 @@ export default function Login({ forceVendorMode = false }) {
   const [role] = useState("customer");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [otpError, setOtpError] = useState(""); // shown under "Send OTP"; error is shown above the submit button
   const [successMsg, setSuccessMsg] = useState("");
 
   // Partner Registration Form State
@@ -151,6 +159,7 @@ export default function Login({ forceVendorMode = false }) {
             {err.message || "This mobile number is not registered."}{" "}
             <Link
               to={`/register?phone=${cleanedMobile}&redirect=${encodeURIComponent(redirectTo)}`}
+              state={location.state}
               className="underline font-bold text-brand-600 block mt-1.5"
             >
                Click here to Create Account →
@@ -192,7 +201,7 @@ export default function Login({ forceVendorMode = false }) {
           ? "/vendor/dashboard"
           : redirectTo;
           
-      navigate(home, { replace: true });
+      navigate(home, { replace: true, state: location.state });
     } catch (err) {
       setError(err?.message || "Verification failed. Please try again.");
     } finally {
@@ -255,28 +264,21 @@ export default function Login({ forceVendorMode = false }) {
   const handleRegisterPartnerSendOtp = async () => {
     if (loading || regCooldown > 0) return;
     setError("");
+    setOtpError("");
     setSuccessMsg("");
     const cleaned = regForm.phone.replace(/\D/g, "").slice(-10);
     if (cleaned.length !== 10) {
-      setError("Please enter a valid 10-digit mobile number.");
+      setOtpError("Please enter a valid 10-digit mobile number.");
       return;
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/otp/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleaned, type: "register" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success === false) {
-        throw new Error(data.error || "Failed to dispatch verification OTP.");
-      }
+      await postPartner("/api/v1/auth/otp/request", { phone: cleaned, type: "register" });
       setRegOtpSent(true);
       setRegCooldown(90);
       setSuccessMsg(`OTP sent to +91 ${cleaned}. Please enter it below.`);
     } catch (err) {
-      setError(err?.message || "Could not send OTP. Please check the number.");
+      setOtpError(err?.message || "Could not send OTP. Please check the number.");
     } finally {
       setLoading(false);
     }
@@ -285,6 +287,7 @@ export default function Login({ forceVendorMode = false }) {
   const handlePartnerRegisterSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setOtpError("");
     setSuccessMsg("");
 
     if (!regForm.shopName.trim()) {
@@ -325,23 +328,15 @@ export default function Login({ forceVendorMode = false }) {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/vendor/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopName: regForm.shopName.trim(),
-          ownerName: regForm.ownerName.trim(),
-          phone: cleaned,
-          password: regForm.password.trim(),
-          districtName: regForm.district,
-          address: regForm.address.trim(),
-          otp: regForm.otp.trim(),
-        }),
+      await postPartner("/api/v1/auth/vendor/register", {
+        shopName: regForm.shopName.trim(),
+        ownerName: regForm.ownerName.trim(),
+        phone: cleaned,
+        password: regForm.password.trim(),
+        districtName: regForm.district,
+        address: regForm.address.trim(),
+        otp: regForm.otp.trim(),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to submit partner application.");
-      }
       setPartnerSubView("login");
       setSuccessMsg("Request submitted. The BuildCity team will review your shop and activate your account shortly.");
       setPhone(cleaned);
@@ -357,28 +352,21 @@ export default function Login({ forceVendorMode = false }) {
   const handleForgotSendOtp = async () => {
     if (loading || forgotCooldown > 0) return;
     setError("");
+    setOtpError("");
     setSuccessMsg("");
     const cleaned = forgotForm.phone.replace(/\D/g, "").slice(-10);
     if (cleaned.length !== 10) {
-      setError("Please enter your 10-digit registered mobile number.");
+      setOtpError("Please enter your 10-digit registered mobile number.");
       return;
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/otp/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleaned, type: "forgot_password" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success === false) {
-        throw new Error(data.error || "Failed to send OTP.");
-      }
+      await postPartner("/api/v1/auth/otp/request", { phone: cleaned, type: "forgot_password" });
       setForgotOtpSent(true);
       setForgotCooldown(90);
-      setSuccessMsg(`OTP sent to +91 ${cleaned}.`);
+      setSuccessMsg(`If +91 ${cleaned} has an active partner account, the OTP is on its way.`);
     } catch (err) {
-      setError(err?.message || "Could not send OTP. Check mobile number.");
+      setOtpError(err?.message || "Could not send OTP. Check mobile number.");
     } finally {
       setLoading(false);
     }
@@ -387,6 +375,7 @@ export default function Login({ forceVendorMode = false }) {
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setOtpError("");
     setSuccessMsg("");
     const cleaned = forgotForm.phone.replace(/\D/g, "").slice(-10);
     if (cleaned.length !== 10) {
@@ -418,19 +407,11 @@ export default function Login({ forceVendorMode = false }) {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/vendor/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: cleaned,
-          otp: forgotForm.otp.trim(),
-          newPassword: forgotForm.newPassword.trim(),
-        }),
+      await postPartner("/api/v1/auth/vendor/forgot-password", {
+        phone: cleaned,
+        otp: forgotForm.otp.trim(),
+        newPassword: forgotForm.newPassword.trim(),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Password reset failed.");
-      }
       setPartnerSubView("login");
       setSuccessMsg("Password updated. You can now sign in with your new password.");
       setPhone(cleaned);
@@ -444,6 +425,16 @@ export default function Login({ forceVendorMode = false }) {
 
   const footerVendorAction = null;
 
+  const errorBox = (text) => text && (
+    <div role="alert" className={`bc-fade-in mb-5 p-3.5 rounded-xl border text-sm leading-relaxed ${
+      typeof text === "string" && (text.includes("Partner") || text.includes("Vendor") || text.includes("DR") || text.includes("Admin"))
+        ? "bg-amber-50 border-amber-200 text-amber-900"
+        : "bg-rose-50 border-rose-200 text-rose-700"
+    }`}>
+      {text}
+    </div>
+  );
+
   return (
     <AuthLayout footerRight={footerVendorAction}>
       {!isVendorApp && mode === "standard" && (
@@ -456,6 +447,7 @@ export default function Login({ forceVendorMode = false }) {
           </button>
           <Link
             to={`/register?redirect=${encodeURIComponent(redirectTo)}`}
+            state={location.state}
             className="flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 hover:text-navy-900 text-center transition-colors"
           >
              Create Account
@@ -490,15 +482,7 @@ export default function Login({ forceVendorMode = false }) {
         </div>
       )}
 
-      {error && (
-        <div role="alert" className={`bc-fade-in mb-5 p-3.5 rounded-xl border text-sm leading-relaxed ${
-          typeof error === "string" && (error.includes("Partner") || error.includes("Vendor") || error.includes("DR") || error.includes("Admin"))
-            ? "bg-amber-50 border-amber-200 text-amber-900"
-            : "bg-rose-50 border-rose-200 text-rose-700"
-        }`}>
-          {error}
-        </div>
-      )}
+      {!(mode === "vendor" && partnerSubView !== "login") && errorBox(error)}
 
       {mode === "vendor" ? (
         partnerSubView === "register" ? (
@@ -560,6 +544,8 @@ export default function Login({ forceVendorMode = false }) {
                 </button>
               </div>
             </div>
+
+            {errorBox(otpError)}
 
             {regOtpSent && (
               <div>
@@ -635,6 +621,8 @@ export default function Login({ forceVendorMode = false }) {
               </div>
             </div>
 
+            {errorBox(error)}
+
             <button
               type="submit"
               disabled={loading}
@@ -649,6 +637,7 @@ export default function Login({ forceVendorMode = false }) {
                 type="button"
                 onClick={() => {
                   setError("");
+                  setOtpError("");
                   setSuccessMsg("");
                   setPartnerSubView("login");
                 }}
@@ -689,6 +678,8 @@ export default function Login({ forceVendorMode = false }) {
                 </button>
               </div>
             </div>
+
+            {errorBox(otpError)}
 
             {forgotOtpSent && (
               <div>
@@ -735,6 +726,8 @@ export default function Login({ forceVendorMode = false }) {
               </div>
             </div>
 
+            {errorBox(error)}
+
             <button
               type="submit"
               disabled={loading || !forgotOtpSent}
@@ -749,6 +742,7 @@ export default function Login({ forceVendorMode = false }) {
                 type="button"
                 onClick={() => {
                   setError("");
+                  setOtpError("");
                   setSuccessMsg("");
                   setPartnerSubView("login");
                 }}
@@ -794,6 +788,7 @@ export default function Login({ forceVendorMode = false }) {
                   type="button"
                   onClick={() => {
                     setError("");
+                    setOtpError("");
                     setSuccessMsg("");
                     setForgotForm({ phone: phone || "", otp: "", newPassword: "", confirmPassword: "" });
                     setPartnerSubView("forgot");
@@ -830,6 +825,7 @@ export default function Login({ forceVendorMode = false }) {
                 type="button"
                 onClick={() => {
                   setError("");
+                  setOtpError("");
                   setSuccessMsg("");
                   setRegForm({
                     shopName: "",
@@ -880,6 +876,7 @@ export default function Login({ forceVendorMode = false }) {
               Don't have an account yet?{" "}
               <Link
                 to={`/register?redirect=${encodeURIComponent(redirectTo)}`}
+                state={location.state}
                 className="font-black text-brand-600 hover:text-brand-700 underline ml-1 inline-flex items-center gap-0.5"
               >
                 Create Account (Register) →

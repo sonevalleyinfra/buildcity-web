@@ -23,7 +23,14 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
   await expect(select).toHaveValue("OUT_FOR_DELIVERY");
 
   // Out for delivery -> Delivered. Delivered orders leave the active list, so check them under Delivered.
+  // Delivered can't be undone, so the DR is asked first; "Not yet" changes nothing.
   await select.selectOption("DELIVERED");
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("can't be undone");
+  await question.getByRole("button", { name: "Not yet" }).click();
+  await expect(select).toHaveValue("OUT_FOR_DELIVERY");
+  await select.selectOption("DELIVERED");
+  await question.getByRole("button", { name: "Mark delivered" }).click();
   await expect(select).toHaveCount(0);
   await page.getByRole("button", { name: /^Delivered/ }).click();
   await expect(page.getByLabel("Update Order Status")).toHaveValue("DELIVERED");
@@ -36,7 +43,32 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
   if (await selectOrder.isVisible({ timeout: 5000 }).catch(() => false)) await selectOrder.click();
   await expect(page.getByText("Delivered: 1 Units")).toBeVisible();
   await page.getByRole("button", { name: "+", exact: true }).click();
-  await page.getByRole("button", { name: /Confirm Return, Settle Wallet/ }).click();
+
+  // Part of a unit is refused, not cut down to a whole one
+  const qty = page.getByRole("spinbutton", { name: /to return$/ });
+  const file = page.getByRole("button", { name: /Confirm Return, Settle Wallet/ });
+  await qty.fill("0.5");
+  await expect(page.getByText("Enter a whole number")).toBeVisible();
+  await expect(file).toBeDisabled();
+  await qty.fill("1");
+
+  // The DR sees what will happen, and nothing is recorded before they agree
+  await file.click();
+  await expect(question).toContainText("Cash to give: ₹");
+  await expect(question).toContainText("Wallet:");
+  await question.getByRole("button", { name: "Go back" }).click();
+
+  // A failed save says so in plain words and keeps the form
+  await page.route("**/api/v1/returns", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 502, body: "Bad gateway" }) : route.continue()));
+  await file.click();
+  await question.getByRole("button", { name: "Record return" }).click();
+  await expect(question).toContainText("Return not saved");
+  await question.getByRole("button").last().click();
+  await expect(qty).toHaveValue("1");
+  await page.unroute("**/api/v1/returns");
+
+  await file.click();
+  await question.getByRole("button", { name: "Record return" }).click();
 
   // The return is recorded server side against this order, for exactly 1 item.
   const admin = await partnerToken(ADMIN);

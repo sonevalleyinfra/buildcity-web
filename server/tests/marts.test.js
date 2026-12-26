@@ -93,7 +93,7 @@ async function schemaTests() {
     await prisma.$executeRawUnsafe("ALTER TABLE marts_away RENAME TO marts");
   }
   await clearCache();
-  ok(whileAway.status === 200 && whileAway.body.marts.length === 0 && (await published())?.isActive === true, "catalogue survives a failed marts read and shows the mart again once it works", whileAway.body.marts);
+  ok(whileAway.status === 200 && whileAway.body.marts.some((m) => m.slug === "tmt" && m.isActive && m.minQty === 500) && (await published())?.isActive === true, "a failed marts read serves the last complete catalogue, minimum order included", whileAway.body.marts);
 
   // ---- Checkout
   const orders = () => prisma.order.count();

@@ -1,8 +1,12 @@
-import { useState, useEffect, useMemo } from "react";
+import { SUPPORT_PHONES } from "../../config/support";
+import { indiaDay } from "../../utils/indiaDay";
+import { passbookText } from "../../utils/passbookText";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import { Capacitor } from "@capacitor/core";
+import { useAlert } from "../../context/AlertContext";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
 import { useStorefront } from "../../context/AdminContext";
@@ -35,12 +39,13 @@ const accountLinks = [
 
 // These used to be inert rows; they now open the support line and the terms page.
 const supportLinks = [
-  { label: "Help & support", icon: HeadsetIcon, href: "tel:+919956886527", sub: "Call the BuildCity support team" },
+  ...SUPPORT_PHONES.map((phone) => ({ label: `Call ${phone.display}`, icon: HeadsetIcon, href: phone.href, sub: "BuildCity help & support" })),
   { label: "About BuildCity", icon: InfoIcon, to: "/terms", sub: "Terms, policies and company details" },
 ];
 
 export default function Profile() {
   const { user, logout, updateProfile } = useAuth();
+  const { showAlert } = useAlert();
   const { orders, ordersSummary } = useOrders();
   const { coupons = [] } = useStorefront();
   const [dbCoupons, setDbCoupons] = useState(coupons);
@@ -62,7 +67,7 @@ export default function Profile() {
   }, [coupons]);
 
   const activeSource = dbCoupons.length > 0 ? dbCoupons : coupons;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = indiaDay();
   const activeCoupons = (activeSource || []).filter((c) => {
     const isExpired = c.expiryDate && c.expiryDate < todayStr;
     return c.isActive !== false && !isExpired;
@@ -125,17 +130,8 @@ export default function Profile() {
     }
   }, [showPassbookModal]);
 
-  // Realtime ledger calculation: if transactions are empty, balance is 0; otherwise exact sum of ledger
-  const displayedWalletBalance = useMemo(() => {
-    if (walletData?.transactions) {
-      if (walletData.transactions.length === 0) return 0;
-      return Math.max(0, walletData.transactions.reduce((acc, t) => acc + (Number(t.amount) || 0), 0));
-    }
-    if (walletData?.balance !== undefined && walletData?.balance !== null) {
-      return Math.max(0, Number(walletData.balance));
-    }
-    return Math.max(0, Number(user?.walletBalance ?? 0));
-  }, [walletData, user]);
+  // Same balance as checkout. Never add up walletData.transactions: the server sends only the latest 50.
+  const displayedWalletBalance = Math.max(0, Number(walletData?.balance ?? user?.walletBalance ?? 0));
 
   const handleCopyCode = (code) => {
     navigator.clipboard?.writeText(code);
@@ -151,6 +147,7 @@ export default function Profile() {
   };
 
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: user?.name || "", email: user?.email || "" });
 
   // Up to two initials, e.g. "Ravi Kumar" -> "RK"
@@ -169,9 +166,18 @@ export default function Profile() {
     navigate("/login");
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateProfile({ name: form.name.trim(), email: form.email.trim() });
+    const name = form.name.trim();
+    if (name.length < 2) return showAlert({ title: "Check your name", message: "Please enter your full name.", type: "warning", buttonText: "OK" });
+    setSaving(true);
+    try {
+      await updateProfile({ name, email: form.email.trim() });
+    } catch (err) {
+      return showAlert({ title: "Profile not saved", message: err.message, type: "warning", buttonText: "OK" });
+    } finally {
+      setSaving(false);
+    }
     setEditing(false);
     setSuccessMsg("Profile saved");
     setTimeout(() => setSuccessMsg(""), 4000);
@@ -285,9 +291,10 @@ export default function Profile() {
             </div>
             <button
               type="submit"
-              className="w-full h-12 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer active:scale-[0.98]"
+              disabled={saving}
+              className="w-full h-12 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60"
             >
-              Save changes
+              {saving ? "Saving…" : "Save changes"}
             </button>
           </form>
         )}
@@ -390,14 +397,14 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => handleCopyReferral(walletData?.referralCode || user?.referralCode)}
-                  className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-4 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-3 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                     copiedReferral
                       ? "bg-emerald-600 text-white"
                       : "bg-navy-950 hover:bg-navy-900 text-white"
                   }`}
                 >
-                  <CopyIcon className="h-4 w-4" />
-                  <span aria-live="polite">{copiedReferral ? "Copied" : "Copy code"}</span>
+                  <CopyIcon className="h-4 w-4 shrink-0" />
+                  <span aria-live="polite" className="whitespace-nowrap">{copiedReferral ? "Copied" : "Copy code"}</span>
                 </button>
 
                 <a
@@ -431,7 +438,7 @@ export default function Profile() {
                 <p className="text-[13px] font-medium text-navy-950 mt-2">You earn</p>
                 <p className="text-xs text-slate-500 mt-0.5 leading-snug">
                   {walletData?.settings?.referralRewardType === "PERCENTAGE"
-                    ? `${walletData?.settings?.referrerReward || 2}% on every qualifying order`
+                    ? `${walletData?.settings?.referrerReward ?? 2}% on every qualifying order`
                     : "Reward on qualifying orders"}
                 </p>
               </li>
@@ -560,7 +567,7 @@ export default function Profile() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <h4 className="text-sm font-semibold text-navy-950 leading-tight">
-                          {c.title || `Save ₹${c.discountAmount || 50} on your order`}
+                          {c.title || `Save ₹${c.discountAmount} on your order`}
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
                           {c.desc || `Valid on orders above ₹${Number(c.minOrder || 0).toLocaleString("en-IN")}`}
@@ -707,8 +714,8 @@ export default function Profile() {
                           {isPositive ? "↓" : "↑"}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-navy-950 truncate">
-                            {t.description || t.type}
+                          <p className="text-sm font-medium text-navy-950 break-words">
+                            {passbookText(t).title}
                           </p>
                           <p className="text-xs text-slate-500">
                             {t.createdAt
@@ -732,8 +739,8 @@ export default function Profile() {
                         >
                           {isPositive ? `+ ₹${Number(t.amount).toLocaleString("en-IN")}` : `− ₹${Math.abs(Number(t.amount)).toLocaleString("en-IN")}`}
                         </span>
-                        <p className="font-mono text-[11px] text-slate-400">
-                          {t.type}
+                        <p className="text-xs text-slate-500">
+                          {passbookText(t).label}
                         </p>
                       </div>
                     </div>

@@ -76,21 +76,31 @@ function legacyOtpHints() {
 const UNIFORM = { success: true, message: "OTP dispatched", gateway: "AradhyaSMS", smsStatus: "dispatched" };
 
 // Decides what /auth/otp/request does for a number. With legacyHints off every caller sees the same body.
-function planOtpRequest({ phone10, type, existingRole, isSpecial, legacyHints }) {
+// canReset: the number belongs to an active DR or vendor (findPartnerForReset in staff.js), the only ones who may reset.
+function planOtpRequest({ phone10, type, existingRole, isSpecial, canReset = false, legacyHints }) {
   const isStaff = !!existingRole && STAFF_ROLES.includes(existingRole);
   if (!legacyHints) {
-    return { issue: !(isSpecial || isStaff), status: 200, body: { ...UNIFORM } };
+    return { issue: type === "forgot_password" ? canReset && !isSpecial : !(isSpecial || isStaff), status: 200, body: { ...UNIFORM } };
   }
   if (type === "forgot_password") {
-    if (!existingRole && !isSpecial) {
+    if (isSpecial) {
+      return {
+        issue: false,
+        status: 403,
+        body: { error: "The password of this account can't be reset here. Please contact BuildCity.", isStaffBlocked: true },
+      };
+    }
+    // Customers have no password: same answer as for an unknown number
+    if (!canReset && !isStaff) {
       return {
         issue: false,
         status: 200,
-        body: { success: false, notRegistered: true, error: "This mobile number is not registered on BuildCity." },
+        body: { success: false, notRegistered: true, error: "No partner account was found for this mobile number." },
       };
     }
+    // A staff number that may not reset (suspended, deleted, not approved yet) gets the usual answer but no OTP
     return {
-      issue: true,
+      issue: canReset,
       status: 200,
       body: {
         success: true,

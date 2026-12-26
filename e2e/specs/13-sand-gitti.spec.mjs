@@ -49,7 +49,7 @@ async function placeOrder(page, { fromCart = true } = {}) {
   await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
   const body = await (await response).json();
   expect(body.success, JSON.stringify(body)).toBe(true);
-  await expect(page.getByText("Order Confirmed & Placed")).toBeVisible();
+  await expect(page.getByText("Order placed", { exact: true })).toBeVisible();
   await cartEmptied;
   orders.push(body.order.id);
   return body.order;

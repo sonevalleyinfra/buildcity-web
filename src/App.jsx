@@ -14,7 +14,6 @@ import { Capacitor } from "@capacitor/core";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import Home from "./pages/public/Home";
-import CategoryListing from "./pages/public/CategoryListing";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
 import SearchResults from "./pages/public/SearchResults";
@@ -101,7 +100,7 @@ function VendorRoot() {
     return <Navigate to="/vendor/dashboard" replace />;
   }
 
-  return <Navigate to="/login" replace />;
+  return <Navigate to="/vendor/login" replace />;
 }
 
 // /vendor/login is where the BuildCity Partner app opens: partners who are already signed in go straight
@@ -134,7 +133,7 @@ function CatchAll() {
       : role === "vendor" || user?.vendorInfo || user?.vendorId
       ? "/vendor/dashboard"
       : isVendorApp
-      ? "/login"
+      ? "/vendor/login"
       : "/";
   return <Navigate to={target} replace />;
 }
@@ -218,7 +217,7 @@ export default function App() {
 
                   {/* Public Storefront or Dedicated Vendor Root */}
                   <Route path="/" element={isVendorApp ? <VendorRoot /> : <Home />} />
-                  <Route path="/category/:slug" element={isVendorApp ? <VendorRoot /> : <CategoryListing />} />
+                  <Route path="/category/:slug" element={isVendorApp ? <VendorRoot /> : <Navigate to="/categories" replace />} />
                   <Route path="/categories" element={isVendorApp ? <VendorRoot /> : <Categories />} />
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />

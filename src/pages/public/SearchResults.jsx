@@ -7,6 +7,7 @@ import { realMrp } from "../../utils/priceDisplay";
 import SearchField from "../../components/ui/SearchField";
 import useSearchText from "../../components/ui/useSearchText";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
 import { SearchIcon } from "../../components/ui/Icons";
 import MartCard from "../../components/mart/MartCard";
@@ -39,7 +40,7 @@ function Suggestions({ names }) {
 export default function SearchResults() {
   const [searchParams] = useSearchParams();
   const { region } = useRegion();
-  const { products = [], productsLoading } = useStorefront();
+  const { products = [], productsLoading, catalogFailed } = useStorefront();
   const [query, setQuery, searchNow] = useSearchText();
   const shownQuery = (searchParams.get("q") || "").trim();
 
@@ -61,7 +62,7 @@ export default function SearchResults() {
       const itemPrice = Math.round(Number(p.price) || 100);
       return {
         ...p,
-        brand: p.brand || "BuildCity Certified",
+        brand: p.brand || "",
         vendorName: p.vendorName || p.vendor?.shopName || "District Vendor",
         img: cleanProductImage(p, p.categoryName || p.category, p.name),
         mrp: realMrp(itemPrice, p.mrp),
@@ -109,6 +110,8 @@ export default function SearchResults() {
 
         {productsLoading && shownQuery ? (
           <ProductGridSkeleton className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" />
+        ) : catalogFailed && products.length === 0 ? (
+          <CatalogRetry />
         ) : results.length === 0 ? (
           <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
             <EmptyState

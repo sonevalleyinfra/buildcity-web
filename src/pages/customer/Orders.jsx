@@ -2,11 +2,10 @@ import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useOrders } from "../../context/OrderContext";
 import { useAuth } from "../../context/AuthContext";
-import { useAdmin } from "../../context/AdminContext";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
-import { ChevronRightIcon, PackageIcon, ReceiptIcon } from "../../components/ui/Icons";
+import { AlertIcon, ChevronRightIcon, PackageIcon, ReceiptIcon } from "../../components/ui/Icons";
 import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
 import { cleanProductImage } from "../../utils/productImage";
 import LoadMoreButton from "../../components/LoadMoreButton";
@@ -30,9 +29,8 @@ const ORDER_STEPS = ["PENDING", "PROCESSING", "OUT_FOR_DELIVERY", "DELIVERED"];
 
 export default function Orders() {
   const navigate = useNavigate();
-  const { orders, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
+  const { orders, ordersState, fetchOrdersForCurrentRole, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
   const { user } = useAuth();
-  const { productsLoading } = useAdmin();
   const [tab, setTab] = useState("All");
 
   const customerPhone = (user?.phone || "").trim();
@@ -102,7 +100,7 @@ export default function Orders() {
         </div>
 
         {/* Customer ke orders ki list */}
-        {productsLoading ? (
+        {customerOrders.length === 0 && ordersState === "loading" ? (
           <div className="space-y-2.5" aria-busy="true" aria-label="Loading orders">
             {[1, 2, 3].map((n) => (
               <div key={n} className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 flex items-center gap-4">
@@ -115,6 +113,16 @@ export default function Orders() {
                 <div className="bc-skeleton h-5 rounded w-16" />
               </div>
             ))}
+          </div>
+        ) : customerOrders.length === 0 && ordersState === "failed" ? (
+          <div role="alert" className="bg-white rounded-2xl ring-1 ring-slate-200/80">
+            <EmptyState
+              icon={AlertIcon}
+              title="Your orders couldn't be loaded"
+              description="This is a problem on our side or with your connection. Your orders are safe."
+              actionLabel="Try again"
+              onAction={fetchOrdersForCurrentRole}
+            />
           </div>
         ) : filtered.length === 0 ? (
           <div className="bg-white rounded-2xl ring-1 ring-slate-200/80">

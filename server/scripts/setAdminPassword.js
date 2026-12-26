@@ -20,6 +20,7 @@ async function main() {
     update: {
       password: hashedPassword,
       role: "ADMIN",
+      tokenVersion: { increment: 1 }, // signs out every open admin session
     },
     create: {
       phone: "9999999999",

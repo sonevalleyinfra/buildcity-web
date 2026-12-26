@@ -199,11 +199,17 @@ export async function notifyVendorNewOrder(order) {
     }
   } else if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
     try {
-      new Notification(title, {
+      const shown = new Notification(title, {
         body: body,
         icon: "/favicon.ico",
         badge: "/favicon.ico",
+        tag: `order-${order.id}`,
       });
+      shown.onclick = () => {
+        window.focus();
+        window.dispatchEvent(new CustomEvent("buildcity_order_highlight", { detail: { orderId: order.id } }));
+        shown.close();
+      };
     } catch {}
   }
 }

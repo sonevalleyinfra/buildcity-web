@@ -1,3 +1,4 @@
+import { SUPPORT_PHONES } from "../config/support";
 import { Link } from "react-router-dom";
 import Logo from "./Logo";
 import { COMPANY_CONTACT } from "../data/legalPolicies";
@@ -106,6 +107,16 @@ export default function Footer() {
                     <PhoneIcon className="h-3.5 w-3.5" />
                     +91 {COMPANY_CONTACT.grievanceOfficer.contact}
                   </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-400">Help & support</dt>
+                <dd className="flex flex-wrap gap-x-4 gap-y-1">
+                  {SUPPORT_PHONES.map((phone) => (
+                    <a key={phone.href} href={phone.href} className="font-medium text-sky-300 hover:text-sky-200 tabular-nums">
+                      +91 {phone.display}
+                    </a>
+                  ))}
                 </dd>
               </div>
               <div className="min-w-0">

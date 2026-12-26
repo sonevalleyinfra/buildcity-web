@@ -47,9 +47,10 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
           label="MRP"
           prefix="₹"
           type="number"
-          inputMode="numeric"
+          inputMode="decimal"
           required
-          min="1"
+          min="0.01"
+          step="0.01"
           placeholder="2500"
           value={mrp ?? ""}
           onChange={(e) => onMrpChange(e.target.value)}
@@ -74,9 +75,10 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
           label="Selling price"
           prefix="₹"
           type="number"
-          inputMode="numeric"
+          inputMode="decimal"
           required
-          min="1"
+          min="0.01"
+          step="0.01"
           placeholder="2250"
           value={sellingPrice ?? ""}
           onChange={(e) => onSellingPriceChange(e.target.value)}
@@ -154,7 +156,8 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
                       <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Selling Price (₹)</label>
                       <input
                         type="number"
-                        min="1"
+                        min="0.01"
+                        step="0.01"
                         placeholder="Price"
                         value={pack.price !== undefined ? pack.price : ""}
                         onChange={(e) => onPackPriceChange(idx, e.target.value)}
@@ -262,7 +265,7 @@ export default function CatalogSheet({
                       {mp.brand ? meta.slice(String(mp.brand).length) : meta}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {mp.customPacks?.sizeRates ? "Suggested from " : "MRP "}
+                      {mp.customPacks?.sizeRates ? "Suggested from " : "Suggested price "}
                       <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
                       {mp.customPacks?.sizeRates && ` / ${mp.unit}`}
                     </p>

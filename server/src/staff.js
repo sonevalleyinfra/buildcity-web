@@ -8,6 +8,8 @@ const { normalizePhone, isValidPhoneInput } = require("./otp");
 const SESSION_EXPIRED_BODY = Object.freeze({ error: "Session expired. Please log in again.", invalidSession: true });
 const PARTNER_LOGIN_ERROR = Object.freeze({ error: "Invalid mobile number or password." });
 const ADMIN_PHONE = "9999999999";
+// Shared numbers that never get an OTP
+const SPECIAL_PHONES = [ADMIN_PHONE, "7777777777"];
 
 const STAFF_ERRORS = Object.freeze({
   INVALID_PHONE: Object.freeze({ error: "Enter a valid 10-digit mobile number.", code: "INVALID_PHONE" }),
@@ -58,8 +60,9 @@ function isActiveStatus(s) {
   return String(s || "ACTIVE").toUpperCase() === "ACTIVE";
 }
 
-// user: the User for the phone; dr / vendor: that user's live (ACTIVE / APPROVED, not disabled) row, or null.
-// Exactly one compare on every path; callers answer every denial with the same PARTNER_LOGIN_ERROR.
+// user: the User for the phone; dr / vendor: that user's live (ACTIVE / APPROVED or PENDING, not disabled) row, or null.
+// Exactly one compare on every path; callers answer every denial with the same PARTNER_LOGIN_ERROR, except
+// { pending: true }: the password was right and the shop is still waiting for approval.
 async function decidePartnerLogin({ phone10, password, user, dr, vendor }, compare) {
   let allowed = false;
   let kind = null;
@@ -83,7 +86,29 @@ async function decidePartnerLogin({ phone10, password, user, dr, vendor }, compa
   } catch {
     match = false;
   }
-  return allowed && stored && match ? { ok: true, kind } : { ok: false };
+  if (!(allowed && stored && match)) return { ok: false };
+  return kind === "VENDOR" && vendor.status === "PENDING" ? { ok: false, pending: true } : { ok: true, kind };
+}
+
+// The user whose password "forgot password" may change: an active DR or vendor who could log in with that number.
+// Never the shared admin number or an ADMIN. Returns null for everyone else.
+async function findPartnerForReset(db, phone10) {
+  if (SPECIAL_PHONES.includes(phone10)) return null;
+  const liveDr = { disabledAt: null, status: { equals: "ACTIVE", mode: "insensitive" } };
+  const liveVendor = { disabledAt: null, status: "APPROVED" };
+  let user = await db.user.findUnique({ where: { phone: phone10 } });
+  if (!user) {
+    // Old rows can hold a phone that differs from the user's (same rule as the partner login)
+    const row =
+      (await db.dR.findFirst({ where: { phone: phone10, ...liveDr }, select: { userId: true } })) ||
+      (await db.vendor.findFirst({ where: { phone: phone10, ...liveVendor }, select: { userId: true } }));
+    if (row) user = await db.user.findUnique({ where: { id: row.userId } });
+  }
+  if (!user || SPECIAL_PHONES.includes(user.phone) || !isActiveStatus(user.status)) return null;
+  let live = null;
+  if (user.role === "DR") live = await db.dR.findFirst({ where: { userId: user.id, ...liveDr }, select: { id: true } });
+  if (user.role === "VENDOR") live = await db.vendor.findFirst({ where: { userId: user.id, ...liveVendor }, select: { id: true } });
+  return live ? user : null;
 }
 
 // Copy of a dr/vendor row without password keys (also on the nested user)
@@ -257,6 +282,7 @@ module.exports = {
   SESSION_EXPIRED_BODY,
   PARTNER_LOGIN_ERROR,
   ADMIN_PHONE,
+  SPECIAL_PHONES,
   STAFF_ERRORS,
   StaffError,
   PASSWORD_DENY_LIST,
@@ -265,6 +291,7 @@ module.exports = {
   DUMMY_PASSWORD_HASH,
   isActiveStatus,
   decidePartnerLogin,
+  findPartnerForReset,
   stripPasswords,
   planStaffAccount,
   createOrConvertStaffUser,

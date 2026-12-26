@@ -1,6 +1,6 @@
 import { BadgeCheckIcon, PhoneIcon, ChatIcon, ChevronRightIcon, LogOutIcon, StoreIcon, UserIcon, MailIcon, MapPinIcon } from "../ui/icons";
 import { PageHeader, Card } from "../ui/primitives";
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP } from "../support";
+import { SUPPORT_PHONES, whatsAppLink } from "../../../config/support";
 
 function DetailRow({ icon: IconCmp, label, value, tone = "bg-slate-100 text-slate-500" }) {
   return (
@@ -62,8 +62,10 @@ export default function ProfileTab({ ownerName, shopName, vendorPhone, email, di
       <section>
         <h2 className="mb-2 px-1 text-sm font-medium text-slate-500">Support</h2>
         <Card className="divide-y divide-slate-100 overflow-hidden">
-          <ActionRow icon={PhoneIcon} label="Call district team" detail={<span className="hidden sm:inline">{SUPPORT_PHONE_DISPLAY}</span>} href={`tel:${SUPPORT_PHONE}`} />
-          <ActionRow icon={ChatIcon} label="Chat on WhatsApp" href={SUPPORT_WHATSAPP} target="_blank" rel="noopener noreferrer" />
+          {SUPPORT_PHONES.map((phone) => (
+            <ActionRow key={phone.href} icon={PhoneIcon} label={`Call ${phone.display}`} href={phone.href} />
+          ))}
+          <ActionRow icon={ChatIcon} label="Chat on WhatsApp" href={whatsAppLink("Hello BuildCity Team, I am a Vendor Partner and need assistance")} target="_blank" rel="noopener noreferrer" />
         </Card>
       </section>
 

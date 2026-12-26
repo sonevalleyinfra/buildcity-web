@@ -9,7 +9,6 @@ import RegionPicker from "../../components/RegionPicker";
 import NotificationPanel from "../../components/NotificationPanel";
 import ProductCard from "../../components/ProductCard";
 import Footer from "../../components/Footer";
-import SiteReviewsSection from "../../components/SiteReviewsSection";
 import { Capacitor } from "@capacitor/core";
 import { constructionServices } from "../../data/servicesData";
 import { renderServiceLogo } from "../../data/serviceIcons";
@@ -23,13 +22,13 @@ import { lowestPackRate } from "../../utils/productPacks";
 import { lowestSize } from "../../utils/steelPricing";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import {
   ArrowRightIcon,
   ChevronDownIcon,
   CloseIcon,
   PinIcon,
   SearchIcon,
-  StarIcon,
   StoreIcon,
 } from "../../components/ui/Icons";
 
@@ -65,7 +64,7 @@ const FALLBACK_BANNER = "https://res.cloudinary.com/pvzxcmsk/image/upload/v17910
 export default function Home() {
   const { user } = useAuth();
   const { region } = useRegion();
-  const { products = [], productsLoading, banners = [] } = useStorefront();
+  const { products = [], productsLoading, catalogFailed, banners = [] } = useStorefront();
   const navigate = useNavigate();
 
   const activeSlides = useMemo(() => {
@@ -510,6 +509,8 @@ export default function Home() {
                 </div>
               ))}
             </div>
+          ) : catalogFailed && products.length === 0 ? (
+            <CatalogRetry />
           ) : liveDisplayProducts.length === 0 ? (
             <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
               <EmptyState
@@ -527,21 +528,6 @@ export default function Home() {
           )}
         </section>
 
-
-        {/* 5.5 Verified Site Reviews / Builders Feedback Demo */}
-        <section className="space-y-3">
-          <SectionHeader
-            title="What builders say"
-            badge={
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/15 tabular-nums">
-                <StarIcon className="h-3 w-3 text-amber-500" />
-                4.7 / 5
-              </span>
-            }
-          />
-
-          <SiteReviewsSection />
-        </section>
 
         {/* 7. Offers banner: shown only while something is actually discounted */}
         {bestDiscount > 0 && (

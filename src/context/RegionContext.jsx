@@ -1,3 +1,4 @@
+import { districtFee } from "../utils/orderTotals";
 import { authFetch } from "../config/authFetch";
 import { createContext, useContext, useEffect, useState } from "react";
 import { API_BASE_URL } from "../config/api";
@@ -73,7 +74,7 @@ export function RegionProvider({ children }) {
               id: r.id,
               name: r.name,
               state: r.state || "Uttar Pradesh",
-              baseDeliveryCharge: Number(r.baseDeliveryCharge) || 49,
+              baseDeliveryCharge: districtFee(r),
               priceFactor: 1,
             }));
 

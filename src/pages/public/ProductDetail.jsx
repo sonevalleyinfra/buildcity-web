@@ -1,8 +1,10 @@
+import QtyStepper from "../../components/ui/QtyStepper";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import { ArrowRightIcon, CheckIcon, ChevronRightIcon, MinusIcon, PackageIcon, PlusIcon, TruckIcon } from "../../components/ui/Icons";
 import ProductCard from "../../components/ProductCard";
 import ProductImageSlider, { getProductImages } from "../../components/ProductImageSlider";
@@ -56,7 +58,7 @@ export default function ProductDetail() {
   const isCustomer = Boolean(user && !isPartner);
   const { addItem } = useCart();
   const { region } = useRegion();
-  const { products = [], masterProducts = [], vendors = [], productsLoading } = useStorefront();
+  const { products = [], masterProducts = [], vendors = [], productsLoading, catalogFailed } = useStorefront();
   const { orders = [] } = useOrders();
 
   const [directProduct, setDirectProduct] = useState(null);
@@ -194,15 +196,7 @@ export default function ProductDetail() {
     }
 
     if (realProd) {
-      let resolvedMrp = Number(realProd.mrp || 0);
-      if (resolvedMrp <= 0) {
-        try {
-          const storedMrps = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
-          if (storedMrps[realProd.id] && Number(storedMrps[realProd.id]) > 0) {
-            resolvedMrp = Number(storedMrps[realProd.id]);
-          }
-        } catch {}
-      }
+      const resolvedMrp = Number(realProd.mrp || 0);
       const mrp = resolvedMrp > 0
         ? resolvedMrp
         : (realProd.masterProduct?.mrp ? Number(realProd.masterProduct.mrp) : 0);
@@ -247,7 +241,6 @@ export default function ProductDetail() {
         images: extractedImages,
         mrp,
         price: Number(realProd.price) || 100,
-        rating: 5.0,
         reviews: 0,
         inStock: resolvedStockQty > 0 && !isSuspended && isDeliverable,
         stockQty: resolvedStockQty,
@@ -262,14 +255,6 @@ export default function ProductDetail() {
             return cp.packs;
           }
           if (Array.isArray(cp) && cp.length > 0) return cp;
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-            if (stored[realProd.id]) {
-              const val = stored[realProd.id];
-              if (Array.isArray(val) && val.length > 0) return val;
-              if (val && typeof val === "object" && Array.isArray(val.packs)) return val.packs;
-            }
-          } catch {}
           return null;
         })(),
         bulkEnabled: (() => {
@@ -283,10 +268,6 @@ export default function ProductDetail() {
           if (cp && typeof cp === "object" && !Array.isArray(cp) && cp.bulkEnabled !== undefined) {
             return Boolean(cp.bulkEnabled);
           }
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-            if (stored[realProd.id] !== undefined) return Boolean(stored[realProd.id]);
-          } catch {}
           return false;
         })(),
         mmPricingEnabled: (() => {
@@ -300,10 +281,6 @@ export default function ProductDetail() {
           if (cp && typeof cp === "object" && !Array.isArray(cp) && cp.mmPricingEnabled !== undefined) {
             return Boolean(cp.mmPricingEnabled);
           }
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-            if (stored[realProd.id] !== undefined) return Boolean(stored[realProd.id]);
-          } catch {}
           return false;
         })(),
         mmRates: (() => {
@@ -315,19 +292,15 @@ export default function ProductDetail() {
           if (cp && typeof cp === "object" && cp.mmRates) {
             return cp.mmRates;
           }
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-            if (stored[realProd.id]) return stored[realProd.id];
-          } catch {}
           return null;
         })(),
         description:
           (realProd.description && realProd.description.trim()) ||
           (realProd.masterProduct?.description && realProd.masterProduct.description.trim()) ||
           (masterProducts.find((m) => m.id === realProd.masterProductId || m.id === realProd.id || (m.name && realProd.name && m.name.toLowerCase() === realProd.name.toLowerCase()))?.description) ||
-          `High-quality certified ${realProd.name} by ${realProd.brand || "Authorized Brand"}. Supplied directly via BuildCity Certified Delivery Network.`,
+          `${realProd.name}${realProd.brand ? ` by ${realProd.brand}` : ""}. Sold and delivered by ${realProd.vendorName || realProd.vendor?.shopName || "a local shop"}.`,
         specs: [
-          { label: "Fulfillment", value: `BuildCity Certified Network (${region?.name || "Local"})` },
+          { label: "Sold and delivered by", value: realProd.vendorName || realProd.vendor?.shopName || "Local shop" },
           { label: "Category", value: catSpec.label || resolvedCategory || "Building Material" },
           { label: "Brand", value: realProd.brand || "Generic" },
           ...(realProd.type ? [{ label: catSpec.typeLabel || "Product Type", value: realProd.type }] : []),
@@ -634,7 +607,6 @@ export default function ProductDetail() {
 
   const [newRating, setNewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
-  const [reviewerName, setReviewerName] = useState(user?.name || "");
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -655,12 +627,6 @@ export default function ProductDetail() {
     } catch {}
     setReviewsList([]);
   }, [targetProductId]);
-
-  useEffect(() => {
-    if (user?.name && !reviewerName) {
-      setReviewerName(user.name);
-    }
-  }, [user]);
 
   // Backend API se live reviews fetch karne ka function
   useEffect(() => {
@@ -690,7 +656,7 @@ export default function ProductDetail() {
 
   // Average star rating aur total reviews live calculate karna
   const avgRating = useMemo(() => {
-    if (!reviewsList || reviewsList.length === 0) return "5.0";
+    if (!reviewsList || reviewsList.length === 0) return null;
     const sum = reviewsList.reduce((acc, r) => acc + Number(r.rating || 5), 0);
     return (sum / reviewsList.length).toFixed(1);
   }, [reviewsList]);
@@ -705,11 +671,12 @@ export default function ProductDetail() {
 
     return orders.some((order) => {
       const status = String(order.status || "").toUpperCase();
-      if (status === "CANCELLED" || status === "REJECTED") return false;
+      if (status !== "DELIVERED" && status !== "COMPLETED") return false;
 
       const items = Array.isArray(order.items) ? order.items : [];
       return items.some((item) => {
         if (!item) return false;
+        if (currentProdId && String(item.vendorProductId || "").toLowerCase() === currentProdId) return true;
         const itemId = String(item.productId || item.id || "").toLowerCase().trim();
         const itemName = String(item.name || item.productName || "").toLowerCase().trim();
         const itemMasterId = String(item.masterProductId || "").toLowerCase().trim();
@@ -725,7 +692,6 @@ export default function ProductDetail() {
   // Ek user ek product par sirf ek hi baar review de sakta hai
   const hasAlreadyReviewed = useMemo(() => {
     if (!user) return false;
-    const userName = String(user.name || "").toLowerCase().trim();
     const userId = String(user.id || "").toLowerCase().trim();
     const userPhone = String(user.phone || "").toLowerCase().trim();
 
@@ -736,7 +702,6 @@ export default function ProductDetail() {
       if (r.customerId && userId && String(r.customerId).toLowerCase().trim() === userId) return true;
       if (r.phone && userPhone && String(r.phone).toLowerCase().trim() === userPhone) return true;
       if (r.userPhone && userPhone && String(r.userPhone).toLowerCase().trim() === userPhone) return true;
-      if (r.name && userName && String(r.name).toLowerCase().trim() === userName) return true;
       return false;
     });
     if (inList) return true;
@@ -792,11 +757,16 @@ export default function ProductDetail() {
         vendorName: product.vendorName,
         diameter: chosenDiameter || undefined,
       },
-      qty
+      shownQty
     );
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1500);
   };
+
+  // Sand and gitti are supplied to order and never run out (docs/rules.md 7.6)
+  const soldOut = Boolean(product) && !isLoose(product.tmt) && product.stockQty <= 0;
+  const maxQty = product ? Math.floor(product.stockQty / (selectedPack?.qty || 1)) : 1;
+  const shownQty = Math.max(1, Math.min(qty, maxQty));
 
   const { isOpen: isMartOpen } = useTmtMart();
   const canBuyTmt = Boolean(product?.tmt && product.isDeliverable && !isVendorSuspended);
@@ -834,7 +804,7 @@ export default function ProductDetail() {
       unit: selectedPack ? selectedPack.unitName : product.unit,
       vendorId: product.vendorId,
       vendorName: product.vendorName,
-      qty: qty,
+      qty: shownQty,
       addedRegionId: region?.id || null,
       addedRegionName: region?.name || null,
       diameter: chosenDiameter || undefined,
@@ -858,7 +828,7 @@ export default function ProductDetail() {
     }
 
     if (!hasPurchased) {
-      setReviewError("Only verified customers who have purchased this product can leave a review.");
+      setReviewError("You can review this product after it has been delivered to you.");
       return;
     }
 
@@ -872,7 +842,6 @@ export default function ProductDetail() {
       return;
     }
 
-    const nameToUse = reviewerName.trim() || user?.name || "Verified Customer";
     setIsSubmittingReview(true);
 
     try {
@@ -881,7 +850,6 @@ export default function ProductDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: targetProductId,
-          name: nameToUse,
           rating: Number(newRating),
           comment: reviewComment.trim(),
         }),
@@ -952,15 +920,17 @@ export default function ProductDetail() {
         </div>
         <MobileHeader title="Product" />
         <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex justify-center">
+          {catalogFailed ? <CatalogRetry /> : (
           <div className="w-full max-w-md rounded-2xl bg-white ring-1 ring-slate-200/80">
             <EmptyState
               icon={PackageIcon}
               title="This product isn't available"
-              description="It may have been removed by the shop, or your connection dropped. Browse other materials in your district."
+              description="It may have been removed by the shop. Browse other materials in your district."
               actionLabel="Browse materials"
               actionTo="/categories"
             />
           </div>
+          )}
         </main>
       </div>
     );
@@ -1006,11 +976,13 @@ export default function ProductDetail() {
               {product.name}
             </h1>
 
-            {/* The rating always shows; the review count only says how many reviews back it */}
+            {/* A rating shows only once a customer has given one */}
             <a href="#reviews" className="inline-flex items-center gap-2 mb-4 rounded-md">
-              <span className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-1.5 py-0.5 rounded-md tabular-nums">
-                {avgRating} <StarIcon />
-              </span>
+              {avgRating && (
+                <span className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-1.5 py-0.5 rounded-md tabular-nums">
+                  {avgRating} <StarIcon />
+                </span>
+              )}
               <span className="text-sm text-slate-500 hover:text-navy-950 tabular-nums">
                 {reviewsList.length === 0
                   ? "No reviews yet"
@@ -1050,15 +1022,17 @@ export default function ProductDetail() {
                 <span className="text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg inline-block">
                   Currently unavailable
                 </span>
+              ) : soldOut ? (
+                <span className="text-sm font-medium text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg inline-block">Out of stock</span>
               ) : (
                 <div className="space-y-1">
                   <span className="text-sm text-emerald-700 flex items-center gap-1.5">
                     <TruckIcon className="h-4 w-4 shrink-0" />
-                    {loose ? "Available" : product.tmt && product.stockQty <= 0 ? "Out of stock" : "In stock"} · Site delivery in {region?.name || "your area"}
+                    {loose ? "Available" : "In stock"} · Site delivery in {region?.name || "your area"}
                   </span>
                   {product?.switchedVendor && (
                     <p className="text-xs text-slate-500">
-                      Fulfilled by local certified vendor: <strong className="text-navy-900">{product.vendorName || "Local Partner"}</strong>
+                      Sold and delivered by <strong className="text-navy-900">{product.vendorName || "Local Partner"}</strong>
                     </p>
                   )}
                 </div>
@@ -1191,31 +1165,11 @@ export default function ProductDetail() {
             {/* Quantity select karne ka counter */}
             {!canBuyTmt && (
             <>
-            {!mustPickPack && (
+            {!mustPickPack && maxQty >= 1 && (
             <div className="flex items-center gap-4 mb-5">
               <span className="text-sm text-slate-600">{packOnly ? "Number of packs" : "Quantity"}</span>
-              <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
-                <button
-                  type="button"
-                  disabled={!product?.isDeliverable || isVendorSuspended}
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
-                  className="flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-l-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
-                </button>
-                <span className="min-w-10 text-center text-sm font-semibold text-navy-950 tabular-nums" aria-live="polite">{qty}</span>
-                <button
-                  type="button"
-                  disabled={!product?.isDeliverable || isVendorSuspended}
-                  onClick={() => setQty((q) => q + 1)}
-                  aria-label="Increase quantity"
-                  className="flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-r-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-                </button>
-              </div>
-              {packOnly && <span className="text-sm text-slate-500 tabular-nums">= {(qty * selectedPack.qty).toLocaleString("en-IN")} bags</span>}
+              <QtyStepper value={shownQty} max={maxQty} disabled={!product?.isDeliverable || isVendorSuspended} label={packOnly ? "Number of packs" : "Quantity"} onChange={setQty} />
+              {packOnly && <span className="text-sm text-slate-500 tabular-nums">= {(shownQty * selectedPack.qty).toLocaleString("en-IN")} bags</span>}
             </div>
             )}
 
@@ -1253,6 +1207,14 @@ export default function ProductDetail() {
                   className="w-full h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-not-allowed"
                 >
                   Unavailable
+                </button>
+              ) : soldOut || maxQty < 1 ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-not-allowed"
+                >
+                  {soldOut ? "Out of stock" : "Not enough stock for this pack"}
                 </button>
               ) : mustPickPack ? (
                 <button
@@ -1351,11 +1313,13 @@ export default function ProductDetail() {
                 <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
                   Customer reviews
                 </h2>
-                <span className="bg-emerald-50 text-emerald-700 font-semibold text-xs px-2 py-0.5 rounded-full ring-1 ring-inset ring-emerald-600/15 flex items-center gap-1 tabular-nums">
-                  <StarIcon /> {avgRating} / 5
-                </span>
+                {avgRating && (
+                  <span className="bg-emerald-50 text-emerald-700 font-semibold text-xs px-2 py-0.5 rounded-full ring-1 ring-inset ring-emerald-600/15 flex items-center gap-1 tabular-nums">
+                    <StarIcon /> {avgRating} / 5
+                  </span>
+                )}
               </div>
-              <p className="text-sm text-slate-500 mt-0.5">Only customers who bought this product can review it.</p>
+              <p className="text-sm text-slate-500 mt-0.5">You can review a product after it has been delivered to you.</p>
             </div>
 
             {!user ? (
@@ -1445,19 +1409,9 @@ export default function ProductDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Your name</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter your name"
-                    value={reviewerName}
-                    onChange={(e) => setReviewerName(e.target.value)}
-                    className="w-full h-11 bg-white text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                  />
-                </div>
-              </div>
+              <p className="text-sm text-slate-600">
+                Your review is shown with your account name{user?.name ? <>, <strong>{user.name}</strong></> : ""}.
+              </p>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Your experience</label>

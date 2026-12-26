@@ -9,6 +9,7 @@ import { countLabel } from "../../utils/priceDisplay";
 import SearchField from "../../components/ui/SearchField";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
 import { GridIcon, PackageIcon } from "../../components/ui/Icons";
 import Footer from "../../components/Footer";
@@ -43,7 +44,7 @@ export default function Categories() {
   const choose = (choice) => setSearchParams(withChoice(searchParams, choice), { replace: true });
   const setActiveSubPill = (name) => choose({ sub: name });
 
-  const { products = [], subCategories = [], productsLoading } = useStorefront();
+  const { products = [], subCategories = [], productsLoading, catalogFailed } = useStorefront();
   const { region } = useRegion();
   const [searchQuery, setSearchQuery] = useState("");
   const productsSectionRef = useRef(null);
@@ -371,6 +372,8 @@ export default function Categories() {
 
           {productsLoading ? (
             <ProductGridSkeleton />
+          ) : catalogFailed && products.length === 0 ? (
+            <CatalogRetry />
           ) : displayedProducts.length === 0 ? (
             <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
               <EmptyState

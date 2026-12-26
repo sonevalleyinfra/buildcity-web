@@ -6,6 +6,7 @@ import Footer from "../../components/Footer";
 import RegionPicker from "../../components/RegionPicker";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import { AlertIcon, ChevronDownIcon, PinIcon, StoreIcon } from "../../components/ui/Icons";
 import SpecPicker from "../../components/mart/SpecPicker";
 import BrandRows from "../../components/mart/BrandRows";
@@ -71,8 +72,8 @@ export default function Mart() {
 
 function TmtMart() {
   const { mart, listings, region, loading } = useTmtMart();
-  const { products } = useStorefront();
-  const { items, syncTmtRates } = useCart();
+  const { products, catalogFailed } = useStorefront();
+  const { items, syncPrices } = useCart();
   const districtName = region?.name || "your district";
   const load = useLoad(listings, mart, districtName);
   const [params, setParams] = useSearchParams();
@@ -81,8 +82,8 @@ function TmtMart() {
 
   // Steel rates change often: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Kept in the address, so the choice survives a visit to a product page
   const choose = (key, value) => {
@@ -148,6 +149,7 @@ function TmtMart() {
 
   let content;
   if (loading && !hasBoard) content = <MartSkeleton />;
+  else if (catalogFailed && !hasBoard) content = <CatalogRetry />;
   else if (!mart) {
     content = (
       <EmptyState icon={AlertIcon} title={`${MARTS.tmt.name} couldn't be loaded`} description="Check your internet connection, then open this page again." actionLabel="See all steel" actionTo="/categories?cat=Steel" />

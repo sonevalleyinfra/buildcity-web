@@ -17,6 +17,7 @@ import {
   StoreIcon,
   HomeIcon,
   MapIcon,
+  WhatsAppIcon,
 } from "../../components/ui/Icons";
 import Footer from "../../components/Footer";
 import {
@@ -660,24 +661,37 @@ export default function ServiceBooking() {
         )}
 
         {bookingSuccess ? (
-          /* STAGE 3: Confirmation Success Screen */
+          /* STAGE 3: Booking is only on this device; BuildCity gets it when the customer sends it on WhatsApp */
           <div className="bc-pop-in max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 ring-1 ring-slate-200/80 text-center space-y-6">
-            <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white">
-                <CheckIcon className="h-6 w-6" strokeWidth={2.6} />
+            <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+                <FileTextIcon className="h-6 w-6" />
               </span>
             </div>
 
             <div>
-              <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-2">
-                Varanasi Site Visit Confirmed
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-semibold mb-2">
+                Not sent yet
               </span>
               <h1 className="text-xl sm:text-2xl font-bold text-navy-950 tracking-tight">
-                Your free site inspection is scheduled
+                Send your booking on WhatsApp
               </h1>
-              <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-                Our Varanasi site engineer will visit your plot for physical measurement and a detailed written BOQ.
+              <p className="text-sm text-slate-600 mt-1 max-w-md mx-auto">
+                BuildCity gets your request only when you send it on WhatsApp. Tap the button, then press send there.
               </p>
+            </div>
+
+            <div>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-2 sm:px-6 py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition-all shadow-md active:scale-95 inline-flex items-center justify-center gap-2"
+              >
+                <WhatsAppIcon className="h-5 w-5" />
+                Send Booking on WhatsApp
+              </a>
+              <p className="text-xs text-slate-500 mt-2">Already pressed send in WhatsApp? No need to send it again.</p>
             </div>
 
             <div className="bg-slate-50 rounded-2xl p-4 sm:p-6 text-left border border-slate-200/80 space-y-3 text-xs sm:text-sm">
@@ -740,7 +754,7 @@ export default function ServiceBooking() {
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">Visit Date &amp; Slot</span>
+                <span className="text-slate-500 font-medium">Preferred Visit</span>
                 <span className="font-semibold text-navy-950">
                   {bookingSuccess.preferredDate} ({bookingSuccess.preferredTime})
                 </span>
@@ -773,17 +787,9 @@ export default function ServiceBooking() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition-all shadow-md active:scale-95 text-center"
-              >
-                Send Booking on WhatsApp
-              </a>
               <Link
                 to="/services"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-navy-950 hover:bg-brand-600 text-white font-semibold text-xs sm:text-sm transition-all shadow-md active:scale-95 text-center"
+                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm transition-all active:scale-95 text-center"
               >
                 All Varanasi Services
               </Link>
@@ -1888,7 +1894,7 @@ export default function ServiceBooking() {
                   className="w-full py-4 px-6 rounded-2xl bg-navy-950 hover:bg-brand-600 text-white font-semibold text-sm tracking-wide shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? (
-                    <span>Scheduling Varanasi Visit...</span>
+                    <span>Preparing your booking...</span>
                   ) : (
                     <>
                       <span>Book Free Varanasi Site Visit</span>

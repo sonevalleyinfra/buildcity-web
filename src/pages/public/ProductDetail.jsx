@@ -16,7 +16,8 @@ import { useOrders } from "../../context/OrderContext";
 import { authFetch } from "../../config/authFetch";
 import { API_BASE_URL } from "../../config/api";
 import { discountPercent, rupees } from "../../utils/priceDisplay";
-import { generateProductPacks, isPackOnly, lowestPackRate, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
+import { generateProductPacks, isPackOnly, lowestPackRate, packRateOf, unitCount, unitWordOf, STEEL_DIAMETERS, getDiameterPrice } from "../../utils/productPacks";
+import PackPicker from "../../components/PackPicker";
 import { getCategorySpec } from "../../utils/categoryAttributes";
 import { formatQty, isLoose, resolveTmt, sellableSizes, sizeText, unitWord } from "../../utils/steelPricing";
 import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
@@ -467,15 +468,16 @@ export default function ProductDetail() {
     packListRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     packListRef.current?.querySelector("button")?.focus({ preventScroll: true });
   };
+  // The headline is always the price of one unit; the total for the chosen quantity sits by the quantity
   const currentPrice = mustPickPack
     ? packRate.price
     : selectedPack
-    ? selectedPack.price
+    ? packRateOf(selectedPack).price
     : (diameterAdjustedProduct ? diameterAdjustedProduct.price : (product?.price || 0));
   const currentMrp = mustPickPack
     ? packRate.mrp
     : selectedPack
-    ? selectedPack.mrp
+    ? packRateOf(selectedPack).mrp
     : (diameterAdjustedProduct ? diameterAdjustedProduct.mrp : (product?.mrp || 0));
 
   // Jab product badle toh page top par smoothly scroll karo
@@ -996,9 +998,7 @@ export default function ProductDetail() {
               <span className="text-3xl font-semibold text-navy-950 tracking-tight tabular-nums">
                 ₹{rupees(currentPrice)}
               </span>
-              {packOnly && selectedPack
-                ? <span className="text-sm text-slate-500">for {selectedPack.qty} bags</span>
-                : product.unit && <span className="text-sm text-slate-500">/ {product.unit}</span>}
+              {product.unit && <span className="text-sm text-slate-500">/ {product.unit}</span>}
               {currentMrp > currentPrice && (
                 <span className="text-sm text-slate-400 line-through tabular-nums">
                   ₹{rupees(currentMrp)}
@@ -1099,66 +1099,12 @@ export default function ProductDetail() {
             {/* Pack ya quantity aur unit selector - ONLY show if vendor turned Bulk ON (more than 1 pack available) */}
             {packs && packs.length > 1 && (
               <div className="mb-6" ref={packListRef} data-testid="pack-list">
-                <div className="flex items-center justify-between mb-2.5">
-                  {mustPickPack ? (
-                    <span className="text-sm font-semibold text-navy-950">Select quantity</span>
-                  ) : (
-                  <span className="text-sm text-slate-600">
-                    {isSteelProduct ? "Quantity:" : "Pack:"}{" "}
-                    <span className="font-semibold text-navy-950">{selectedPack?.label}</span>
-                  </span>
-                  )}
-                  {selectedPack?.qty > 1 && selectedPack?.perUnitPrice && (
-                    <span className="text-xs text-slate-500 tabular-nums">
-                      (₹{packOnly ? `${rupees(Math.round((selectedPack.price / selectedPack.qty) * 100) / 100)} / bag` : `${selectedPack.perUnitPrice.toLocaleString("en-IN")} / ${selectedPack.unitName}`})
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-2.5 sm:gap-3">
-                  {packs.map((pk, idx) => {
-                    if (packOnly && !pk.isBulk) return null;
-                    const isSelected = pk === selectedPack;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setSelectedPackIndex(idx)}
-                        aria-pressed={isSelected}
-                        className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-colors cursor-pointer relative ${
-                          isSelected
-                            ? "border-navy-950 bg-white ring-1 ring-navy-950"
-                            : "border-slate-200 bg-white hover:border-slate-400"
-                        }`}
-                      >
-                        {pk.isBulk && (
-                          <span className="absolute -top-2 right-1.5 text-[10px] font-semibold bg-emerald-600 text-white px-1.5 py-px rounded-full">
-                            Bulk
-                          </span>
-                        )}
-                        <span className="text-[13px] font-medium text-slate-800 leading-tight mb-1">
-                          {pk.label}
-                        </span>
-                        <div className="w-full border-t border-slate-200/80 my-1" />
-                        <div className="flex flex-wrap items-baseline justify-center gap-1.5">
-                          <span className="text-sm font-semibold text-navy-950 tabular-nums">
-                            ₹{pk.price.toLocaleString("en-IN")}
-                          </span>
-                          {pk.mrp > pk.price && (
-                            <span className="text-[11px] text-slate-400 line-through tabular-nums">
-                              ₹{pk.mrp.toLocaleString("en-IN")}
-                            </span>
-                          )}
-                        </div>
-                        {pk.discountPct > 0 && (
-                          <span className="text-[11px] font-medium text-emerald-700 mt-0.5 tabular-nums">
-                            {pk.discountPct}% off
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                <PackPicker
+                  packs={packOnly ? packs.filter((pk) => pk.isBulk) : packs}
+                  selected={selectedPack}
+                  onSelect={(pk) => setSelectedPackIndex(packs.indexOf(pk))}
+                  unitWord={unitWordOf(product.unit)}
+                />
               </div>
             )}
 
@@ -1166,10 +1112,17 @@ export default function ProductDetail() {
             {!canBuyTmt && (
             <>
             {!mustPickPack && maxQty >= 1 && (
-            <div className="flex items-center gap-4 mb-5">
-              <span className="text-sm text-slate-600">{packOnly ? "Number of packs" : "Quantity"}</span>
-              <QtyStepper value={shownQty} max={maxQty} disabled={!product?.isDeliverable || isVendorSuspended} label={packOnly ? "Number of packs" : "Quantity"} onChange={setQty} />
-              {packOnly && <span className="text-sm text-slate-500 tabular-nums">= {(shownQty * selectedPack.qty).toLocaleString("en-IN")} bags</span>}
+            <div className={`mb-5 flex justify-between gap-4 ${selectedPack?.isBulk ? "items-end" : "items-center"}`}>
+              <div className={selectedPack?.isBulk ? "space-y-1.5" : "flex items-center gap-4"}>
+                <span className="block text-sm text-slate-600">{selectedPack?.isBulk ? `Sets of ${selectedPack.label}` : "Quantity"}</span>
+                <QtyStepper value={shownQty} max={maxQty} disabled={!product?.isDeliverable || isVendorSuspended} label={packOnly ? "Number of packs" : "Quantity"} onChange={setQty} />
+              </div>
+              {selectedPack?.isBulk && (
+                <span className="pb-1 text-right">
+                  <span className="block text-lg font-semibold text-navy-950 tabular-nums">₹{rupees(shownQty * selectedPack.price)}</span>
+                  <span className="block text-xs text-slate-500 tabular-nums">Total for {unitCount(shownQty * selectedPack.qty, product.unit)}</span>
+                </span>
+              )}
             </div>
             )}
 

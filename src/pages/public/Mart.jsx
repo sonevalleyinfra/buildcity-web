@@ -72,7 +72,7 @@ export default function Mart() {
 function TmtMart() {
   const { mart, listings, region, loading } = useTmtMart();
   const { products } = useStorefront();
-  const { items, syncTmtRates } = useCart();
+  const { items, syncPrices } = useCart();
   const districtName = region?.name || "your district";
   const load = useLoad(listings, mart, districtName);
   const [params, setParams] = useSearchParams();
@@ -81,8 +81,8 @@ function TmtMart() {
 
   // Steel rates change often: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Kept in the address, so the choice survives a visit to a product page
   const choose = (key, value) => {

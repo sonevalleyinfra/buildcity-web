@@ -4,6 +4,7 @@
 import {
   deliveryCharge, formatQty, isLoose, looseShortfalls, MAX_LOOSE_QTY, MAX_TMT_KG_QTY, nextSlab, priceTmtLines, round2, sizedName, splitLines, unitWord,
 } from "./steelPricing.js";
+import { generateProductPacks } from "./productPacks.js";
 
 export const isTmtItem = (item) => Boolean(item && item.sizeMm && item.tmt);
 
@@ -91,7 +92,7 @@ export function cheaperDelivery({ kg, charge, rules }) {
   return null;
 }
 
-// What the customer pays for delivery. TMT is charged per vendor by weight and stays out of the free-delivery offer,
+// What the customer pays for delivery, and the goods and delivery of each shop's order. TMT is charged per vendor by weight and stays out of the free-delivery offer,
 // in both directions: its value doesn't count, and the offer doesn't make it free.
 export function cartDelivery({ items, tmtVendors, baseFee, freeEnabled, threshold }) {
   const tmtVendorIds = new Set(tmtVendors.map((v) => v.vendorId));
@@ -99,8 +100,39 @@ export function cartDelivery({ items, tmtVendors, baseFee, freeEnabled, threshol
   const hasOtherVendors = items.some((i) => !isTmtItem(i) && !tmtVendorIds.has(i.vendorId));
   const isFree = freeEnabled && otherSubtotal >= threshold;
   const tmtCharge = tmtVendors.reduce((sum, v) => sum + v.charge, 0);
-  const otherCharge = hasOtherVendors && !isFree ? baseFee : 0;
-  return { tmtCharge, otherCharge, charge: tmtCharge + otherCharge, hasOtherVendors, isFree, otherSubtotal };
+  // Each shop sends its own vehicle, so the district fee is per shop. Checkout charges the same (server/src/orderTotals.js).
+  const byShop = new Map();
+  for (const item of items) {
+    const shop = byShop.get(item.vendorId) || { vendorId: item.vendorId, goods: 0, delivery: tmtVendorIds.has(item.vendorId) || isFree ? 0 : baseFee };
+    shop.goods += (Number(item.price) || 0) * (Number(item.qty) || 1);
+    byShop.set(item.vendorId, shop);
+  }
+  for (const v of tmtVendors) byShop.get(v.vendorId).delivery += v.charge;
+  const shops = [...byShop.values()].map((shop) => ({ ...shop, goods: round2(shop.goods) }));
+  const otherShops = shops.filter((shop) => !tmtVendorIds.has(shop.vendorId)).length;
+  const otherCharge = isFree ? 0 : baseFee * otherShops;
+  return { tmtCharge, otherCharge, charge: tmtCharge + otherCharge, hasOtherVendors, isFree, otherSubtotal, shops, otherShops };
+}
+
+// The line at the shop's price today. A cart can be days old, and checkout charges today's price.
+// The same object comes back when nothing changed, or when the listing isn't in the catalogue.
+export function withLivePrice(item, products) {
+  const pack = /^(.*)-pack-(\d+)$/.exec(String(item.id || ""));
+  const listingId = isTmtItem(item) ? item.productId : pack ? pack[1] : item.id;
+  const live = products.find((p) => p.id === listingId);
+  if (!live) return item;
+  let fresh;
+  if (isTmtItem(item)) {
+    if (!live.tmt || JSON.stringify(live.tmt) === JSON.stringify(item.tmt)) return item;
+    fresh = { tmt: live.tmt };
+  } else {
+    if (live.tmt) return item; // from before it was sold by thickness: the cart asks to remove it
+    const source = pack ? generateProductPacks(live).find((p) => p.qty === Number(pack[2])) : live;
+    if (!source || !(Number(source.price) > 0)) return item;
+    const price = Number(source.price);
+    fresh = { price, basePrice: price, mrp: Math.max(price, Number(source.mrp) || 0), vendorId: live.vendorId || item.vendorId };
+  }
+  return Object.keys(fresh).every((key) => fresh[key] === item[key]) ? item : { ...item, ...fresh };
 }
 
 export const itemQtyText = (item) => (isTmtItem(item) ? formatQty(item.tmt.sellBy, item.qty) : `${item.qty || item.quantity || 1}`);

@@ -304,6 +304,8 @@ export function OrderProvider({ children }) {
         body: JSON.stringify({
           customerId,
           totalAmount: total,
+          // The server refuses the order if its own total differs from this one
+          shownTotal: total,
           deliveryFee,
           discountAmount: Number(discountAmount || 0),
           couponCode: couponCode ? String(couponCode).toUpperCase() : null,

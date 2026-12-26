@@ -49,6 +49,23 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const mixed = await buy(c1, [a(1), b(3)]);
   ok(mixed.status === 400 && (await orders()) === beforeMixed && (await stock(ids.la)) === 5 && (await stock(ids.lb)) === 2, "one shop short: no order for either shop, no stock moves", mixed);
 
+  // ---- Two shops: money (issue #144)
+  await setStock(ids.la, 50);
+  await setStock(ids.lb, 50);
+  const priceA = Number((await prisma.vendorProduct.findUnique({ where: { id: ids.la } })).price);
+  await prisma.vendorProduct.update({ where: { id: ids.la }, data: { price: 10 } });
+  const walletBefore = await balance(ids.c1);
+  const two = await buy(c1, [a(1), b(5)], { useWallet: true, walletDiscount: 40 });
+  const used = (two.body.orders || []).reduce((sum, o) => sum + Number(o.walletDiscount), 0);
+  ok(two.status === 201 && used === 40 && walletBefore - (await balance(ids.c1)) === 40, "wallet money the first shop's goods can't take goes to the second shop", two.body);
+  const due = (two.body.orders || []).reduce((sum, o) => sum + Number(o.totalAmount), 0);
+  const beforeShown = await orders();
+  const stale = await buy(c1, [a(1), b(5)], { shownTotal: due });
+  ok(stale.status === 409 && /have changed/.test(stale.body.error) && (await orders()) === beforeShown, "an order is refused when its total is not the one shown", stale);
+  const right = await buy(c1, [a(1), b(5)], { shownTotal: due + 40 });
+  ok(right.status === 201, "and accepted when it is", right.body);
+  await prisma.vendorProduct.update({ where: { id: ids.la }, data: { price: priceA } });
+
   // ---- Two customers at the same time. The race is only sometimes hit, so it is run several times.
   const race = async (name, itemsOne, itemsTwo, reset) => {
     const wrong = [];

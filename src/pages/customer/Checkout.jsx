@@ -14,7 +14,8 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { formatShortId } from "../../utils/formatId";
-import { cartDelivery, isTmtItem, itemQtyText, priceCartItems } from "../../utils/tmtCart";
+import { districtFee, orderTotals } from "../../utils/orderTotals";
+import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
 import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
@@ -24,7 +25,7 @@ import { rupees } from "../../utils/priceDisplay";
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, cartReady, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncPrices, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -35,18 +36,17 @@ export default function Checkout() {
   const { user, updateProfile } = useAuth();
   const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useStorefront() || {};
 
-  // Steel rates change often: always show the vendor's current ones
+  // Prices change: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Agar user "Buy Now" se aaya hai toh sirf directItem lo, warna regular cart items lo
   const { items: checkoutItems, tmtVendors, looseShort } = useMemo(() => {
     if (directItem) {
       const qty = directItem.qty || directItem.quantity || 1;
       const item = { ...directItem, qty, quantity: qty };
-      const liveTmt = isTmtItem(item) ? products.find((p) => p.id === item.productId)?.tmt : null;
-      return priceCartItems([liveTmt ? { ...item, tmt: liveTmt } : item]);
+      return priceCartItems([withLivePrice(item, products)]);
     }
     return { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort };
   }, [directItem, items, cartTmtVendors, cartLooseShort, products]);
@@ -232,7 +232,7 @@ export default function Checkout() {
     }
   }, [user, contextAddresses, region?.name]);
 
-  const baseDeliveryFee = Number(region?.baseDeliveryCharge) || 49;
+  const baseDeliveryFee = districtFee(region);
   const activeWalletSettings = walletData?.settings || adminWalletSettings || {};
   const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = activeWalletSettings.freeDeliveryEnabled !== false;
@@ -258,8 +258,8 @@ export default function Checkout() {
     if (!appliedCoupon) return 0;
     const minOrderVal = Number(appliedCoupon.minOrder) || 0;
     if (checkoutSubtotal < minOrderVal) return 0;
-    return Number(appliedCoupon.discountAmount) || 0;
-  }, [appliedCoupon, checkoutSubtotal]);
+    return orderTotals(delivery.shops, { coupon: appliedCoupon.discountAmount }).discount;
+  }, [appliedCoupon, checkoutSubtotal, delivery.shops]);
 
   // Wallet redemption calculation based on Super Admin safety limits
   const walletBalance = Number(walletData?.balance || 0);
@@ -270,17 +270,18 @@ export default function Checkout() {
     if (!walletRedeemEnabled || walletBalance <= 0) return 0;
     const maxPercent = Number(walletSettings.maxWalletUsagePercent || 10);
     const maxFlat = Number(walletSettings.maxWalletUsageFlat || 500);
-    const percentLimit = (checkoutSubtotal * maxPercent) / 100;
-    const orderRemaining = Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount);
-    return Math.min(walletBalance, Math.floor(percentLimit), maxFlat, orderRemaining);
-  }, [walletRedeemEnabled, walletBalance, walletSettings, checkoutSubtotal, deliveryCharge, couponDiscount]);
+    const limit = Math.min(Math.floor(walletBalance), Math.floor((checkoutSubtotal * maxPercent) / 100), maxFlat);
+    return orderTotals(delivery.shops, { coupon: couponDiscount, wallet: limit }).wallet;
+  }, [walletRedeemEnabled, walletBalance, walletSettings, checkoutSubtotal, delivery.shops, couponDiscount]);
 
+  // After a refresh the saved cart takes a moment to load: only a cart that is really empty goes back
+  if (checkoutItems.length === 0 && !successOrder && !cartReady) return null;
   if (checkoutItems.length === 0 && !successOrder) {
     return <Navigate to="/cart" replace />;
   }
 
   const appliedWalletDiscount = useWallet ? maxWalletApplicable : 0;
-  const total = Math.round(Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount - appliedWalletDiscount));
+  const { total } = orderTotals(delivery.shops, { coupon: couponDiscount, wallet: appliedWalletDiscount });
   const hasDeliverableAddress = dbAddresses.some((a) => isDeliverableInRegion(a, region?.name));
   const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && isDeliverableInRegion(a, region?.name));
 
@@ -343,7 +344,7 @@ export default function Checkout() {
 
     const newObj = {
       fullName: newFullName || user?.name || "Customer",
-      phone: newPhone || user?.phone || "7607650875",
+      phone: newPhone || user?.phone || "",
       line: newStreet,
       street: newStreet,
       city: newCity,
@@ -426,7 +427,7 @@ export default function Checkout() {
 
       targetAddr = {
         fullName: newFullName || user?.name || "Customer",
-        phone: newPhone || user?.phone || "7607650875",
+        phone: newPhone || user?.phone || "",
         street: newStreet.trim(),
         city: activeRegionName,
         state: "Uttar Pradesh",
@@ -437,6 +438,18 @@ export default function Checkout() {
         ...targetAddr,
         city: targetAddr.city || activeRegionName,
       };
+    }
+
+    // The shop calls this number to deliver
+    if (!/^\d{10}$/.test(String(targetAddr.phone || "").replace(/\D/g, "").slice(-10))) {
+      showAlert({
+        title: "Mobile number needed",
+        message: "Please add a 10-digit mobile number to the delivery address, so the shop can reach you.",
+        type: "warning",
+        buttonText: "Add Address",
+      });
+      setShowAddModal(true);
+      return;
     }
 
     if (targetAddr.fullName && targetAddr.fullName.trim()) {
@@ -591,7 +604,7 @@ export default function Checkout() {
       }
 
       // Rates moved since they were shown: load the new ones so the next try shows the right total
-      if (lowerMsg.includes("rates have changed")) fetchCloudData?.();
+      if (lowerMsg.includes("have changed")) fetchCloudData?.();
 
       const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network");
       const displayMsg = isNetworkIssue
@@ -758,7 +771,7 @@ export default function Checkout() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between flex-wrap gap-1">
                             <span className={`text-xs font-semibold ${isDeliverable ? "text-navy-900" : "text-slate-600"}`}>
-                              {a.fullName || user?.name || "Customer"} <span className="font-normal text-slate-500 tabular-nums">· {a.phone || user?.phone || "7607650875"}</span>
+                              {a.fullName || user?.name || "Customer"} <span className="font-normal text-slate-500 tabular-nums">· {a.phone || user?.phone || "No phone"}</span>
                             </span>
                             {isDeliverable ? (
                               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
@@ -1015,6 +1028,9 @@ export default function Checkout() {
               <div className="flex justify-between items-center text-slate-500">
                 <div className="flex flex-col">
                   <span>Delivery Fee</span>
+                  {delivery.otherShops > 1 && !isFreeDelivery && (
+                    <span className="text-[11px] text-slate-400 font-normal">₹{baseDeliveryFee} for each of {delivery.otherShops} shops</span>
+                  )}
                   {tmtVendors.length > 0 && <span className="text-[11px] text-slate-400 font-normal">{sizedDeliveryText}</span>}
                   {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                     <span className="text-[10px] text-slate-400 font-normal">
@@ -1025,7 +1041,7 @@ export default function Checkout() {
                 <div className="text-right shrink-0">
                   {deliveryCharge === 0 ? (
                     <div className="flex items-center gap-1.5 justify-end">
-                      {isFreeDelivery && <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee}</span>}
+                      {isFreeDelivery && <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee * delivery.otherShops}</span>}
                       <span className="text-emerald-700 font-semibold text-xs bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
                         FREE
                       </span>

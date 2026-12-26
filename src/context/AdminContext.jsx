@@ -1,3 +1,4 @@
+import { districtFee } from "../utils/orderTotals";
 import { createContext, useContext, useEffect, useState, useRef, useCallback } from "react";
 import { useAuth } from "./AuthContext";
 import { authFetch } from "../config/authFetch";
@@ -878,7 +879,7 @@ export function AdminProvider({ children }) {
             id: r.id,
             name: r.name,
             state: r.state || "Uttar Pradesh",
-            baseDeliveryCharge: Number(r.baseDeliveryCharge) || 49,
+            baseDeliveryCharge: districtFee(r),
             isActive: r.isActive !== false,
           };
           const recent = getRecentEdit(r.id);
@@ -1722,7 +1723,7 @@ export function AdminProvider({ children }) {
     const payload = {
       name: regionData.name,
       state: regionData.state || "Uttar Pradesh",
-      baseDeliveryCharge: Number(regionData.baseDeliveryCharge) || 49,
+      baseDeliveryCharge: districtFee(regionData),
       isActive: true,
     };
 

@@ -15,6 +15,7 @@ import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
 import { cleanProductImage } from "../../utils/productImage";
 import { formatQty, isLoose, unitWord } from "../../utils/steelPricing";
+import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
@@ -35,7 +36,7 @@ export default function Cart() {
     items, 
     tmtVendors,
     looseShort,
-    syncTmtRates,
+    syncPrices,
     updateQty, 
     removeItem, 
     subtotal, 
@@ -59,10 +60,10 @@ export default function Cart() {
     }
   }, [fetchWalletSettings]);
 
-  // Steel rates change often: always show the vendor's current ones
+  // Prices change: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Database se aane wale coupons ka state
   const [dbCoupons, setDbCoupons] = useState(adminCoupons);
@@ -305,7 +306,7 @@ export default function Cart() {
     setCouponNotice(null);
   };
 
-  const baseDeliveryFee = Number(region?.baseDeliveryCharge) || 49;
+  const baseDeliveryFee = districtFee(region);
   const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = walletSettings?.freeDeliveryEnabled !== false;
   // TMT has its own weight-based charge and stays out of the free-delivery offer
@@ -328,10 +329,11 @@ export default function Cart() {
   const hasTmtKind = tmtVendors.some((v) => !v.loose);
   const hasLooseKind = tmtVendors.some((v) => v.loose);
   const sizedDeliveryText = hasTmtKind && hasLooseKind ? "TMT, sand and gitti delivery goes by quantity" : hasLooseKind ? "Sand and gitti delivery goes by quantity" : "TMT delivery goes by weight";
-  const couponDiscount = appliedCoupon ? Number(appliedCoupon.discountAmount) || 0 : 0;
-  const total = Math.round(Math.max(0, subtotal + deliveryCharge - couponDiscount));
+  const totals = orderTotals(delivery.shops, { coupon: appliedCoupon?.discountAmount });
+  const couponDiscount = totals.discount;
+  const total = totals.total;
   const mrpDiscount = Math.max(0, Math.round((Number(mrpTotal || 0) - Number(subtotal || 0)) * 100) / 100);
-  const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee : 0);
+  const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee * delivery.otherShops : 0);
 
   if (items.length === 0) {
     return (
@@ -744,6 +746,9 @@ export default function Cart() {
                 <div className="flex justify-between items-center text-slate-600 gap-2">
                   <div className="flex flex-col">
                     <span className="truncate">Delivery fee</span>
+                    {delivery.otherShops > 1 && !isFreeDelivery && (
+                      <span className="text-xs text-slate-400">₹{baseDeliveryFee} for each of {delivery.otherShops} shops</span>
+                    )}
                     {tmtVendors.length > 0 && <span className="text-xs text-slate-400">{sizedDeliveryText}</span>}
                     {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                       <span className="text-xs text-slate-400">
@@ -754,7 +759,7 @@ export default function Cart() {
                   <div className="text-right shrink-0">
                     {deliveryCharge === 0 ? (
                       <div className="flex items-center gap-1.5 justify-end">
-                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee}</span>}
+                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee * delivery.otherShops}</span>}
                         <span className="text-emerald-700 font-semibold text-sm">
                           Free
                         </span>

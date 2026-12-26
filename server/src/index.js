@@ -65,6 +65,7 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
+const { districtFee, orderTotals } = require("./orderTotals");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -3810,7 +3811,7 @@ app.post("/api/v1/regions", requireAuth, requireRole("ADMIN"), async (req, res) 
       data: {
         name: name.trim(),
         state: state || "Uttar Pradesh",
-        baseDeliveryCharge: Number(baseDeliveryCharge) || 49.0,
+        baseDeliveryCharge: districtFee({ baseDeliveryCharge }),
         isActive: isActive !== false,
       },
     });
@@ -5341,7 +5342,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     }
 
     // Delivery fee: the district's base charge, same rule as the checkout screen (req.body.deliveryFee is ignored)
-    let calculatedDeliveryFee = Number(reg?.baseDeliveryCharge) || 49;
+    let calculatedDeliveryFee = districtFee(reg);
 
     // 4b. Coupon: the discount comes only from the coupon record, never from the request.
     // An invalid coupon rejects the order, so the customer never pays a total different from the one shown.
@@ -5400,24 +5401,39 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       vendorGroups.get(vi.vendorId).push(vi);
     }
 
-    const orderInputs = Array.from(vendorGroups.values()).map((groupItems, idx) => {
-      const groupSubtotal = groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
-      // TMT and loose material each bring their own charge, which replaces the normal fee; both apply if a shop sends both
-      const ownCharges = [tmtPricing, loosePricing].map((pricing) => pricing.vendors[groupItems[0].vendorId]).filter(Boolean);
-      const groupDeliveryFee = ownCharges.length > 0 ? ownCharges.reduce((sum, v) => sum + v.charge, 0) : calculatedDeliveryFee;
-      const orderDiscount = idx === 0 ? Math.min(groupSubtotal, verifiedDiscount) : 0;
-      const orderWalletPart = idx === 0 ? Math.min(Math.max(0, groupSubtotal - orderDiscount), verifiedWalletDiscount) : 0;
-      const orderTotal = Math.round(Math.max(0, groupSubtotal + groupDeliveryFee - orderDiscount - orderWalletPart));
+    const shopGroups = [...vendorGroups.values()];
+    const totals = orderTotals(
+      shopGroups.map((groupItems) => {
+        // TMT and loose material each bring their own charge, which replaces the normal fee; both apply if a shop sends both
+        const ownCharges = [tmtPricing, loosePricing].map((pricing) => pricing.vendors[groupItems[0].vendorId]).filter(Boolean);
+        return {
+          goods: groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0),
+          delivery: ownCharges.length > 0 ? ownCharges.reduce((sum, v) => sum + v.charge, 0) : calculatedDeliveryFee,
+        };
+      }),
+      { coupon: verifiedDiscount, wallet: verifiedWalletDiscount }
+    );
+    // Only what the orders really use leaves the customer's wallet
+    verifiedWalletDiscount = totals.wallet;
+
+    // Never charge a total other than the one the customer saw. Apps from before this check don't send it.
+    const shownTotal = req.body.shownTotal;
+    if (shownTotal !== undefined && Math.abs(Number(shownTotal) - totals.total) > 0.5) {
+      throw new ClientError("Prices have changed since you added these items. Please check the new total and order again.", 409);
+    }
+
+    const orderInputs = shopGroups.map((groupItems, idx) => {
+      const shopOrder = totals.orders[idx];
 
       return {
         data: {
           customerId: targetCustomerId,
           addressId,
-          totalAmount: orderTotal,
-          deliveryFee: groupDeliveryFee,
-          discountAmount: orderDiscount,
-          walletDiscount: orderWalletPart,
-          couponCode: idx === 0 && verifiedCouponCode ? verifiedCouponCode : null,
+          totalAmount: shopOrder.total,
+          deliveryFee: shopOrder.delivery,
+          discountAmount: shopOrder.discount,
+          walletDiscount: shopOrder.wallet,
+          couponCode: shopOrder.discount > 0 ? verifiedCouponCode : null,
           paymentMode: "COD",
           status: "PENDING",
           idempotencyKey: idempotencyKey ? (idx === 0 ? String(idempotencyKey) : `${idempotencyKey}__v${idx + 1}`) : null,
@@ -5474,10 +5490,12 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         }
 
         if (verifiedWalletDiscount > 0) {
-          await tx.user.update({
-            where: { id: targetCustomerId },
+          // Two orders at once must not spend the same wallet money
+          const paid = await tx.user.updateMany({
+            where: { id: targetCustomerId, walletBalance: { gte: verifiedWalletDiscount } },
             data: { walletBalance: { decrement: verifiedWalletDiscount } },
           });
+          if (paid.count === 0) throw new ClientError("Your wallet balance has changed. Please check the new total and order again.", 409);
           await tx.walletTransaction.create({
             data: {
               userId: targetCustomerId,

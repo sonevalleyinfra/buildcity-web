@@ -22,7 +22,7 @@ export default function BottomNav() {
     >
       <div className="mx-auto grid h-14 w-full max-w-lg grid-cols-5">
         {tabs.map((tab) => {
-          const active = pathname === tab.path || (tab.path !== "/" && pathname.startsWith(tab.path));
+          const active = pathname === tab.path || (tab.path !== "/" && pathname.startsWith(tab.path)) || (tab.path === "/categories" && pathname.startsWith("/mart/"));
           const Icon = tab.icon;
           return (
             <Link

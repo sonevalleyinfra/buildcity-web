@@ -14,7 +14,7 @@ import { Capacitor } from "@capacitor/core";
 import { constructionServices } from "../../data/servicesData";
 import { renderServiceLogo } from "../../data/serviceIcons";
 import ContactFab from "../../components/ContactFab";
-import MartCard from "../../components/mart/MartCard";
+import ShopByCategory from "../../components/ShopByCategory";
 import { BRANDS } from "../../data/brands";
 import { availableFirst, brandsToShow, isAvailable } from "../../utils/availability";
 import { cldImage, cldSrcSet } from "../../utils/cloudinary";
@@ -415,7 +415,7 @@ export default function Home() {
           </div>
         </div>
 
-        <MartCard />
+        <ShopByCategory />
 
         {/* 2. Top brands: the ones on sale in this district first, the rest marked "Soon" */}
         <section className="space-y-3" data-testid="top-brands">

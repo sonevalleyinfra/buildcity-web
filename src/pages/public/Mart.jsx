@@ -15,6 +15,7 @@ import TmtGuide from "../../components/mart/TmtGuide";
 import { LoadBar, LoadPanel } from "../../components/mart/MartLoad";
 import { RIBS } from "../../components/mart/ribs";
 import useTmtMart from "../../components/mart/useTmtMart";
+import CategoryMart from "./CategoryMart";
 import { MARTS } from "../../config/marts";
 import { useStorefront } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
@@ -22,6 +23,7 @@ import { countLabel, rupees } from "../../utils/priceDisplay";
 import { isLoose, round2 } from "../../utils/steelPricing";
 import { isTmtItem } from "../../utils/tmtCart";
 import { tmtShortfalls } from "../../utils/martMinimum";
+import { findCategoryMart } from "../../utils/categoryMarts";
 import { brandCount, compareBrands, gradeName, gradesOf, lineProblem, shopStockKg, sizesOf, stockLeft } from "../../utils/martListings";
 
 // The load is the TMT part of the cart: there is no second basket
@@ -62,7 +64,9 @@ function useLoad(listings, mart, districtName) {
 
 export default function Mart() {
   const { slug } = useParams();
-  return slug === "tmt" ? <TmtMart /> : <Navigate to="/categories" replace />;
+  if (slug === "tmt") return <TmtMart />;
+  const mart = findCategoryMart(slug);
+  return mart ? <CategoryMart key={slug} mart={mart} /> : <Navigate to="/categories" replace />;
 }
 
 function TmtMart() {

@@ -1560,7 +1560,7 @@ export default function AdminDashboard() {
                   <textarea
                     required
                     rows={3}
-                    placeholder="e.g. UltraTech & Ambuja Cement available at wholesale rates with same-day site delivery across Mirzapur & Varanasi."
+                    placeholder="e.g. UltraTech & Ambuja Cement available at wholesale rates with same-day site delivery in Varanasi."
                     value={notifMessage}
                     onChange={(e) => setNotifMessage(e.target.value)}
                     className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl p-3.5 outline-none font-medium focus:border-brand-500 focus:bg-white transition-all leading-relaxed"

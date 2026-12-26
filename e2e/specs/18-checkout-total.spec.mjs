@@ -34,7 +34,8 @@ test.beforeAll(async () => {
 const addToCart = async (page, name) => {
   await page.goto(`/search?q=${encodeURIComponent(name)}`);
   await page.getByRole("link").filter({ hasText: name }).first().click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page).toHaveURL(/\/product\//);
+  await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
 };

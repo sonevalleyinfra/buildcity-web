@@ -5,7 +5,7 @@ import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
-import { finishCartLoad, mergeCarts } from "../utils/cartMerge";
+import { finishCartLoad, keepUnsaved, mergeCarts } from "../utils/cartMerge";
 import { generateProductPacks, isPackOnly } from "../utils/productPacks";
 import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
 
@@ -16,6 +16,14 @@ const readCart = (key) => {
   } catch {
     return [];
   }
+};
+
+// The lines the server may hold (id and quantity) are noted on this device, so a change made just before
+// leaving the page isn't undone by the server's older cart.
+const noteServerLines = (key, ...lists) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(mergeCarts(...lists).map(({ id, qty }) => ({ id, qty }))));
+  } catch {}
 };
 
 // Customer cart ka state, database sync aur district pricing ka context
@@ -78,6 +86,8 @@ export function CartProvider({ children }) {
     ? `buildcity_cart_${user.id}`
     : "buildcity_cart_guest";
 
+  const serverLinesKey = `${cartStorageKey}_server`;
+
   const isSignedIn = Boolean(user?.phone || user?.id);
 
   // Cart items load karna aur login hote hi guest cart aur database cart ko merge karna.
@@ -95,11 +105,15 @@ export function CartProvider({ children }) {
 
     // 1. Is device par saved cart (aur login se pehle ka guest cart) turant dikhao
     const shown = mergeCarts(readCart(cartStorageKey), readCart("buildcity_cart_guest"));
+    const mayHave = readCart(serverLinesKey);
     setCart({ key: cartStorageKey, items: shown });
     try {
       localStorage.setItem(cartStorageKey, JSON.stringify(shown));
       localStorage.removeItem("buildcity_cart_guest");
     } catch {}
+
+    // Anything shown may be on the server too: removing it before the answer must last, even if the page is left
+    noteServerLines(serverLinesKey, mayHave, shown);
 
     // 2. Database se live cart lao jo dusre phone ya browser se add hua ho, aur is beech kiye gaye badlav rakho
     const load = {};
@@ -111,20 +125,21 @@ export function CartProvider({ children }) {
         if (loadRef.current !== load) return;
         loadRef.current = null;
         justLoadedRef.current = true;
-        const server = Array.isArray(res?.cartItems) ? res.cartItems : [];
+        const server = keepUnsaved({ server: Array.isArray(res?.cartItems) ? res.cartItems : [], mayHave, mine: shown });
         setItems((current) => finishCartLoad({ server, shown, current }));
       });
 
     return () => {
       loadRef.current = null;
     };
-  }, [cartStorageKey, isSignedIn, isPartner, setItems]);
+  }, [cartStorageKey, serverLinesKey, isSignedIn, isPartner, setItems]);
 
   // Cart me badlav hone par localStorage aur database me background save karo
   useEffect(() => {
     if (cart.key !== cartStorageKey) return;
+    const saving = JSON.stringify(cart.items);
     try {
-      localStorage.setItem(cartStorageKey, JSON.stringify(cart.items));
+      localStorage.setItem(cartStorageKey, saving);
     } catch {}
 
     if (!isSignedIn || loadRef.current || !localStorage.getItem("buildcity_token")) return;
@@ -132,11 +147,14 @@ export function CartProvider({ children }) {
     const delay = justLoadedRef.current ? 0 : 1200;
     justLoadedRef.current = false;
     const timer = setTimeout(() => {
+      noteServerLines(serverLinesKey, readCart(serverLinesKey), cart.items);
       authFetch(`${API_BASE_URL}/api/v1/cart`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: cart.items }),
       }).then(r => r.json()).then(data => {
+        // Confirmed, and nothing has changed since: the server holds exactly this
+        if (data?.success && localStorage.getItem(cartStorageKey) === saving) noteServerLines(serverLinesKey, cart.items);
         if (data && data.invalidSession) {
           // Purana ya invalid token mile toh safai karo
           localStorage.removeItem("buildcity_token");
@@ -145,7 +163,7 @@ export function CartProvider({ children }) {
       }).catch(() => {});
     }, delay);
     return () => clearTimeout(timer);
-  }, [cart, cartStorageKey, isSignedIn]);
+  }, [cart, cartStorageKey, serverLinesKey, isSignedIn]);
 
   // Cart me product add karne ka function - district factor ke hisab se price lagao
   const addItem = (product, qty = 1) => {

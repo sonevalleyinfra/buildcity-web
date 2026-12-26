@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { resolveCategoryBubbleImage } from "../utils/productImage";
+import { isDisabled, liveFirst } from "../utils/listingState";
+
+const HIDE_DISABLED_KEY = "buildcity_vendor_hide_disabled";
 
 const STATIC_CATEGORIES = [
   { id: "Cement", name: "Cement", img: "/categories/cement.png" },
@@ -15,11 +18,24 @@ const STATIC_CATEGORIES = [
 export default function useVendorProducts({ products, categories, vendorId, vendor, user, shopName, ownerName }) {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [hideDisabled, setHideDisabledState] = useState(() => {
+    try {
+      return localStorage.getItem(HIDE_DISABLED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setHideDisabled = (hide) => {
+    setHideDisabledState(hide);
+    try {
+      localStorage.setItem(HIDE_DISABLED_KEY, hide ? "1" : "0");
+    } catch {}
+  };
 
   const vendorProducts = useMemo(() => {
     const curShop = shopName.toLowerCase().trim();
     const curOwner = ownerName.toLowerCase().trim();
-    return (products || []).filter((p) => {
+    const own = (products || []).filter((p) => {
       if (!p) return false;
       const matchesId = p.vendorId && (p.vendorId === vendorId || p.vendorId === vendor.id || p.vendorId === user?.id);
       const pShop = (p.vendorName || p.vendor?.shopName || "").toLowerCase().trim();
@@ -27,6 +43,7 @@ export default function useVendorProducts({ products, categories, vendorId, vend
       const matchesOwner = curOwner && p.vendor?.ownerName && p.vendor.ownerName.toLowerCase().includes(curOwner);
       return matchesId || matchesShop || matchesOwner;
     });
+    return liveFirst(own);
   }, [products, vendorId, vendor.id, user?.id, shopName, ownerName]);
 
   const allCategories = useMemo(() => {
@@ -40,7 +57,7 @@ export default function useVendorProducts({ products, categories, vendorId, vend
   }, [categories]);
 
   const q = search.toLowerCase();
-  const displayedProducts = vendorProducts.filter((p) => {
+  const matchingProducts = vendorProducts.filter((p) => {
     if (categoryFilter !== "ALL") {
       const catName = (p.categoryName || "").toLowerCase();
       const target = categoryFilter.toLowerCase();
@@ -49,5 +66,8 @@ export default function useVendorProducts({ products, categories, vendorId, vend
     return !q || [p.name, p.brand, p.categoryName, p.grade].some((f) => (f || "").toLowerCase().includes(q));
   });
 
-  return { vendorProducts, allCategories, displayedProducts, categoryFilter, setCategoryFilter, search, setSearch };
+  const displayedProducts = hideDisabled ? matchingProducts.filter((p) => !isDisabled(p)) : matchingProducts;
+  const hiddenCount = matchingProducts.length - displayedProducts.length;
+
+  return { vendorProducts, allCategories, displayedProducts, hiddenCount, hideDisabled, setHideDisabled, categoryFilter, setCategoryFilter, search, setSearch };
 }

@@ -38,6 +38,7 @@ export default function VendorDashboard() {
     assignMasterProductToVendor,
     updateVendorProductListing,
     saveTmtListing,
+    setListingActive,
   } = useAdmin();
   const { orders = [], fetchVendorOrders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary } = useOrders();
 
@@ -149,6 +150,30 @@ export default function VendorDashboard() {
       confirmText: "Cancel order",
       cancelText: "Keep order",
       onConfirm: () => feed.changeStatus(orderId, newStatus),
+    });
+  };
+
+  // Taking a product off sale needs a second tap; putting it back does not
+  const [switchingId, setSwitchingId] = useState(null);
+  const switchListing = async (product, isActive) => {
+    setSwitchingId(product.id);
+    try {
+      await setListingActive(product.id, isActive);
+    } catch (err) {
+      showAlert({ title: isActive ? "Couldn't enable the product" : "Couldn't disable the product", message: err.message || "Please try again.", type: "warning" });
+    } finally {
+      setSwitchingId(null);
+    }
+  };
+  const requestSwitch = (product, isActive) => {
+    if (isActive) return switchListing(product, true);
+    showConfirm({
+      title: "Disable this product?",
+      message: `Customers won't see or be able to order ${product.name} until you enable it again. Orders you already have are not affected.`,
+      type: "warning",
+      confirmText: "Disable",
+      cancelText: "Keep it live",
+      onConfirm: () => switchListing(product, false),
     });
   };
 
@@ -278,6 +303,11 @@ export default function VendorDashboard() {
           search={productView.search}
           onSearchChange={productView.setSearch}
           imageFor={imageFor}
+          hiddenCount={productView.hiddenCount}
+          hideDisabled={productView.hideDisabled}
+          onHideDisabledChange={productView.setHideDisabled}
+          switchingId={switchingId}
+          onSwitch={requestSwitch}
           onEdit={editor.open}
           onAddProduct={catalog.openSheet}
         />

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -28 256 256">
+  <defs>
+    <linearGradient id="tin" x1="0" x2="1"><stop offset="0" stop-color="#9aa3af"/><stop offset=".18" stop-color="#f1f4f7"/><stop offset=".5" stop-color="#d5dbe2"/><stop offset=".82" stop-color="#f4f6f8"/><stop offset="1" stop-color="#8b95a3"/></linearGradient>
+    <linearGradient id="label" x1="0" x2="1"><stop offset="0" stop-color="#a83a10"/><stop offset=".22" stop-color="#f0702c"/><stop offset=".6" stop-color="#e2580f"/><stop offset="1" stop-color="#9a330c"/></linearGradient>
+    <linearGradient id="paint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset="1" stop-color="#e2580f"/></linearGradient>
+    <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f3cd8b"/><stop offset="1" stop-color="#c98d3f"/></linearGradient>
+    <linearGradient id="hair" x1="0" x2="1"><stop offset="0" stop-color="#4b3a2c"/><stop offset="1" stop-color="#7a6148"/></linearGradient>
+  </defs>
+  <ellipse cx="120" cy="215" rx="88" ry="9" fill="#0f172a" opacity=".12"/>
+  <path d="M46 72C40 128 196 128 194 72" fill="none" stroke="#8b95a3" stroke-width="4"/>
+  <path d="M46 62v136c0 11 33 19 74 19s74-8 74-19V62z" fill="url(#tin)"/>
+  <path d="M46 98v80c0 11 33 19 74 19s74-8 74-19V98c0 11-33 19-74 19s-74-8-74-19z" fill="url(#label)"/>
+  <ellipse cx="120" cy="62" rx="74" ry="19" fill="url(#tin)" stroke="#8b95a3" stroke-width="2"/>
+  <ellipse cx="120" cy="63" rx="64" ry="14.500" fill="#b5440f"/>
+  <ellipse cx="120" cy="65" rx="62" ry="12.500" fill="url(#paint)"/>
+  <path d="M62 71c0 0 0 34 7 34s7-14 13-14 5 38 13 38 7-52 13-52z" fill="url(#paint)"/>
+  <g transform="rotate(38 172 52)">
+    <path d="M164 -14c0-9 16-9 16 0l3 50h-22z" fill="url(#wood)"/>
+    <rect x="155" y="34" width="34" height="20" rx="2" fill="url(#tin)" stroke="#8b95a3" stroke-width="1"/>
+    <path d="M156 54h32l-2 30c-8 6-20 6-28 0z" fill="url(#hair)"/>
+    <path d="M157 72h30l-1 14c-8 7-20 7-28 0z" fill="url(#paint)"/>
+  </g>
+</svg>

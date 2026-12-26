@@ -9,11 +9,11 @@ export default function FloatingCartBar() {
   const [isVisible, setIsVisible] = useState(false);
   const timerRef = useRef(null);
 
-  // Hide on cart, checkout, auth, or dashboard pages, and in a mart, which shows its own load
+  // Hide on cart, checkout, auth, or dashboard pages, and in TMT Mart, which shows its own load
   const isHiddenPage =
     pathname === "/cart" ||
     pathname === "/checkout" ||
-    pathname.startsWith("/mart") ||
+    pathname.startsWith("/mart/tmt") ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/vendor") ||
     pathname.startsWith("/dr") ||

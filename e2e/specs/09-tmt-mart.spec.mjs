@@ -1,4 +1,4 @@
-// TMT Mart: from the landing page to one order with two brands (docs/rules.md 6.7).
+// TMT Mart: from the landing page, through the steel mart, to one order with two brands (docs/rules.md 6.7).
 import path from "node:path";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
 import { ADMIN, REGION_NAME, apiFetch, partnerToken } from "../api.mjs";
@@ -60,7 +60,10 @@ test("on a phone: two brands fill one load and become one order", async ({ page 
   await page.setViewportSize({ width: 360, height: 780 });
   await autoPickRegion(page, REGION_NAME);
   await page.goto("/");
-  await page.getByTestId("mart-card").click();
+  await expect(page.getByTestId("mart-card")).toHaveCount(0);
+  await page.getByTestId("shop-by-category").getByRole("link", { name: /^Steel & TMT/ }).click();
+  await expect(page).toHaveURL(/\/mart\/steel$/);
+  await page.getByTestId("compare-tmt").click();
   await expect(page).toHaveURL(/\/mart\/tmt$/);
 
   const row = (name) => page.locator("li[data-testid=mart-brand]").filter({ hasText: name });

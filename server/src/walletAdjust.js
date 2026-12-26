@@ -26,4 +26,25 @@ async function adjustWallet(prisma, { userId, amount, description }) {
   });
 }
 
-module.exports = { WalletAdjustError, adjustWallet };
+const ledgerBalance = async (db, userId) => {
+  const sum = await db.walletTransaction.aggregate({ where: { userId, status: "COMPLETED" }, _sum: { amount: true } });
+  return Math.max(0, Math.round(Number(sum._sum.amount ?? 0) * 100) / 100);
+};
+
+// The customer's balance from the ledger. When users.walletBalance says something else it is corrected, under the
+// customer's lock and from a fresh sum, so it never overwrites what an order at the same moment has just paid.
+async function readWalletBalance(prisma, userId) {
+  const [balance, user] = await Promise.all([
+    ledgerBalance(prisma, userId),
+    prisma.user.findUnique({ where: { id: userId }, select: { walletBalance: true } }),
+  ]);
+  if (!user || Number(user.walletBalance) === balance) return balance;
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
+    const fresh = await ledgerBalance(tx, userId);
+    await tx.user.update({ where: { id: userId }, data: { walletBalance: fresh } });
+    return fresh;
+  }, { maxWait: 10000, timeout: 15000 });
+}
+
+module.exports = { WalletAdjustError, adjustWallet, readWalletBalance };

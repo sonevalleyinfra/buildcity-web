@@ -158,6 +158,20 @@ async function walletAndReviews(ids, admin, cust, orderId) {
   const both = await Promise.all([adjust("DEBIT", 80), adjust("DEBIT", 80)]);
   ok(both.map((r) => r.status).sort().join() === "200,400" && (await ledger()) === 20, "wallet: two debits at once can't go below zero", both.map((r) => r.status));
 
+  // A balance read starts, 5 is spent meanwhile, then the read finishes: it must not put the old balance back
+  const { readWalletBalance } = require("../src/walletAdjust");
+  const column = async () => Number((await prisma.user.findUnique({ where: { id: ids.c2 } })).walletBalance);
+  await prisma.user.update({ where: { id: ids.c2 }, data: { walletBalance: 999 } });
+  let spent = false;
+  const slow = new Proxy(prisma, {
+    get: (db, key) => key !== "$transaction" ? db[key] : async (...args) => {
+      if (!spent) { spent = true; await adjust("DEBIT", 5); }
+      return db.$transaction(...args);
+    },
+  });
+  ok((await readWalletBalance(slow, ids.c2)) === 15 && (await column()) === 15 && spent, "wallet: reading the balance never writes back an older one", await column());
+  await adjust("CREDIT", 5);
+
   const again = (id, amount = 5) => req("POST", "/admin/wallet-adjust", { token: admin, id, body: { userId: ids.c2, action: "CREDIT", amount, reason: "test" } });
   const sent = crypto.randomUUID();
   const same = [...(await Promise.all([again(sent), again(sent)])), await again(sent)];

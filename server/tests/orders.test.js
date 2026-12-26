@@ -238,7 +238,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
     const answers = await Promise.all([1, 2, 3].map(() => buy(c1, [a(2), b(1)], { ...wallet, idempotencyKey: key })));
     const sets = new Set(answers.map((r) => (r.body.orders || []).map((o) => o.id).join()));
     const good = answers.every((r) => r.status < 300 && r.body.success) && sets.size === 1 && answers.filter((r) => r.body.isDuplicate).length === 2 && (await prisma.order.count()) === start.orders + 2 && (await balance(ids.c1)) === start.wallet - 20;
-    if (!good) sentTwice.push(answers.map((r) => [r.status, r.body.error]));
+    if (!good) sentTwice.push({ answers: answers.map((r) => [r.status, r.body.error, (r.body.orders || []).length]), spent: start.wallet - (await balance(ids.c1)) });
   }
   ok(sentTwice.length === 0, "the same checkout three times at once: one order, and every answer is that order", sentTwice);
   const other = await buy(c2, [b(1)], { idempotencyKey: "twice-0" });

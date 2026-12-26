@@ -27,7 +27,7 @@ const { createCatalogCache } = require("./catalogCache");
 const { createHealthCheck } = require("./health");
 const { createSessionGuard, isCurrent } = require("./sessions");
 const { ReviewError, saveReview } = require("./reviews");
-const { WalletAdjustError, adjustWallet } = require("./walletAdjust");
+const { WalletAdjustError, adjustWallet, readWalletBalance } = require("./walletAdjust");
 const {
   OTP_TTL_MS,
   OTP_GENERIC_ERROR,
@@ -1137,17 +1137,7 @@ app.put("/api/v1/admin/wallet-settings", requireAuth, requireRole("ADMIN"), asyn
 async function getRealtimeWalletBalance(userId, { strict = false } = {}) {
   if (!userId) return 0;
   try {
-    const ledgerSum = await prisma.walletTransaction.aggregate({
-      where: { userId, status: "COMPLETED" },
-      _sum: { amount: true },
-    });
-    const realtimeBalance = Math.max(0, Number(ledgerSum?._sum?.amount ?? 0));
-    // Auto-sync column in DB if out of sync
-    await prisma.user.update({
-      where: { id: userId },
-      data: { walletBalance: realtimeBalance },
-    }).catch(() => {});
-    return realtimeBalance;
+    return await readWalletBalance(prisma, userId);
   } catch (err) {
     if (strict) throw err;
     console.warn("Realtime wallet calculation note:", err.message);

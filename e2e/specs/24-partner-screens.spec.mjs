@@ -84,6 +84,16 @@ test("DR: a product is added with a price in paise", async ({ page }, info) => {
   expect((await apiFetch("/api/v1/public-catalog")).json.listings.some((l) => l.name === SPARE && Number(l.price) === 9.5)).toBe(true);
 });
 
+test("DR: both catalog tabs fit a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signIn(page, DR, /\/dr\/dashboard/);
+  await page.getByRole("button", { name: /Catalog$/ }).locator("visible=true").first().click();
+  const tabs = page.getByRole("tablist", { name: "Catalog view" });
+  const box = await tabs.boundingBox();
+  const last = await tabs.getByRole("tab", { name: /^Master catalog/ }).boundingBox();
+  expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
+});
+
 test("registration without internet: the reason shows by the button and nothing typed is lost", async ({ page }, info) => {
   await page.goto("/vendor/login");
   await page.getByRole("button", { name: /Become a partner/ }).click();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isPackLine, isPackOnly, lowestPackRate } from "./productPacks.js";
+import { generateProductPacks, isPackLine, isPackOnly, lowestPackRate, unitCount, unitWordOf } from "./productPacks.js";
 
 const packs = [{ qty: 10, price: 3500, mrp: 3900 }, { qty: 50, price: 15500, mrp: 19500 }, { qty: 100, price: 30900, mrp: 39000 }];
 const cement = (extra) => ({ id: "c1", categoryName: "Cement", unit: "50kg Bag", price: 350, mrp: 390, bulkEnabled: true, customPacks: packs, ...extra });
@@ -29,4 +29,15 @@ test("bulk off, no saved packs, or another category: single units as before", ()
 test("tells a pack from a single bag in the cart", () => {
   assert.equal(isPackLine({ id: "c1-pack-10" }), true);
   assert.equal(isPackLine({ id: "c1" }), false);
+});
+
+test("packs are named from the product's unit, smallest first, whatever label was saved", () => {
+  const pouch = cement({ unit: "1kg Pouch", customPacks: [{ qty: 10, price: 2183, label: "50 kg, Pack of 10" }, { qty: 5, price: 1103, label: "50 kg, Pack of 5" }] });
+  assert.deepEqual(generateProductPacks(pouch).filter((p) => p.isBulk).map((p) => p.label), ["5 pouches", "10 pouches"]);
+});
+
+test("the word for one unit", () => {
+  assert.deepEqual(["50kg Bag", "1 Bag", "Box", "20 Litre", "1L", "", undefined].map(unitWordOf), ["bag", "bag", "box", "pack", "pack", "unit", "unit"]);
+  assert.equal(unitCount(1, "50kg Bag"), "1 bag");
+  assert.equal(unitCount(1000, "50kg Bag"), "1,000 bags");
 });

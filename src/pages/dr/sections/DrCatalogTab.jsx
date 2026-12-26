@@ -81,7 +81,7 @@ export default function DrCatalogTab({
                   aria-selected={active}
                   onClick={() => setActiveTab(o.value)}
                   className={cx(
-                    "flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer sm:flex-none",
+                    "flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm sm:px-3 font-medium transition-colors cursor-pointer sm:flex-none",
                     active ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/70" : "text-slate-600 hover:text-slate-900"
                   )}
                 >

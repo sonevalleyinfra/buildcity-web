@@ -5,7 +5,7 @@ import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import { indiaDay } from "../../utils/indiaDay";
 import { realMrp, rupees } from "../../utils/priceDisplay";
-import { isPackLine, isPackOnly } from "../../utils/productPacks";
+import { isPackLine, isPackOnly, unitCount, unitWordOf } from "../../utils/productPacks";
 import EmptyState from "../../components/ui/EmptyState";
 import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, PinIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
@@ -509,6 +509,12 @@ export default function Cart() {
                               Add {Number((item.nextStep.minKg - item.listingKg).toFixed(2)).toLocaleString("en-IN")} {isLoose(item.tmt) ? "CFT more of this" : "kg more of this brand"} for {item.nextStep.pct}% off
                             </span>
                           )}
+                        </p>
+                      )}
+                      {isPackLine(item) && !isItemUnavailable && Number(item.packQty) > 1 && (
+                        <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                          ₹{rupees(itemPrice / item.packQty)} / {unitWordOf(matchedProd?.unit)}
+                          {item.qty > 1 && ` · ${unitCount(item.qty * item.packQty, matchedProd?.unit)} in all`}
                         </p>
                       )}
                       {isTmt && !isItemUnavailable && item.qty > stockLeft && (

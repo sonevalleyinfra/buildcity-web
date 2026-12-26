@@ -20,6 +20,8 @@ import {
 import { inr, avatarTone, cx, ORDER_STATUS } from "../../vendor/ui/format";
 import ProgressTrack from "../../vendor/sections/order/ProgressTrack";
 import { orderQtyText } from "../../../utils/tmtCart";
+import WaitingOrdersNotice from "../../../components/WaitingOrdersNotice";
+import { statusConfirm } from "../../../utils/orderActions";
 
 const ORDER_FILTERS = [
   { key: "ALL", label: "All", dot: null },
@@ -88,22 +90,16 @@ export default function DrOrdersTab({
       }
     };
 
-    if (nextSt === "COMPLETED") {
-      showConfirm({
-        title: "Mark Order as Completed?",
-        message: "Once marked as Completed, this order status cannot be changed again. Confirm completion?",
-        type: "warning",
-        confirmText: "Mark Completed",
-        cancelText: "Cancel",
-        onConfirm: executeTransition,
-      });
-    } else {
-      executeTransition();
-    }
+    // Cancelled, delivered and completed can't be undone
+    const question = statusConfirm(nextSt);
+    if (question) showConfirm({ ...question, onConfirm: executeTransition });
+    else executeTransition();
   };
 
   return (
     <div className="space-y-4">
+      <WaitingOrdersNotice orders={districtOrders} onOpen={() => setOrderStatusFilter("PENDING")} />
+
       {/* Header + Search + Status Filter Chips */}
       <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

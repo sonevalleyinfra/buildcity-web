@@ -15,6 +15,8 @@ import WalletSettingsTab from "./WalletSettingsTab";
 import MasterProducts from "./MasterProducts";
 import MartSettings from "./MartSettings";
 import AdminShell from "./AdminShell";
+import WaitingOrdersNotice from "../../components/WaitingOrdersNotice";
+import { statusConfirm } from "../../utils/orderActions";
 import {
   AlertIcon,
   PlusIcon,
@@ -235,18 +237,10 @@ export default function AdminDashboard() {
       }
     };
 
-    if (nextSt === "COMPLETED") {
-      showConfirm({
-        title: "Mark Order as COMPLETED?",
-        message: "Once marked COMPLETED, this order status cannot be changed anymore.",
-        type: "warning",
-        confirmText: "Yes, Mark Completed",
-        cancelText: "Cancel",
-        onConfirm: execute,
-      });
-    } else {
-      execute();
-    }
+    // Cancelled, delivered and completed can't be undone
+    const question = statusConfirm(nextSt);
+    if (question) showConfirm({ ...question, onConfirm: execute });
+    else execute();
   };
 
   // Forms
@@ -828,6 +822,8 @@ export default function AdminDashboard() {
                 </button>
               </div>
             </div>
+
+            <WaitingOrdersNotice orders={displayOrders} onOpen={() => setTab("Orders")} />
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
@@ -1909,6 +1905,8 @@ export default function AdminDashboard() {
                 <p className="text-xs text-slate-500">Every customer order across all districts. Change an order's status from the right-hand column.</p>
               </div>
             </div>
+
+            <WaitingOrdersNotice orders={displayOrders} />
 
             {displayOrders.length === 0 ? (
               <div className="text-center py-12 text-xs text-slate-500 font-medium">

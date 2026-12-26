@@ -66,6 +66,10 @@ const {
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
 const { districtFee, orderTotals } = require("./orderTotals");
+const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
+const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
+const { noticeStatusChange, noticeReturn } = require("./orderNotices");
+const { shortOrderId } = require("./orderNumber");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -124,6 +128,9 @@ function sendServerError(res, err, label = "Request") {
   }
   if (err instanceof ClientError) {
     return res.status(err.status).json({ error: err.message });
+  }
+  if (err instanceof OrderStatusError) {
+    return res.status(err.status).json(err.body);
   }
   if (err?.code === "P2002") {
     return res.status(409).json({ error: "A record with these details already exists." });
@@ -1712,128 +1719,6 @@ app.post("/api/v1/wallet/validate-code", async (req, res) => {
   }
 });
 
-// Helper: Handle Rewards on Order DELIVERED status
-async function handleOrderDeliveredRewards(order) {
-  try {
-    if (!order || !order.customerId) return;
-    const settings = await getActiveWalletSettings();
-
-    // Fetch full order with items if not present to ensure accurate calculation
-    let fullOrder = order;
-    if (!order.items || order.deliveryFee === undefined) {
-      fullOrder = await prisma.order.findUnique({
-        where: { id: order.id },
-        include: { items: true },
-      }).catch(() => order);
-    }
-
-    const deliveryFee = Number(fullOrder.deliveryFee || 0);
-    // Net materials amount: delivery charge is subtracted, wallet discount (BuildCity Due) is already subtracted from totalAmount
-    const eligibleMaterialsAmount = Math.max(0, Math.round((Number(fullOrder.totalAmount || 0) - deliveryFee) * 100) / 100);
-
-    // Calculate raw items subtotal to verify minimum qualifying cart threshold
-    const rawItemsSubtotal = Array.isArray(fullOrder.items) && fullOrder.items.length > 0
-      ? fullOrder.items.reduce((sum, it) => sum + (Number(it.totalPrice) || (Number(it.quantity || 1) * Number(it.price || it.unitPrice || 0))), 0)
-      : (Number(fullOrder.totalAmount || 0) + Number(fullOrder.walletDiscount || 0) + Number(fullOrder.discountAmount || 0) - deliveryFee);
-
-    const minQualifying = Number(settings.minOrderForCashback || 0);
-    const qualifiesForCashback = rawItemsSubtotal >= minQualifying || eligibleMaterialsAmount >= minQualifying;
-
-    // 1. Order Spend Cashback (Calculated strictly on net materials final price)
-    if (settings.cashbackEnabled && qualifiesForCashback && eligibleMaterialsAmount > 0) {
-      const existingCashback = await prisma.walletTransaction.findFirst({
-        where: { orderId: fullOrder.id, type: "ORDER_CASHBACK" },
-      }).catch(() => null);
-
-      if (!existingCashback) {
-        let earnedCashback = 0;
-        if (settings.cashbackType === "PERCENTAGE" || !settings.cashbackType) {
-          const raw = (eligibleMaterialsAmount * Number(settings.cashbackValue || 0)) / 100;
-          const cap = Number(settings.maxCashbackCap || 0);
-          earnedCashback = cap > 0 ? Math.min(cap, raw) : raw;
-        } else {
-          earnedCashback = Number(settings.cashbackValue || 0);
-        }
-        earnedCashback = Math.round(earnedCashback);
-
-        if (earnedCashback > 0) {
-          await prisma.$transaction([
-            prisma.user.update({
-              where: { id: fullOrder.customerId },
-              data: { walletBalance: { increment: earnedCashback } },
-            }),
-            prisma.walletTransaction.create({
-              data: {
-                userId: fullOrder.customerId,
-                amount: earnedCashback,
-                type: "ORDER_CASHBACK",
-                orderId: fullOrder.id,
-                description: `Order #${fullOrder.orderNumber || fullOrder.id.slice(0, 8)} par ${settings.cashbackValue}% Cashback (Net Materials: ₹${eligibleMaterialsAmount.toLocaleString("en-IN")})`,
-              },
-            }),
-            prisma.order.update({
-              where: { id: fullOrder.id },
-              data: { cashbackEarned: earnedCashback },
-            }),
-          ]);
-
-          console.log(`✅ Credited ₹${earnedCashback} (${settings.cashbackValue}%) cashback on net materials ₹${eligibleMaterialsAmount} (Order Total: ₹${fullOrder.totalAmount}, Delivery: ₹${deliveryFee}) to user ${fullOrder.customerId}`);
-        }
-      }
-    }
-
-    // 2. Referral Rewards (Lifetime commission on EVERY qualifying delivered order!)
-    if (settings.referralEnabled && qualifiesForCashback && eligibleMaterialsAmount > 0) {
-      const existingRefBonus = await prisma.walletTransaction.findFirst({
-        where: { orderId: fullOrder.id, type: "REFERRAL_BONUS" },
-      }).catch(() => null);
-
-      if (!existingRefBonus) {
-        const customer = await prisma.user.findUnique({
-          where: { id: fullOrder.customerId },
-          select: { id: true, name: true, phone: true, referredBy: true },
-        }).catch(() => null);
-
-        if (customer && customer.referredBy) {
-          let referrerReward = 0;
-          if (settings.referralRewardType === "PERCENTAGE" || !settings.referralRewardType) {
-            const raw = (eligibleMaterialsAmount * Number(settings.referrerReward || 2)) / 100;
-            const cap = Number(settings.maxReferralRewardCap || 0);
-            referrerReward = cap > 0 ? Math.min(cap, raw) : raw;
-          } else {
-            referrerReward = Number(settings.referrerReward || 100);
-          }
-          referrerReward = Math.round(referrerReward * 100) / 100;
-
-          if (referrerReward > 0) {
-            const desc = `Referral commission (${settings.referrerReward}% of net materials ₹${eligibleMaterialsAmount.toLocaleString("en-IN")}) for order by ${customer.name || customer.phone}`;
-
-            await prisma.$transaction([
-              prisma.user.update({
-                where: { id: customer.referredBy },
-                data: { walletBalance: { increment: referrerReward } },
-              }),
-              prisma.walletTransaction.create({
-                data: {
-                  userId: customer.referredBy,
-                  amount: referrerReward,
-                  type: "REFERRAL_BONUS",
-                  orderId: fullOrder.id,
-                  description: desc,
-                },
-              }),
-            ]);
-
-            console.log(`✅ Credited ₹${referrerReward} (${settings.referrerReward}%) lifetime referral commission on net materials ₹${eligibleMaterialsAmount} to ${customer.referredBy} for order ${fullOrder.id}`);
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn("handleOrderDeliveredRewards error note:", err.message);
-  }
-}
-
 const { sendRealSMSOTP } = require("./smsService");
 
 // 1. AUTHENTICATION & USERS ENDPOINTS (INSTANT HIGH SPEED OPTIMIZED)
@@ -2254,7 +2139,7 @@ app.get("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) => 
     const page = getPageParams(req);
     const args = {
       include: {
-        addresses: true,
+        addresses: { where: { archivedAt: null } },
         orders: {
           take: 3,
           orderBy: { createdAt: "desc" },
@@ -3939,6 +3824,12 @@ const STAFF_ORDER_INCLUDE = {
   address: { include: { region: true } },
 };
 
+// What the customer and the shop see of a return
+const ORDER_RETURNS_SELECT = {
+  select: { id: true, createdAt: true, returnItems: true, netRefundCash: true, returnReason: true },
+  orderBy: { createdAt: "asc" },
+};
+
 const CUSTOMER_ORDER_INCLUDE = {
   items: {
     include: {
@@ -3956,6 +3847,7 @@ const CUSTOMER_ORDER_INCLUDE = {
   },
   customer: { select: SAFE_USER_SELECT },
   address: true,
+  returns: ORDER_RETURNS_SELECT,
 };
 
 const withVendorNames = (orders) =>
@@ -4035,7 +3927,7 @@ app.get("/api/v1/orders/me", requireAuth, async (req, res) => {
   const paginated = !!getPageParams(req);
   try {
     const list = await listOrders(req, customerOrdersWhere(req.auth?.userId), { include: CUSTOMER_ORDER_INCLUDE });
-    sendOrderList(res, list, withVendorNames(list.orders));
+    sendOrderList(res, list, withVendorNames(await withWalletReturned(prisma, list.orders)));
   } catch (err) {
     if (paginated) return sendServerError(res, err, "My orders");
     res.json([]);
@@ -4106,6 +3998,7 @@ app.get("/api/v1/orders/vendor/:vendorId", requireAuth, requireRole("VENDOR", "D
         _count: { select: { items: true } },
         customer: { select: SAFE_USER_SELECT },
         address: { include: { region: true } },
+        returns: ORDER_RETURNS_SELECT,
       },
     });
 
@@ -4133,6 +4026,12 @@ app.get("/api/v1/orders/vendor/:vendorId", requireAuth, requireRole("VENDOR", "D
         discountAmount: Number(o.discountAmount || 0),
         isPartialOrder: !isFullOrder,
         allOrderItemsCount: allItemsCount,
+        // Only this shop's goods; the refund is one amount for the whole return, so it is left out when another shop is in it
+        returns: o.returns.flatMap((ret) => {
+          const all = Array.isArray(ret.returnItems) ? ret.returnItems : [];
+          const mine = all.filter((it) => it.vendorId === vendor.id);
+          return mine.length === 0 ? [] : [{ ...ret, returnItems: mine, netRefundCash: mine.length === all.length ? ret.netRefundCash : null }];
+        }),
       };
     });
 
@@ -4142,29 +4041,46 @@ app.get("/api/v1/orders/vendor/:vendorId", requireAuth, requireRole("VENDOR", "D
   }
 });
 
-const ORDER_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED"];
+// One order. Customers can open only their own; anything else looks like it does not exist.
+app.get("/api/v1/orders/:id", requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findFirst({
+      where: { id: req.params.id, ...(req.auth.role === "ADMIN" ? {} : customerOrdersWhere(req.auth.userId)) },
+      include: CUSTOMER_ORDER_INCLUDE,
+    });
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    res.json(withVendorNames(await withWalletReturned(prisma, [order]))[0]);
+  } catch (err) {
+    sendServerError(res, err, "Order details");
+  }
+});
 
-// Money and stock move at DELIVERED (cashback) and CANCELLED (stock goes back to the shop), so those are one-way:
-// DELIVERED may only become COMPLETED, and CANCELLED is final (COMPLETED is locked separately).
-// Before delivery the steps may move forward, skip or go back, so a wrong dropdown pick can be corrected.
-function orderStatusChangeError(fromStatus, toStatus) {
-  const from = String(fromStatus || "").toUpperCase();
-  if (from === toStatus) return null;
-  if (from === "CANCELLED") {
-    return "This order is cancelled and its stock is back with the shop, so it cannot be reopened. Please place a new order.";
+// A customer cancels their own order before dispatch (published terms, section 4)
+app.post("/api/v1/orders/:id/cancel", requireAuth, async (req, res) => {
+  try {
+    const own = await prisma.order.findFirst({ where: { AND: [{ id: req.params.id }, customerOrdersWhere(req.auth.userId)] }, select: { id: true } });
+    if (!own) return res.status(404).json({ error: "Order not found" });
+
+    const { order, changed, walletReturned } = await changeOrderStatus(prisma, {
+      orderId: own.id,
+      toStatus: "CANCELLED",
+      byCustomer: true,
+      include: CUSTOMER_ORDER_INCLUDE,
+    });
+    if (changed) {
+      invalidateCache();
+      await noticeStatusChange(prisma, order, { walletReturned, byCustomer: true });
+    }
+    res.json(withVendorNames(await withWalletReturned(prisma, [order]))[0]);
+  } catch (err) {
+    sendServerError(res, err, "Customer order cancel");
   }
-  if (from === "DELIVERED" && toStatus !== "COMPLETED") {
-    return toStatus === "CANCELLED"
-      ? "A delivered order cannot be cancelled. For material sent back, please use the DR Return Desk."
-      : "A delivered order cannot be moved back. After DELIVERED, only COMPLETED is allowed.";
-  }
-  return null;
-}
+});
 
 // Update Order Status (Vendor, DR & Admin with Auto Stock Restore on Cancel + COMPLETED Lock)
 app.patch("/api/v1/orders/:id/status", requireAuth, requireRole("VENDOR", "DR", "ADMIN"), async (req, res) => {
   try {
-    const { status } = req.body; // PENDING | PROCESSING | OUT_FOR_DELIVERY | DELIVERED | COMPLETED | CANCELLED
+    const { status } = req.body || {}; // PENDING | PROCESSING | OUT_FOR_DELIVERY | DELIVERED | COMPLETED | CANCELLED
     if (!ORDER_STATUSES.includes(status)) {
       return res.status(400).json({ error: "Invalid order status" });
     }
@@ -4176,14 +4092,6 @@ app.patch("/api/v1/orders/:id/status", requireAuth, requireRole("VENDOR", "DR", 
 
     if (!previousOrder) {
       return res.status(404).json({ error: "Order not found" });
-    }
-
-    // Strict Immutability Rule: Once an order is marked COMPLETED, its status cannot be changed anymore
-    if (String(previousOrder.status || "").toUpperCase() === "COMPLETED") {
-      return res.status(400).json({
-        error: "This order is already marked COMPLETED and locked. Its status cannot be changed anymore.",
-        isLocked: true,
-      });
     }
 
     // Only DR or ADMIN can mark an order as COMPLETED
@@ -4218,107 +4126,21 @@ app.patch("/api/v1/orders/:id/status", requireAuth, requireRole("VENDOR", "DR", 
       }
     }
 
-    const statusChangeError = orderStatusChangeError(previousOrder.status, status);
-    if (statusChangeError) {
-      return res.status(400).json({ error: statusChangeError, code: "INVALID_STATUS_CHANGE" });
+    // Whether the move is allowed is decided inside, on the locked order
+    const { order, changed, walletReturned } = await changeOrderStatus(prisma, {
+      orderId: previousOrder.id,
+      toStatus: status,
+      settings: await getActiveWalletSettings(),
+      include: { items: true, customer: { select: SAFE_USER_SELECT } },
+    });
+
+    if (changed) {
+      // Live dashboard stats reflect the new status immediately
+      invalidateCache();
+      await noticeStatusChange(prisma, order, { walletReturned });
     }
 
-    const ops = [
-      prisma.order.update({
-        where: { id: previousOrder.id },
-        data: { status },
-        include: { items: true, customer: { select: SAFE_USER_SELECT } },
-      }),
-    ];
-
-    // Restore reserved quantity back to the exact listing when order is cancelled
-    if (status === "CANCELLED" && previousOrder.status !== "CANCELLED") {
-      for (const item of previousOrder.items) {
-        // Loose material was never taken out of stock (docs/rules.md 7.6)
-        if (isLoose(item.sellUnit)) continue;
-        const qty = Number(item.quantity || 1);
-        if (item.vendorProductId) {
-          ops.push(prisma.vendorProduct.updateMany({
-            where: { id: item.vendorProductId },
-            data: { stockQty: { increment: qty } },
-          }));
-        } else {
-          // Legacy orders created before vendorProductId was recorded
-          const vp = await prisma.vendorProduct.findFirst({
-            where: { vendorId: item.vendorId, name: { equals: item.productName, mode: "insensitive" } },
-            select: { id: true },
-          }).catch(() => null);
-          if (vp) {
-            ops.push(prisma.vendorProduct.updateMany({
-              where: { id: vp.id },
-              data: { stockQty: { increment: qty } },
-            }));
-          }
-        }
-      }
-    }
-
-    // Status change and stock restore succeed or fail together
-    const [updatedOrder] = await prisma.$transaction(ops);
-
-    // Automatically trigger Cashback & Referral Rewards on successful delivery or completion!
-    if ((status === "DELIVERED" || status === "COMPLETED") && previousOrder.status !== "DELIVERED" && previousOrder.status !== "COMPLETED") {
-      handleOrderDeliveredRewards(updatedOrder || previousOrder).catch((e) =>
-        console.warn("Delivered rewards notice:", e.message)
-      );
-    }
-
-    // ⚡ Real-Time Customer Notification: Alert customer on EVERY order status change by vendor/admin/DR
-    if (status !== previousOrder.status && (updatedOrder?.customerId || previousOrder.customerId)) {
-      const targetCustId = updatedOrder?.customerId || previousOrder.customerId;
-      const cleanOrderNum = String(updatedOrder?.orderNumber || previousOrder.orderNumber || previousOrder.id).replace(/^#/g, "").slice(-4).toUpperCase();
-
-      const statusMap = {
-        CONFIRMED: { title: "Order Confirmed!", desc: `Your order #ORD-*${cleanOrderNum} has been confirmed by vendor.` },
-        PROCESSING: { title: "Order Processing", desc: `Your order #ORD-*${cleanOrderNum} is being prepared for dispatch.` },
-        SHIPPED: { title: "Order Dispatched 🚚", desc: `Your order #ORD-*${cleanOrderNum} has been dispatched from warehouse.` },
-        OUT_FOR_DELIVERY: { title: "Out for Delivery! 🚚", desc: `Your order #ORD-*${cleanOrderNum} is out for delivery to your site.` },
-        DELIVERED: { title: "Order Delivered! ✅", desc: `Your order #ORD-*${cleanOrderNum} has been successfully delivered.` },
-        COMPLETED: { title: "Order Completed 🎉", desc: `Your order #ORD-*${cleanOrderNum} is successfully completed.` },
-        CANCELLED: { title: "Order Cancelled ⚠️", desc: `Your order #ORD-*${cleanOrderNum} has been cancelled.` },
-      };
-
-      const info = statusMap[status] || {
-        title: `Order Status: ${status}`,
-        desc: `Status of your order #ORD-*${cleanOrderNum} changed to ${status}.`,
-      };
-
-      // 1. Create in-app notification in DB so customer sees it inside the bell icon
-      prisma.notification.create({
-        data: {
-          userId: targetCustId,
-          title: `📦 ${info.title}`,
-          message: info.desc,
-          isRead: false,
-        },
-      }).catch((ne) => console.warn("Customer DB notification save notice:", ne.message));
-
-      // 2. High-priority push notification delivered to customer's mobile device (even when app is killed)
-      try {
-        const { sendCustomerOrderStatusPushNotification } = require("./pushService");
-        sendCustomerOrderStatusPushNotification({
-          userId: targetCustId,
-          phone: updatedOrder?.customer?.phone || previousOrder.customer?.phone || previousOrder.address?.phone,
-          orderId: previousOrder.id,
-          orderNumber: cleanOrderNum,
-          status,
-          title: `📦 ${info.title}`,
-          body: info.desc,
-        }).catch((pe) => console.warn("Customer push send notice:", pe.message));
-      } catch (pushErr) {
-        console.warn("Customer push dispatch notice:", pushErr.message);
-      }
-    }
-
-    // Invalidate sync cache so live dashboard stats reflect the new status immediately
-    invalidateCache();
-
-    res.json(updatedOrder);
+    res.json(order);
   } catch (err) {
     sendServerError(res, err, "Order status update");
   }
@@ -4541,7 +4363,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
 
     // One return at a time per order: the order row is locked, then everything is read, checked and written together.
     // A second return filed at the same moment waits here and then sees the first one.
-    const { createdReturn, summary } = await prisma.$transaction(async (tx) => {
+    const { returnedOrder, createdReturn, summary } = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${orderId} FOR UPDATE`;
 
       const order = await tx.order.findUnique({
@@ -4585,9 +4407,10 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
         }
         if (returnQty <= 0) continue;
 
-        const orderItem = order.items.find(
-          (oi) => oi.id === reqItem.itemId || (reqItem.vendorProductId && oi.vendorProductId === reqItem.vendorProductId) || oi.productName === reqItem.productName
-        );
+        // Two sizes or packs of one listing share its vendorProductId, so when the line itself is named only that line counts
+        const orderItem = reqItem.itemId
+          ? order.items.find((oi) => oi.id === reqItem.itemId)
+          : order.items.find((oi) => (reqItem.vendorProductId && oi.vendorProductId === reqItem.vendorProductId) || oi.productName === reqItem.productName);
         if (!orderItem) {
           throw new ClientError(`Item "${reqItem.productName || reqItem.itemId}" not found in this order.`);
         }
@@ -4672,7 +4495,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
       let previousWalletCredit = 0;
       if (orderWalletDiscount > 0) {
         const prevCredits = await tx.walletTransaction.findMany({
-          where: { orderId: order.id, type: "ADMIN_ADJUST", description: { startsWith: "Return Wallet Refund" } },
+          where: { orderId: order.id, ...RETURN_REFUND_WHERE },
           select: { amount: true },
         });
         previousWalletCredit = prevCredits.reduce((sum, t) => sum + Number(t.amount || 0), 0);
@@ -4743,6 +4566,8 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
         },
       });
 
+      // Same listing order as checkout and cancel, so they can't block each other
+      stockRestores.sort((a, b) => (String(a.where.id) < String(b.where.id) ? -1 : 1));
       for (const restore of stockRestores) {
         await tx.vendorProduct.updateMany({ where: restore.where, data: { stockQty: { increment: restore.qty } } });
       }
@@ -4759,12 +4584,13 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
             amount: walletToCredit,
             type: "ADMIN_ADJUST",
             orderId: order.id,
-            description: `Return Wallet Refund for Order #${order.orderNumber || order.id.slice(0, 8)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
+            description: `Return Wallet Refund for Order ${shortOrderId(order.id)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
           },
         });
       }
 
       return {
+        returnedOrder: order,
         createdReturn: created,
         summary: {
           grossReturnItemsValue: totalReturnItemsValue,
@@ -4783,6 +4609,11 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
     }, { maxWait: 10000, timeout: 15000 });
 
     invalidateCache();
+    await noticeReturn(prisma, returnedOrder, {
+      returnItems: createdReturn.returnItems,
+      netRefundCash: summary.netRefundCash,
+      walletToCredit: summary.walletToCredit,
+    });
 
     res.status(201).json({
       success: true,
@@ -4807,6 +4638,7 @@ const handleGetAddresses = async (req, res) => {
     const addresses = await prisma.address.findMany({
       where: {
         userId: targetUserId,
+        archivedAt: null,
       },
       include: { region: true },
       orderBy: { createdAt: "desc" },
@@ -4863,6 +4695,24 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Authenticated user not found" });
     }
 
+    const regName = city || "Mirzapur";
+    const streetClean = (street || "Main Delivery Address").trim();
+    const existingAddr = await prisma.address.findFirst({
+      where: {
+        userId: targetUser.id,
+        archivedAt: null,
+        street: { equals: streetClean, mode: "insensitive" },
+        city: { equals: regName.trim(), mode: "insensitive" },
+      },
+      include: { region: true },
+    }).catch(() => null);
+
+    const badAddress = addressError(
+      { phone: phone || undefined, pincode: pincode || undefined, street: street ? streetClean : undefined },
+      existingAddr ? { ...existingAddr, street: streetClean } : {}
+    );
+    if (badAddress) return res.status(400).json({ error: badAddress });
+
     // Auto-update customer profile name in DB if name was previously default or placeholder
     if (fullName && fullName.trim()) {
       const currentName = (targetUser.name || "").trim().toLowerCase();
@@ -4882,7 +4732,6 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       }
     }
 
-    const regName = city || "Mirzapur";
     let reg = await prisma.region.findFirst({
       where: { name: { equals: regName.trim(), mode: "insensitive" } },
     }).catch(() => null);
@@ -4902,7 +4751,7 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Unable to resolve target region in database." });
     }
 
-    const existingCount = await prisma.address.count({ where: { userId: targetUser.id } }).catch(() => 0);
+    const existingCount = await prisma.address.count({ where: { userId: targetUser.id, archivedAt: null } }).catch(() => 0);
     const shouldBeDefault = isDefault !== undefined ? Boolean(isDefault) : existingCount === 0;
 
     if (shouldBeDefault) {
@@ -4912,28 +4761,15 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       }).catch(() => null);
     }
 
-    const streetClean = (street || "Main Delivery Address").trim();
-    const existingAddr = await prisma.address.findFirst({
-      where: {
-        userId: targetUser.id,
-        street: { equals: streetClean, mode: "insensitive" },
-        city: { equals: regName.trim(), mode: "insensitive" },
-      },
-      include: { region: true },
-    }).catch(() => null);
-
     if (existingAddr) {
-      const updated = await prisma.address.update({
-        where: { id: existingAddr.id },
-        data: {
-          fullName: fullName || existingAddr.fullName,
-          phone: phone || existingAddr.phone,
-          pincode: pincode || existingAddr.pincode,
-          isDefault: shouldBeDefault,
-        },
-        include: { region: true },
+      const updated = await editAddress(prisma, existingAddr, {
+        fullName: fullName || existingAddr.fullName,
+        phone: phone || existingAddr.phone,
+        pincode: pincode || existingAddr.pincode,
+        isDefault: shouldBeDefault,
       });
-      return res.status(200).json(updated);
+      // null: it was deleted a moment ago on another device, so it is saved as a new one below
+      if (updated) return res.status(200).json(updated);
     }
 
     const newAddress = await prisma.address.create({
@@ -4966,7 +4802,7 @@ app.put("/api/v1/addresses/:id", requireAuth, async (req, res) => {
     const { fullName, phone, street, city, state, pincode, isDefault } = req.body;
 
     const addr = await prisma.address.findUnique({ where: { id } }).catch(() => null);
-    if (!addr) {
+    if (!addr || addr.archivedAt) {
       return res.status(404).json({ error: "Address record not found" });
     }
 
@@ -4974,26 +4810,19 @@ app.put("/api/v1/addresses/:id", requireAuth, async (req, res) => {
       return res.status(403).json({ error: "You do not have permission for this action" });
     }
 
-    if (isDefault) {
-      await prisma.address.updateMany({
-        where: { userId: addr.userId },
-        data: { isDefault: false },
-      }).catch(() => null);
-    }
-
-    const updated = await prisma.address.update({
-      where: { id: addr.id },
-      data: {
-        ...(fullName ? { fullName: fullName.trim() } : {}),
-        ...(phone ? { phone: phone.trim() } : {}),
-        ...(street ? { street: street.trim() } : {}),
-        ...(city ? { city: city.trim() } : {}),
-        ...(state ? { state: state.trim() } : {}),
-        ...(pincode ? { pincode: pincode.trim() } : {}),
-        ...(isDefault !== undefined ? { isDefault: Boolean(isDefault) } : {}),
-      },
-      include: { region: true },
-    });
+    const changes = {
+      ...(fullName ? { fullName: fullName.trim() } : {}),
+      ...(phone ? { phone: phone.trim() } : {}),
+      ...(street ? { street: street.trim() } : {}),
+      ...(city ? { city: city.trim() } : {}),
+      ...(state ? { state: state.trim() } : {}),
+      ...(pincode ? { pincode: pincode.trim() } : {}),
+      ...(isDefault !== undefined ? { isDefault: Boolean(isDefault) } : {}),
+    };
+    const badAddress = addressError(changes, addr);
+    if (badAddress) return res.status(400).json({ error: badAddress });
+    const updated = await editAddress(prisma, addr, changes);
+    if (!updated) return res.status(404).json({ error: "Address record not found" });
     console.log("✓ Address updated in Supabase DB:", addr.id);
     return res.json(updated);
   } catch (err) {
@@ -5008,7 +4837,7 @@ app.delete("/api/v1/addresses/:id", requireAuth, async (req, res) => {
     const { id } = req.params;
 
     const addr = await prisma.address.findUnique({ where: { id } }).catch(() => null);
-    if (!addr) {
+    if (!addr || addr.archivedAt) {
       return res.status(404).json({ error: "Address record not found" });
     }
 
@@ -5016,8 +4845,8 @@ app.delete("/api/v1/addresses/:id", requireAuth, async (req, res) => {
       return res.status(403).json({ error: "You do not have permission for this action" });
     }
 
-    await prisma.address.delete({ where: { id: addr.id } });
-    console.log(`✓ Address deleted from Supabase DB: ${addr.id}`);
+    await removeAddress(prisma, addr);
+    console.log(`✓ Address removed from the customer's list: ${addr.id}`);
     return res.json({ success: true, count: 1 });
   } catch (err) {
     console.error("DELETE /api/v1/addresses/:id error:", err.message);
@@ -5025,7 +4854,20 @@ app.delete("/api/v1/addresses/:id", requireAuth, async (req, res) => {
   }
 });
 
+// Orders already placed with this checkout key. A split checkout stores the key on its first order and "<key>__vN" on the rest.
+async function findOrdersByKey(idempotencyKey) {
+  if (!idempotencyKey) return [];
+  const key = String(idempotencyKey);
+  const orders = await prisma.order.findMany({
+    where: { OR: [{ idempotencyKey: key }, { idempotencyKey: { startsWith: `${key}__v` } }] },
+    include: CUSTOMER_ORDER_INCLUDE,
+  });
+  // The first order carries the key itself
+  return withVendorNames(orders.sort((a, b) => a.idempotencyKey.length - b.idempotencyKey.length || (a.idempotencyKey < b.idempotencyKey ? -1 : 1)));
+}
+
 app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
+  let targetCustomerId = null;
   try {
     // Prices, coupon discount and delivery fee are always computed here; amounts sent by the client are ignored
     const { items, idempotencyKey, couponCode } = req.body;
@@ -5045,22 +4887,14 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (!targetUser) {
       return res.status(401).json({ error: "Session expired. Please log in again.", invalidSession: true });
     }
-    const targetCustomerId = targetUser.id;
+    targetCustomerId = targetUser.id;
 
-    if (idempotencyKey) {
-      // A split checkout stores the key on its first order and "<key>__vN" on the rest
-      const key = String(idempotencyKey);
-      const existingOrders = await prisma.order.findMany({
-        where: { OR: [{ idempotencyKey: key }, { idempotencyKey: { startsWith: `${key}__v` } }] },
-        include: CUSTOMER_ORDER_INCLUDE,
-        orderBy: { createdAt: "asc" },
-      });
-      if (existingOrders.length > 0) {
-        if (existingOrders.some((o) => o.customerId !== targetCustomerId)) {
-          return res.status(409).json({ error: "Duplicate order request. Please refresh and try again." });
-        }
-        return res.json({ success: true, order: existingOrders[0], orders: existingOrders, isDuplicate: true });
+    const existingOrders = await findOrdersByKey(idempotencyKey);
+    if (existingOrders.length > 0) {
+      if (existingOrders.some((o) => o.customerId !== targetCustomerId)) {
+        return res.status(409).json({ error: "Duplicate order request. Please refresh and try again." });
       }
+      return res.json({ success: true, order: existingOrders[0], orders: existingOrders, isDuplicate: true });
     }
 
     // Region list is near-static; cache briefly (catalog mutations clear it)
@@ -5311,6 +5145,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         let existingAddress = await prisma.address.findFirst({
           where: {
             userId: targetCustomerId,
+            archivedAt: null,
             street: { equals: streetStr.trim(), mode: "insensitive" },
             city: { equals: cityStr.trim(), mode: "insensitive" },
           },
@@ -5319,6 +5154,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         if (existingAddress) {
           addressId = existingAddress.id;
         } else {
+          const badPhone = addressError({ phone: phoneStr || undefined });
+          if (badPhone) throw new ClientError(badPhone);
           const createdAddress = await prisma.address.create({
             data: {
               userId: targetCustomerId,
@@ -5470,50 +5307,44 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       };
     });
 
-    let createdOrders;
-    try {
-      createdOrders = await prisma.$transaction(async (tx) => {
-        const created = [];
-        for (const input of orderInputs) created.push(await tx.order.create(input));
+    const createdOrders = await prisma.$transaction(async (tx) => {
+      const created = [];
+      for (const input of orderInputs) created.push(await tx.order.create(input));
 
-        // Another order may have taken the stock since the check above: then everything here rolls back.
-        // Listings are always updated in the same order, so two checkouts can't block each other.
-        for (const [vpId, qty] of [...stockRequested].sort(([a], [b]) => (a < b ? -1 : 1))) {
-          const taken = await tx.vendorProduct.updateMany({
-            where: { id: vpId, stockQty: { gte: qty } },
-            data: { stockQty: { decrement: qty } },
-          });
-          if (taken.count === 0) {
-            const now = await tx.vendorProduct.findUnique({ where: { id: vpId }, select: { stockQty: true } });
-            throw shortStockError(vpId, now?.stockQty);
-          }
+      // Another order may have taken the stock since the check above: then everything here rolls back.
+      // Listings are always updated in the same order, so two checkouts can't block each other.
+      for (const [vpId, qty] of [...stockRequested].sort(([a], [b]) => (a < b ? -1 : 1))) {
+        const taken = await tx.vendorProduct.updateMany({
+          where: { id: vpId, stockQty: { gte: qty } },
+          data: { stockQty: { decrement: qty } },
+        });
+        if (taken.count === 0) {
+          const now = await tx.vendorProduct.findUnique({ where: { id: vpId }, select: { stockQty: true } });
+          throw shortStockError(vpId, now?.stockQty);
         }
-
-        if (verifiedWalletDiscount > 0) {
-          // Two orders at once must not spend the same wallet money
-          const paid = await tx.user.updateMany({
-            where: { id: targetCustomerId, walletBalance: { gte: verifiedWalletDiscount } },
-            data: { walletBalance: { decrement: verifiedWalletDiscount } },
-          });
-          if (paid.count === 0) throw new ClientError("Your wallet balance has changed. Please check the new total and order again.", 409);
-          await tx.walletTransaction.create({
-            data: {
-              userId: targetCustomerId,
-              amount: -verifiedWalletDiscount,
-              type: "ORDER_REDEMPTION",
-              description: `Wallet discount applied on checkout`,
-            },
-          });
-        }
-        return created;
-      }, { maxWait: 10000, timeout: 15000 });
-    } catch (txErr) {
-      // Concurrent retry with the same idempotency key: the other request won
-      if (txErr.code === "P2002" && idempotencyKey) {
-        return res.status(409).json({ error: "Duplicate order request. Please refresh your orders." });
       }
-      throw txErr;
-    }
+
+      if (verifiedWalletDiscount > 0) {
+        // Two orders at once must not spend the same wallet money
+        const paid = await tx.user.updateMany({
+          where: { id: targetCustomerId, walletBalance: { gte: verifiedWalletDiscount } },
+          data: { walletBalance: { decrement: verifiedWalletDiscount } },
+        });
+        if (paid.count === 0) throw new ClientError("Your wallet balance has changed. Please check the new total and order again.", 409);
+        // One ledger row for the whole checkout; it names the order when only one order used wallet money
+        const walletOrders = created.filter((o) => Number(o.walletDiscount) > 0);
+        await tx.walletTransaction.create({
+          data: {
+            userId: targetCustomerId,
+            amount: -verifiedWalletDiscount,
+            type: "ORDER_REDEMPTION",
+            orderId: walletOrders.length === 1 ? walletOrders[0].id : null,
+            description: `Wallet discount applied on checkout`,
+          },
+        });
+      }
+      return created;
+    }, { maxWait: 10000, timeout: 15000 });
 
     // 6. Build response objects with guaranteed real DB items
     const fullOrders = createdOrders.map((newOrder) => ({
@@ -5559,7 +5390,6 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
           await sendVendorOrderPushNotification({
             vendorId: firstItem.vendorId,
             phone: firstItem.vendor?.phone || null,
-            orderNumber: fullOrder.orderNumber || fullOrder.id,
             amount: Number(fullOrder.totalAmount) || 0,
             itemCount: fullOrder.items.reduce((sum, it) => sum + (it.quantity || 1), 0),
             orderId: fullOrder.id,
@@ -5570,6 +5400,12 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       }
     });
   } catch (err) {
+    // The same checkout sent twice: the other request may have placed the order meanwhile (this one then fails on the
+    // unique key, or on the stock or wallet money the other one took). The customer gets that order, not an error.
+    const placed = targetCustomerId && !res.headersSent ? await findOrdersByKey(req.body?.idempotencyKey).catch(() => []) : [];
+    if (placed.length > 0 && placed.every((o) => o.customerId === targetCustomerId)) {
+      return res.json({ success: true, order: placed[0], orders: placed, isDuplicate: true });
+    }
     sendServerError(res, err, "Order checkout");
   }
 });
@@ -5628,11 +5464,13 @@ async function handleRemoveFcmToken(req, res) {
         vendorId = vendor.id;
       }
     }
+    // Logging out: only the device that was sent stops ringing. A browser has no device token, so nothing changes.
+    if (!token && req.auth?.role === "VENDOR") return res.json({ success: true, message: "No device to remove" });
     if (!token && !vendorId) {
       return res.status(400).json({ error: "token is required" });
     }
     const { removeToken } = require("./pushService");
-    await removeToken(vendorId, token);
+    await removeToken(token ? null : vendorId, token);
     res.json({ success: true, message: "FCM token removed successfully" });
   } catch (err) {
     sendServerError(res, err, "FCM token remove");
@@ -5841,7 +5679,8 @@ app.post("/api/v1/notifications/device-token/deregister", optionalAuth, async (r
     const userId = req.auth?.userId || null;
     if (!userId && !token) return res.status(400).json({ error: "token is required" });
     const { removeCustomerToken } = require("./pushService");
-    await removeCustomerToken(userId, token);
+    // With a token only that device is unlinked, so a customer's other phone keeps its order updates
+    await removeCustomerToken(token ? null : userId, token);
     console.log(`🔒 Customer device FCM token unlinked on logout for: ${userId || "device token"}`);
     res.json({ success: true });
   } catch (err) {
@@ -5902,6 +5741,8 @@ enforceBoot(prisma).then(async () => {
   await ensureNotificationSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureOrderItemSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureAddressSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureMartSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;

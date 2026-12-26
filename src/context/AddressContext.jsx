@@ -209,7 +209,14 @@ export function AddressProvider({ children }) {
           return finalObj;
         }
       }
+      if (res.status === 400) {
+        // The server did not accept these details: take the address off the list and let the form say why
+        const data = await res.json().catch(() => ({}));
+        setAddresses((prev) => prev.filter((a) => a.id !== tempId));
+        throw Object.assign(new Error(data.error || "Please check the address."), { refused: true });
+      }
     } catch (err) {
+      if (err.refused) throw err;
       console.warn("DB Address insert note:", err.message);
     } finally {
       setIsSavingAddress(false);
@@ -263,7 +270,7 @@ export function AddressProvider({ children }) {
     // database me address update sync karte hai
     try {
       if (id && id.length > 10 && !id.startsWith("addr-") && !id.startsWith("addr_")) {
-        await authFetch(`${API_BASE_URL}/api/v1/addresses/${encodeURIComponent(id)}`, {
+        const res = await authFetch(`${API_BASE_URL}/api/v1/addresses/${encodeURIComponent(id)}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -276,8 +283,14 @@ export function AddressProvider({ children }) {
             isDefault: updates.isDefault,
           }),
         });
+        if (res.status === 400) {
+          const data = await res.json().catch(() => ({}));
+          fetchDbAddresses();
+          throw Object.assign(new Error(data.error || "Please check the address."), { refused: true });
+        }
       }
     } catch (err) {
+      if (err.refused) throw err;
       console.warn("DB address update note:", err.message);
     } finally {
       setIsSavingAddress(false);

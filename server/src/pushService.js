@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const appEnv = require("./appEnv");
 const outbox = require("./outbox");
+const { orderCode, shortOrderId } = require("./orderNumber");
 
 let firebaseInitialized = false;
 
@@ -128,6 +129,11 @@ function phoneVariants(raw) {
   return [d, "+91" + d, "91" + d, "0" + d];
 }
 
+// A shop can have several phones. vendor_fcm_tokens has one row per vendor_id, so the newest phone keeps the plain id
+// and each earlier one has its own row, "<vendor id>#<md5 of its token>".
+const OWNER_SQL = "split_part(vendor_id, '#', 1)";
+const MAX_DEVICES = 10;
+
 /**
  * Saves FCM token to memory cache, local file backup, and Supabase DB table vendor_fcm_tokens.
  * Guaranteed to survive Railway restarts and redeploys!
@@ -181,8 +187,21 @@ async function saveToken(vendorId, token, phone = null) {
           phone: targetPhone,
           updatedAt: new Date().toISOString(),
         };
+      }
 
-        await p.$executeRawUnsafe(
+      const ownId = vRec?.id || vIdStr;
+      await p.$transaction([
+        // Two phones signing in together take turns, so neither replaces the other
+        p.$queryRawUnsafe(`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext($1))`, `vendor_fcm_tokens:${ownId}`),
+        // The phone that was newest until now keeps ringing from its own row
+        p.$executeRawUnsafe(
+          `INSERT INTO vendor_fcm_tokens (vendor_id, token, phone, updated_at)
+           SELECT vendor_id || '#' || md5(token), token, phone, updated_at FROM vendor_fcm_tokens WHERE vendor_id = $1 AND token <> $2
+           ON CONFLICT (vendor_id) DO NOTHING`,
+          ownId,
+          tokenStr
+        ),
+        ...[...idsToSave].map((saveId) => p.$executeRawUnsafe(
           `INSERT INTO vendor_fcm_tokens (vendor_id, token, phone, updated_at)
            VALUES ($1, $2, $3, NOW())
            ON CONFLICT (vendor_id)
@@ -190,16 +209,15 @@ async function saveToken(vendorId, token, phone = null) {
           saveId,
           tokenStr,
           targetPhone
-        ).catch(() => null);
-      }
-
-      // ⚠️ IMPORTANT: If this physical device token was previously registered to ANY other vendor (e.g. Vendor A logged out or switched accounts on this phone),
-      // delete that old mapping immediately so Vendor A will NEVER receive alerts on this device!
-      await p.$executeRawUnsafe(
-        `DELETE FROM vendor_fcm_tokens WHERE token = $1 AND vendor_id != ALL($2::text[])`,
-        tokenStr,
-        [...idsToSave]
-      ).catch(() => null);
+        )),
+        // ⚠️ IMPORTANT: If this physical device token was previously registered to ANY other vendor (e.g. Vendor A logged out or switched accounts on this phone),
+        // delete that old mapping immediately so Vendor A will NEVER receive alerts on this device!
+        p.$executeRawUnsafe(
+          `DELETE FROM vendor_fcm_tokens WHERE token = $1 AND vendor_id != ALL($2::text[])`,
+          tokenStr,
+          [...idsToSave]
+        ),
+      ]);
 
       // Clean memoryTokens & local file for old vendors that had this device token
       for (const [k, val] of Object.entries(memoryTokens)) {
@@ -231,8 +249,7 @@ async function saveToken(vendorId, token, phone = null) {
 }
 
 /**
- * Removes / unregisters an FCM token when a vendor logs out.
- * Ensures the logged-out vendor will NEVER receive order alerts on this device!
+ * Removes an FCM token when a vendor logs out: with only a token, that one device; with a vendorId, every device of the shop.
  */
 async function removeToken(vendorId, token = null) {
   const vIdStr = vendorId ? String(vendorId).trim() : "";
@@ -280,13 +297,13 @@ async function removeToken(vendorId, token = null) {
         await p.$executeRawUnsafe(`DELETE FROM vendor_fcm_tokens WHERE token = $1`, tokenStr).catch(() => null);
       }
       if (vIdStr) {
-        await p.$executeRawUnsafe(`DELETE FROM vendor_fcm_tokens WHERE vendor_id = $1`, vIdStr).catch(() => null);
         const vRec = await p.vendor.findFirst({
           where: { OR: [{ id: vIdStr }, { userId: vIdStr }] },
           select: { id: true, userId: true },
         }).catch(() => null);
-        if (vRec?.id) await p.$executeRawUnsafe(`DELETE FROM vendor_fcm_tokens WHERE vendor_id = $1`, vRec.id).catch(() => null);
-        if (vRec?.userId) await p.$executeRawUnsafe(`DELETE FROM vendor_fcm_tokens WHERE vendor_id = $1`, vRec.userId).catch(() => null);
+        const ids = [vIdStr, vRec?.id, vRec?.userId].filter(Boolean);
+        for (const id of ids) delete memoryTokens[id];
+        await p.$executeRawUnsafe(`DELETE FROM vendor_fcm_tokens WHERE ${OWNER_SQL} = ANY($1::text[])`, ids).catch(() => null);
       }
       console.log(`✅ Successfully unlinked FCM push token on logout for vendor: ${vIdStr || tokenStr}`);
     } catch (dbErr) {
@@ -398,10 +415,27 @@ async function getTokenForVendor(vendorId, phone = null) {
   return null;
 }
 
-/**
- * Sends a high-priority background push notification to a vendor's phone.
- * Wakes up device even if the app is killed or swiped away.
- */
+// Every device of the shop, newest first
+async function getTokensForVendor(vendorId, phone = null) {
+  const p = getPrisma();
+  if (p && vendorId) {
+    try {
+      await ensureTokenTable(p);
+      const id = String(vendorId).trim();
+      const vRec = await p.vendor.findFirst({ where: { OR: [{ id }, { userId: id }] }, select: { id: true, userId: true } });
+      const rows = await p.$queryRawUnsafe(
+        `SELECT token FROM vendor_fcm_tokens WHERE ${OWNER_SQL} = ANY($1::text[]) GROUP BY token ORDER BY MAX(updated_at) DESC LIMIT ${MAX_DEVICES}`,
+        [id, vRec?.id, vRec?.userId].filter(Boolean)
+      );
+      if (rows.length > 0) return rows.map((r) => r.token);
+    } catch (dbErr) {
+      console.warn("DB token list note:", dbErr.message);
+    }
+  }
+  const token = await getTokenForVendor(vendorId, phone);
+  return token ? [token] : [];
+}
+
 // Single send point for both push kinds. Off-production without a "-staging" service account the message
 // is recorded in the outbox and never sent. Production keeps the original init + send path.
 async function dispatchFcm(kind, message, label) {
@@ -420,51 +454,64 @@ async function dispatchFcm(kind, message, label) {
     return { success: true, messageId: response };
   } catch (err) {
     console.error(`❌ FCM Push send error (${kind}) for ${label}:`, err.message);
-    return { success: false, error: err.message };
+    return { success: false, error: err.message, code: err.code };
   }
 }
 
-async function sendVendorOrderPushNotification({ vendorId, phone, orderNumber, amount, itemCount, orderId }) {
-  const fcmToken = await getTokenForVendor(vendorId, phone);
-  if (!fcmToken) {
+async function sendVendorOrderPushNotification({ vendorId, phone, amount, itemCount, orderId }) {
+  const amtNum = Number(amount || 0);
+  return sendVendorPush({
+    vendorId,
+    phone,
+    orderId,
+    type: "NEW_ORDER",
+    title: amtNum > 0 ? `New Order Received • ₹${amtNum.toLocaleString("en-IN")}` : `New Order Received`,
+    body: `Order ${shortOrderId(orderId)} (${itemCount || 1} items) • Tap to review`,
+  });
+}
+
+/**
+ * Sends a high-priority background push notification to every phone of a vendor.
+ * Wakes up the device even if the app is killed or swiped away.
+ */
+async function sendVendorPush({ vendorId, phone, orderId, type, title, body }) {
+  const tokens = await getTokensForVendor(vendorId, phone);
+  if (tokens.length === 0) {
     console.log(`ℹ️ No FCM push token registered for vendor: ${vendorId}. Skipping push.`);
     return { success: false, reason: "no_fcm_token" };
   }
 
-  const cleanOrderNum = String(orderNumber).replace(/^#/g, "").slice(-4).toUpperCase();
-  const amtNum = Number(amount || 0);
-  const title = amtNum > 0 ? `New Order Received • ₹${amtNum.toLocaleString("en-IN")}` : `New Order Received`;
-  const body = `Order #ORD-*${cleanOrderNum} (${itemCount || 1} items) • Tap to review`;
-
-  const message = {
-    token: fcmToken,
-    notification: {
-      title,
-      body,
-    },
-    data: {
-      orderId: String(orderId || ""),
-      orderNumber: String(orderNumber || ""),
-      type: "NEW_ORDER",
-      title: title,
-      body: body,
-    },
-    android: {
-      priority: "high", // ⚡ High priority wakes up sleeping/killed Android device immediately
-      notification: {
-        channelId: "vendor_order_alerts",
-        icon: "ic_stat_order",
-        color: "#EA580C",
-        sound: "default",
-        defaultSound: true,
-        defaultVibrateTimings: true,
-        priority: "max",
-        visibility: "public",
+  const results = await Promise.all(tokens.map(async (token) => {
+    const message = {
+      token,
+      notification: { title, body },
+      data: {
+        orderId: String(orderId || ""),
+        orderNumber: orderCode(orderId),
+        type,
+        title,
+        body,
       },
-    },
-  };
-
-  return dispatchFcm("vendor_order", message, `vendor ${vendorId}`);
+      android: {
+        priority: "high", // ⚡ High priority wakes up sleeping/killed Android device immediately
+        notification: {
+          channelId: "vendor_order_alerts",
+          icon: "ic_stat_order",
+          color: "#EA580C",
+          sound: "default",
+          defaultSound: true,
+          defaultVibrateTimings: true,
+          priority: "max",
+          visibility: "public",
+        },
+      },
+    };
+    const result = await dispatchFcm("vendor_order", message, `vendor ${vendorId}`);
+    // The app was removed from that phone: stop sending to it
+    if (result.code === "messaging/registration-token-not-registered") await removeToken(null, token);
+    return result;
+  }));
+  return results.find((r) => r.success) || results[0];
 }
 
 // In-memory cache for customer tokens
@@ -667,6 +714,8 @@ module.exports = {
   saveToken,
   removeToken,
   getTokenForVendor,
+  getTokensForVendor,
+  sendVendorPush,
   sendVendorOrderPushNotification,
   saveCustomerToken,
   removeCustomerToken,

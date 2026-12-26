@@ -149,6 +149,11 @@ export function NotificationProvider({ children }) {
         const prevIds = new Set(prev.map((p) => p.id));
         const newItems = unique.filter((f) => !prevIds.has(f.id) && !f.read);
 
+        // The order lists and the open order page load again
+        if (!isStaff && newItems.some((n) => n.type === "order")) {
+          setTimeout(() => window.dispatchEvent(new CustomEvent("buildcity_order_notification")), 0);
+        }
+
         if (newItems.length > 0 && prev.length > 0 && !isStaff) {
           showToast(newItems[0]);
         }
@@ -491,7 +496,7 @@ export function NotificationProvider({ children }) {
                     ? "bg-blue-500/20 text-blue-300 border-blue-500/30"
                     : "bg-purple-500/20 text-purple-300 border-purple-500/30"
                 }`}>
-                  {toastNotif.type === "offer" ? "Special Offer" : toastNotif.type === "price" ? "Price Alert" : toastNotif.type === "order" ? "Order Confirmed" : "Announcement"}
+                  {toastNotif.type === "offer" ? "Special Offer" : toastNotif.type === "price" ? "Price Alert" : toastNotif.type === "order" ? "Order update" : "Announcement"}
                 </span>
                 <span className="text-[10px] text-slate-400 font-semibold">Just now</span>
               </div>

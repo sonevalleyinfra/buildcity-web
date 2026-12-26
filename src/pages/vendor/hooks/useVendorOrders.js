@@ -1,9 +1,35 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { mergeOrderLists } from "../../../utils/orderPagination";
-import { notifyVendorNewOrder } from "../../../utils/orderAlertSound";
+import { Capacitor } from "@capacitor/core";
+import { notifyVendorNewOrder, playOrderAlertChime } from "../../../utils/orderAlertSound";
+import { formatShortId } from "../../../utils/formatId";
 import { pricedLine } from "../orderView";
 
 const ACTIVE_STATUSES = ["PENDING", "PROCESSING", "OUT_FOR_DELIVERY"];
+
+const statusOf = (o) => String(o?.status || "PENDING").toUpperCase();
+
+// While the tab is in the background its title says how many orders came in
+let waitingInTab = 0;
+let plainTitle = "";
+const showInTabTitle = (count) => {
+  if (document.visibilityState === "visible") return;
+  if (waitingInTab === 0) {
+    plainTitle = document.title;
+    document.addEventListener("visibilitychange", () => {
+      waitingInTab = 0;
+      document.title = plainTitle;
+    }, { once: true });
+  }
+  waitingInTab += count;
+  document.title = `(${waitingInTab}) New order${waitingInTab > 1 ? "s" : ""}`;
+};
+
+// Runs after `ms` on screen: a notice that came while the tab was hidden is still there when the vendor returns
+const afterSeen = (fn, ms) => {
+  if (document.visibilityState === "visible") return setTimeout(fn, ms);
+  document.addEventListener("visibilitychange", () => setTimeout(fn, ms), { once: true });
+};
 
 const PENDING_HIGHLIGHT_KEY = "buildcity_pending_highlight_order";
 const PENDING_HIGHLIGHT_TIME_KEY = "buildcity_pending_highlight_time";
@@ -115,6 +141,8 @@ export default function useVendorOrders({
   const highlightTimerRef = useRef(null);
   const knownOrderIdsRef = useRef(new Set());
   const initialLoadDoneRef = useRef(false);
+  const lastStatusRef = useRef(new Map());
+  const changedHereRef = useRef(new Set());
   const optimisticStatusMapRef = useRef(new Map());
   const onHighlightRef = useRef(onHighlight);
   onHighlightRef.current = onHighlight;
@@ -174,9 +202,25 @@ export default function useVendorOrders({
             // 🔔 Chime + vibration + native notification
             notifyVendorNewOrder(latest);
             setNewOrderAlert(latest);
-            setTimeout(() => setNewOrderAlert((curr) => (curr?.id === latest.id ? null : curr)), 5000);
+            showInTabTitle(newlyArrived.length);
+            afterSeen(() => setNewOrderAlert((curr) => (curr?.id === latest.id ? null : curr)), 5000);
+          }
+
+          // Cancelled by the customer, the DR or an admin: the shop must not send it out
+          const cancelled = vOrds.filter((o) => {
+            const before = lastStatusRef.current.get(o?.id);
+            return statusOf(o) === "CANCELLED" && before && before !== "CANCELLED" && !changedHereRef.current.has(o.id);
+          });
+          if (cancelled.length > 0) {
+            playOrderAlertChime();
+            showAlert({
+              title: cancelled.length === 1 ? "An order was cancelled" : `${cancelled.length} orders were cancelled`,
+              message: `Please don't deliver ${cancelled.map((o) => formatShortId(o.id, "ORD")).join(", ")}. The stock is back in your shop.`,
+              type: "warning",
+            });
           }
         }
+        vOrds.forEach((o) => o?.id && lastStatusRef.current.set(o.id, statusOf(o)));
         vOrds.forEach((o) => o?.id && knownOrderIdsRef.current.add(o.id));
         initialLoadDoneRef.current = true;
 
@@ -210,9 +254,10 @@ export default function useVendorOrders({
 
     syncVendorOrders();
 
-    // 60s fallback poll, only while visible
+    // 60s fallback poll. In a browser it goes on in a background tab, because only this poll tells the shop about a new
+    // order there; the phone app gets a push instead.
     const interval = setInterval(() => {
-      if (document.visibilityState === "visible") syncVendorOrders();
+      if (document.visibilityState === "visible" || !Capacitor.isNativePlatform()) syncVendorOrders();
     }, 60000);
 
     const handleFocus = () => {
@@ -325,6 +370,7 @@ export default function useVendorOrders({
     const cleanId = String(orderId);
     setStatusTransition({ orderId: cleanId, targetStatus: newStatus });
     const startTime = Date.now();
+    changedHereRef.current.add(orderId);
     try {
       await updateOrderStatus(orderId, newStatus);
       const remaining = Math.max(0, 2500 - (Date.now() - startTime));
@@ -343,6 +389,7 @@ export default function useVendorOrders({
     } catch (err) {
       console.warn("Status change error:", err);
       optimisticStatusMapRef.current.delete(orderId);
+      changedHereRef.current.delete(orderId);
       showAlert({ title: "Couldn't update status", message: err.message || "Please try again.", type: "warning" });
     } finally {
       setStatusTransition(null);

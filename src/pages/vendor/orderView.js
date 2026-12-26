@@ -102,5 +102,6 @@ export function getOrderView(ord, districtName, now = Date.now()) {
     walletDiscount,
     couponCode,
     grandTotal,
+    returns: Array.isArray(ord.returns) ? ord.returns : [],
   };
 }

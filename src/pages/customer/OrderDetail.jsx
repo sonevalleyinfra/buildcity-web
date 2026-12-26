@@ -1,9 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
-import { CheckIcon, ClockIcon, CloseIcon, PinIcon } from "../../components/ui/Icons";
+import { CheckIcon, ClockIcon, CloseIcon, PhoneIcon, PinIcon, StoreIcon, WhatsAppIcon } from "../../components/ui/Icons";
+import { useAlert } from "../../context/AlertContext";
 import { useOrders } from "../../context/OrderContext";
+import { SUPPORT_PHONE } from "../vendor/support";
+import { canCustomerCancel, returnedItemText } from "../../utils/orderActions";
 import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
 import { orderQtyText } from "../../utils/tmtCart";
 import { cleanProductImage } from "../../utils/productImage";
@@ -27,10 +30,97 @@ const STEP_FLOW = [
   { id: "DELIVERED", label: "Delivered" },
 ];
 
+const REFRESH_EVENTS = ["buildcity_order_notification", "buildcity_orders_updated", "focus"];
+
+// The order as the server has it now, loaded again when a notification about an order arrives. Until the first answer
+// it is the copy from the loaded list, if there is one. state: loading | ready | missing | failed
+function useLiveOrder(id) {
+  const { getOrder, fetchOrderById } = useOrders();
+  const [live, setLive] = useState({ id, order: null, state: "loading" });
+  const loadRef = useRef(null);
+
+  useEffect(() => {
+    let current = true;
+    let latest = 0;
+    const load = async () => {
+      const mine = ++latest;
+      let next;
+      try {
+        const order = await fetchOrderById(id);
+        next = { id, order, state: order ? "ready" : "missing" };
+      } catch {
+        next = null;
+      }
+      if (!current || mine !== latest) return;
+      // No connection: what is already on the screen stays
+      setLive((prev) => next || (prev.id === id && prev.order ? prev : { id, order: null, state: "failed" }));
+    };
+    loadRef.current = () => {
+      setLive({ id, order: null, state: "loading" });
+      load();
+    };
+    loadRef.current();
+    REFRESH_EVENTS.forEach((name) => window.addEventListener(name, load));
+    return () => {
+      current = false;
+      REFRESH_EVENTS.forEach((name) => window.removeEventListener(name, load));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const own = live.id === id ? live : { order: null, state: "loading" };
+  return {
+    order: own.order || getOrder(id) || null,
+    state: own.state,
+    retry: () => loadRef.current?.(),
+    show: (order) => setLive({ id, order, state: "ready" }),
+  };
+}
+
+const card = "bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5";
+const helpButton =
+  "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-navy-950 ring-1 ring-slate-200 transition-colors hover:bg-slate-50";
+
+function OrderPageFrame({ title, children }) {
+  return (
+    <div data-storefront className="min-h-screen bg-surface pb-24 lg:pb-12 font-sans">
+      <div className="hidden lg:block">
+        <Navbar />
+      </div>
+      <MobileHeader title={title} fallback="/orders" />
+      {children}
+    </div>
+  );
+}
+
+function OrderHelp({ orderId }) {
+  const text = encodeURIComponent(`Hello BuildCity Team, I need help with my order ${formatShortId(orderId, "ORD")}`);
+  return (
+    <section className={card} aria-label="Help with this order">
+      <h2 className="text-sm font-semibold text-navy-950">Need help with this order?</h2>
+      <p className="mt-0.5 text-sm text-slate-500">
+        Tell us the order number <span className="font-mono text-navy-950">{formatShortId(orderId, "ORD")}</span>.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href={`tel:${SUPPORT_PHONE}`} className={helpButton}>
+          <PhoneIcon className="h-4 w-4 text-sky-600" />
+          Call us
+        </a>
+        <a href={`https://wa.me/${SUPPORT_PHONE.replace("+", "")}?text=${text}`} target="_blank" rel="noopener noreferrer" className={helpButton}>
+          <WhatsAppIcon className="h-4 w-4 text-emerald-600" />
+          WhatsApp
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export default function OrderDetail() {
   const { id } = useParams();
-  const { getOrder, orders } = useOrders();
-  const order = getOrder(id) || orders.find((o) => o.id === id);
+  const { cancelOrder } = useOrders();
+  const { showConfirm, showAlert } = useAlert();
+  const { order, state, retry, show } = useLiveOrder(id);
+  const [cancelling, setCancelling] = useState(false);
 
   const rawStatus = (order?.status || "PENDING").toUpperCase();
   const statusInfo = STATUS_MAP[rawStatus] || STATUS_MAP.PENDING;
@@ -58,7 +148,33 @@ export default function OrderDetail() {
     return () => clearTimeout(timer);
   }, [order?.id, currentStepIndex, isDelivered]);
 
-  if (!order) return <Navigate to="/orders" replace />;
+  if (!order && state === "missing") return <Navigate to="/orders" replace />;
+  if (!order) {
+    return (
+      <OrderPageFrame title="Order">
+        <main className="max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
+          {state === "failed" ? (
+            <section className={`${card} text-center`} role="alert">
+              <h1 className="text-base font-semibold text-navy-950">We couldn't load this order</h1>
+              <p className="mt-1 text-sm text-slate-500">Please check your internet connection.</p>
+              <button type="button" onClick={retry} className="mt-4 h-11 rounded-xl bg-navy-950 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-900 cursor-pointer">
+                Try again
+              </button>
+            </section>
+          ) : (
+            <div aria-busy="true" role="status" aria-label="Loading order" className="space-y-3 sm:space-y-4">
+              {["h-32", "h-36", "h-56"].map((height) => (
+                <div key={height} className={card}>
+                  <div className="bc-skeleton h-4 w-2/5 rounded" />
+                  <div className={`bc-skeleton mt-4 rounded-xl ${height}`} />
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      </OrderPageFrame>
+    );
+  }
 
   const orderDateStr = order.date || order.createdAt || new Date().toISOString();
   const matSubtotal = (order.items || []).reduce((sum, it) => sum + (Number(it.totalPrice) || (Number(it.quantity || 1) * Number(it.priceAtPurchase || 100))), 0);
@@ -68,15 +184,33 @@ export default function OrderDetail() {
 
   const isCancelled = rawStatus === "CANCELLED";
   const items = order.items || [];
-  const card = "bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5";
+  const shops = [...new Set(items.map((it) => it.vendorName || it.vendor?.shopName).filter(Boolean))];
+  const returns = order.returns || [];
+  const walletReturned = Number(order.walletReturned || 0);
+  const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+  const cancel = async () => {
+    setCancelling(true);
+    try {
+      show(await cancelOrder(order.id));
+    } catch (err) {
+      showAlert({ title: "Order not cancelled", message: err.message || "Please try again.", type: "warning", buttonText: "OK" });
+    } finally {
+      setCancelling(false);
+    }
+  };
+  const askCancel = () =>
+    showConfirm({
+      title: "Cancel this order?",
+      message: `The shop will be told not to deliver it.${Number(order.walletDiscount) > 0 ? ` ${inr(order.walletDiscount)} goes back to your wallet.` : ""} This can't be undone.`,
+      type: "warning",
+      confirmText: "Cancel order",
+      cancelText: "Keep order",
+      onConfirm: cancel,
+    });
 
   return (
-    <div data-storefront className="min-h-screen bg-surface pb-24 lg:pb-12 font-sans">
-      <div className="hidden lg:block">
-        <Navbar />
-      </div>
-      <MobileHeader title={`Order ${formatShortId(order.id, "ORD")}`} fallback="/orders" />
-
+    <OrderPageFrame title={`Order ${formatShortId(order.id, "ORD")}`}>
       <main className="bc-fade-in max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
         <Link to="/orders" className="hidden lg:inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy-950">
           ← All orders
@@ -117,6 +251,7 @@ export default function OrderDetail() {
               <div>
                 <h2 className="text-sm font-semibold text-navy-950">This order was cancelled</h2>
                 <p className="mt-0.5 text-sm text-slate-500">Nothing will be delivered or collected for it.</p>
+                {walletReturned > 0 && <p className="mt-1 text-sm font-medium text-emerald-700 tabular-nums">{inr(walletReturned)} is back in your wallet.</p>}
               </div>
             </div>
           ) : (
@@ -162,6 +297,23 @@ export default function OrderDetail() {
           )}
         </section>
 
+        {/* Returned goods */}
+        {returns.length > 0 && (
+          <section className={card} aria-label="Returned items">
+            <h2 className="text-sm font-semibold text-navy-950">Returned items</h2>
+            <ul className="mt-2 divide-y divide-slate-100">
+              {returns.map((ret) => (
+                <li key={ret.id} className="py-2 text-sm first:pt-0 last:pb-0">
+                  <p className="break-words font-medium text-navy-950">{(ret.returnItems || []).map(returnedItemText).join(", ")}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">{formatDateTimeIST(ret.createdAt)}</p>
+                  <p className="mt-0.5 text-slate-600 tabular-nums">Cash refund: {inr(ret.netRefundCash)}</p>
+                </li>
+              ))}
+            </ul>
+            {!isCancelled && walletReturned > 0 && <p className="mt-2 text-sm font-medium text-emerald-700 tabular-nums">{inr(walletReturned)} is back in your wallet.</p>}
+          </section>
+        )}
+
         {/* Items + bill */}
         <section className={card}>
           <div className="mb-3 flex items-center justify-between">
@@ -170,6 +322,15 @@ export default function OrderDetail() {
               {items.length} {items.length === 1 ? "item" : "items"}
             </span>
           </div>
+
+          {shops.length > 0 && (
+            <p className="mb-3 flex items-start gap-2 text-sm text-slate-600">
+              <StoreIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span className="min-w-0 break-words">
+                Sold by <span className="font-medium text-navy-950">{shops.join(", ")}</span>
+              </span>
+            </p>
+          )}
 
           <ul className="divide-y divide-slate-100">
             {items.map((item, idx) => {
@@ -197,6 +358,7 @@ export default function OrderDetail() {
                     <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
                       {orderQtyText(item, itemQty)} × ₹{rupees(itemPrice)}
                     </p>
+                    {shops.length > 1 && <p className="mt-0.5 truncate text-xs text-slate-500">{item.vendorName || item.vendor?.shopName}</p>}
                   </div>
                   <span className="text-sm font-semibold text-navy-950 tabular-nums">₹{itemTotal.toLocaleString("en-IN")}</span>
                 </li>
@@ -236,7 +398,20 @@ export default function OrderDetail() {
             </div>
           </dl>
         </section>
+
+        <OrderHelp orderId={order.id} />
+
+        {canCustomerCancel(rawStatus) && (
+          <button
+            type="button"
+            onClick={askCancel}
+            disabled={cancelling}
+            className="h-11 w-full rounded-xl bg-white text-sm font-semibold text-rose-700 ring-1 ring-rose-200 transition-colors hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
+          >
+            {cancelling ? "Cancelling..." : "Cancel order"}
+          </button>
+        )}
       </main>
-    </div>
+    </OrderPageFrame>
   );
 }

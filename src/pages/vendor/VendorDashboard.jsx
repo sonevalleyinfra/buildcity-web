@@ -22,6 +22,7 @@ import { useOrders } from "../../context/OrderContext";
 import { useAlert } from "../../context/AlertContext";
 import { requestOrderNotificationPermission } from "../../utils/orderAlertSound";
 import { initVendorPushNotifications } from "../../utils/pushNotifications";
+import { statusConfirm } from "../../utils/orderActions";
 
 // Vendor partner portal. This file only wires data to screens:
 // order feed / filters / products / sheets live in ./hooks, screens in ./sections.
@@ -140,17 +141,11 @@ export default function VendorDashboard() {
     };
   }, [catalog.open, editor.editingProduct]);
 
-  // Cancelling is the one status change that needs a second tap
+  // Cancelled and delivered can't be undone, so they need a second tap
   const requestStatusChange = (orderId, newStatus) => {
-    if ((newStatus || "").toUpperCase() !== "CANCELLED") return feed.changeStatus(orderId, newStatus);
-    showConfirm({
-      title: "Cancel this order?",
-      message: "It will move to Completed as cancelled.",
-      type: "warning",
-      confirmText: "Cancel order",
-      cancelText: "Keep order",
-      onConfirm: () => feed.changeStatus(orderId, newStatus),
-    });
+    const question = statusConfirm(newStatus);
+    if (!question) return feed.changeStatus(orderId, newStatus);
+    showConfirm({ ...question, onConfirm: () => feed.changeStatus(orderId, newStatus) });
   };
 
   // Taking a product off sale needs a second tap; putting it back does not

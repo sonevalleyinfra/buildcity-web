@@ -23,7 +23,14 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
   await expect(select).toHaveValue("OUT_FOR_DELIVERY");
 
   // Out for delivery -> Delivered. Delivered orders leave the active list, so check them under Delivered.
+  // Delivered can't be undone, so the DR is asked first; "Not yet" changes nothing.
   await select.selectOption("DELIVERED");
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("can't be undone");
+  await question.getByRole("button", { name: "Not yet" }).click();
+  await expect(select).toHaveValue("OUT_FOR_DELIVERY");
+  await select.selectOption("DELIVERED");
+  await question.getByRole("button", { name: "Mark delivered" }).click();
   await expect(select).toHaveCount(0);
   await page.getByRole("button", { name: /^Delivered/ }).click();
   await expect(page.getByLabel("Update Order Status")).toHaveValue("DELIVERED");

@@ -1,6 +1,8 @@
 import { getOrderView } from "../orderView";
 import { Spinner } from "../ui/primitives";
 import { ORDER_STATUS, cx, inr } from "../ui/format";
+import { formatShortId } from "../../../utils/formatId";
+import { returnedItemText } from "../../../utils/orderActions";
 import { ordinal } from "../ui/time";
 import OrderAddress from "./order/OrderAddress";
 import OrderItems from "./order/OrderItems";
@@ -10,7 +12,7 @@ import StatusControl from "./order/StatusControl";
 /**
  * Order tile — each fact once, whitespace instead of dividers:
  *   Customer name ──────────────── total
- *   time · 2nd order                Collect / Paid
+ *   order number · time · 2nd order  Collect / Paid
  *   address (2 lines)                Map
  *   qty × item ………………………………… line total
  *        Delivery ………………………………… fee
@@ -55,6 +57,8 @@ export default function OrderCard({ order, index = 0, now, districtName, custome
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
               {/* Status is shown by the status control at the bottom of the card */}
+              <span className="font-mono text-slate-700">{formatShortId(order.id, "ORD")}</span>
+              <span aria-hidden="true">·</span>
               <span title={view.time.full}>{view.time.short}</span>
               {view.status === "PENDING" && view.ageMinutes >= 60 && <span className="text-coral-700">(waiting {view.age})</span>}
               {orderCount > 1 && (
@@ -87,6 +91,13 @@ export default function OrderCard({ order, index = 0, now, districtName, custome
           collect={collect}
           grandTotal={view.grandTotal}
         />
+        {view.returns.map((ret) => (
+          <div key={ret.id} className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <p className="font-semibold text-slate-900">Returned and back in your stock</p>
+            <p className="mt-0.5 break-words">{ret.returnItems.map(returnedItemText).join(", ")}</p>
+            {ret.netRefundCash !== null && <p className="mt-0.5 tabular-nums">Cash refund to the customer: {inr(Number(ret.netRefundCash))}</p>}
+          </div>
+        ))}
       </div>
 
       {/* Progress + actions */}

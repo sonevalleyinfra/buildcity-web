@@ -7,6 +7,7 @@ import { CheckIcon, CloseIcon, EditIcon, MapIcon, PhoneIcon, PinIcon, PlusIcon, 
 import { useAddresses } from "../../context/AddressContext";
 import { useAuth } from "../../context/AuthContext";
 import { useRegion } from "../../context/RegionContext";
+import { checkAddress } from "../../utils/addressCheck";
 
 const emptyForm = {
   label: "Home",
@@ -19,7 +20,7 @@ const emptyForm = {
 };
 
 export default function Addresses() {
-  const { showConfirm } = useAlert();
+  const { showConfirm, showAlert } = useAlert();
   const { addresses, addAddress, updateAddress, removeAddress, setDefault, isSavingAddress } =
     useAddresses();
   const { user, updateProfile } = useAuth();
@@ -113,7 +114,8 @@ export default function Addresses() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const resolvedCity = form.city || region?.name || "Varanasi";
-    if (!form.line.trim() || !form.pincode.trim()) return;
+    const problem = checkAddress({ street: form.line, pincode: form.pincode });
+    if (problem) return showAlert({ title: "Check the address", message: problem, type: "warning", buttonText: "OK" });
 
     setSubmitting(true);
     if (form.fullName && form.fullName.trim()) {
@@ -130,10 +132,12 @@ export default function Addresses() {
         await addAddress(payload);
         showStatus("Address added");
       }
-    } catch {}
+      setShowForm(false);
+    } catch (err) {
+      showAlert({ title: "Address not saved", message: err.message || "Please try again.", type: "warning", buttonText: "OK" });
+    }
 
     setSubmitting(false);
-    setShowForm(false);
   };
 
   const confirmRemove = (a) =>

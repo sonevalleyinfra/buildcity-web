@@ -23,6 +23,8 @@ import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import { rupees } from "../../utils/priceDisplay";
 
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
+// After this long the same cart is a new order, not a retry
+const ORDER_KEY_MINUTES = 30;
 
 export default function Checkout() {
   const { items, cartReady, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncPrices, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
@@ -82,7 +84,7 @@ export default function Checkout() {
   const placingRef = useRef(false);
 
   // Ek hi order ke har retry pe same idempotency key bhejo, taaki response kho jaane par dubara dabane se
-  // duplicate order na bane. Items, address, coupon ya wallet badle toh nayi key banti hai.
+  // duplicate order na bane. Items ya address badle toh nayi key banti hai.
   // sessionStorage me rakhte hain taaki page reload ke baad ka retry bhi wahi key bheje.
   const orderKeyRef = useRef(null);
   if (orderKeyRef.current === null) {
@@ -93,8 +95,9 @@ export default function Checkout() {
     }
   }
   const getOrderKey = (signature) => {
-    if (orderKeyRef.current.signature !== signature || !orderKeyRef.current.key) {
-      orderKeyRef.current = { signature, key: "ord_idem_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9) };
+    const { signature: last, key: lastKey, at = 0 } = orderKeyRef.current;
+    if (last !== signature || !lastKey || Date.now() - at > ORDER_KEY_MINUTES * 60000) {
+      orderKeyRef.current = { signature, at: Date.now(), key: "ord_idem_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9) };
       try { sessionStorage.setItem(CHECKOUT_KEY_STORAGE, JSON.stringify(orderKeyRef.current)); } catch {}
     }
     return orderKeyRef.current.key;
@@ -532,15 +535,12 @@ export default function Checkout() {
     // Natural loading delay taaki customer ko smooth confirmation lage
     const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 1500));
 
-    const couponForOrder = appliedCoupon && couponDiscount > 0 ? appliedCoupon.code : null;
-    const walletForOrder = useWallet && appliedWalletDiscount > 0 ? appliedWalletDiscount : 0;
+    // Only what is bought and where it goes: a first try that did reach the server also changes the wallet, coupon,
+    // rates and address id shown here, and the second try must still count as the same order
     const idempotencyKey = getOrderKey(JSON.stringify({
-      items: orderItems.map((i) => (i.sizeMm ? [i.id, i.quantity, i.sizeMm, i.price] : [i.id, i.quantity])),
-      ...(tmtVendors.length > 0 ? { tmtDelivery: delivery.tmtCharge } : {}),
-      address: targetAddr?.id || targetAddr?.street || "",
+      items: orderItems.map((i) => [i.id, i.sizeMm || "", Number(i.quantity)].join("|")).sort(),
+      street: (targetAddr.street || targetAddr.line || "").trim().toLowerCase(),
       region: activeRegionId,
-      coupon: couponForOrder,
-      wallet: walletForOrder,
     }));
 
     try {
@@ -577,12 +577,12 @@ export default function Checkout() {
       setSuccessOrder(realOrder);
 
       const customerName = targetAddr?.fullName || user?.name || "Customer";
-      const displayId = formatShortId(realOrder.orderNumber || realOrder.id, "ORD");
+      const displayId = formatShortId(realOrder.id, "ORD");
       const orderConfirmedTotal = Number(realOrder.totalAmount || realOrder.total || total);
       addNotification({
         id: `order_confirmed_${Date.now()}`,
         title: `Order ${displayId} Confirmed!`,
-        message: `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed and sent for dispatch.`,
+        message: realOrder.isDuplicate ? `This order was already placed, so we did not place it again. Total ₹${orderConfirmedTotal.toLocaleString("en-IN")}.` : `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed and sent for dispatch.`,
         type: "order",
         link: `/orders`,
       });
@@ -606,15 +606,15 @@ export default function Checkout() {
       // Rates moved since they were shown: load the new ones so the next try shows the right total
       if (lowerMsg.includes("have changed")) fetchCloudData?.();
 
-      const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network");
+      const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network") || lowerMsg.includes("unable to connect");
       const displayMsg = isNetworkIssue
-        ? "Network connection issue. Order not placed , please try again."
+        ? "The internet connection dropped, so we can't tell yet if your order went through. Please tap Place Order again: it will not be placed twice."
         : rawMsg && rawMsg !== "Order placement failed on server"
         ? rawMsg
         : "Order not placed , please try again.";
 
       showAlert({
-        title: "Order Failed",
+        title: isNetworkIssue ? "Connection problem" : "Order Failed",
         message: displayMsg,
         type: "error",
         buttonText: "OK",

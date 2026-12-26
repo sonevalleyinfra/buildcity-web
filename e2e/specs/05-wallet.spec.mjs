@@ -56,7 +56,9 @@ test("wallet balance matches the ledger, cashback is credited and the order show
   if (expectCashback) await expect(passbook).toContainText("ORDER_CASHBACK");
   await page.getByTitle("Close").click();
 
-  // Order page: delivered.
+  // Order page: delivered, with the return.
   await page.goto(`/orders/${encodeURIComponent(orderId)}`);
   await expect(page.getByText("Delivered").first()).toBeVisible();
+  // What was returned and the money for it
+  await expect(page.getByRole("region", { name: "Returned items" })).toContainText(`Cash refund: ${inr(mineReturn.netRefundCash)}`);
 });

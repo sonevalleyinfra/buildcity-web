@@ -176,6 +176,7 @@ async function walletAndReviews(ids, admin, cust, orderId) {
   const sent = crypto.randomUUID();
   const same = [...(await Promise.all([again(sent), again(sent)])), await again(sent)];
   ok(same.every((r) => r.status === 200 && r.body.newBalance === 25) && (await ledger()) === 25, "sent again: a wallet credit with the same id is added once", same);
+  ok(same.filter((r) => r.body.repeated).length === 2, "sent again: a repeat says that nothing was added", same.map((r) => r.body.repeated));
   await again(crypto.randomUUID());
   ok((await ledger()) === 30, "sent again: the same credit with a new id is a new credit");
   const failed = crypto.randomUUID();

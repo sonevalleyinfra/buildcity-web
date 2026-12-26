@@ -104,6 +104,7 @@ test("a wallet credit whose answer is lost is added once", async ({ page }) => {
   expect(await balance()).toBe(before + 7);
   await page.getByRole("alertdialog").getByRole("button").first().click();
   await page.getByRole("button", { name: "Confirm Adjustment" }).click();
+  await expect(page.getByText("Already done the first time")).toBeVisible();
   await expect(page.getByText(`New balance: ₹${(before + 7).toLocaleString("en-IN")}`)).toBeVisible();
   expect(calls).toBe(2);
   expect(await balance()).toBe(before + 7);

@@ -92,10 +92,15 @@ async function removeAddress(prisma, address) {
   return prisma.$transaction(async (tx) => {
     const row = await lockAddress(tx, address);
     if (!row) return;
-    if ((await tx.order.count({ where: { addressId: row.id } })) > 0) {
-      await tx.address.update({ where: { id: row.id }, data: { archivedAt: new Date(), isDefault: false } });
-    } else {
-      await tx.address.delete({ where: { id: row.id } });
+    // The list shows the same place saved twice as one address, so its copies go too
+    const place = (a) => [a.street, a.city, a.pincode].map((v) => String(v || "").toLowerCase().trim()).join("_");
+    const saved = await tx.address.findMany({ where: { userId: row.userId, archivedAt: null } });
+    for (const { id } of saved.filter((a) => place(a) === place(row))) {
+      if ((await tx.order.count({ where: { addressId: id } })) > 0) {
+        await tx.address.update({ where: { id }, data: { archivedAt: new Date(), isDefault: false } });
+      } else {
+        await tx.address.delete({ where: { id } });
+      }
     }
   }, { maxWait: 10000, timeout: 15000 });
 }

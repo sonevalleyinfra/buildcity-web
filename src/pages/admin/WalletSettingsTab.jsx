@@ -231,8 +231,8 @@ export default function WalletSettingsTab() {
         reason: adjustModal.reason || `Admin ${adjustModal.action.toLowerCase()}`,
       });
       showAlert({
-        title: "Wallet updated",
-        message: `New balance: ₹${Number(saved.newBalance).toLocaleString("en-IN")}`,
+        title: saved.repeated ? "Already done the first time" : "Wallet updated",
+        message: `${saved.repeated ? "Your first try did reach us, so this amount was counted once, not twice. To make it again, press Adjust once more. " : ""}New balance: ₹${Number(saved.newBalance).toLocaleString("en-IN")}`,
         type: "success",
       });
       setAdjustModal({ open: false, user: null, action: "CREDIT", amount: "", reason: "", submitting: false });

@@ -170,18 +170,17 @@ export function AddressProvider({ children }) {
 
   const removeAddress = (id) =>
     saving(async () => {
-      // The list shows an address saved twice as one, so its copies go with it
-      const placeOf = (a) => [a.street, a.city, a.pincode].map((v) => String(v || "").toLowerCase().trim()).join("_");
-      const target = addresses.find((a) => a.id === id);
-      const copies = target ? addresses.filter((a) => placeOf(a) === placeOf(target)) : [{ id }];
-      for (const copy of copies) {
-        try {
-          await saveToServer("DELETE", `/api/v1/addresses/${encodeURIComponent(copy.id)}`);
-        } catch (err) {
-          if (err.status !== 404) throw err; // 404: already deleted, for example on another phone
-        }
-        setAddresses((prev) => prev.filter((a) => a.id !== copy.id));
+      try {
+        await saveToServer("DELETE", `/api/v1/addresses/${encodeURIComponent(id)}`);
+      } catch (err) {
+        if (err.status !== 404) throw err; // 404: already deleted, for example on another phone
       }
+      // The server removes copies of the same place too
+      const placeOf = (a) => [a.street, a.city, a.pincode].map((v) => String(v || "").toLowerCase().trim()).join("_");
+      setAddresses((prev) => {
+        const target = prev.find((a) => a.id === id);
+        return target ? prev.filter((a) => placeOf(a) !== placeOf(target)) : prev;
+      });
     });
 
   const setDefault = (id) => updateAddress(id, { isDefault: true });

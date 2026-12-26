@@ -94,7 +94,8 @@ export const authFetch = async (path, options = {}) => {
 
   // A change is resent below when its answer gets lost: the id lets the server recognise it and not do it twice
   const method = (options.method || "GET").toUpperCase();
-  const isChange = method !== "GET" && !(options.body instanceof FormData);
+  // PUT and PATCH set a value, so twice is harmless; an old id there would bring back an old answer after a newer save.
+  const isChange = (method === "POST" || method === "DELETE") && !(options.body instanceof FormData);
   if (isChange) headers.set("X-Request-Id", requestIds.idFor(method, path, options.body || ""));
 
   let response;

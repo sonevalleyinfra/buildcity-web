@@ -616,9 +616,9 @@ export default function DrDashboard() {
           : "";
 
       showAlert(
-        `Return recorded successfully. Net Cash to refund customer: ₹${Number(data?.summary?.netRefundCash || 0).toLocaleString("en-IN")}.${walletNote} Vendor stock has been restored.`,
-        "Return Completed",
-        "success"
+        `${data?.repeated ? "This return was already recorded the first time, so nothing new was added. Give the customer the cash only once." : "Return recorded successfully."} Net Cash to refund customer: ₹${Number(data?.summary?.netRefundCash || 0).toLocaleString("en-IN")}.${walletNote} Vendor stock has been restored.`,
+        data?.repeated ? "Return already recorded" : "Return Completed",
+        data?.repeated ? "warning" : "success"
       );
 
       await fetchProcessedReturns();

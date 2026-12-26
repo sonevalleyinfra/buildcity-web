@@ -151,6 +151,12 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const second = (await buy(c1, [a(1)], { address: { ...site, street: "2 New Road" } })).body.order.id;
   await req("POST", "/addresses", c1, { ...site, street: "2 New Road", phone: "8333333333", fullName: "Someone Else" });
   ok((await delivery(second)) === "Site One|8222222222|2 New Road|221001", "saving the same street again with another phone does not change the order", await delivery(second));
+  const copy = (extra) => prisma.address.create({ data: { userId: ids.c1, regionId: ids.reg, fullName: "C", phone: "8000000001", street: "Same Lane 5", city: "Varanasi", state: "UP", pincode: "221001", ...extra } });
+  const [one] = [await copy(), await copy({ street: "same lane 5 " }), await copy({ pincode: "221002" })];
+  await req("DELETE", `/addresses/${one.id}`, c1);
+  const sameLane = await prisma.address.findMany({ where: { userId: ids.c1, archivedAt: null, street: { contains: "same lane 5", mode: "insensitive" } } });
+  ok(sameLane.length === 1 && sameLane[0].pincode === "221002", "deleting an address also removes its copies, and nothing else", sameLane);
+  await prisma.address.deleteMany({ where: { id: sameLane[0]?.id } });
   const gone = await req("DELETE", `/addresses/${saved.id}`, c1);
   ok(gone.status === 200 && (await delivery(second)) === "Site One|8222222222|2 New Road|221001" && (await delivery(sent)) === original && (await list()) === "9 Unused Lane", "deleting it leaves both orders as they were", await list());
   const third = (await buy(c1, [a(1)], { address: { ...site, street: "2 New Road", phone: "8444444444" } })).body.order.id;

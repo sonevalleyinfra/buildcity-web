@@ -98,6 +98,31 @@ test("vendor: a failed save keeps the sheet open, and a new price does not touch
   await expect(sheet).toHaveCount(0);
   const saved = (await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.id === listingId);
   expect([Number(saved.price), saved.stockQty]).toEqual([190, 37]);
+
+  // 195 is saved but its answer is lost, then 198 is saved, then 195 again: the shop must really be back at 195
+  await alert.getByRole("button").last().click();
+  let lose = true;
+  await page.route(url, async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    const response = await route.fetch();
+    if (!lose) return route.fulfill({ response });
+    lose = false;
+    return route.abort("connectionreset");
+  });
+  await page.getByRole("button", { name: `Edit ${NAME}` }).click({ position: { x: 120, y: 20 } });
+  await sheet.getByLabel(/price/i).first().fill("195");
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(alert).toContainText("Not saved");
+  await alert.getByRole("button").last().click();
+  await sheet.getByLabel(/price/i).first().fill("198");
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(alert).toContainText("Listing updated");
+  await alert.getByRole("button").last().click();
+  await page.getByRole("button", { name: `Edit ${NAME}` }).click({ position: { x: 120, y: 20 } });
+  await sheet.getByLabel(/price/i).first().fill("195");
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(alert).toContainText("Listing updated");
+  expect(Number((await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.id === listingId).price)).toBe(195);
 });
 
 test("DR: a long shop name fits the catalogue at 360 px, with Reject in reach", async ({ page }, info) => {

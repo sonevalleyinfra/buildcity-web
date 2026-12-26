@@ -53,8 +53,8 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
   const created = await res.json();
   expect(created.success).toBe(true);
 
-  await expect(page.getByText("Order Confirmed & Placed")).toBeVisible();
-  await page.getByRole("button", { name: /Track Live Order Status/ }).click();
+  await expect(page.getByText("Order placed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View order" }).click();
   await expect(page).toHaveURL(/\/orders\/[^/]+$/);
   const orderId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
   expect(orderId).toBe(created.order.id);

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
@@ -125,17 +125,8 @@ export default function Profile() {
     }
   }, [showPassbookModal]);
 
-  // Realtime ledger calculation: if transactions are empty, balance is 0; otherwise exact sum of ledger
-  const displayedWalletBalance = useMemo(() => {
-    if (walletData?.transactions) {
-      if (walletData.transactions.length === 0) return 0;
-      return Math.max(0, walletData.transactions.reduce((acc, t) => acc + (Number(t.amount) || 0), 0));
-    }
-    if (walletData?.balance !== undefined && walletData?.balance !== null) {
-      return Math.max(0, Number(walletData.balance));
-    }
-    return Math.max(0, Number(user?.walletBalance ?? 0));
-  }, [walletData, user]);
+  // Same balance as checkout. Never add up walletData.transactions: the server sends only the latest 50.
+  const displayedWalletBalance = Math.max(0, Number(walletData?.balance ?? user?.walletBalance ?? 0));
 
   const handleCopyCode = (code) => {
     navigator.clipboard?.writeText(code);
@@ -390,14 +381,14 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => handleCopyReferral(walletData?.referralCode || user?.referralCode)}
-                  className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-4 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-3 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                     copiedReferral
                       ? "bg-emerald-600 text-white"
                       : "bg-navy-950 hover:bg-navy-900 text-white"
                   }`}
                 >
-                  <CopyIcon className="h-4 w-4" />
-                  <span aria-live="polite">{copiedReferral ? "Copied" : "Copy code"}</span>
+                  <CopyIcon className="h-4 w-4 shrink-0" />
+                  <span aria-live="polite" className="whitespace-nowrap">{copiedReferral ? "Copied" : "Copy code"}</span>
                 </button>
 
                 <a

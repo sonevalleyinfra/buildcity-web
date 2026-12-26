@@ -125,7 +125,7 @@ test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
   const lines = body.order.items.map((i) => [i.productName, i.quantity, Number(i.totalPrice)]);
   expect(lines).toEqual(expect.arrayContaining([[PRODUCT_NAME, 5, 1862], [WIRE, 1, 80]]));
 
-  await page.getByRole("button", { name: /Track Live Order Status/ }).click();
+  await page.getByRole("button", { name: "View order" }).click();
   await expect(page.getByText("5 × ₹372.40")).toBeVisible();
   await expect(page.getByText("₹1,862").first()).toBeVisible();
 });

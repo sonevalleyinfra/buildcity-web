@@ -1,3 +1,4 @@
+import { districtFee } from "../../utils/orderTotals";
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useAdmin } from "../../context/AdminContext";
@@ -725,7 +726,7 @@ export default function AdminDashboard() {
       await addRegion({
         name: regionForm.name.trim(),
         state: regionForm.state || "Uttar Pradesh",
-        baseDeliveryCharge: Number(regionForm.baseDeliveryCharge) || 49,
+        baseDeliveryCharge: districtFee(regionForm),
       });
       setRegionForm({ name: "", state: "Uttar Pradesh", baseDeliveryCharge: 49 });
       setShowRegionForm(false);
@@ -1930,7 +1931,7 @@ export default function AdminDashboard() {
                     {displayOrders.map((o) => {
                       const displayAmt = Number(o.totalAmount || o.total || o.amount || 0);
                       const custName = o.customer?.name || o.customerName || "Verified Customer";
-                      const custPhone = o.customer?.phone || o.customerPhone || "7607650875";
+                      const custPhone = o.customer?.phone || o.customerPhone || "";
                       const rawAddr = o.address;
                       const isObj = typeof rawAddr === "object" && rawAddr !== null;
                       const isStr = typeof rawAddr === "string" && rawAddr.trim().length > 0;
@@ -1964,7 +1965,7 @@ export default function AdminDashboard() {
                           </td>
                           <td className="py-3.5 px-4">
                             <span className="font-bold text-navy-900 block">{custName}</span>
-                            <span className="text-[11px] text-slate-500 font-semibold">{custPhone}</span>
+                            <span className="text-[11px] text-slate-500 font-semibold">{custPhone || "No phone"}</span>
                           </td>
                           <td className="py-3.5 px-4 min-w-[220px]">
                             <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
@@ -2384,7 +2385,7 @@ export default function AdminDashboard() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">{r.state || "Uttar Pradesh"}</p>
-                      <p className="text-xs font-bold text-brand-600 mt-1">Delivery Charge: ₹{r.baseDeliveryCharge || 49}</p>
+                      <p className="text-xs font-bold text-brand-600 mt-1">Delivery Charge: ₹{districtFee(r)}</p>
                     </div>
 
                     <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
 import { useAuth } from "../../context/AuthContext";
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation(); // its state carries a Buy Now item on to checkout
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
   const initialPhone = searchParams.get("phone") || "";
@@ -83,7 +84,7 @@ export default function Register() {
         setError(
           <span>
             {err.message || "This mobile number is already registered."}{" "}
-            <Link to={`/login?redirect=${encodeURIComponent(redirectTo)}`} className="underline font-bold text-brand-600">
+            <Link to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state} className="underline font-bold text-brand-600">
               Log in here →
             </Link>
           </span>
@@ -124,7 +125,7 @@ export default function Register() {
       try { sessionStorage.removeItem("buildcity_reg_otp_expire"); } catch {}
 
       // Navigate to destination (e.g. /checkout if coming from cart) or home
-      navigate(redirectTo, { replace: true });
+      navigate(redirectTo, { replace: true, state: location.state });
     } catch (err) {
       setError(err?.message || "Verification failed. Please check OTP and try again.");
     } finally {
@@ -137,7 +138,7 @@ export default function Register() {
       <div className="space-y-6 font-sans">
         <div className="flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/80">
           <Link
-            to={`/login?redirect=${encodeURIComponent(redirectTo)}`}
+            to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state}
             className="flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-navy-900 text-center transition-all"
           >
              Customer Login
@@ -286,7 +287,7 @@ export default function Register() {
           <p className="text-xs text-slate-500">
             Already have an account?{" "}
             <Link
-              to={`/login?redirect=${encodeURIComponent(redirectTo)}`}
+              to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state}
               className="font-extrabold text-brand-600 hover:underline"
             >
               Log in directly →

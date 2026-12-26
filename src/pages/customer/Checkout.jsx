@@ -14,7 +14,9 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { formatShortId } from "../../utils/formatId";
-import { cartDelivery, isTmtItem, itemQtyText, priceCartItems } from "../../utils/tmtCart";
+import { checkAddress } from "../../utils/addressCheck";
+import { districtFee, orderTotals } from "../../utils/orderTotals";
+import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
 import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
@@ -24,7 +26,7 @@ import { rupees } from "../../utils/priceDisplay";
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 
 export default function Checkout() {
-  const { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncTmtRates, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, cartReady, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncPrices, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -35,18 +37,17 @@ export default function Checkout() {
   const { user, updateProfile } = useAuth();
   const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useStorefront() || {};
 
-  // Steel rates change often: always show the vendor's current ones
+  // Prices change: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Agar user "Buy Now" se aaya hai toh sirf directItem lo, warna regular cart items lo
   const { items: checkoutItems, tmtVendors, looseShort } = useMemo(() => {
     if (directItem) {
       const qty = directItem.qty || directItem.quantity || 1;
       const item = { ...directItem, qty, quantity: qty };
-      const liveTmt = isTmtItem(item) ? products.find((p) => p.id === item.productId)?.tmt : null;
-      return priceCartItems([liveTmt ? { ...item, tmt: liveTmt } : item]);
+      return priceCartItems([withLivePrice(item, products)]);
     }
     return { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort };
   }, [directItem, items, cartTmtVendors, cartLooseShort, products]);
@@ -232,7 +233,7 @@ export default function Checkout() {
     }
   }, [user, contextAddresses, region?.name]);
 
-  const baseDeliveryFee = Number(region?.baseDeliveryCharge) || 49;
+  const baseDeliveryFee = districtFee(region);
   const activeWalletSettings = walletData?.settings || adminWalletSettings || {};
   const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = activeWalletSettings.freeDeliveryEnabled !== false;
@@ -258,8 +259,8 @@ export default function Checkout() {
     if (!appliedCoupon) return 0;
     const minOrderVal = Number(appliedCoupon.minOrder) || 0;
     if (checkoutSubtotal < minOrderVal) return 0;
-    return Number(appliedCoupon.discountAmount) || 0;
-  }, [appliedCoupon, checkoutSubtotal]);
+    return orderTotals(delivery.shops, { coupon: appliedCoupon.discountAmount }).discount;
+  }, [appliedCoupon, checkoutSubtotal, delivery.shops]);
 
   // Wallet redemption calculation based on Super Admin safety limits
   const walletBalance = Number(walletData?.balance || 0);
@@ -270,17 +271,18 @@ export default function Checkout() {
     if (!walletRedeemEnabled || walletBalance <= 0) return 0;
     const maxPercent = Number(walletSettings.maxWalletUsagePercent || 10);
     const maxFlat = Number(walletSettings.maxWalletUsageFlat || 500);
-    const percentLimit = (checkoutSubtotal * maxPercent) / 100;
-    const orderRemaining = Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount);
-    return Math.min(walletBalance, Math.floor(percentLimit), maxFlat, orderRemaining);
-  }, [walletRedeemEnabled, walletBalance, walletSettings, checkoutSubtotal, deliveryCharge, couponDiscount]);
+    const limit = Math.min(Math.floor(walletBalance), Math.floor((checkoutSubtotal * maxPercent) / 100), maxFlat);
+    return orderTotals(delivery.shops, { coupon: couponDiscount, wallet: limit }).wallet;
+  }, [walletRedeemEnabled, walletBalance, walletSettings, checkoutSubtotal, delivery.shops, couponDiscount]);
 
+  // After a refresh the saved cart takes a moment to load: only a cart that is really empty goes back
+  if (checkoutItems.length === 0 && !successOrder && !cartReady) return null;
   if (checkoutItems.length === 0 && !successOrder) {
     return <Navigate to="/cart" replace />;
   }
 
   const appliedWalletDiscount = useWallet ? maxWalletApplicable : 0;
-  const total = Math.round(Math.max(0, checkoutSubtotal + deliveryCharge - couponDiscount - appliedWalletDiscount));
+  const { total } = orderTotals(delivery.shops, { coupon: couponDiscount, wallet: appliedWalletDiscount });
   const hasDeliverableAddress = dbAddresses.some((a) => isDeliverableInRegion(a, region?.name));
   const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && isDeliverableInRegion(a, region?.name));
 
@@ -334,6 +336,11 @@ export default function Checkout() {
   const handleAddNewAddress = async (e) => {
     e.preventDefault();
     if (!newStreet || !newCity) return;
+    const problem = checkAddress({ phone: newPhone || user?.phone, street: newStreet, pincode: newPincode });
+    if (problem) {
+      showAlert({ title: "Check the address", message: problem, type: "warning", buttonText: "OK" });
+      return;
+    }
 
     setSavingAddr(true);
 
@@ -343,7 +350,7 @@ export default function Checkout() {
 
     const newObj = {
       fullName: newFullName || user?.name || "Customer",
-      phone: newPhone || user?.phone || "7607650875",
+      phone: newPhone || user?.phone || "",
       line: newStreet,
       street: newStreet,
       city: newCity,
@@ -426,7 +433,7 @@ export default function Checkout() {
 
       targetAddr = {
         fullName: newFullName || user?.name || "Customer",
-        phone: newPhone || user?.phone || "7607650875",
+        phone: newPhone || user?.phone || "",
         street: newStreet.trim(),
         city: activeRegionName,
         state: "Uttar Pradesh",
@@ -437,6 +444,12 @@ export default function Checkout() {
         ...targetAddr,
         city: targetAddr.city || activeRegionName,
       };
+    }
+
+    const addressProblem = checkAddress({ ...targetAddr, pincode: targetAddr.pincode || "221001" });
+    if (addressProblem) {
+      showAlert({ title: "Check the address", message: addressProblem, type: "warning", buttonText: "OK" });
+      return;
     }
 
     if (targetAddr.fullName && targetAddr.fullName.trim()) {
@@ -562,14 +575,16 @@ export default function Checkout() {
         clearCart();
       }
       setSuccessOrder(realOrder);
+      // Drop the Buy Now item from the page's history, so a refresh can't order it a second time
+      if (directItem) navigate("/checkout", { replace: true, state: null });
 
       const customerName = targetAddr?.fullName || user?.name || "Customer";
       const displayId = formatShortId(realOrder.orderNumber || realOrder.id, "ORD");
       const orderConfirmedTotal = Number(realOrder.totalAmount || realOrder.total || total);
       addNotification({
         id: `order_confirmed_${Date.now()}`,
-        title: `Order ${displayId} Confirmed!`,
-        message: `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed and sent for dispatch.`,
+        title: `Order ${displayId} placed`,
+        message: `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed. The shop will confirm it soon.`,
         type: "order",
         link: `/orders`,
       });
@@ -591,7 +606,7 @@ export default function Checkout() {
       }
 
       // Rates moved since they were shown: load the new ones so the next try shows the right total
-      if (lowerMsg.includes("rates have changed")) fetchCloudData?.();
+      if (lowerMsg.includes("have changed")) fetchCloudData?.();
 
       const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network");
       const displayMsg = isNetworkIssue
@@ -758,7 +773,7 @@ export default function Checkout() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between flex-wrap gap-1">
                             <span className={`text-xs font-semibold ${isDeliverable ? "text-navy-900" : "text-slate-600"}`}>
-                              {a.fullName || user?.name || "Customer"} <span className="font-normal text-slate-500 tabular-nums">· {a.phone || user?.phone || "7607650875"}</span>
+                              {a.fullName || user?.name || "Customer"} <span className="font-normal text-slate-500 tabular-nums">· {a.phone || user?.phone || "No phone"}</span>
                             </span>
                             {isDeliverable ? (
                               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
@@ -961,14 +976,9 @@ export default function Checkout() {
                   <div className="flex items-center gap-1.5">
                     <TruckIcon className="h-4 w-4 shrink-0" />
                     <span className="tracking-tight">
-                      {isFreeDelivery ? "FREE District Delivery Unlocked!" : `Free Delivery on orders above ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`}
+                      {isFreeDelivery ? "Free delivery unlocked" : `Free delivery above ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`}
                     </span>
                   </div>
-                  {isFreeDelivery && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 bg-emerald-600 text-white">
-                      UNLOCKED
-                    </span>
-                  )}
                 </div>
                 {!isFreeDelivery ? (
                   <>
@@ -979,13 +989,13 @@ export default function Checkout() {
                       />
                     </div>
                     <p className="text-[11px] text-slate-600 font-semibold leading-snug">
-                      Add <strong className="text-brand-600 font-semibold">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more materials to get <strong className="text-emerald-700 font-semibold">100% Free District Delivery</strong>.
+                      Add <strong className="text-brand-600 font-semibold">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more to get free delivery.
                     </p>
                   </>
                 ) : (
                   <p className="text-[11px] text-emerald-800 font-bold flex items-center gap-1">
                     <CheckIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-                    <span>District delivery fee (₹{baseDeliveryFee}) is 100% free for this order!</span>
+                    <span>The ₹{baseDeliveryFee} district delivery fee is waived for this order.</span>
                   </p>
                 )}
               </div>
@@ -996,10 +1006,12 @@ export default function Checkout() {
                 <span>Total MRP</span>
                 <span>₹{checkoutMrpTotal.toLocaleString("en-IN")}</span>
               </div>
-              <div className="flex justify-between text-success">
-                <span>Discount</span>
-                <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
-              </div>
+              {checkoutMrpTotal > checkoutSubtotal && (
+                <div className="flex justify-between text-success">
+                  <span>Discount on MRP</span>
+                  <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
+                </div>
+              )}
               {appliedCoupon && couponDiscount > 0 && (
                 <div className="flex justify-between items-center text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200">
                   <span className="font-semibold text-xs">Coupon ({appliedCoupon.code})</span>
@@ -1015,6 +1027,9 @@ export default function Checkout() {
               <div className="flex justify-between items-center text-slate-500">
                 <div className="flex flex-col">
                   <span>Delivery Fee</span>
+                  {delivery.otherShops > 1 && !isFreeDelivery && (
+                    <span className="text-[11px] text-slate-400 font-normal">₹{baseDeliveryFee} for each of {delivery.otherShops} shops</span>
+                  )}
                   {tmtVendors.length > 0 && <span className="text-[11px] text-slate-400 font-normal">{sizedDeliveryText}</span>}
                   {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                     <span className="text-[10px] text-slate-400 font-normal">
@@ -1025,7 +1040,7 @@ export default function Checkout() {
                 <div className="text-right shrink-0">
                   {deliveryCharge === 0 ? (
                     <div className="flex items-center gap-1.5 justify-end">
-                      {isFreeDelivery && <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee}</span>}
+                      {isFreeDelivery && <span className="line-through text-slate-400 font-semibold text-xs">₹{baseDeliveryFee * delivery.otherShops}</span>}
                       <span className="text-emerald-700 font-semibold text-xs bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
                         FREE
                       </span>
@@ -1062,7 +1077,7 @@ export default function Checkout() {
 
             {placing && (
               <p className="text-xs text-slate-500 text-center mt-2">
-                Processing site delivery dispatch... Please wait.
+                Sending your order to the shop. Please wait.
               </p>
             )}
           </div>
@@ -1188,7 +1203,7 @@ export default function Checkout() {
             </div>
 
             <span className="inline-block text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full mb-2">
-              Order Confirmed & Placed
+              Order placed
             </span>
 
             <h2 id="order-success-title" className="text-xl sm:text-2xl font-semibold text-navy-950 tracking-tight mb-1">
@@ -1196,8 +1211,8 @@ export default function Checkout() {
             </h2>
             <p className="text-sm text-slate-500 mb-5">
               {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                ? `Your order has been split into ${successOrder.orders.length} vendor dispatch packages for immediate site delivery.`
-                : "Your construction material order has been confirmed for immediate site delivery."}
+                ? `Your order goes to ${successOrder.orders.length} shops. Each shop confirms, delivers and collects cash for its own part.`
+                : "The shop will confirm your order soon, then deliver to your site and collect cash."}
             </p>
 
             {/* Order ki details ka card */}
@@ -1271,18 +1286,18 @@ export default function Checkout() {
                     { replace: true }
                   )
                 }
-                className="flex-1 h-12 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
+                className="h-12 shrink-0 sm:flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
               >
                 <TruckIcon className="h-4 w-4" />
                 <span>
                   {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                    ? `Track All Packages (${successOrder.orders.length})`
-                    : "Track Live Order Status"}
+                    ? `View all orders (${successOrder.orders.length})`
+                    : "View order"}
                 </span>
               </button>
               <button
                 onClick={() => navigate("/", { replace: true })}
-                className="sm:w-40 h-12 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-colors text-slate-700 font-semibold text-sm rounded-xl cursor-pointer"
+                className="sm:w-40 h-12 shrink-0 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-colors text-slate-700 font-semibold text-sm rounded-xl cursor-pointer"
               >
                 Continue Shopping
               </button>

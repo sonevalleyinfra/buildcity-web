@@ -304,6 +304,8 @@ export function OrderProvider({ children }) {
         body: JSON.stringify({
           customerId,
           totalAmount: total,
+          // The server refuses the order if its own total differs from this one
+          shownTotal: total,
           deliveryFee,
           discountAmount: Number(discountAmount || 0),
           couponCode: couponCode ? String(couponCode).toUpperCase() : null,
@@ -367,7 +369,7 @@ export function OrderProvider({ children }) {
         vendorId: firstItem?.vendorId,
         vendorName: firstItem?.vendor?.shopName || firstItem?.vendorName || "District Vendor",
         items: enrichedItems,
-        address: so.address || address,
+        address: { ...address, ...so.address }, // the reply has no name or phone
         customer: so.customer,
         total: Number(so.totalAmount || 0),
         totalAmount: Number(so.totalAmount || 0),

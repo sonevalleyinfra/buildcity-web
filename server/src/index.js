@@ -65,6 +65,7 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
+const { districtFee, orderTotals } = require("./orderTotals");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -3810,7 +3811,7 @@ app.post("/api/v1/regions", requireAuth, requireRole("ADMIN"), async (req, res) 
       data: {
         name: name.trim(),
         state: state || "Uttar Pradesh",
-        baseDeliveryCharge: Number(baseDeliveryCharge) || 49.0,
+        baseDeliveryCharge: districtFee({ baseDeliveryCharge }),
         isActive: isActive !== false,
       },
     });
@@ -5241,14 +5242,17 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     };
     const tmtPricing = priceSized(tmtItems);
     const loosePricing = priceSized(looseItems);
+    // An order for more than a listing has left is refused whole (docs/rules.md 3.1)
+    const shortStockError = (vpId, stockQty) => {
+      const { name } = liveProducts.find((p) => p.id === vpId);
+      if (!(stockQty > 0)) return new ClientError(`${name}: none left in stock. Please remove it from your cart.`);
+      const vi = validatedItems.find((t) => t.vendorProductId === vpId);
+      const left = vi.tmt ? formatQty(vi.tmt.sellBy, stockQty) : `${stockQty} (${vi.unit || "units"})`;
+      return new ClientError(`Only ${left} of ${name} left in stock. Please reduce the quantity.`);
+    };
     for (const [vpId, qty] of stockRequested) {
-      const vi = validatedItems.find((t) => t.vendorProductId === vpId && (t.tmt || t.packUnits));
-      if (!vi) continue;
-      const vp = liveProducts.find((p) => p.id === vpId);
-      if (qty > Number(vp.stockQty || 0)) {
-        const left = vi.tmt ? formatQty(vi.tmt.sellBy, vp.stockQty) : `${vp.stockQty} (${vi.unit || "units"})`;
-        throw new ClientError(`Only ${left} of ${vp.name} left in stock. Please reduce the quantity.`);
-      }
+      const { stockQty } = liveProducts.find((p) => p.id === vpId);
+      if (qty > stockQty) throw shortStockError(vpId, stockQty);
     }
     // Minimum TMT order, per shop: each shop sends its own vehicle (docs/rules.md 6.7)
     if (tmtItems.length > 0) {
@@ -5338,7 +5342,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     }
 
     // Delivery fee: the district's base charge, same rule as the checkout screen (req.body.deliveryFee is ignored)
-    let calculatedDeliveryFee = Number(reg?.baseDeliveryCharge) || 49;
+    let calculatedDeliveryFee = districtFee(reg);
 
     // 4b. Coupon: the discount comes only from the coupon record, never from the request.
     // An invalid coupon rejects the order, so the customer never pays a total different from the one shown.
@@ -5390,32 +5394,46 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     // 5. One order per vendor: each shop accepts, dispatches and delivers its own order,
     // so a status change by one vendor can never close another vendor's items.
-    // All orders, their items and the stock decrements commit atomically.
-    // Stock is decremented only while enough remains, so it can never go negative.
+    // All orders, their items, the stock decrements and the wallet redemption commit atomically.
     const vendorGroups = new Map();
     for (const vi of validatedItems) {
       if (!vendorGroups.has(vi.vendorId)) vendorGroups.set(vi.vendorId, []);
       vendorGroups.get(vi.vendorId).push(vi);
     }
 
-    const orderCreates = Array.from(vendorGroups.values()).map((groupItems, idx) => {
-      const groupSubtotal = groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
-      // TMT and loose material each bring their own charge, which replaces the normal fee; both apply if a shop sends both
-      const ownCharges = [tmtPricing, loosePricing].map((pricing) => pricing.vendors[groupItems[0].vendorId]).filter(Boolean);
-      const groupDeliveryFee = ownCharges.length > 0 ? ownCharges.reduce((sum, v) => sum + v.charge, 0) : calculatedDeliveryFee;
-      const orderDiscount = idx === 0 ? Math.min(groupSubtotal, verifiedDiscount) : 0;
-      const orderWalletPart = idx === 0 ? Math.min(Math.max(0, groupSubtotal - orderDiscount), verifiedWalletDiscount) : 0;
-      const orderTotal = Math.round(Math.max(0, groupSubtotal + groupDeliveryFee - orderDiscount - orderWalletPart));
+    const shopGroups = [...vendorGroups.values()];
+    const totals = orderTotals(
+      shopGroups.map((groupItems) => {
+        // TMT and loose material each bring their own charge, which replaces the normal fee; both apply if a shop sends both
+        const ownCharges = [tmtPricing, loosePricing].map((pricing) => pricing.vendors[groupItems[0].vendorId]).filter(Boolean);
+        return {
+          goods: groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0),
+          delivery: ownCharges.length > 0 ? ownCharges.reduce((sum, v) => sum + v.charge, 0) : calculatedDeliveryFee,
+        };
+      }),
+      { coupon: verifiedDiscount, wallet: verifiedWalletDiscount }
+    );
+    // Only what the orders really use leaves the customer's wallet
+    verifiedWalletDiscount = totals.wallet;
 
-      return prisma.order.create({
+    // Never charge a total other than the one the customer saw. Apps from before this check don't send it.
+    const shownTotal = req.body.shownTotal;
+    if (shownTotal !== undefined && Math.abs(Number(shownTotal) - totals.total) > 0.5) {
+      throw new ClientError("Prices have changed since you added these items. Please check the new total and order again.", 409);
+    }
+
+    const orderInputs = shopGroups.map((groupItems, idx) => {
+      const shopOrder = totals.orders[idx];
+
+      return {
         data: {
           customerId: targetCustomerId,
           addressId,
-          totalAmount: orderTotal,
-          deliveryFee: groupDeliveryFee,
-          discountAmount: orderDiscount,
-          walletDiscount: orderWalletPart,
-          couponCode: idx === 0 && verifiedCouponCode ? verifiedCouponCode : null,
+          totalAmount: shopOrder.total,
+          deliveryFee: shopOrder.delivery,
+          discountAmount: shopOrder.discount,
+          walletDiscount: shopOrder.wallet,
+          couponCode: shopOrder.discount > 0 ? verifiedCouponCode : null,
           paymentMode: "COD",
           status: "PENDING",
           idempotencyKey: idempotencyKey ? (idx === 0 ? String(idempotencyKey) : `${idempotencyKey}__v${idx + 1}`) : null,
@@ -5449,39 +5467,46 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
           customer: { select: SAFE_USER_SELECT },
           address: true,
         },
-      });
+      };
     });
-
-    const stockOps = [...stockRequested.entries()].map(([vpId, qty]) => {
-      const vp = liveProducts.find((p) => p.id === vpId);
-      const dec = Math.min(Number(vp?.stockQty || 0), qty);
-      return dec > 0
-        ? prisma.vendorProduct.updateMany({ where: { id: vpId, stockQty: { gte: dec } }, data: { stockQty: { decrement: dec } } })
-        : null;
-    }).filter(Boolean);
-
-    const walletOps = [];
-    if (verifiedWalletDiscount > 0) {
-      walletOps.push(
-        prisma.user.update({
-          where: { id: targetCustomerId },
-          data: { walletBalance: { decrement: verifiedWalletDiscount } },
-        }),
-        prisma.walletTransaction.create({
-          data: {
-            userId: targetCustomerId,
-            amount: -verifiedWalletDiscount,
-            type: "ORDER_REDEMPTION",
-            description: `Wallet discount applied on checkout`,
-          },
-        })
-      );
-    }
 
     let createdOrders;
     try {
-      const results = await prisma.$transaction([...orderCreates, ...stockOps, ...walletOps]);
-      createdOrders = results.slice(0, orderCreates.length);
+      createdOrders = await prisma.$transaction(async (tx) => {
+        const created = [];
+        for (const input of orderInputs) created.push(await tx.order.create(input));
+
+        // Another order may have taken the stock since the check above: then everything here rolls back.
+        // Listings are always updated in the same order, so two checkouts can't block each other.
+        for (const [vpId, qty] of [...stockRequested].sort(([a], [b]) => (a < b ? -1 : 1))) {
+          const taken = await tx.vendorProduct.updateMany({
+            where: { id: vpId, stockQty: { gte: qty } },
+            data: { stockQty: { decrement: qty } },
+          });
+          if (taken.count === 0) {
+            const now = await tx.vendorProduct.findUnique({ where: { id: vpId }, select: { stockQty: true } });
+            throw shortStockError(vpId, now?.stockQty);
+          }
+        }
+
+        if (verifiedWalletDiscount > 0) {
+          // Two orders at once must not spend the same wallet money
+          const paid = await tx.user.updateMany({
+            where: { id: targetCustomerId, walletBalance: { gte: verifiedWalletDiscount } },
+            data: { walletBalance: { decrement: verifiedWalletDiscount } },
+          });
+          if (paid.count === 0) throw new ClientError("Your wallet balance has changed. Please check the new total and order again.", 409);
+          await tx.walletTransaction.create({
+            data: {
+              userId: targetCustomerId,
+              amount: -verifiedWalletDiscount,
+              type: "ORDER_REDEMPTION",
+              description: `Wallet discount applied on checkout`,
+            },
+          });
+        }
+        return created;
+      }, { maxWait: 10000, timeout: 15000 });
     } catch (txErr) {
       // Concurrent retry with the same idempotency key: the other request won
       if (txErr.code === "P2002" && idempotencyKey) {

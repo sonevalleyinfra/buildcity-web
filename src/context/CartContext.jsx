@@ -7,7 +7,7 @@ import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
 import { finishCartLoad, keepUnsaved, mergeCarts } from "../utils/cartMerge";
 import { generateProductPacks, isPackOnly } from "../utils/productPacks";
-import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId } from "../utils/tmtCart";
+import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId, withLivePrice } from "../utils/tmtCart";
 
 const readCart = (key) => {
   try {
@@ -171,7 +171,6 @@ export function CartProvider({ children }) {
     setItems((prev) => {
       const existing = prev.find((i) => i.id === product.id);
       const base = product.basePrice || product.price;
-      const calculatedPrice = Math.round(base * (region?.priceFactor || 1));
       const currentRegId = region?.id || "varanasi";
       const currentRegName = region?.name || "Varanasi";
 
@@ -187,7 +186,7 @@ export function CartProvider({ children }) {
         {
           ...product,
           basePrice: base,
-          price: calculatedPrice,
+          price: base,
           qty,
           addedRegionId: currentRegId,
           addedRegionName: currentRegName,
@@ -208,17 +207,11 @@ export function CartProvider({ children }) {
     });
   };
 
-  // Steel rates move often: keep the saved TMT rates in step with the live listings
-  const syncTmtRates = useCallback((products) => {
+  // Keep every line at the shop's price today, so checkout never charges more than the cart shows
+  const syncPrices = useCallback((products) => {
     setItems((prev) => {
-      let changed = false;
-      const next = prev.map((i) => {
-        const live = isTmtItem(i) ? products.find((p) => p.id === i.productId)?.tmt : null;
-        if (!live || JSON.stringify(live) === JSON.stringify(i.tmt)) return i;
-        changed = true;
-        return { ...i, tmt: live };
-      });
-      return changed ? next : prev;
+      const next = prev.map((i) => withLivePrice(i, products));
+      return next.some((i, n) => i !== prev[n]) ? next : prev;
     });
   }, [setItems]);
 
@@ -425,11 +418,12 @@ export function CartProvider({ children }) {
     <CartContext.Provider
       value={{
         items,
+        cartReady: isPartner || cart.key === cartStorageKey,
         tmtVendors,
         looseShort,
         addItem,
         addTmt,
-        syncTmtRates,
+        syncPrices,
         buyNow,
         removeItem,
         updateQty,

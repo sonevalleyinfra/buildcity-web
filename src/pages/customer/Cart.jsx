@@ -1,3 +1,4 @@
+import QtyStepper from "../../components/ui/QtyStepper";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
@@ -5,7 +6,7 @@ import MobileHeader from "../../components/ui/MobileHeader";
 import { realMrp, rupees } from "../../utils/priceDisplay";
 import { isPackLine, isPackOnly } from "../../utils/productPacks";
 import EmptyState from "../../components/ui/EmptyState";
-import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, MinusIcon, PinIcon, PlusIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
+import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, PinIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
 import { useStorefront } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
@@ -15,6 +16,7 @@ import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
 import { cleanProductImage } from "../../utils/productImage";
 import { formatQty, isLoose, unitWord } from "../../utils/steelPricing";
+import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
@@ -35,7 +37,7 @@ export default function Cart() {
     items, 
     tmtVendors,
     looseShort,
-    syncTmtRates,
+    syncPrices,
     updateQty, 
     removeItem, 
     subtotal, 
@@ -59,10 +61,10 @@ export default function Cart() {
     }
   }, [fetchWalletSettings]);
 
-  // Steel rates change often: always show the vendor's current ones
+  // Prices change: always show the shop's current ones
   useEffect(() => {
-    syncTmtRates(products);
-  }, [products, items, syncTmtRates]);
+    syncPrices(products);
+  }, [products, items, syncPrices]);
 
   // Database se aane wale coupons ka state
   const [dbCoupons, setDbCoupons] = useState(adminCoupons);
@@ -149,6 +151,13 @@ export default function Cart() {
     });
     return set;
   }, [items, products, vendors]);
+
+  // The most of a line the shop can supply today; unknown listings are checked by the server
+  const stockLimit = (item) => {
+    const live = products.find((p) => p.id === item.id || p.id === item.productId);
+    const stock = Number(live?.stockQty);
+    return live && Number.isFinite(stock) ? Math.floor(stock / (isPackLine(item) ? Number(item.packQty) || 1 : 1)) : undefined;
+  };
 
   const hasUnavailableItems = unavailableItemIds.size > 0;
 
@@ -305,7 +314,7 @@ export default function Cart() {
     setCouponNotice(null);
   };
 
-  const baseDeliveryFee = Number(region?.baseDeliveryCharge) || 49;
+  const baseDeliveryFee = districtFee(region);
   const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount) || 2000;
   const isFreeDeliveryProgramActive = walletSettings?.freeDeliveryEnabled !== false;
   // TMT has its own weight-based charge and stays out of the free-delivery offer
@@ -328,10 +337,11 @@ export default function Cart() {
   const hasTmtKind = tmtVendors.some((v) => !v.loose);
   const hasLooseKind = tmtVendors.some((v) => v.loose);
   const sizedDeliveryText = hasTmtKind && hasLooseKind ? "TMT, sand and gitti delivery goes by quantity" : hasLooseKind ? "Sand and gitti delivery goes by quantity" : "TMT delivery goes by weight";
-  const couponDiscount = appliedCoupon ? Number(appliedCoupon.discountAmount) || 0 : 0;
-  const total = Math.round(Math.max(0, subtotal + deliveryCharge - couponDiscount));
+  const totals = orderTotals(delivery.shops, { coupon: appliedCoupon?.discountAmount });
+  const couponDiscount = totals.discount;
+  const total = totals.total;
   const mrpDiscount = Math.max(0, Math.round((Number(mrpTotal || 0) - Number(subtotal || 0)) * 100) / 100);
-  const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee : 0);
+  const totalSavings = mrpDiscount + couponDiscount + (isFreeDelivery ? baseDeliveryFee * delivery.otherShops : 0);
 
   if (items.length === 0) {
     return (
@@ -522,28 +532,7 @@ export default function Cart() {
                           onChange={(q) => updateQty(item.id, q)}
                         />
                       ) : (
-                      <div className="flex items-center rounded-xl ring-1 ring-slate-200 bg-white shrink-0">
-                        <button
-                          onClick={() => updateQty(item.id, item.qty - 1)}
-                          className="w-9 h-9 text-navy-900 rounded-l-xl flex items-center justify-center hover:bg-slate-100 transition-colors active:scale-95 cursor-pointer select-none"
-                          title="Decrease quantity"
-                          aria-label="Decrease quantity"
-                        >
-                          <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                        <span className="min-w-8 text-center text-sm font-semibold text-navy-950 tabular-nums select-none" aria-live="polite">
-                          {item.qty}
-                        </span>
-                        <button
-                          disabled={isItemUnavailable}
-                          onClick={() => updateQty(item.id, item.qty + 1)}
-                          className="w-9 h-9 text-navy-900 rounded-r-xl flex items-center justify-center hover:bg-slate-100 transition-colors active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none"
-                          title="Increase quantity"
-                          aria-label="Increase quantity"
-                        >
-                          <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                      </div>
+                        <QtyStepper size="sm" value={item.qty} max={stockLimit(item)} disabled={isItemUnavailable} label={`${item.name} quantity`} onChange={(q) => updateQty(item.id, q)} />
                       )}
 
                       {/* Pricing aur MRP savings calculation */}
@@ -744,6 +733,9 @@ export default function Cart() {
                 <div className="flex justify-between items-center text-slate-600 gap-2">
                   <div className="flex flex-col">
                     <span className="truncate">Delivery fee</span>
+                    {delivery.otherShops > 1 && !isFreeDelivery && (
+                      <span className="text-xs text-slate-400">₹{baseDeliveryFee} for each of {delivery.otherShops} shops</span>
+                    )}
                     {tmtVendors.length > 0 && <span className="text-xs text-slate-400">{sizedDeliveryText}</span>}
                     {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
                       <span className="text-xs text-slate-400">
@@ -754,7 +746,7 @@ export default function Cart() {
                   <div className="text-right shrink-0">
                     {deliveryCharge === 0 ? (
                       <div className="flex items-center gap-1.5 justify-end">
-                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee}</span>}
+                        {isFreeDelivery && <span className="line-through text-slate-400 text-xs tabular-nums">₹{baseDeliveryFee * delivery.otherShops}</span>}
                         <span className="text-emerald-700 font-semibold text-sm">
                           Free
                         </span>

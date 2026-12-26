@@ -1,3 +1,4 @@
+import { isDisabled } from "../utils/listingState";
 import { getOrderView } from "../orderView";
 import { ProductThumb, ProductRowSkeleton } from "./ProductsTab";
 import WeeklyActivity from "./WeeklyActivity";
@@ -74,8 +75,8 @@ export default function OverviewTab({
 }) {
   const now = new Date();
   const firstName = String(ownerName || "").trim().split(/\s+/)[0] || "Partner";
-  const liveCount = vendorProducts.filter((p) => p.approvalStatus !== "PENDING_REVIEW" && p.approvalStatus !== "REJECTED").length;
-  const outOfStock = vendorProducts.filter((p) => !(Number(p.stockQty) > 0)).length;
+  const liveCount = vendorProducts.filter((p) => p.approvalStatus !== "PENDING_REVIEW" && p.approvalStatus !== "REJECTED" && !isDisabled(p)).length;
+  const outOfStock = vendorProducts.filter((p) => !isDisabled(p) && !(Number(p.stockQty) > 0)).length;
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -201,7 +202,8 @@ export default function OverviewTab({
             <ul className="vd-stagger divide-y divide-slate-100 pb-1">
               {vendorProducts.slice(0, 5).map((p, idx) => {
                 const img = imageFor(p);
-                const out = !(Number(p.stockQty) > 0);
+                const off = isDisabled(p);
+                const out = !off && !(Number(p.stockQty) > 0);
                 return (
                   <li key={p.id} style={{ "--i": idx }}>
                     <button
@@ -212,8 +214,8 @@ export default function OverviewTab({
                       <ProductThumb src={img.src} fallback={img.fallback} alt={p.name} className="h-10 w-10" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{p.name}</p>
-                        <p className={`mt-0.5 text-xs ${out ? "font-medium text-brand-700" : "text-emerald-600"}`}>
-                          {out ? "Out of stock" : `${Number(p.stockQty).toLocaleString("en-IN")} in stock`}
+                        <p className={`mt-0.5 text-xs ${off ? "text-slate-500" : out ? "font-medium text-brand-700" : "text-emerald-600"}`}>
+                          {off ? "Disabled" : out ? "Out of stock" : `${Number(p.stockQty).toLocaleString("en-IN")} in stock`}
                         </p>
                       </div>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{inr(p.price)}</span>

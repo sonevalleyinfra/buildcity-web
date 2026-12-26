@@ -2610,6 +2610,24 @@ export function AdminProvider({ children }) {
     fetchCloudData();
   };
 
+  // Take a listing off sale or put it back. Nothing changes on screen until the server has saved it.
+  const setListingActive = async (id, isActive) => {
+    const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive }),
+    });
+    if (!res.ok) throw new Error(await readServerError(res, "Failed to update the product"));
+    const saved = { isActive: (await res.json()).isActive !== false };
+    markRecentEdit(id, saved);
+    setProducts((prev) => {
+      const updated = prev.map((p) => (p.id === id ? { ...p, ...saved } : p));
+      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+    fetchCloudData();
+  };
+
   const removeVendorProductListing = (id) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
@@ -2776,6 +2794,7 @@ export function AdminProvider({ children }) {
         assignMasterProductToVendor,
         updateVendorProductListing,
         saveTmtListing,
+        setListingActive,
         removeVendorProductListing,
         updateListingApprovalStatus,
         updateOrderStatus,

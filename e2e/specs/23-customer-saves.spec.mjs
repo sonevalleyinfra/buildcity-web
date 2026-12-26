@@ -88,21 +88,23 @@ test("a wallet credit whose answer is lost is added once", async ({ page }) => {
   await page.getByRole("dialog", { name: "Admin menu" }).getByRole("button", { name: /^Wallet/ }).click();
   await page.getByPlaceholder("Search phone or name...").fill(customerPhone());
 
-  // The first answer is thrown away. The app then tries its second address, which is sent to the test server here.
-  const here = new URL(page.url()).origin;
-  const ids = [];
+  // The server gets the first request, but its answer is thrown away, so the admin presses the button again
+  let calls = 0;
   await page.route("**/api/v1/admin/wallet-adjust", async (route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, authorization, content-type, x-request-id" } });
-    ids.push(await route.request().headerValue("x-request-id"));
-    const response = await route.fetch({ url: `${here}/api/v1/admin/wallet-adjust` });
-    if (ids.length === 1) return route.abort("connectionreset");
-    return route.fulfill({ response, headers: { ...response.headers(), "access-control-allow-origin": "*" } });
+    if (route.request().method() === "OPTIONS") return route.continue();
+    calls += 1;
+    const response = await route.fetch();
+    return calls === 1 ? route.abort("connectionreset") : route.fulfill({ response });
   });
   await page.getByRole("button", { name: "Adjust", exact: true }).first().click();
   await page.getByPlaceholder("e.g. 100").fill("7");
+  await page.getByPlaceholder("e.g. Compensation for dispatch delay").fill("Lost answer");
+  await page.getByRole("button", { name: "Confirm Adjustment" }).click();
+  await expect(page.getByText("Adjustment failed")).toBeVisible();
+  expect(await balance()).toBe(before + 7);
+  await page.getByRole("alertdialog").getByRole("button").first().click();
   await page.getByRole("button", { name: "Confirm Adjustment" }).click();
   await expect(page.getByText(`New balance: ₹${(before + 7).toLocaleString("en-IN")}`)).toBeVisible();
-  expect(ids).toHaveLength(2);
-  expect(ids[0]).toBe(ids[1]);
+  expect(calls).toBe(2);
   expect(await balance()).toBe(before + 7);
 });

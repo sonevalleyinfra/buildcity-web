@@ -396,7 +396,7 @@ model Coupon {
   title          String
   discountAmount Decimal  @default(100.00)
   minOrder       Decimal  @default(1000.00)
-  expiryDate     String?  @default("2026-12-31")
+  expiryDate     String?  // YYYY-MM-DD, empty for no end date
   desc           String?
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())

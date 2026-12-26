@@ -90,7 +90,7 @@ export default function VendorDashboard() {
       }),
   });
   const editor = useListingEditor({ updateVendorProductListing, saveTmtListing, showAlert });
-  const productView = useVendorProducts({ products, categories, vendorId, vendor, user, shopName, ownerName });
+  const productView = useVendorProducts({ products, categories, vendorId, vendor, user });
   const { vendorProducts } = productView;
   const { stats } = feed;
 

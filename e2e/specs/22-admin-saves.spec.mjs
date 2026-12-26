@@ -1,0 +1,116 @@
+// A save that fails says why and keeps the form; a price edit leaves the stock alone; the customers tab shows
+// the server's counts; and the DR's catalogue fits a phone with a long shop name.
+import { randomUUID } from "node:crypto";
+import { test, expect, autoPickRegion } from "../fixtures.mjs";
+import { ADMIN, DR, REGION_NAME, VENDOR, apiFetch, partnerToken, passwordFor } from "../api.mjs";
+import { PRODUCT_NAME, runId } from "../state.mjs";
+
+// Playwright runs beforeAll again after a failed test, so each run of it gets its own product
+let NAME;
+const LONG_SHOP = `Shri Vishwanath Building Materials And Hardware Trading Company ${runId()}`;
+let admin;
+let listingId;
+
+test.beforeAll(async () => {
+  NAME = `Berger Wall Primer ${randomUUID().slice(0, 8)}`;
+  admin = await partnerToken(ADMIN);
+  const post = async (path, body) => {
+    const res = await apiFetch(path, { method: "POST", token: admin, body });
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    return res.json;
+  };
+  const seeded = (await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.name === PRODUCT_NAME);
+  const master = await post("/api/v1/master-products", { name: NAME, categoryId: seeded.categoryId, unit: "Piece", suggestedPrice: 200 });
+  const list = (vendorId) => post("/api/v1/vendor/listings", { masterProductId: master.id, vendorId, regionName: REGION_NAME, price: 200, mrp: 250, stockQty: 80 });
+  listingId = (await list(seeded.vendorId)).id;
+  const shop = await post("/api/v1/vendors", { shopName: LONG_SHOP, ownerName: "E2E Owner", phone: `8${String(Date.now()).slice(-9)}`, password: `E2e-${randomUUID()}`, regionName: REGION_NAME });
+  await list(shop.vendor?.id || shop.id);
+});
+
+const login = async (page, account, url) => {
+  await autoPickRegion(page, REGION_NAME);
+  await page.goto("/vendor/login");
+  await page.getByPlaceholder("10-digit number").fill(account.phone);
+  await page.getByPlaceholder("Enter password").fill(passwordFor(account));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(url);
+};
+const openAdminTab = async (page, name) => {
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("dialog", { name: "Admin menu" }).getByRole("button", { name: new RegExp(`^${name}`) }).click(); // some show a count
+};
+const pageWidth = (page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+test("admin: a refused category shows the reason and keeps what was typed; customers show real counts", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await login(page, ADMIN, /\/admin/);
+
+  await openAdminTab(page, "Categories");
+  const existing = (await apiFetch("/api/v1/categories")).json[0].name;
+  await page.getByTestId("categories-header").getByRole("button", { name: "Add category" }).click();
+  const field = page.getByPlaceholder(/^Category Name/);
+  await field.fill(existing);
+  await page.locator("form").filter({ has: field }).getByRole("button", { name: "Save", exact: true }).click();
+  const alert = page.getByRole("alertdialog");
+  await expect(alert).toContainText("already exists");
+  await alert.getByRole("button").last().click();
+  await expect(field).toHaveValue(existing);
+
+  await openAdminTab(page, "Coupons");
+  await page.screenshot({ path: info.outputPath("coupons.png"), fullPage: true, animations: "disabled" });
+  expect(await pageWidth(page)).toBeLessThanOrEqual(360);
+
+  await openAdminTab(page, "Customers");
+  const { usersPage } = (await apiFetch("/api/v1/cloud-sync", { token: admin })).json;
+  const customers = (await apiFetch("/api/v1/users", { token: admin })).json;
+  const buyer = (customers.users || customers).find((u) => u.role === "CUSTOMER" && u.orders?.length > 0);
+  expect(usersPage.withOrders).toBeGreaterThan(0);
+  await expect(page.getByText("Have placed orders").locator("..")).toContainText(String(usersPage.withOrders));
+  await expect(page.getByText("With a saved address").locator("..")).toContainText(String(usersPage.withAddress));
+  const row = page.getByRole("row").filter({ hasText: buyer.phone });
+  await expect(row).toContainText(/[1-9]\d* orders?/);
+  await expect(row).toContainText(buyer.addresses[0].street);
+  await page.screenshot({ path: info.outputPath("customers.png"), fullPage: true, animations: "disabled" });
+});
+
+test("vendor: a failed save keeps the sheet open, and a new price does not touch the stock", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await login(page, VENDOR, /\/vendor\/dashboard/);
+  await page.getByRole("button", { name: /^Products/ }).locator("visible=true").first().click();
+  await page.getByRole("button", { name: `Edit ${NAME}` }).click({ position: { x: 120, y: 20 } });
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel(/price/i).first().fill("190");
+
+  // Sales made since the sheet was opened
+  expect((await apiFetch(`/api/v1/vendor/listings/${listingId}`, { method: "PATCH", token: admin, body: { stockQty: 37 } })).status).toBe(200);
+
+  const url = `**/api/v1/vendor/listings/${listingId}`;
+  await page.route(url, (route) => route.abort());
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  const alert = page.getByRole("alertdialog");
+  await expect(alert).toContainText("Not saved");
+  await alert.getByRole("button").last().click();
+  await expect(sheet.getByLabel(/price/i).first()).toHaveValue("190");
+
+  await page.unroute(url);
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(alert).toContainText("Listing updated");
+  await expect(sheet).toHaveCount(0);
+  const saved = (await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.id === listingId);
+  expect([Number(saved.price), saved.stockQty]).toEqual([190, 37]);
+});
+
+test("DR: a long shop name fits the catalogue at 360 px, with Reject in reach", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await login(page, DR, /\/dr\/dashboard/);
+  await page.getByRole("button", { name: /^Catalog/ }).locator("visible=true").first().click();
+  const shop = page.getByText(LONG_SHOP).locator("visible=true").first();
+  await expect(shop).toBeVisible();
+  for (const name of await page.getByRole("button", { name: "Reject", exact: true }).locator("visible=true").all()) {
+    const { x, width } = await name.boundingBox();
+    expect(x + width).toBeLessThanOrEqual(360);
+  }
+  await shop.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("dr-catalogue.png"), animations: "disabled" });
+  expect(await pageWidth(page)).toBeLessThanOrEqual(360);
+});

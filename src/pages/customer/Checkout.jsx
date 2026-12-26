@@ -238,7 +238,7 @@ export default function Checkout() {
 
   const baseDeliveryFee = districtFee(region);
   const activeWalletSettings = walletData?.settings || adminWalletSettings || {};
-  const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount) || 2000;
+  const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount ?? 2000);
   const isFreeDeliveryProgramActive = activeWalletSettings.freeDeliveryEnabled !== false;
   // TMT has its own weight-based charge and stays out of the free-delivery offer
   const delivery = cartDelivery({ items: checkoutItems, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
@@ -272,8 +272,8 @@ export default function Checkout() {
 
   const maxWalletApplicable = useMemo(() => {
     if (!walletRedeemEnabled || walletBalance <= 0) return 0;
-    const maxPercent = Number(walletSettings.maxWalletUsagePercent || 10);
-    const maxFlat = Number(walletSettings.maxWalletUsageFlat || 500);
+    const maxPercent = Number(walletSettings.maxWalletUsagePercent ?? 10);
+    const maxFlat = Number(walletSettings.maxWalletUsageFlat ?? 500);
     const limit = Math.min(Math.floor(walletBalance), Math.floor((checkoutSubtotal * maxPercent) / 100), maxFlat);
     return orderTotals(delivery.shops, { coupon: couponDiscount, wallet: limit }).wallet;
   }, [walletRedeemEnabled, walletBalance, walletSettings, checkoutSubtotal, delivery.shops, couponDiscount]);
@@ -295,12 +295,7 @@ export default function Checkout() {
     setCouponError("");
     if (!code) return;
 
-    const list = Array.isArray(coupons) && coupons.length > 0 ? coupons : [
-      { code: "BUILDCITY100", title: "Flat ₹100 OFF", minOrder: 1000, discountAmount: 100, expiryDate: "2026-12-31", isActive: true },
-      { code: "SUPER500", title: "Flat ₹500 OFF", minOrder: 5000, discountAmount: 500, expiryDate: "2026-12-31", isActive: true },
-      { code: "WELCOME200", title: "Flat ₹200 OFF", minOrder: 1500, discountAmount: 200, expiryDate: "2026-12-31", isActive: true },
-    ];
-    const matched = list.find((c) => c.code === code);
+    const matched = (coupons || []).find((c) => c.code === code);
     if (!matched) {
       setCouponError(`Invalid coupon code "${code}". Please enter a valid coupon.`);
       return;
@@ -878,7 +873,8 @@ export default function Checkout() {
                         setCheckoutCouponCode(e.target.value.toUpperCase());
                         setCouponError("");
                       }}
-                      placeholder="e.g. BUILDCITY100"
+                      placeholder="Enter coupon code"
+                      aria-label="Coupon code"
                       className="flex-1 text-xs border border-slate-200 rounded-lg px-3 py-2 uppercase font-mono font-bold tracking-wider outline-none focus:border-brand-500"
                     />
                     <button
@@ -956,7 +952,7 @@ export default function Checkout() {
                         : `Apply ₹${maxWalletApplicable.toLocaleString("en-IN")} from your wallet`}
                     </p>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      (Max {walletSettings.maxWalletUsagePercent || 10}% / ₹{walletSettings.maxWalletUsageFlat || 500} per order)
+                      (Max {walletSettings.maxWalletUsagePercent ?? 10}% / ₹{walletSettings.maxWalletUsageFlat ?? 500} per order)
                     </p>
                   </div>
                 </label>

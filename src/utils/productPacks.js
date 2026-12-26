@@ -318,15 +318,6 @@ export function generateProductPacks(product) {
     }
   }
 
-  if (!isBulkOnByVendor && product.id && typeof window !== "undefined") {
-    try {
-      const storedBulk = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-      if (storedBulk[product.id] === true) {
-        isBulkOnByVendor = true;
-      }
-    } catch {}
-  }
-
   // If vendor did NOT turn it on -> ONLY single unit (NO bulk rates)
   if (!isBulkOnByVendor) {
     return [basePack];
@@ -363,7 +354,7 @@ export function generateProductPacks(product) {
           discountPct,
           perUnitPrice: Math.round(price / qty),
           isBulk: true,
-          stock: pk.stock !== undefined && pk.stock !== "" ? Number(pk.stock) : (Number(product.stockQty) || 100),
+          stock: pk.stock !== undefined && pk.stock !== "" ? Number(pk.stock) : Number(product.stockQty ?? 100),
         };
       });
 

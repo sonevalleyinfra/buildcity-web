@@ -422,7 +422,7 @@ export default function Profile() {
                 <p className="text-[13px] font-medium text-navy-950 mt-2">You earn</p>
                 <p className="text-xs text-slate-500 mt-0.5 leading-snug">
                   {walletData?.settings?.referralRewardType === "PERCENTAGE"
-                    ? `${walletData?.settings?.referrerReward || 2}% on every qualifying order`
+                    ? `${walletData?.settings?.referrerReward ?? 2}% on every qualifying order`
                     : "Reward on qualifying orders"}
                 </p>
               </li>
@@ -551,7 +551,7 @@ export default function Profile() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <h4 className="text-sm font-semibold text-navy-950 leading-tight">
-                          {c.title || `Save ₹${c.discountAmount || 50} on your order`}
+                          {c.title || `Save ₹${c.discountAmount} on your order`}
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
                           {c.desc || `Valid on orders above ₹${Number(c.minOrder || 0).toLocaleString("en-IN")}`}

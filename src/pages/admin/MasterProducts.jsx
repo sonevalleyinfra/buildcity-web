@@ -127,7 +127,7 @@ export default function MasterProducts() {
   const remove = (p) =>
     showConfirm({
       title: "Delete Product?",
-      message: `Are you sure you want to delete "${tidy(p.name)}"? This will also remove it from vendor listings.`,
+      message: `"${tidy(p.name)}" can be deleted only if no vendor lists it.`,
       type: "danger",
       confirmText: "Yes, Delete",
       cancelText: "Cancel",
@@ -137,7 +137,7 @@ export default function MasterProducts() {
           await removeMasterProduct(p.id);
           showAlert({ title: "Product deleted", message: `"${tidy(p.name)}" has been removed.`, type: "success" });
         } catch (err) {
-          showAlert({ title: "Error", message: `Failed to delete product: ${err.message || err}`, type: "error" });
+          showAlert({ title: "Not deleted", message: err.message, type: "error" });
         } finally {
           setDeletingId(null);
         }

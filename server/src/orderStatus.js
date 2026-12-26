@@ -147,8 +147,8 @@ async function creditDeliveryRewards(tx, order, settings) {
     if (referrer) {
       const percentage = settings.referralRewardType === "PERCENTAGE" || !settings.referralRewardType;
       const reward = Math.round((percentage
-        ? share(Number(settings.referrerReward || 2), Number(settings.maxReferralRewardCap || 0))
-        : Number(settings.referrerReward || 100)) * 100) / 100;
+        ? share(Number(settings.referrerReward), Number(settings.maxReferralRewardCap || 0))
+        : Number(settings.referrerReward)) * 100) / 100;
       if (reward > 0) {
         await creditWallet(tx, {
           userId: referrer.id,

@@ -129,33 +129,8 @@ export default function DrDashboard() {
     assignMasterProductToVendor,
     setVendorStatus,
     updateListingApprovalStatus,
-    markRecentEdit,
   } = useAdmin();
   const { orders: contextOrders = [], updateOrderStatus } = useOrders() || {};
-
-  const recentDrEditsRef = useRef(new Map());
-
-  const markRecentDrEdit = (id, updates) => {
-    if (!id || !updates) return;
-    const key = String(id);
-    const existing = recentDrEditsRef.current.get(key);
-    recentDrEditsRef.current.set(key, {
-      updates: { ...(existing?.updates || {}), ...updates },
-      timestamp: Date.now(),
-    });
-    if (markRecentEdit) {
-      markRecentEdit(id, updates);
-    }
-  };
-
-  const getRecentDrEdit = (id) => {
-    if (!id) return null;
-    const entry = recentDrEditsRef.current.get(String(id));
-    if (entry && Date.now() - entry.timestamp < 6000) {
-      return entry.updates;
-    }
-    return null;
-  };
 
   // Direct live orders state from DB with zero-flicker persistent cache
   const [directOrders, setDirectOrders] = useState(() => {
@@ -291,8 +266,6 @@ export default function DrDashboard() {
         const data = await res.json();
         if (Array.isArray(data)) {
           const merged = data.map((v) => {
-            const recent = getRecentDrEdit(v.id);
-            if (recent) return { ...v, ...recent };
             return v;
           });
           setDirectVendors((prev) => {
@@ -340,7 +313,7 @@ export default function DrDashboard() {
               districtName: resolvedRegionName,
               mrp: Number(l.mrp || l.masterProduct?.suggestedPrice || Math.round((Number(l.price) || 100) * 1.2)),
               price: Number(l.price) || 100,
-              stockQty: Number(l.stockQty) || 100,
+              stockQty: Number(l.stockQty) || 0,
               imageUrl:
                 l.imageUrl ||
                 l.masterProduct?.imageUrl ||
@@ -350,8 +323,6 @@ export default function DrDashboard() {
               isVendorSuspended: Boolean(isVendorSuspended),
               addedBy: l.addedBy || "Vendor",
             };
-            const recent = getRecentDrEdit(l.id) || (l.masterProductId ? getRecentDrEdit(l.masterProductId) : null);
-            if (recent) item = { ...item, ...recent };
             return item;
           });
 
@@ -999,33 +970,42 @@ export default function DrDashboard() {
 
   const handleListingAction = async (listingId, nextStatus) => {
     if (busyListingAction) return;
-    const isApproved = nextStatus === "APPROVED";
     setBusyListingAction({ id: listingId, action: nextStatus });
-    markRecentDrEdit(listingId, { approvalStatus: nextStatus, isActive: isApproved });
-    setDirectProducts((prev) =>
-      prev.map((item) => (item.id === listingId ? { ...item, approvalStatus: nextStatus, isActive: isApproved } : item))
-    );
     try {
       await updateListingApprovalStatus(listingId, nextStatus);
       await fetchLiveProductsDirect();
       window.dispatchEvent(new CustomEvent("buildcity_products_updated"));
+    } catch (err) {
+      showAlert({ title: "Not saved", message: err.message, type: "error" });
     } finally {
       setBusyListingAction(null);
     }
   };
 
-  const handleToggleVendorStatus = async (vendorId, nextStatus) => {
+  const saveVendorStatus = async (vendorId, nextStatus) => {
     if (updatingVendorStatus) return;
-    markRecentDrEdit(vendorId, { status: nextStatus });
     setUpdatingVendorStatus({ id: vendorId, action: nextStatus });
     try {
-      setDirectVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, status: nextStatus } : v)));
       await setVendorStatus(vendorId, nextStatus);
       await fetchLiveVendorsDirect();
       window.dispatchEvent(new CustomEvent("buildcity_vendors_updated"));
+    } catch (err) {
+      showAlert({ title: "Not saved", message: err.message, type: "error" });
     } finally {
       setUpdatingVendorStatus(null);
     }
+  };
+
+  const handleToggleVendorStatus = (vendorId, nextStatus) => {
+    if (nextStatus !== "SUSPENDED") return saveVendorStatus(vendorId, nextStatus);
+    const shop = districtVendors.find((v) => v.id === vendorId)?.shopName || "This vendor";
+    showConfirm({
+      title: "Suspend this vendor?",
+      message: `${shop} can't sign in and customers stop seeing its products until you approve it again.`,
+      type: "warning",
+      confirmText: "Suspend",
+      onConfirm: () => saveVendorStatus(vendorId, nextStatus),
+    });
   };
 
   const handleDeleteVendor = async (v) => {
@@ -1120,8 +1100,6 @@ export default function DrDashboard() {
     if (isSubmittingEditVendor) return;
     setIsSubmittingEditVendor(true);
     const vendorToSave = { ...editingVendor };
-    markRecentDrEdit(vendorToSave.id, vendorToSave);
-    setDirectVendors((prev) => prev.map((v) => (v.id === vendorToSave.id ? { ...v, ...vendorToSave } : v)));
 
     try {
       await updateVendor(vendorToSave.id, vendorToSave);
@@ -1130,8 +1108,6 @@ export default function DrDashboard() {
       window.dispatchEvent(new CustomEvent("buildcity_vendors_updated"));
       showAlert({ title: "Vendor Updated", message: "Changes saved.", type: "success" });
     } catch (err) {
-      // Revert the optimistic row to the server's state
-      fetchLiveVendorsDirect();
       showAlert({ title: "Error", message: "Failed to update vendor: " + err.message, type: "error" });
     } finally {
       setIsSubmittingEditVendor(false);
@@ -1156,6 +1132,10 @@ export default function DrDashboard() {
       showAlert({ title: "Validation Error", message: "Choose a product and vendor, and enter a price.", type: "warning" });
       return;
     }
+    if (!productForm.tmtDraft && String(productForm.stockQty).trim() === "") {
+      showAlert({ title: "Enter the stock", message: "Enter how much the vendor has. Use 0 if there is none.", type: "warning" });
+      return;
+    }
     const tmt = productForm.tmtDraft ? checkTmtDraft(productForm.tmtDraft) : null;
     if (tmt?.error) {
       showAlert({ title: "Check the rates", message: tmt.error, type: "warning" });
@@ -1172,7 +1152,7 @@ export default function DrDashboard() {
         districtName: districtName,
         ...(tmt
           ? { price: tmt.value.price, mrp: tmt.value.mrp, stockQty: tmt.value.stockQty, customPacks: { sizeRates: tmt.value.sizeRates } }
-          : { price: Number(productForm.price), stockQty: Number(productForm.stockQty) || 100 }),
+          : { price: Number(productForm.price), stockQty: Number(productForm.stockQty) }),
         addedBy: `DR: ${user?.name || "DR"}`,
       });
 

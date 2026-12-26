@@ -196,15 +196,7 @@ export default function ProductDetail() {
     }
 
     if (realProd) {
-      let resolvedMrp = Number(realProd.mrp || 0);
-      if (resolvedMrp <= 0) {
-        try {
-          const storedMrps = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
-          if (storedMrps[realProd.id] && Number(storedMrps[realProd.id]) > 0) {
-            resolvedMrp = Number(storedMrps[realProd.id]);
-          }
-        } catch {}
-      }
+      const resolvedMrp = Number(realProd.mrp || 0);
       const mrp = resolvedMrp > 0
         ? resolvedMrp
         : (realProd.masterProduct?.mrp ? Number(realProd.masterProduct.mrp) : 0);
@@ -263,14 +255,6 @@ export default function ProductDetail() {
             return cp.packs;
           }
           if (Array.isArray(cp) && cp.length > 0) return cp;
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-            if (stored[realProd.id]) {
-              const val = stored[realProd.id];
-              if (Array.isArray(val) && val.length > 0) return val;
-              if (val && typeof val === "object" && Array.isArray(val.packs)) return val.packs;
-            }
-          } catch {}
           return null;
         })(),
         bulkEnabled: (() => {
@@ -284,10 +268,6 @@ export default function ProductDetail() {
           if (cp && typeof cp === "object" && !Array.isArray(cp) && cp.bulkEnabled !== undefined) {
             return Boolean(cp.bulkEnabled);
           }
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-            if (stored[realProd.id] !== undefined) return Boolean(stored[realProd.id]);
-          } catch {}
           return false;
         })(),
         mmPricingEnabled: (() => {
@@ -301,10 +281,6 @@ export default function ProductDetail() {
           if (cp && typeof cp === "object" && !Array.isArray(cp) && cp.mmPricingEnabled !== undefined) {
             return Boolean(cp.mmPricingEnabled);
           }
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-            if (stored[realProd.id] !== undefined) return Boolean(stored[realProd.id]);
-          } catch {}
           return false;
         })(),
         mmRates: (() => {
@@ -316,10 +292,6 @@ export default function ProductDetail() {
           if (cp && typeof cp === "object" && cp.mmRates) {
             return cp.mmRates;
           }
-          try {
-            const stored = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-            if (stored[realProd.id]) return stored[realProd.id];
-          } catch {}
           return null;
         })(),
         description:

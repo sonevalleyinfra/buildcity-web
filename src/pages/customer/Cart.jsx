@@ -25,12 +25,6 @@ import { TMT_SHOP_PATH } from "../../config/marts";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtQtyInput from "../../components/tmt/TmtQtyInput";
 
-const AVAILABLE_COUPONS = [
-  { code: "BUILDCITY100", title: "Flat ₹100 OFF", minOrder: 1000, discountAmount: 100, expiryDate: "2026-12-31", isActive: true, desc: "Valid on orders above ₹1,000" },
-  { code: "SUPER500", title: "Flat ₹500 OFF", minOrder: 5000, discountAmount: 500, expiryDate: "2026-12-31", isActive: true, desc: "Bulk order discount above ₹5,000" },
-  { code: "WELCOME200", title: "Flat ₹200 OFF", minOrder: 1500, discountAmount: 200, expiryDate: "2026-12-31", isActive: true, desc: "Special welcome coupon for new site orders" },
-];
-
 export default function Cart() {
   const { user } = useAuth();
   const { 
@@ -68,6 +62,7 @@ export default function Cart() {
 
   // Database se aane wale coupons ka state
   const [dbCoupons, setDbCoupons] = useState(adminCoupons);
+  const [couponsLoaded, setCouponsLoaded] = useState(false);
   const [isUpdatingPrices, setIsUpdatingPrices] = useState(false);
 
   // Apply kiye gaye coupon ka state
@@ -226,7 +221,8 @@ export default function Cart() {
         const res = await authFetch(`${API_BASE_URL}/api/v1/coupons`);
         if (res.ok) {
           const data = await res.json();
-          if (isMounted && Array.isArray(data) && data.length > 0) {
+          if (isMounted && Array.isArray(data)) {
+            setCouponsLoaded(true);
             setDbCoupons((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
           }
         }
@@ -258,15 +254,14 @@ export default function Cart() {
     };
   }, []);
 
-  const rawCouponsList = dbCoupons.length > 0 ? dbCoupons : adminCoupons;
   const availableCouponsList = useMemo(() => {
-    const list = rawCouponsList.length > 0 ? rawCouponsList : AVAILABLE_COUPONS;
+    const list = couponsLoaded ? dbCoupons : adminCoupons;
     return list.map((c) => ({
       ...c,
       discountAmount: Number(c.discountAmount) || 0,
       minOrder: Number(c.minOrder) || 0,
     }));
-  }, [rawCouponsList, adminCoupons]);
+  }, [couponsLoaded, dbCoupons, adminCoupons]);
 
   const todayStr = new Date().toISOString().split("T")[0];
   const validCoupons = availableCouponsList.filter((c) => {
@@ -274,6 +269,16 @@ export default function Cart() {
     return c.isActive !== false && !isExpired;
   });
   const bestCoupon = validCoupons[0];
+
+  // A coupon left in the cart from an earlier visit may have ended or been deleted since
+  const couponEnded = couponsLoaded && appliedCoupon && !validCoupons.some((c) => c.code === appliedCoupon.code) ? appliedCoupon.code : "";
+  useEffect(() => {
+    if (!couponEnded) return;
+    removeCoupon();
+    setCouponCode("");
+    setCouponNotice(null);
+    setCouponError(`Coupon ${couponEnded} has ended, so we removed it.`);
+  }, [couponEnded, removeCoupon]);
 
   const handleApplyCoupon = (codeToApply) => {
     const targetCode = (codeToApply || couponCode).trim().toUpperCase();
@@ -315,14 +320,14 @@ export default function Cart() {
   };
 
   const baseDeliveryFee = districtFee(region);
-  const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount) || 2000;
+  const freeDeliveryThreshold = Number(walletSettings?.freeDeliveryMinAmount ?? 2000);
   const isFreeDeliveryProgramActive = walletSettings?.freeDeliveryEnabled !== false;
   // TMT has its own weight-based charge and stays out of the free-delivery offer
   const delivery = cartDelivery({ items, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
   const showFreeDeliveryOffer = isFreeDeliveryProgramActive && delivery.hasOtherVendors;
   const isFreeDelivery = delivery.isFree && delivery.hasOtherVendors;
   const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
+  const freeDeliveryProgress = freeDeliveryThreshold > 0 ? Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100)) : 100;
   const deliveryCharge = delivery.charge;
   const tmtMart = findMart(marts, "tmt");
   const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
@@ -563,19 +568,22 @@ export default function Cart() {
           {/* Right sidebar: coupon box aur order summary */}
           <div className="space-y-4 w-full min-w-0">
             
-            {/* Coupon code apply karne ka box */}
+            {/* Coupon code apply karne ka box. With no offers there is nothing to enter, so it stays away. */}
+            {(validCoupons.length > 0 || appliedCoupon || couponError) && (
             <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 space-y-3 w-full min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-semibold text-navy-950 truncate">
                   <TagIcon className="h-4 w-4 text-slate-500" />
                   Coupons
                 </span>
-                <button
-                  onClick={() => setShowCouponsModal((v) => !v)}
-                  className="h-8 px-2 -mr-2 rounded-lg text-sm font-medium text-brand-700 hover:bg-brand-50 cursor-pointer shrink-0 tabular-nums"
-                >
-                  View offers ({validCoupons.length})
-                </button>
+                {validCoupons.length > 0 && (
+                  <button
+                    onClick={() => setShowCouponsModal((v) => !v)}
+                    className="h-8 px-2 -mr-2 rounded-lg text-sm font-medium text-brand-700 hover:bg-brand-50 cursor-pointer shrink-0 tabular-nums"
+                  >
+                    View offers ({validCoupons.length})
+                  </button>
+                )}
               </div>
 
               {appliedCoupon ? (
@@ -660,6 +668,7 @@ export default function Cart() {
                 </div>
               )}
             </div>
+            )}
 
             <TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart?.minQty} />
             <LooseMinimumNote shortfalls={looseShort} onAdd={raiseToMinimum} />
@@ -874,11 +883,7 @@ export default function Cart() {
             </div>
 
             <div className="space-y-2.5 max-h-[60vh] overflow-y-auto overscroll-contain">
-              {availableCouponsList.filter((c) => {
-                const todayStr = new Date().toISOString().split("T")[0];
-                const isExpired = c.expiryDate && c.expiryDate < todayStr;
-                return c.isActive !== false && !isExpired;
-              }).map((c) => (
+              {validCoupons.map((c) => (
                 <div key={c.code} className="rounded-xl p-3.5 flex items-center justify-between gap-3 ring-1 ring-slate-200 hover:ring-slate-300 transition-shadow">
                   <div className="min-w-0">
                     <span className="font-mono text-xs font-semibold text-navy-950 bg-slate-100 px-2 py-0.5 rounded-md">

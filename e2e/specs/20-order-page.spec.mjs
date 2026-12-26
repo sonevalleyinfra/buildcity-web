@@ -41,6 +41,46 @@ async function signInPartner(page, account) {
 test.describe("customer", () => {
   test.use({ storageState: customerSession, viewport: PHONE });
 
+  test("orders that can't be loaded are never shown as no orders", async ({ page }) => {
+    await placeOrder();
+    await autoPickRegion(page, REGION_NAME);
+    let down = true;
+    await page.route(/\/api\/v1\/orders\/me/, (route) => (down ? route.fulfill({ status: 503, json: { error: "down" } }) : route.fallback()));
+    await page.goto("/orders");
+    await expect(page.getByText("Your orders couldn't be loaded")).toBeVisible();
+    await expect(page.getByText("No orders yet")).toHaveCount(0);
+    await noSideScroll(page);
+    down = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
+  });
+
+  test("an address typed in again after deleting it is still there after a refresh", async ({ page }) => {
+    await autoPickRegion(page, REGION_NAME);
+    const street = `Plot 77 Re-added Lane ${Date.now()}`;
+    const answer = (method) => page.waitForResponse((r) => r.request().method() === method && r.url().includes("/api/v1/addresses"));
+    const add = async () => {
+      await page.getByRole("button", { name: "Add new address" }).click();
+      await page.locator('[name="line"]').fill(street);
+      await page.locator('[name="pincode"]').fill("221001");
+      const saved = answer("POST");
+      await page.getByRole("button", { name: "Save address" }).click();
+      expect((await saved).ok()).toBe(true);
+      await expect(page.getByText(street)).toBeVisible();
+    };
+    await page.goto("/addresses");
+    await add();
+    await page.locator("main div").filter({ hasText: street }).filter({ has: page.getByRole("button", { name: "Delete address" }) }).last()
+      .getByRole("button", { name: "Delete address" }).click();
+    const deleted = answer("DELETE");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    expect((await deleted).ok()).toBe(true);
+    await expect(page.getByText(street)).toHaveCount(0);
+    await add();
+    await page.reload();
+    await expect(page.getByText(street)).toBeVisible();
+  });
+
   test("an order link opens that order, also after a refresh and when it is not in the loaded list", async ({ page }) => {
     await autoPickRegion(page, REGION_NAME);
     const order = await placeOrder();

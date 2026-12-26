@@ -249,28 +249,29 @@ textarea:focus-visible {
   to { transform: translateX(0); }
 }
 
+/* backwards, never both: an animation that stays applied traps pop-ups inside the page, under the bottom menu */
 .bc-fade-in {
-  animation: bc-fade-in 200ms ease-out both;
+  animation: bc-fade-in 200ms ease-out backwards;
 }
 
 .bc-drawer-in {
-  animation: bc-drawer-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: bc-drawer-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .bc-rise-in {
-  animation: bc-rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: bc-rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .bc-pop-in {
-  animation: bc-pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: bc-pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .bc-sheet-up {
-  animation: bc-sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: bc-sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .bc-drop-in {
-  animation: bc-drop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: bc-drop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   transform-origin: top right;
 }
 

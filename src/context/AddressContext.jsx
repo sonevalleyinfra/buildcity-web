@@ -48,6 +48,15 @@ export function AddressProvider({ children }) {
     } catch {}
   };
 
+  // An address typed in again after being deleted must show up again
+  const forgetDeletedStreet = (street) => {
+    const set = getDeletedKeys();
+    if (!set.delete(String(street || "").toLowerCase().trim())) return;
+    try {
+      localStorage.setItem(getDeletedStorageKey(), JSON.stringify(Array.from(set)));
+    } catch {}
+  };
+
   const sanitizeAddressList = (list) => {
     if (!Array.isArray(list)) return [];
     const unique = Array.from(
@@ -168,6 +177,7 @@ export function AddressProvider({ children }) {
       pincode: addr.pincode || "221001",
       isDefault: addr.isDefault ?? true,
     };
+    forgetDeletedStreet(formattedAddr.street);
 
     // pehle local state update karte hai taaki UI fast rahe
     setAddresses((prev) => {

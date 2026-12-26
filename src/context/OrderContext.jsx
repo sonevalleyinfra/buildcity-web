@@ -20,6 +20,8 @@ export function OrderProvider({ children }) {
   const [ordersCursor, setOrdersCursor] = useState(null);
   const [hasMoreOrders, setHasMoreOrders] = useState(false);
   const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  // loading | ready | failed: "No orders yet" may only be shown once the orders have really been loaded
+  const [ordersState, setOrdersState] = useState("loading");
   const [ordersSummary, setOrdersSummary] = useState(() => {
     try {
       const saved = localStorage.getItem(`${getRoleStorageKey()}_summary`);
@@ -188,11 +190,13 @@ export function OrderProvider({ children }) {
           setOrdersCursor(page.nextCursor);
           setHasMoreOrders(page.hasMore);
         }
+        setOrdersState("ready");
         return normalized;
       }
     } catch (err) {
       console.warn("Fetch orders role note:", err.message);
     }
+    setOrdersState("failed");
     return orders;
   };
 
@@ -203,6 +207,7 @@ export function OrderProvider({ children }) {
     if (identityKeyRef.current !== identityKey) {
       identityKeyRef.current = identityKey;
       olderPagesLoadedRef.current = false;
+      setOrdersState("loading");
       setOrdersCursor(null);
       setHasMoreOrders(false);
       try {
@@ -506,6 +511,7 @@ export function OrderProvider({ children }) {
     <OrderContext.Provider
       value={{
         orders,
+        ordersState,
         placeOrder,
         getOrder,
         fetchOrderById,

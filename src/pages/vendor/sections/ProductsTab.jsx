@@ -1,6 +1,7 @@
 import { PackageIcon, SearchIcon, PlusIcon, ChevronRightIcon } from "../ui/icons";
 import { PageHeader, Chip, ChipRow, SearchField, Card, EmptyState, Button, ApprovalBadge } from "../ui/primitives";
 import { cx, inr } from "../ui/format";
+import { isDisabled, listingStatus } from "../utils/listingState";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
 import { formatQty, isLoose, sellableSizes, sizeText } from "../../../utils/steelPricing";
 
@@ -40,7 +41,29 @@ function stockLabel({ stockQty, tmt }) {
   return n > 0 ? { text: `${tmt ? formatQty(tmt.sellBy, n) : n.toLocaleString("en-IN")} in stock`, cls: "text-emerald-700" } : { text: "Out of stock", cls: "text-brand-700 font-medium" };
 }
 
-function ProductRow({ product, index = 0, imageFor, onEdit }) {
+/** Disable / Enable, for approved products only: one in review or rejected is not on sale anyway */
+function SwitchButton({ product, busy, onSwitch, className = "" }) {
+  if ((product.approvalStatus || "APPROVED") !== "APPROVED") return null;
+  const off = isDisabled(product);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => onSwitch(product, off)}
+      aria-label={`${off ? "Enable" : "Disable"} ${product.name}`}
+      className={cx(
+        "pointer-events-auto relative z-10 h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold ring-1 ring-inset transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-50",
+        off ? "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 hover:text-slate-900",
+        className
+      )}
+    >
+      {off ? "Enable" : "Disable"}
+    </button>
+  );
+}
+
+function ProductRow({ product, index = 0, imageFor, onEdit, busy, onSwitch }) {
+  const off = isDisabled(product);
   const img = imageFor(product);
   const stock = stockLabel(product);
   const price = Number(product.price) || 0;
@@ -52,15 +75,19 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
   const meta = [product.brand, gradeMeta, product.tmt ? sizes && `${sizes} mm` : product.unit].filter(Boolean).join(" · ");
 
   return (
-    <button
-      type="button"
-      onClick={() => onEdit(product)}
+    // The whole row opens the listing through a button behind the content, so the Disable button can sit on top
+    <div
       style={{ "--i": index }}
-      className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-50/40 active:bg-brand-50/70 cursor-pointer md:grid-cols-[auto_minmax(0,1fr)_8rem_8rem_6rem_1.25rem] md:gap-4 sm:px-5"
+      data-testid="vendor-product"
+      className={cx(
+        "group relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-50/40 md:grid-cols-[auto_minmax(0,1fr)_8rem_8rem_6rem_5rem_1.25rem] md:gap-4 sm:px-5",
+        off && "bg-slate-50/70"
+      )}
     >
-      <ProductThumb src={img.src} fallback={img.fallback} alt={product.name} />
+      <button type="button" onClick={() => onEdit(product)} aria-label={`Edit ${product.name}`} className="absolute inset-0 cursor-pointer active:bg-brand-50/70" />
+      <ProductThumb src={img.src} fallback={img.fallback} alt="" className={cx("pointer-events-none relative h-12 w-12", off && "opacity-60 grayscale")} />
 
-      <div className="min-w-0">
+      <div className="pointer-events-none relative min-w-0">
         <p className="truncate text-sm font-medium text-slate-900">{product.name}</p>
         {meta && (
           <p className="mt-0.5 truncate text-xs text-slate-500">
@@ -69,13 +96,13 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
           </p>
         )}
         <div className="mt-1 flex items-center gap-2 md:hidden">
-          <ApprovalBadge status={product.approvalStatus} />
-          <span className={cx("text-xs", stock.cls)}>{stock.text}</span>
+          <ApprovalBadge status={listingStatus(product)} />
+          {!off && <span className={cx("text-xs", stock.cls)}>{stock.text}</span>}
         </div>
       </div>
 
       {/* Phone: price on the right */}
-      <div className="text-right md:hidden">
+      <div className="pointer-events-none relative text-right md:hidden">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
           {product.tmt && sellableSizes(product.tmt).length > 1 && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
@@ -87,10 +114,11 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
             <span className="rounded bg-emerald-50 px-1 font-semibold text-emerald-700">{Math.round(((mrp - price) / mrp) * 100)}%</span>
           </p>
         )}
+        <SwitchButton product={product} busy={busy} onSwitch={onSwitch} className="mt-1.5 inline-flex" />
       </div>
 
       {/* Desktop columns */}
-      <div className="hidden md:block">
+      <div className="pointer-events-none relative hidden md:block">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
           {product.tmt && sellableSizes(product.tmt).length > 1 && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
@@ -103,12 +131,15 @@ function ProductRow({ product, index = 0, imageFor, onEdit }) {
           </p>
         )}
       </div>
-      <p className={cx("hidden text-sm md:block", stock.cls)}>{stock.text}</p>
-      <div className="hidden md:block">
-        <ApprovalBadge status={product.approvalStatus} />
+      <p className={cx("pointer-events-none relative hidden text-sm md:block", stock.cls, off && "opacity-60")}>{stock.text}</p>
+      <div className="pointer-events-none relative hidden md:block">
+        <ApprovalBadge status={listingStatus(product)} />
       </div>
-      <ChevronRightIcon className="hidden h-4 w-4 text-slate-300 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-brand-500 md:block" />
-    </button>
+      <div className="pointer-events-none relative hidden md:block">
+        <SwitchButton product={product} busy={busy} onSwitch={onSwitch} className="inline-flex" />
+      </div>
+      <ChevronRightIcon className="pointer-events-none relative hidden h-4 w-4 text-slate-300 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-brand-500 md:block" />
+    </div>
   );
 }
 
@@ -122,9 +153,15 @@ export default function ProductsTab({
   search,
   onSearchChange,
   imageFor,
+  hiddenCount = 0,
+  hideDisabled,
+  onHideDisabledChange,
+  switchingId,
+  onSwitch,
   onEdit,
   onAddProduct,
 }) {
+  const disabledCount = products.filter(isDisabled).length;
   const countFor = (cat) =>
     products.filter((p) => p.categoryId === cat.id || (p.categoryName || "").toLowerCase() === cat.name.toLowerCase()).length;
   const categoryChips = categories.map((c) => ({ ...c, count: countFor(c) })).filter((c) => c.count > 0);
@@ -139,7 +176,7 @@ export default function ProductsTab({
 
   return (
     <div>
-      <PageHeader title="Products" subtitle={`${products.length} listed`} actions={<span className="md:hidden">{addButton}</span>} />
+      <PageHeader title="Products" subtitle={`${products.length} listed${disabledCount > 0 ? ` · ${disabledCount} disabled` : ""}`} actions={<span className="md:hidden">{addButton}</span>} />
 
       {products.length > 0 && (
         <div className="mb-4 space-y-3">
@@ -155,6 +192,11 @@ export default function ProductsTab({
                 </Chip>
               ))}
             </ChipRow>
+          )}
+          {disabledCount > 0 && (
+            <Button variant="secondary" size="sm" aria-pressed={hideDisabled} onClick={() => onHideDisabledChange(!hideDisabled)}>
+              {hideDisabled ? "Show" : "Hide"} disabled products ({disabledCount})
+            </Button>
           )}
         </div>
       )}
@@ -183,6 +225,7 @@ export default function ProductsTab({
           <EmptyState
             icon={SearchIcon}
             title="No matching products"
+            description={hiddenCount > 0 ? `${hiddenCount} disabled ${hiddenCount === 1 ? "product is" : "products are"} hidden.` : undefined}
             action={
               <Button
                 variant="secondary"
@@ -198,17 +241,18 @@ export default function ProductsTab({
           />
         ) : (
           <>
-            <div className="hidden grid-cols-[3rem_minmax(0,1fr)_8rem_8rem_6rem_1.25rem] gap-4 border-b border-slate-100 bg-slate-50/60 px-5 py-2.5 text-xs font-medium text-slate-500 md:grid">
+            <div className="hidden grid-cols-[3rem_minmax(0,1fr)_8rem_8rem_6rem_5rem_1.25rem] gap-4 border-b border-slate-100 bg-slate-50/60 px-5 py-2.5 text-xs font-medium text-slate-500 md:grid">
               <span />
               <span>Product</span>
               <span>Price</span>
               <span>Stock</span>
               <span>Status</span>
               <span />
+              <span />
             </div>
             <div className="vd-stagger divide-y divide-slate-100">
               {displayedProducts.map((p, idx) => (
-                <ProductRow key={p.id} index={idx} product={p} imageFor={imageFor} onEdit={onEdit} />
+                <ProductRow key={p.id} index={idx} product={p} imageFor={imageFor} onEdit={onEdit} busy={switchingId === p.id} onSwitch={onSwitch} />
               ))}
             </div>
           </>

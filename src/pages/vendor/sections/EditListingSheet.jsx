@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ProductThumb } from "./ProductsTab";
 import { Sheet, Field, Button, ApprovalBadge, Spinner } from "../ui/primitives";
+import { listingStatus } from "../utils/listingState";
 import { inr } from "../ui/format";
 import { getDefaultPacksForProduct, STEEL_DIAMETERS, getDiameterPrice } from "../../../utils/productPacks";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
@@ -232,7 +233,7 @@ function EditListingSheetInner({
       <form id="vendor-edit-listing" onSubmit={onSubmit} className="space-y-5 px-4 py-5 sm:px-5">
         <div className="flex items-center justify-between">
           <span className="text-sm text-slate-500 font-medium">Listing status</span>
-          <ApprovalBadge status={product.approvalStatus} />
+          <ApprovalBadge status={listingStatus(product)} />
         </div>
 
         {/* 1 Unit Base Rates */}

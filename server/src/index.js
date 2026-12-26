@@ -2632,11 +2632,14 @@ function updateVendorTx(req, vendor, { data, userData = {}, newStatus, passwordR
     const updated = await tx.vendor.update({ where: { id: vendor.id }, data, include });
     await updateLinkedStaffUser(tx, vendor.userId, userData, statusChanged, "VENDOR");
 
-    // Synchronize Vendor Products Active state with Vendor Status
-    if (statusChanged && newStatus === "SUSPENDED") {
-      await tx.vendorProduct.updateMany({ where: { vendorId: vendor.id }, data: { isActive: false } });
-    } else if (statusChanged && newStatus === "APPROVED") {
-      await tx.vendorProduct.updateMany({ where: { vendorId: vendor.id, approvalStatus: "APPROVED" }, data: { isActive: true } });
+    // A suspended shop's products are hidden and refused by its status alone, so isActive keeps the vendor's own
+    // choice of disabled products. Suspending used to clear isActive on every product: a shop that comes back with
+    // nothing active was suspended that way, and gets its approved products back.
+    if (statusChanged && newStatus === "APPROVED") {
+      const approved = { vendorId: vendor.id, approvalStatus: "APPROVED" };
+      if ((await tx.vendorProduct.count({ where: { ...approved, isActive: true } })) === 0) {
+        await tx.vendorProduct.updateMany({ where: approved, data: { isActive: true } });
+      }
     }
 
     const target = { targetType: "VENDOR", targetId: vendor.id, targetUserId: vendor.userId };
@@ -3425,7 +3428,8 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
           return res.status(400).json({ error: "Invalid approval status" });
         }
         updateData.approvalStatus = approvalStatus;
-        updateData.isActive = approvalStatus === "APPROVED";
+        // Approving an approved listing again leaves it disabled if the vendor disabled it
+        updateData.isActive = approvalStatus === "APPROVED" && (listing.approvalStatus !== "APPROVED" || listing.isActive);
       }
       if (isActive !== undefined) {
         const effectiveStatus = updateData.approvalStatus || listing.approvalStatus;
@@ -3507,7 +3511,8 @@ app.patch("/api/v1/vendor/listings/:id/status", requireAuth, requireRole("ADMIN"
     }
 
     if (listing) {
-      const isApproved = approvalStatus === "APPROVED";
+      // Approving an approved listing again leaves it disabled if the vendor disabled it
+      const isApproved = approvalStatus === "APPROVED" && (listing.approvalStatus !== "APPROVED" || listing.isActive);
       const updatedListing = await prisma.vendorProduct.update({
         where: { id: listing.id },
         data: {
@@ -5095,6 +5100,16 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       },
     }).catch(() => []);
 
+    // Listings that exist but can't be ordered now (disabled, not approved, shop suspended). The name lookup below is
+    // only for carts without a listing id: it must not swap these for another shop's product at another price.
+    const liveIds = new Set(liveProducts.map((p) => p.id));
+    const missingIds = itemIds.filter((id) => !liveIds.has(id));
+    const offSale = new Set(
+      missingIds.length > 0
+        ? (await prisma.vendorProduct.findMany({ where: { id: { in: missingIds } }, select: { id: true } })).map((p) => p.id)
+        : []
+    );
+
     // 3. Validate every item BEFORE any write, so a bad item can't leave partial side effects
     const validatedItems = [];
     const stockRequested = new Map();
@@ -5110,6 +5125,9 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
       const { listingId, diameter, packUnits } = parseCartId(item.id || item.productId);
       let liveVp = liveProducts.find((p) => p.id === listingId);
+      if (offSale.has(listingId)) {
+        throw new ClientError(`${prodName || "An item"} is not available right now. Please remove it from your cart.`);
+      }
       if (!liveVp && prodName) {
         liveVp = liveProducts.find((p) => p.name.toLowerCase() === prodName.toLowerCase());
       }

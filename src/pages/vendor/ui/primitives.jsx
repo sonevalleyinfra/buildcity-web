@@ -29,6 +29,9 @@ export function ApprovalBadge({ status }) {
       </span>
     );
   }
+  if (status === "DISABLED") {
+    return <span className={cx(base, "bg-slate-100 text-slate-600 ring-slate-500/20")}>Disabled</span>;
+  }
   if (status === "REJECTED") {
     return (
       <span className={cx(base, "bg-rose-50 text-rose-700 ring-rose-600/20")}>

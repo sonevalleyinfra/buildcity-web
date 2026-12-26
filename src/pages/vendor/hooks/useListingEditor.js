@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isDisabled } from "../utils/listingState";
 import { withMrp, withDiscount, withPrice, discountFor } from "../utils/pricing";
 import { getDefaultPacksForProduct, getDefaultMmRates, STEEL_DIAMETERS } from "../../../utils/productPacks";
 import { checkTmtDraft, makeTmtDraft } from "../../../components/tmt/tmtDraft";
@@ -93,7 +94,7 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
     try {
       await saveTmtListing(editingProduct.id, { sizeRates: value.sizeRates, stockQty: value.stockQty });
       setEditingProduct(null);
-      showAlert({ title: "Rates saved", message: "Customers now see your new rates.", type: "success", buttonText: "Done" });
+      showAlert({ title: "Rates saved", message: isDisabled(editingProduct) ? "Customers will see them once you enable this product." : "Customers now see your new rates.", type: "success", buttonText: "Done" });
     } catch (err) {
       showAlert({ title: "Couldn't save the rates", message: err.message || "Please try again.", type: "warning" });
     } finally {
@@ -109,7 +110,7 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
     setEditingProduct(null);
     showAlert({
       title: "Listing updated",
-      message: `Customers now see ₹${prod.price}${Number(prod.discountPct) > 0 ? ` (${prod.discountPct}% off)` : ""}.`,
+      message: `Customers ${isDisabled(prod) ? "will see this price once you enable the product:" : "now see"} ₹${prod.price}${Number(prod.discountPct) > 0 ? ` (${prod.discountPct}% off)` : ""}.`,
       type: "success",
       buttonText: "Done",
     });

@@ -91,6 +91,31 @@ const req = async (method, p, { token, body } = {}) => {
   await req("PATCH", `/vendor/listings/${wire.id}`, { token: va, body: { customPacks: { mmPricingEnabled: true, mmRates: { "12mm": { active: true, price: 95 } } }, mmPricingEnabled: true } });
   ok((await buy([{ ...wireLine, price: 95 }])).status === 400, "a listing priced by diameter is still refused rather than charged the wrong rate");
 
+  // ---- A vendor disables a listing (issue #180)
+  const setActive = (isActive, token = va) => req("PATCH", `/vendor/listings/${ids.la}`, { token, body: { isActive } });
+  const inCatalog = async () => (await req("GET", "/public-catalog")).body.listings.some((l) => l.id === ids.la);
+  const lbStock = await stock(ids.lb);
+  ok((await setActive(false)).body.isActive === false && !(await inCatalog()), "a disabled product leaves the shop at once");
+  const off = await buy([single]);
+  ok(off.status === 400 && /not available right now/.test(off.body.error) && (await stock(ids.lb)) === lbStock, "a disabled product is refused, not swapped for another shop's product with the same name", off);
+  const vb = await login("9000000002", "vendorB123");
+  ok((await setActive(true, vb)).status === 403, "another vendor can't switch it");
+  const again = await req("PATCH", `/vendor/listings/${ids.la}/status`, { token: admin, body: { approvalStatus: "APPROVED" } });
+  ok(again.body.isActive === false, "approving it again leaves it disabled", again.body.isActive);
+  const lc = await prisma.vendorProduct.create({ data: { ...(({ id, ...rest }) => rest)(await prisma.vendorProduct.findUnique({ where: { id: ids.la } })), name: "Other Cement", isActive: true } });
+  const setShop = (status) => req("PATCH", `/vendors/${ids.va}/status`, { token: admin, body: { status } });
+  const live = async () => (await prisma.vendorProduct.findMany({ where: { id: { in: [ids.la, lc.id] }, isActive: true } })).map((l) => l.id);
+  await setShop("SUSPENDED");
+  const hidden = (await req("GET", "/public-catalog")).body.listings.every((l) => l.vendorId !== ids.va);
+  const refused = await buy([{ id: lc.id, name: "Other Cement", quantity: 1, price: 400 }]);
+  ok(hidden && refused.status === 400, "a suspended shop's products are hidden and refused", { hidden, refused });
+  await setShop("APPROVED");
+  ok(JSON.stringify(await live()) === JSON.stringify([lc.id]), "a reinstated shop gets back what was live, not what the vendor disabled", await live());
+  await prisma.vendor.update({ where: { id: ids.va }, data: { status: "SUSPENDED" } });
+  await prisma.vendorProduct.updateMany({ where: { vendorId: ids.va }, data: { isActive: false } });
+  await setShop("APPROVED");
+  ok((await live()).length === 2, "a shop suspended before this change gets its approved products back", await live());
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await prisma.$disconnect();
   process.exit(fail ? 1 : 0);

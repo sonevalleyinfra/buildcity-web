@@ -15,9 +15,9 @@ test("a save resolves with what the server saved, and sends the body as JSON", a
 
 test("a refused save throws the server's own words and code", async () => {
   await assert.rejects(createSave(answer(409, { error: "Already exists.", code: "IN_USE" }))("POST", "/x", {}), { message: "Already exists.", code: "IN_USE", status: 409 });
-  await assert.rejects(createSave(answer(502))("POST", "/x", {}), /Not saved\. Please try again\. \(Error 502\)/);
+  await assert.rejects(createSave(answer(502))("POST", "/x", {}), { message: "Please try again. (Error 502)" });
 });
 
 test("no connection is a failed save, never a saved one", async () => {
-  await assert.rejects(createSave(async () => { throw new TypeError("Failed to fetch"); })("POST", "/x", {}), /couldn't reach the server/);
+  await assert.rejects(createSave(async () => { throw new TypeError("Failed to fetch"); })("POST", "/x", {}), { message: "We couldn't reach the server. Check your internet and try again." });
 });

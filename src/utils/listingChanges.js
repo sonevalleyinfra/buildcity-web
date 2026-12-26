@@ -22,6 +22,29 @@ function packSettings(p) {
   return { bulkEnabled, mmPricingEnabled, mmRates: mmPricingEnabled ? p.mmRates : null, packs: bulkEnabled ? packs : [] };
 }
 
+const above = (price, mrp) => Number(mrp) > 0 && Number(price) > Number(mrp);
+
+// Text to show when a selling price is above its MRP, or null. An empty MRP is allowed.
+// With `saved`, only prices that differ from it are checked, so an old listing whose MRP is already
+// too low can still save its stock. The server has the same rule (server/src/listingPrice.js).
+export function priceAboveMrp(offer, saved = {}) {
+  const same = (a, b) => Number(a?.price) === Number(b?.price) && Number(a?.mrp) === Number(b?.mrp);
+  if (above(offer.price, offer.mrp) && !same(offer, saved)) {
+    return `The selling price (₹${Number(offer.price)}) can't be more than the MRP (₹${Number(offer.mrp)}).`;
+  }
+  for (const pack of offer.packs || []) {
+    if (above(pack.price, pack.mrp) && !same(pack, (saved.packs || []).find((p) => p.qty === pack.qty))) {
+      return `The price of ${pack.label} (₹${pack.price}) can't be more than its MRP (₹${pack.mrp}).`;
+    }
+  }
+  for (const [size, rate] of Object.entries(offer.mmRates || {})) {
+    if (rate?.active !== false && above(rate?.price, rate?.mrp) && !same(rate, saved.mmRates?.[size])) {
+      return `The ${size} price (₹${rate.price}) can't be more than its MRP (₹${rate.mrp}).`;
+    }
+  }
+  return null;
+}
+
 // opened: the form as it was opened; edited: as it is now. Returns { changes } or { error } to show.
 export function listingChanges(opened, edited) {
   if (!(Number(edited.price) > 0)) return { error: "Enter a price above 0." };
@@ -32,6 +55,9 @@ export function listingChanges(opened, edited) {
     if (Number(edited[key]) !== Number(opened[key])) changes[key] = Number(edited[key]);
   }
   const packs = packSettings(edited);
-  if (JSON.stringify(packs) !== JSON.stringify(packSettings(opened))) changes.customPacks = packs;
+  const openedPacks = packSettings(opened);
+  if (JSON.stringify(packs) !== JSON.stringify(openedPacks)) changes.customPacks = packs;
+  const tooHigh = priceAboveMrp({ ...edited, ...packs }, { ...opened, ...openedPacks });
+  if (tooHigh) return { error: tooHigh };
   return { changes };
 }

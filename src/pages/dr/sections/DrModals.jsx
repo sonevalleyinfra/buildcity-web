@@ -253,7 +253,8 @@ export default function DrModals({
                   <input
                     type="number"
                     required
-                    min="1"
+                    min="0.01"
+                    step="0.01"
                     placeholder="390"
                     value={productForm.price}
                     onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}

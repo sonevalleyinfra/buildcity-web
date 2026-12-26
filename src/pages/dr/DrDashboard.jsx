@@ -15,6 +15,7 @@ import DrReturnsTab from "./sections/DrReturnsTab";
 import DrProfileTab from "./sections/DrProfileTab";
 import DrModals from "./sections/DrModals";
 import { checkTmtDraft, draftForMaster } from "../../components/tmt/tmtDraft";
+import { priceAboveMrp } from "../../utils/listingChanges";
 import { resolveTmt } from "../../utils/steelPricing";
 
 const EMPTY_LISTING_FORM = {
@@ -561,7 +562,8 @@ export default function DrDashboard() {
   };
 
   const handleReturnQtyChange = (itemKey, newVal, maxQty) => {
-    const clean = Math.min(maxQty, Math.max(0, Math.floor(Number(newVal) || 0)));
+    // A typed fraction stays as typed: the form asks for a whole number instead of cutting it down
+    const clean = Math.min(maxQty, Math.max(0, Number(newVal) || 0));
     setReturnQuantities((prev) => ({ ...prev, [itemKey]: clean }));
   };
 
@@ -600,21 +602,21 @@ export default function DrDashboard() {
           deliveryDeductReason: deliveryDeductReason?.trim() || "Return Delivery / Logistics Charge",
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        showAlert(data?.error || "Failed to process return.", "Return Error", "error");
+        showAlert(data?.error || "Something went wrong on our side. Nothing you entered is lost. Please try again.", "Return not saved", "error");
         return;
       }
 
-      const walletCredited = Number(data.summary?.walletToCredit || 0);
-      const walletSettled = Number(data.summary?.totalWalletSettled || 0);
+      const walletCredited = Number(data?.summary?.walletToCredit || 0);
+      const walletSettled = Number(data?.summary?.totalWalletSettled || 0);
       const walletNote =
         walletCredited > 0
           ? ` Wallet Credited: +₹${walletCredited.toLocaleString("en-IN")} (Total Wallet Settled: ₹${walletSettled.toLocaleString("en-IN")}).`
           : "";
 
       showAlert(
-        `Return recorded successfully. Net Cash to refund customer: ₹${Number(data.summary?.netRefundCash || 0).toLocaleString("en-IN")}.${walletNote} Vendor stock has been restored.`,
+        `Return recorded successfully. Net Cash to refund customer: ₹${Number(data?.summary?.netRefundCash || 0).toLocaleString("en-IN")}.${walletNote} Vendor stock has been restored.`,
         "Return Completed",
         "success"
       );
@@ -624,7 +626,7 @@ export default function DrDashboard() {
       fetchLiveOrdersDirect();
       await searchOrderByIdForReturn(returnSearchQuery);
     } catch {
-      showAlert("Network error while filing return.", "Error", "error");
+      showAlert("We couldn't reach the server, so this return may not be saved. Check your internet, then look in the saved return records below before you try again.", "Couldn't confirm the return", "error");
     } finally {
       setIsSubmittingReturn(false);
     }
@@ -945,6 +947,10 @@ export default function DrDashboard() {
       (v) => String(v?.status || "APPROVED").toUpperCase() === "APPROVED"
     ).length;
 
+    const pendingVendorsCount = districtVendors.filter(
+      (v) => String(v?.status || "").toUpperCase() === "PENDING"
+    ).length;
+
     const pendingApprovalsCount = districtProducts.filter(
       (p) => (p.approvalStatus || (p.isActive ? "APPROVED" : "PENDING_REVIEW")) === "PENDING_REVIEW"
     ).length;
@@ -955,6 +961,7 @@ export default function DrDashboard() {
       activeOrdersCount,
       totalVendorsCount: districtVendors.length,
       approvedVendorsCount,
+      pendingVendorsCount,
       totalProductsCount: districtProducts.length,
       pendingApprovalsCount,
       returnsCount: processedReturns.length,
@@ -1142,6 +1149,13 @@ export default function DrDashboard() {
       return;
     }
 
+    const product = masterProducts.find((p) => String(p.id) === String(productForm.masterProductId));
+    const tooHigh = tmt ? null : priceAboveMrp({ price: productForm.price, mrp: product?.mrp });
+    if (tooHigh) {
+      showAlert({ title: "Check the price", message: tooHigh, type: "warning" });
+      return;
+    }
+
     setIsSubmittingProduct(true);
     try {
       await assignMasterProductToVendor({
@@ -1156,14 +1170,13 @@ export default function DrDashboard() {
         addedBy: `DR: ${user?.name || "DR"}`,
       });
 
-      const mp = masterProducts.find((p) => String(p.id) === String(productForm.masterProductId));
       setProductForm(EMPTY_LISTING_FORM);
       await fetchLiveProductsDirect();
       window.dispatchEvent(new CustomEvent("buildcity_products_updated"));
       setShowProductModal(false);
       showAlert({
         title: "Listing Added",
-        message: `"${mp?.name || "Product"}" listed in ${districtName}.`,
+        message: `"${product?.name || "Product"}" listed in ${districtName}.`,
         type: "success",
       });
     } catch (err) {

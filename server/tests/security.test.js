@@ -739,7 +739,7 @@ async function staffLifecycle(ids, { admin, mzp }) {
 
     const cases = [
       ["unknown phone", "9200000099", STRONG], ["wrong password", "9300000001", "Wrong-Pass#1"], ["deleted vendor", "9200000020", STRONG],
-      ["suspended vendor", "9200000030", STRONG], ["pending vendor", "9200000031", STRONG], ["suspended DR", "9300000003", STRONG],
+      ["suspended vendor", "9200000030", STRONG], ["pending vendor, wrong password", "9200000031", "Wrong-Pass#1"], ["suspended DR", "9300000003", STRONG],
       ["user-only vendor", "9200000032", STRONG], ["disabled user", "9200000033", STRONG],
     ];
     for (const [name, phone, pw] of cases) {

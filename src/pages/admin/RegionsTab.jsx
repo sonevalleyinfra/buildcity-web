@@ -142,7 +142,7 @@ export default function RegionsTab() {
               placeholder="District Name (e.g. Gazipur)"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 min-w-0 flex-1"
+              className="bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 w-full sm:w-auto sm:min-w-0 sm:flex-1"
             />
             <input
               type="number"
@@ -151,7 +151,7 @@ export default function RegionsTab() {
               placeholder="Delivery Charge (₹)"
               value={form.baseDeliveryCharge}
               onChange={(e) => setForm({ ...form, baseDeliveryCharge: e.target.value })}
-              className="bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 w-36"
+              className="bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 min-w-0 flex-1 sm:w-36 sm:flex-none"
             />
             <button type="submit" disabled={busy === "add"} className="bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50 flex items-center gap-1.5 cursor-pointer">
               {busy === "add" ? (

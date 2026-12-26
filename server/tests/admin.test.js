@@ -90,6 +90,38 @@ const req = async (method, url, { token, body } = {}) => {
   ok(free.status === 200 && Number(free.body.baseDeliveryCharge) === 0, "a delivery charge of 0 is saved");
   await req("PATCH", `/regions/${ids.reg}`, { token: admin, body: { baseDeliveryCharge: 49 } });
 
+  // ---- A selling price can't be above the MRP
+  const mrpOf = async (data) => prisma.vendorProduct.update({ where: { id: ids.la }, data });
+  await mrpOf({ price: 390, mrp: 400, stockQty: 7 });
+  const high = await edit(vendorA, ids.la, { price: 400.5 });
+  ok(high.status === 400 && /400\.5.*MRP.*400/.test(high.body.error) && Number((await listing(ids.la)).price) === 390, "a price above the MRP is refused", high);
+  ok((await edit(vendorA, ids.la, { mrp: 380 })).status === 400, "an MRP below the price is refused");
+  ok((await edit(vendorA, ids.la, { price: 9.5, mrp: 10 })).status === 200 && Number((await listing(ids.la)).price) === 9.5, "a price in paise is saved");
+  ok((await edit(vendorA, ids.la, { customPacks: { bulkEnabled: true, packs: [{ qty: 5, price: 60, mrp: 50, stock: 1 }] } })).status === 400, "a pack price above its MRP is refused");
+  await mrpOf({ price: 390, mrp: 100 });
+  ok((await edit(vendorA, ids.la, { stockQty: 8, price: 390 })).status === 200 && (await listing(ids.la)).stockQty === 8, "an old listing whose MRP is too low still saves its stock");
+  await mrpOf({ mrp: null });
+  ok((await edit(vendorA, ids.la, { stockQty: 9, price: 395 })).status === 200, "a listing without an MRP still saves");
+  await mrpOf({ price: 390, stockQty: 50 });
+  const add = (token, body) => req("POST", "/vendor/listings", { token, body: { masterProductId: ids.mp, vendorId: ids.va, stockQty: 1, ...body } });
+  const rowsBefore = await prisma.vendorProduct.count();
+  ok((await add(vendorA, { price: 500, mrp: 450 })).status === 400, "a vendor can't add a product priced above its MRP");
+  await prisma.productMaster.update({ where: { id: ids.mp }, data: { mrp: 450 } });
+  const byStaff = await add(admin, { price: 500 });
+  ok(byStaff.status === 400 && /MRP/.test(byStaff.body.error) && (await prisma.vendorProduct.count()) === rowsBefore, "staff can't add one above the product's MRP", byStaff);
+  await prisma.productMaster.update({ where: { id: ids.mp }, data: { mrp: 0 } });
+
+  // ---- A shop waiting for approval
+  const phone = "9000000077";
+  const shop = await req("POST", "/vendors", { token: admin, body: { shopName: "New Shop", ownerName: "New", phone, password: "Str0ng-Pass#77", regionName: "Varanasi", status: "PENDING" } });
+  const signIn = (password) => req("POST", "/auth/vendor/login", { body: { phone, password } });
+  const waiting = await signIn("Str0ng-Pass#77");
+  ok(waiting.status === 403 && waiting.body.code === "PENDING_APPROVAL" && /waiting for approval/.test(waiting.body.error) && !waiting.body.token, "the right password says the shop is waiting for approval", waiting);
+  const guess = await signIn("Wrong-Pass#1");
+  ok(guess.status === 401 && guess.body.error === "Invalid mobile number or password.", "a wrong password says nothing about the application", guess);
+  await prisma.vendor.update({ where: { id: shop.body.id }, data: { status: "APPROVED" } });
+  ok((await signIn("Str0ng-Pass#77")).status === 200, "an approved shop signs in");
+
   // ---- Wallet settings: 0 is a real value
   const before = (await req("GET", "/settings/wallet")).body;
   const zero = { maxWalletUsageFlat: 0, maxWalletUsagePercent: 0, referrerReward: 0, freeDeliveryMinAmount: 0 };
@@ -104,6 +136,14 @@ const req = async (method, url, { token, body } = {}) => {
   const bad = await req("PUT", "/admin/wallet-settings", { token: admin, body: { cashbackValue: "" } });
   ok(bad.status === 400 && /Cashback/.test(bad.body.error), "an empty amount is refused, not saved as 0", bad);
   await req("PUT", "/admin/wallet-settings", { token: admin, body: Object.fromEntries(Object.keys(zero).map((k) => [k, before[k]])) });
+
+  for (const [key, label] of [["cashbackValue", "Cashback"], ["referrerReward", "Referral reward"], ["maxWalletUsagePercent", "Wallet use per order"]]) {
+    const over = await req("PUT", "/admin/wallet-settings", { token: admin, body: { [key]: 150 } });
+    ok(over.status === 400 && over.body.error === `${label} can't be more than 100%.`, `${key} above 100% is refused`, over);
+  }
+  ok(Number((await req("GET", "/settings/wallet")).body.cashbackValue) === Number(before.cashbackValue), "a refused percentage changes nothing");
+  ok((await req("PUT", "/admin/wallet-settings", { token: admin, body: { maxWalletUsagePercent: 100 } })).status === 200, "100% is allowed");
+  await req("PUT", "/admin/wallet-settings", { token: admin, body: { maxWalletUsagePercent: before.maxWalletUsagePercent } });
 
   // ---- Coupons: only the ones in the database
   await prisma.coupon.deleteMany({});

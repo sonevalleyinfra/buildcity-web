@@ -248,7 +248,7 @@ export default function BannersTab() {
             const isActive = b.isActive !== false;
             const bImg = b.imageUrl || b.img;
             const bTag = b.tag || "HERO BANNER";
-            const currentPos = b.displayOrder || (idx + 1);
+            const currentPos = idx + 1; // the saved numbers can have gaps after a delete
             const bTitle = b.title || `Homepage Slide #${currentPos}`;
             const bLink = b.targetUrl || b.link || "/categories";
 
@@ -277,8 +277,8 @@ export default function BannersTab() {
                   </div>
 
                   {/* Slider Sequence Position Control Dropdown & Quick Shift Buttons */}
-                  <div className="flex items-center justify-between bg-slate-50 border border-slate-200/90 rounded-xl p-2 gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between bg-slate-50 border border-slate-200/90 rounded-xl p-2 gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-[11px] font-semibold text-navy-900 shrink-0">Slider No:</span>
                       <select
                         value={currentPos}

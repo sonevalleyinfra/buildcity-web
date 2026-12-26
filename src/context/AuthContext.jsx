@@ -36,7 +36,13 @@ export function AuthProvider({ children }) {
       } catch {}
     };
 
-    window.addEventListener("buildcity_auth_expired", handleAuthExpired);
+    // authFetch reloads the login page right after this event: the partner one for a /vendor address, the customer
+    // one for any other. Staff sign in on the partner page, so the address changes first.
+    const handleExpiredEvent = () => {
+      if (/^\/(admin|dr)(\/|$)/.test(window.location.pathname)) window.history.replaceState(null, "", "/vendor/login");
+      handleAuthExpired();
+    };
+    window.addEventListener("buildcity_auth_expired", handleExpiredEvent);
 
     const saved = localStorage.getItem(STORAGE_KEY);
     const activeToken = getToken();
@@ -113,7 +119,7 @@ export function AuthProvider({ children }) {
     setLoading(false);
 
     return () => {
-      window.removeEventListener("buildcity_auth_expired", handleAuthExpired);
+      window.removeEventListener("buildcity_auth_expired", handleExpiredEvent);
     };
   }, []);
 

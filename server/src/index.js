@@ -81,6 +81,7 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
+const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
 const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
@@ -741,15 +742,19 @@ app.post("/api/v1/auth/vendor/login", partnerLoginLimiter, async (req, res) => {
             include: { user: true, region: true },
           }),
           prisma.vendor.findFirst({
-            where: { userId: user.id, disabledAt: null, status: "APPROVED" },
+            where: { userId: user.id, disabledAt: null, status: { in: ["APPROVED", "PENDING"] } },
             include: { region: true, user: true },
-            orderBy: { joinedOn: "desc" },
+            orderBy: [{ status: "desc" }, { joinedOn: "desc" }], // an approved shop before a pending one
           }),
         ])
       : [null, null];
 
-    // One generic 401 for every failure: unknown phone, wrong password, disabled/deleted/suspended/pending accounts
+    // One generic 401 for every failure: unknown phone, wrong password, disabled/deleted/suspended accounts.
+    // Only the right password learns that the shop is waiting for approval.
     const decision = await decidePartnerLogin({ phone10, password: cleanPassword, user, dr, vendor }, (p, h) => bcrypt.compare(p, h));
+    if (decision.pending) {
+      return res.status(403).json({ error: "Your BuildCity Partner application is waiting for approval. You can sign in once our team approves it.", code: "PENDING_APPROVAL" });
+    }
     if (!decision.ok) {
       return res.status(401).json(PARTNER_LOGIN_ERROR);
     }
@@ -1078,22 +1083,28 @@ app.put("/api/v1/admin/wallet-settings", requireAuth, requireRole("ADMIN"), asyn
       if (!Number.isFinite(n) || n < 0) throw new ClientError(`${label} must be a number, 0 or more.`);
       return n;
     };
+    const percent = (sent, saved, label) => {
+      const n = amount(sent, saved, label);
+      if (sent !== undefined && n > 100) throw new ClientError(`${label} can't be more than 100%.`);
+      return n;
+    };
+    const newRefereeType = refereeRewardType === undefined ? current.refereeRewardType : refereeRewardType === "PERCENTAGE" ? "PERCENTAGE" : "FLAT";
     const flag = (sent, saved) => (sent === undefined ? saved : Boolean(sent));
 
     const updatedData = {
       referralEnabled: flag(referralEnabled, current.referralEnabled),
       cashbackEnabled: flag(cashbackEnabled, current.cashbackEnabled),
       cashbackType: "PERCENTAGE",
-      cashbackValue: amount(cashbackValue, current.cashbackValue, "Cashback"),
+      cashbackValue: percent(cashbackValue, current.cashbackValue, "Cashback"),
       minOrderForCashback: amount(minOrderForCashback, current.minOrderForCashback, "Minimum order for cashback"),
       maxCashbackCap: amount(maxCashbackCap, current.maxCashbackCap, "Maximum cashback"),
       referralRewardType: "PERCENTAGE",
-      referrerReward: amount(referrerReward, current.referrerReward, "Referral reward"),
+      referrerReward: percent(referrerReward, current.referrerReward, "Referral reward"),
       maxReferralRewardCap: amount(maxReferralRewardCap, current.maxReferralRewardCap, "Maximum referral reward"),
-      refereeRewardType: refereeRewardType === undefined ? current.refereeRewardType : refereeRewardType === "PERCENTAGE" ? "PERCENTAGE" : "FLAT",
-      refereeReward: amount(refereeReward, current.refereeReward, "New customer reward"),
+      refereeRewardType: newRefereeType,
+      refereeReward: (newRefereeType === "PERCENTAGE" ? percent : amount)(refereeReward, current.refereeReward, "New customer reward"),
       walletRedeemEnabled: flag(walletRedeemEnabled, current.walletRedeemEnabled),
-      maxWalletUsagePercent: Math.min(100, amount(maxWalletUsagePercent, current.maxWalletUsagePercent, "Wallet use per order (%)")),
+      maxWalletUsagePercent: percent(maxWalletUsagePercent, current.maxWalletUsagePercent, "Wallet use per order"),
       maxWalletUsageFlat: amount(maxWalletUsageFlat, current.maxWalletUsageFlat, "Wallet use per order (₹)"),
       freeDeliveryEnabled: flag(freeDeliveryEnabled, current.freeDeliveryEnabled),
       freeDeliveryMinAmount: amount(freeDeliveryMinAmount, current.freeDeliveryMinAmount, "Free delivery minimum"),
@@ -3003,6 +3014,13 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     if (!(listingPrice > 0) || !Number.isInteger(listingStock) || listingStock < 0) {
       return res.status(400).json({ error: "Invalid price or stock quantity" });
     }
+    const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || Math.max(listingPrice, Math.round(listingPrice * 1.2));
+    if (!tmtListing) {
+      const sentPacks = req.body.customPacks ?? req.body.custom_packs;
+      const customPacks = Array.isArray(sentPacks) ? { packs: sentPacks, mmRates: req.body.mmRates } : sentPacks;
+      const tooHigh = priceAboveMrp({ price: listingPrice, mrp: listingMrp, customPacks });
+      if (tooHigh) return res.status(400).json({ error: tooHigh });
+    }
 
     const newListing = await prisma.vendorProduct.create({
       data: {
@@ -3020,7 +3038,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
         grade: masterProd.grade,
         unit: masterProd.unit,
         price: listingPrice,
-        mrp: req.body.mrp ? Number(req.body.mrp) : (masterProd.mrp ? Number(masterProd.mrp) : Math.round(listingPrice * 1.2)),
+        mrp: listingMrp,
         stockQty: listingStock,
         imageUrl: masterProd.imageUrl,
         description: masterProd.description || null,
@@ -3149,6 +3167,9 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
           Object.assign(updateData, tmtListingFields(listing.masterProduct.customPacks, updateData.customPacks));
         }
       }
+
+      const tooHigh = priceAboveMrp({ ...listing, ...updateData }, listing);
+      if (tooHigh) return res.status(400).json({ error: tooHigh });
 
       // A rejected listing the vendor has corrected goes back to review
       if (isVendorRole && listing.approvalStatus === "REJECTED" && Object.keys(updateData).some((k) => k !== "isActive")) {

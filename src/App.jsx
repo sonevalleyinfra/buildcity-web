@@ -100,7 +100,7 @@ function VendorRoot() {
     return <Navigate to="/vendor/dashboard" replace />;
   }
 
-  return <Navigate to="/login" replace />;
+  return <Navigate to="/vendor/login" replace />;
 }
 
 // /vendor/login is where the BuildCity Partner app opens: partners who are already signed in go straight
@@ -133,7 +133,7 @@ function CatchAll() {
       : role === "vendor" || user?.vendorInfo || user?.vendorId
       ? "/vendor/dashboard"
       : isVendorApp
-      ? "/login"
+      ? "/vendor/login"
       : "/";
   return <Navigate to={target} replace />;
 }

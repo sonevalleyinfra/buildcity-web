@@ -5,7 +5,7 @@ import Footer from "../../components/Footer";
 import { Capacitor } from "@capacitor/core";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { API_BASE_URL } from "../../config/api";
 import { authFetch } from "../../config/authFetch";
 import MobileHeader from "../../components/ui/MobileHeader";
@@ -42,7 +42,7 @@ const supportLinks = [
 export default function Profile() {
   const { user, logout, updateProfile } = useAuth();
   const { orders, ordersSummary } = useOrders();
-  const { coupons = [] } = useAdmin();
+  const { coupons = [] } = useStorefront();
   const [dbCoupons, setDbCoupons] = useState(coupons);
   const navigate = useNavigate();
 

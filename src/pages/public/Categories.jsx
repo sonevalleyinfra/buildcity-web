@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams, useNavigationType } from "react-router-dom";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { useRegion } from "../../context/RegionContext";
 import Navbar from "../../components/Navbar";
 import ProductCard from "../../components/ProductCard";
@@ -43,7 +43,7 @@ export default function Categories() {
   const choose = (choice) => setSearchParams(withChoice(searchParams, choice), { replace: true });
   const setActiveSubPill = (name) => choose({ sub: name });
 
-  const { products = [], subCategories = [], productsLoading } = useAdmin();
+  const { products = [], subCategories = [], productsLoading } = useStorefront();
   const { region } = useRegion();
   const [searchQuery, setSearchQuery] = useState("");
   const productsSectionRef = useRef(null);

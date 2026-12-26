@@ -11,7 +11,7 @@ import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
 import { SearchIcon } from "../../components/ui/Icons";
 import MartCard from "../../components/mart/MartCard";
 import { useRegion } from "../../context/RegionContext";
-import { useAdmin } from "../../context/AdminContext";
+import { useStorefront } from "../../context/AdminContext";
 import { cleanProductImage } from "../../utils/productImage";
 import { availableFirst, isAvailable } from "../../utils/availability";
 import { searchProducts, searchSuggestions } from "../../utils/productSearch";
@@ -39,7 +39,7 @@ function Suggestions({ names }) {
 export default function SearchResults() {
   const [searchParams] = useSearchParams();
   const { region } = useRegion();
-  const { products = [], productsLoading } = useAdmin();
+  const { products = [], productsLoading } = useStorefront();
   const [query, setQuery, searchNow] = useSearchText();
   const shownQuery = (searchParams.get("q") || "").trim();
 

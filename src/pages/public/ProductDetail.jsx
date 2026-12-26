@@ -1141,7 +1141,7 @@ export default function ProductDetail() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-2.5 sm:gap-3">
                   {packs.map((pk, idx) => {
                     if (packOnly && !pk.isBulk) return null;
                     const isSelected = pk === selectedPack;
@@ -1166,7 +1166,7 @@ export default function ProductDetail() {
                           {pk.label}
                         </span>
                         <div className="w-full border-t border-slate-200/80 my-1" />
-                        <div className="flex items-baseline justify-center gap-1.5">
+                        <div className="flex flex-wrap items-baseline justify-center gap-1.5">
                           <span className="text-sm font-semibold text-navy-950 tabular-nums">
                             ₹{pk.price.toLocaleString("en-IN")}
                           </span>

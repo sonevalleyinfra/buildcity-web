@@ -12,11 +12,13 @@ let vendor;
 let cement;
 let packCement;
 
+// Five packs with prices as long as the real ones
+const MORE_PACKS = [[20, 7600, 8000], [50, 18900, 20000], [100, 37500, 40000]].map(([qty, price, mrp]) => ({ label: `50 kg, Pack of ${qty}`, qty, price, mrp, stock: 100 }));
 const setPacks = (bulkEnabled, id = cement.id) =>
   apiFetch(`/api/v1/vendor/listings/${id}`, {
     method: "PATCH",
     token: vendor,
-    body: { bulkEnabled, customPacks: { bulkEnabled, packs: bulkEnabled ? [{ label: "50 kg, Pack of 5", qty: 5, price: 1862, mrp: 2000, stock: 100 }, { label: "50 kg, Pack of 10", qty: 10, price: 3900, mrp: 4000, stock: 100 }] : [] } },
+    body: { bulkEnabled, customPacks: { bulkEnabled, packs: bulkEnabled ? [{ label: "50 kg, Pack of 5", qty: 5, price: 1862, mrp: 2000, stock: 100 }, { label: "50 kg, Pack of 10", qty: 10, price: 3900, mrp: 4000, stock: 100 }, ...(id === cement.id ? [] : MORE_PACKS)] : [] } },
   });
 
 test.use({ storageState: path.join(STATE_DIR, "customer.json") });
@@ -57,12 +59,24 @@ test("cement in packs: lowest price per bag, and no way to add a single bag", as
   await expect(page.getByRole("heading", { name: CEMENT })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select quantity" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Add to Cart|Buy Now/ })).toHaveCount(0);
-  await expect(page.getByTestId("pack-list").getByRole("button")).toHaveCount(2);
+  await expect(page.getByTestId("pack-list").getByRole("button")).toHaveCount(5);
+  // Every price stays inside its own box
+  for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 1100 });
+    const spilling = await page.getByTestId("pack-list").getByRole("button").evaluateAll((boxes) =>
+      boxes.filter((box) => {
+        const b = box.getBoundingClientRect();
+        return [...box.querySelectorAll("div span")].some((el) => { const r = el.getBoundingClientRect(); return r.left < b.left || r.right > b.right; });
+      }).map((box) => box.innerText)
+    );
+    expect(spilling, `${width}px wide`).toEqual([]);
+    if (width !== 390) await page.getByTestId("pack-list").screenshot({ path: info.outputPath(`packs-${width}.png`) });
+  }
   await expect(page.getByText("₹372.40").first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 1100 });
   await page.screenshot({ path: info.outputPath("before.png") });
   await page.getByRole("button", { name: "Select quantity" }).click();
-  await page.getByRole("button", { name: /Pack of 10/ }).click();
+  await page.getByRole("button", { name: /Pack of 10\b/ }).click();
   await page.getByRole("button", { name: "Increase quantity" }).click();
   await expect(page.getByText("= 20 bags")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Cart", exact: true })).toBeVisible();

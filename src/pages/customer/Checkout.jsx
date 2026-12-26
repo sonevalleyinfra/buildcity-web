@@ -16,6 +16,7 @@ import { API_BASE_URL } from "../../config/api";
 import { indiaDay } from "../../utils/indiaDay";
 import { formatShortId } from "../../utils/formatId";
 import { checkAddress } from "../../utils/addressCheck";
+import { cleanProductImage } from "../../utils/productImage";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
@@ -868,8 +869,12 @@ export default function Checkout() {
                 {checkoutItems.map((item) => (
                   <div key={item.id} className="flex gap-3 items-center">
                     <img
-                      src={item.img}
+                      src={cleanProductImage(item)}
                       alt={item.name}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = cleanProductImage(null, item.categoryName || item.category, item.name);
+                      }}
                       className="h-12 w-12 rounded-lg object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">

@@ -381,14 +381,14 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => handleCopyReferral(walletData?.referralCode || user?.referralCode)}
-                  className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-4 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-3 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                     copiedReferral
                       ? "bg-emerald-600 text-white"
                       : "bg-navy-950 hover:bg-navy-900 text-white"
                   }`}
                 >
-                  <CopyIcon className="h-4 w-4" />
-                  <span aria-live="polite">{copiedReferral ? "Copied" : "Copy code"}</span>
+                  <CopyIcon className="h-4 w-4 shrink-0" />
+                  <span aria-live="polite" className="whitespace-nowrap">{copiedReferral ? "Copied" : "Copy code"}</span>
                 </button>
 
                 <a

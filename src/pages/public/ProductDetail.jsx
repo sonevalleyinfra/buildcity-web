@@ -1,3 +1,4 @@
+import QtyStepper from "../../components/ui/QtyStepper";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
@@ -247,7 +248,6 @@ export default function ProductDetail() {
         images: extractedImages,
         mrp,
         price: Number(realProd.price) || 100,
-        rating: 5.0,
         reviews: 0,
         inStock: resolvedStockQty > 0 && !isSuspended && isDeliverable,
         stockQty: resolvedStockQty,
@@ -325,9 +325,9 @@ export default function ProductDetail() {
           (realProd.description && realProd.description.trim()) ||
           (realProd.masterProduct?.description && realProd.masterProduct.description.trim()) ||
           (masterProducts.find((m) => m.id === realProd.masterProductId || m.id === realProd.id || (m.name && realProd.name && m.name.toLowerCase() === realProd.name.toLowerCase()))?.description) ||
-          `High-quality certified ${realProd.name} by ${realProd.brand || "Authorized Brand"}. Supplied directly via BuildCity Certified Delivery Network.`,
+          `${realProd.name}${realProd.brand ? ` by ${realProd.brand}` : ""}. Sold and delivered by ${realProd.vendorName || realProd.vendor?.shopName || "a local shop"}.`,
         specs: [
-          { label: "Fulfillment", value: `BuildCity Certified Network (${region?.name || "Local"})` },
+          { label: "Sold and delivered by", value: realProd.vendorName || realProd.vendor?.shopName || "Local shop" },
           { label: "Category", value: catSpec.label || resolvedCategory || "Building Material" },
           { label: "Brand", value: realProd.brand || "Generic" },
           ...(realProd.type ? [{ label: catSpec.typeLabel || "Product Type", value: realProd.type }] : []),
@@ -690,7 +690,7 @@ export default function ProductDetail() {
 
   // Average star rating aur total reviews live calculate karna
   const avgRating = useMemo(() => {
-    if (!reviewsList || reviewsList.length === 0) return "5.0";
+    if (!reviewsList || reviewsList.length === 0) return null;
     const sum = reviewsList.reduce((acc, r) => acc + Number(r.rating || 5), 0);
     return (sum / reviewsList.length).toFixed(1);
   }, [reviewsList]);
@@ -792,11 +792,16 @@ export default function ProductDetail() {
         vendorName: product.vendorName,
         diameter: chosenDiameter || undefined,
       },
-      qty
+      shownQty
     );
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1500);
   };
+
+  // Sand and gitti are supplied to order and never run out (docs/rules.md 7.6)
+  const soldOut = Boolean(product) && !isLoose(product.tmt) && product.stockQty <= 0;
+  const maxQty = product ? Math.floor(product.stockQty / (selectedPack?.qty || 1)) : 1;
+  const shownQty = Math.max(1, Math.min(qty, maxQty));
 
   const { isOpen: isMartOpen } = useTmtMart();
   const canBuyTmt = Boolean(product?.tmt && product.isDeliverable && !isVendorSuspended);
@@ -834,7 +839,7 @@ export default function ProductDetail() {
       unit: selectedPack ? selectedPack.unitName : product.unit,
       vendorId: product.vendorId,
       vendorName: product.vendorName,
-      qty: qty,
+      qty: shownQty,
       addedRegionId: region?.id || null,
       addedRegionName: region?.name || null,
       diameter: chosenDiameter || undefined,
@@ -1006,11 +1011,13 @@ export default function ProductDetail() {
               {product.name}
             </h1>
 
-            {/* The rating always shows; the review count only says how many reviews back it */}
+            {/* A rating shows only once a customer has given one */}
             <a href="#reviews" className="inline-flex items-center gap-2 mb-4 rounded-md">
-              <span className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-1.5 py-0.5 rounded-md tabular-nums">
-                {avgRating} <StarIcon />
-              </span>
+              {avgRating && (
+                <span className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-1.5 py-0.5 rounded-md tabular-nums">
+                  {avgRating} <StarIcon />
+                </span>
+              )}
               <span className="text-sm text-slate-500 hover:text-navy-950 tabular-nums">
                 {reviewsList.length === 0
                   ? "No reviews yet"
@@ -1050,15 +1057,17 @@ export default function ProductDetail() {
                 <span className="text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg inline-block">
                   Currently unavailable
                 </span>
+              ) : soldOut ? (
+                <span className="text-sm font-medium text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg inline-block">Out of stock</span>
               ) : (
                 <div className="space-y-1">
                   <span className="text-sm text-emerald-700 flex items-center gap-1.5">
                     <TruckIcon className="h-4 w-4 shrink-0" />
-                    {loose ? "Available" : product.tmt && product.stockQty <= 0 ? "Out of stock" : "In stock"} · Site delivery in {region?.name || "your area"}
+                    {loose ? "Available" : "In stock"} · Site delivery in {region?.name || "your area"}
                   </span>
                   {product?.switchedVendor && (
                     <p className="text-xs text-slate-500">
-                      Fulfilled by local certified vendor: <strong className="text-navy-900">{product.vendorName || "Local Partner"}</strong>
+                      Sold and delivered by <strong className="text-navy-900">{product.vendorName || "Local Partner"}</strong>
                     </p>
                   )}
                 </div>
@@ -1191,31 +1200,11 @@ export default function ProductDetail() {
             {/* Quantity select karne ka counter */}
             {!canBuyTmt && (
             <>
-            {!mustPickPack && (
+            {!mustPickPack && maxQty >= 1 && (
             <div className="flex items-center gap-4 mb-5">
               <span className="text-sm text-slate-600">{packOnly ? "Number of packs" : "Quantity"}</span>
-              <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200">
-                <button
-                  type="button"
-                  disabled={!product?.isDeliverable || isVendorSuspended}
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
-                  className="flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-l-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
-                </button>
-                <span className="min-w-10 text-center text-sm font-semibold text-navy-950 tabular-nums" aria-live="polite">{qty}</span>
-                <button
-                  type="button"
-                  disabled={!product?.isDeliverable || isVendorSuspended}
-                  onClick={() => setQty((q) => q + 1)}
-                  aria-label="Increase quantity"
-                  className="flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-r-xl transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-                </button>
-              </div>
-              {packOnly && <span className="text-sm text-slate-500 tabular-nums">= {(qty * selectedPack.qty).toLocaleString("en-IN")} bags</span>}
+              <QtyStepper value={shownQty} max={maxQty} disabled={!product?.isDeliverable || isVendorSuspended} label={packOnly ? "Number of packs" : "Quantity"} onChange={setQty} />
+              {packOnly && <span className="text-sm text-slate-500 tabular-nums">= {(shownQty * selectedPack.qty).toLocaleString("en-IN")} bags</span>}
             </div>
             )}
 
@@ -1253,6 +1242,14 @@ export default function ProductDetail() {
                   className="w-full h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-not-allowed"
                 >
                   Unavailable
+                </button>
+              ) : soldOut || maxQty < 1 ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full h-12 rounded-xl text-sm font-semibold bg-slate-100 text-slate-500 cursor-not-allowed"
+                >
+                  {soldOut ? "Out of stock" : "Not enough stock for this pack"}
                 </button>
               ) : mustPickPack ? (
                 <button
@@ -1351,9 +1348,11 @@ export default function ProductDetail() {
                 <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
                   Customer reviews
                 </h2>
-                <span className="bg-emerald-50 text-emerald-700 font-semibold text-xs px-2 py-0.5 rounded-full ring-1 ring-inset ring-emerald-600/15 flex items-center gap-1 tabular-nums">
-                  <StarIcon /> {avgRating} / 5
-                </span>
+                {avgRating && (
+                  <span className="bg-emerald-50 text-emerald-700 font-semibold text-xs px-2 py-0.5 rounded-full ring-1 ring-inset ring-emerald-600/15 flex items-center gap-1 tabular-nums">
+                    <StarIcon /> {avgRating} / 5
+                  </span>
+                )}
               </div>
               <p className="text-sm text-slate-500 mt-0.5">Only customers who bought this product can review it.</p>
             </div>

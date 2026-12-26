@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
 import { useAuth } from "../../context/AuthContext";
@@ -12,6 +12,7 @@ import { isVendorApp } from "../../config/appMode";
 // forceVendorMode se web route par direct password login khulta hai
 export default function Login({ forceVendorMode = false }) {
   const navigate = useNavigate();
+  const location = useLocation(); // its state carries a Buy Now item on to checkout
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
 
@@ -151,6 +152,7 @@ export default function Login({ forceVendorMode = false }) {
             {err.message || "This mobile number is not registered."}{" "}
             <Link
               to={`/register?phone=${cleanedMobile}&redirect=${encodeURIComponent(redirectTo)}`}
+              state={location.state}
               className="underline font-bold text-brand-600 block mt-1.5"
             >
                Click here to Create Account →
@@ -192,7 +194,7 @@ export default function Login({ forceVendorMode = false }) {
           ? "/vendor/dashboard"
           : redirectTo;
           
-      navigate(home, { replace: true });
+      navigate(home, { replace: true, state: location.state });
     } catch (err) {
       setError(err?.message || "Verification failed. Please try again.");
     } finally {
@@ -456,6 +458,7 @@ export default function Login({ forceVendorMode = false }) {
           </button>
           <Link
             to={`/register?redirect=${encodeURIComponent(redirectTo)}`}
+            state={location.state}
             className="flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 hover:text-navy-900 text-center transition-colors"
           >
              Create Account
@@ -880,6 +883,7 @@ export default function Login({ forceVendorMode = false }) {
               Don't have an account yet?{" "}
               <Link
                 to={`/register?redirect=${encodeURIComponent(redirectTo)}`}
+                state={location.state}
                 className="font-black text-brand-600 hover:text-brand-700 underline ml-1 inline-flex items-center gap-0.5"
               >
                 Create Account (Register) →

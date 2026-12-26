@@ -1,3 +1,4 @@
+import QtyStepper from "../../components/ui/QtyStepper";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
@@ -5,7 +6,7 @@ import MobileHeader from "../../components/ui/MobileHeader";
 import { realMrp, rupees } from "../../utils/priceDisplay";
 import { isPackLine, isPackOnly } from "../../utils/productPacks";
 import EmptyState from "../../components/ui/EmptyState";
-import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, MinusIcon, PinIcon, PlusIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
+import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, PinIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
 import { useStorefront } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
@@ -150,6 +151,13 @@ export default function Cart() {
     });
     return set;
   }, [items, products, vendors]);
+
+  // The most of a line the shop can supply today; unknown listings are checked by the server
+  const stockLimit = (item) => {
+    const live = products.find((p) => p.id === item.id || p.id === item.productId);
+    const stock = Number(live?.stockQty);
+    return live && Number.isFinite(stock) ? Math.floor(stock / (isPackLine(item) ? Number(item.packQty) || 1 : 1)) : undefined;
+  };
 
   const hasUnavailableItems = unavailableItemIds.size > 0;
 
@@ -524,28 +532,7 @@ export default function Cart() {
                           onChange={(q) => updateQty(item.id, q)}
                         />
                       ) : (
-                      <div className="flex items-center rounded-xl ring-1 ring-slate-200 bg-white shrink-0">
-                        <button
-                          onClick={() => updateQty(item.id, item.qty - 1)}
-                          className="w-9 h-9 text-navy-900 rounded-l-xl flex items-center justify-center hover:bg-slate-100 transition-colors active:scale-95 cursor-pointer select-none"
-                          title="Decrease quantity"
-                          aria-label="Decrease quantity"
-                        >
-                          <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                        <span className="min-w-8 text-center text-sm font-semibold text-navy-950 tabular-nums select-none" aria-live="polite">
-                          {item.qty}
-                        </span>
-                        <button
-                          disabled={isItemUnavailable}
-                          onClick={() => updateQty(item.id, item.qty + 1)}
-                          className="w-9 h-9 text-navy-900 rounded-r-xl flex items-center justify-center hover:bg-slate-100 transition-colors active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none"
-                          title="Increase quantity"
-                          aria-label="Increase quantity"
-                        >
-                          <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                      </div>
+                        <QtyStepper size="sm" value={item.qty} max={stockLimit(item)} disabled={isItemUnavailable} label={`${item.name} quantity`} onChange={(q) => updateQty(item.id, q)} />
                       )}
 
                       {/* Pricing aur MRP savings calculation */}

@@ -61,7 +61,7 @@ export default function SearchResults() {
       const itemPrice = Math.round(Number(p.price) || 100);
       return {
         ...p,
-        brand: p.brand || "BuildCity Certified",
+        brand: p.brand || "",
         vendorName: p.vendorName || p.vendor?.shopName || "District Vendor",
         img: cleanProductImage(p, p.categoryName || p.category, p.name),
         mrp: realMrp(itemPrice, p.mrp),

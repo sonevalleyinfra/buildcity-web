@@ -9,7 +9,6 @@ import RegionPicker from "../../components/RegionPicker";
 import NotificationPanel from "../../components/NotificationPanel";
 import ProductCard from "../../components/ProductCard";
 import Footer from "../../components/Footer";
-import SiteReviewsSection from "../../components/SiteReviewsSection";
 import { Capacitor } from "@capacitor/core";
 import { constructionServices } from "../../data/servicesData";
 import { renderServiceLogo } from "../../data/serviceIcons";
@@ -29,7 +28,6 @@ import {
   CloseIcon,
   PinIcon,
   SearchIcon,
-  StarIcon,
   StoreIcon,
 } from "../../components/ui/Icons";
 
@@ -527,21 +525,6 @@ export default function Home() {
           )}
         </section>
 
-
-        {/* 5.5 Verified Site Reviews / Builders Feedback Demo */}
-        <section className="space-y-3">
-          <SectionHeader
-            title="What builders say"
-            badge={
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/15 tabular-nums">
-                <StarIcon className="h-3 w-3 text-amber-500" />
-                4.7 / 5
-              </span>
-            }
-          />
-
-          <SiteReviewsSection />
-        </section>
 
         {/* 7. Offers banner: shown only while something is actually discounted */}
         {bestDiscount > 0 && (

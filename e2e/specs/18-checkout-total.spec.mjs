@@ -34,7 +34,7 @@ test.beforeAll(async () => {
 const addToCart = async (page, name) => {
   await page.goto(`/search?q=${encodeURIComponent(name)}`);
   await page.getByRole("link").filter({ hasText: name }).first().click();
-  // exact: the search page has its own "Results for ..." heading until the product page opens
+  await expect(page).toHaveURL(/\/product\//);
   await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
@@ -65,6 +65,7 @@ test("two shops and a raised price: the total shown is the cash the shops collec
   expect(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)).toBe(total);
   // The page empties the saved cart a moment later; leaving before that would hand these items to the next test
   await expect.poll(async () => (await apiFetch("/api/v1/cart", { token: customerToken() })).json?.cartItems?.length).toBe(0);
+  await expect(page.getByText("Order placed", { exact: true })).toBeVisible(); // the cart is emptied by now
 });
 
 test("a price raised while checkout is open: the order is refused, then goes through at the new total", async ({ page }) => {
@@ -87,4 +88,5 @@ test("a price raised while checkout is open: the order is refused, then goes thr
   response = answer();
   await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
   expect((await response).status()).toBe(201);
+  await expect(page.getByText("Order placed", { exact: true })).toBeVisible();
 });

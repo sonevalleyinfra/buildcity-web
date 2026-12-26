@@ -22,6 +22,7 @@ import { lowestPackRate } from "../../utils/productPacks";
 import { lowestSize } from "../../utils/steelPricing";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import {
   ArrowRightIcon,
   ChevronDownIcon,
@@ -63,7 +64,7 @@ const FALLBACK_BANNER = "https://res.cloudinary.com/pvzxcmsk/image/upload/v17910
 export default function Home() {
   const { user } = useAuth();
   const { region } = useRegion();
-  const { products = [], productsLoading, banners = [] } = useStorefront();
+  const { products = [], productsLoading, catalogFailed, banners = [] } = useStorefront();
   const navigate = useNavigate();
 
   const activeSlides = useMemo(() => {
@@ -508,6 +509,8 @@ export default function Home() {
                 </div>
               ))}
             </div>
+          ) : catalogFailed && products.length === 0 ? (
+            <CatalogRetry />
           ) : liveDisplayProducts.length === 0 ? (
             <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
               <EmptyState

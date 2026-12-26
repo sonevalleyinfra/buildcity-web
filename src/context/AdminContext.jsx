@@ -279,6 +279,8 @@ export function AdminProvider({ children }) {
   const [masterProducts, setMasterProducts] = useState(loadInitialMasterProducts);
   const [products, setProducts] = useState(loadInitialProducts);
   const [productsLoading, setProductsLoading] = useState(true);
+  // How many times in a row the public catalog could not be loaded
+  const [catalogFailures, setCatalogFailures] = useState(0);
   const [walletSettings, setWalletSettings] = useState({
     id: "wallet_config",
     referralEnabled: true,
@@ -334,6 +336,7 @@ export function AdminProvider({ children }) {
   // forStorefront: fill only the separate storefront copy and leave the dashboard's data alone
   const fetchPublicCatalog = async ({ forStorefront = false } = {}) => {
     const loaded = {};
+    let failed = false;
     try {
       let catsRes = [];
       let regsRes = [];
@@ -358,21 +361,9 @@ export function AdminProvider({ children }) {
         bannersRes = unifiedRes.banners || [];
         if (unifiedRes.marts?.length) setMarts(unifiedRes.marts);
       } else {
-        // agar single endpoint fail hua toh alag alag individual endpoints se data mangwa lenge
-        const [c, r, l, cp, m, bn] = await Promise.all([
-          authFetch(`${API_BASE_URL}/api/v1/categories`).then((res) => res.json()).catch(() => []),
-          authFetch(`${API_BASE_URL}/api/v1/regions`).then((res) => res.json()).catch(() => []),
-          authFetch(`${API_BASE_URL}/api/v1/vendor/listings`).then((res) => res.json()).catch(() => []),
-          authFetch(`${API_BASE_URL}/api/v1/coupons`).then((res) => res.json()).catch(() => []),
-          authFetch(`${API_BASE_URL}/api/v1/master-products`).then((res) => res.json()).catch(() => []),
-          authFetch(`${API_BASE_URL}/api/v1/banners`).then((res) => res.json()).catch(() => []),
-        ]);
-        catsRes = c;
-        regsRes = r;
-        listingsRes = l;
-        couponsRes = cp;
-        masterRes = m;
-        bannersRes = bn;
+        // Keep whatever is on screen: a failed load is never "no products"
+        failed = true;
+        return;
       }
 
       if (!forStorefront && Array.isArray(catsRes) && catsRes.length > 0) {
@@ -568,8 +559,11 @@ export function AdminProvider({ children }) {
         } catch {}
       }
     } catch (e) {
+      failed = true;
       console.warn("Public catalog sync note:", e.message);
     } finally {
+      setCatalogFailures((n) => (failed ? n + 1 : 0));
+      if (forStorefront) storefrontLoadedAtRef.current = failed ? 0 : Date.now();
       if (forStorefront) setStorefront((prev) => ({ products: [], coupons: [], ...prev, ...loaded }));
       else setProductsLoading(false);
     }
@@ -580,11 +574,19 @@ export function AdminProvider({ children }) {
     isFetchingStorefrontRef.current = true;
     try {
       await fetchPublicCatalog({ forStorefront: true });
-      storefrontLoadedAtRef.current = Date.now();
     } finally {
       isFetchingStorefrontRef.current = false;
     }
   };
+
+  const retryCatalog = () => (hasScopedSync ? refreshStorefront() : fetchCloudData());
+  const retryCatalogRef = useRef(retryCatalog);
+  retryCatalogRef.current = retryCatalog;
+  useEffect(() => {
+    if (catalogFailures === 0) return;
+    const timer = setTimeout(() => retryCatalogRef.current(), Math.min(10000 * catalogFailures, 60000));
+    return () => clearTimeout(timer);
+  }, [catalogFailures]);
 
   // Called by each shop component a vendor or DR has open; returns the cleanup
   const openStorefront = () => {
@@ -2755,6 +2757,8 @@ export function AdminProvider({ children }) {
         masterProducts,
         products,
         productsLoading,
+        catalogFailed: catalogFailures > 0,
+        retryCatalog,
         storefront,
         hasScopedSync,
         openStorefront,

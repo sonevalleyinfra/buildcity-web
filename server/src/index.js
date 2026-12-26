@@ -3,25 +3,38 @@ const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
 const bcrypt = require("bcryptjs");
 const compression = require("compression");
 const { PrismaClient } = require("@prisma/client");
-const { issueToken, requireAuth, optionalAuth, requireRole, requireSelfOrAdmin } = require("./middleware/auth");
+const { issueToken, setSessionCheck, requireAuth, optionalAuth, requireRole, requireSelfOrAdmin } = require("./middleware/auth");
 const appEnv = require("./appEnv");
 const { enforceBoot, getEnvInfo } = appEnv;
 const outbox = require("./outbox");
 const { createDrRegionResolver, drSelfWhere, DrScopeUnavailableError } = require("./drScope");
 const { ensureSubCategoriesAndBackfill } = require("./subcategories");
+const { checkOtp, consumeOtp, saveOtp } = require("./otpAttempts");
 const {
-  OTP_MAX_ATTEMPTS,
+  otpRequestLimiter,
+  otpRequestIpLimiter,
+  otpVerifyLimiter,
+  partnerOtpLimiter,
+  partnerOtpIpLimiter,
+  partnerLoginLimiter,
+  reviewLimiter,
+  smsCap,
+} = require("./limits");
+const { createCatalogCache } = require("./catalogCache");
+const { createHealthCheck } = require("./health");
+const { createSessionGuard, isCurrent } = require("./sessions");
+const { ReviewError, saveReview } = require("./reviews");
+const { WalletAdjustError, adjustWallet } = require("./walletAdjust");
+const {
   OTP_TTL_MS,
   OTP_GENERIC_ERROR,
   ALLOWED_OTP_TYPES,
   normalizePhone,
   isValidPhoneInput,
   hashOtp,
-  otpMatches,
   legacyOtpHints,
   planOtpRequest,
   ensureOtpSchema,
@@ -30,12 +43,14 @@ const {
   SESSION_EXPIRED_BODY,
   PARTNER_LOGIN_ERROR,
   ADMIN_PHONE,
+  SPECIAL_PHONES,
   STAFF_ERRORS,
   StaffError,
   normalizeStaffPhone,
   checkNewPassword,
   isActiveStatus,
   decidePartnerLogin,
+  findPartnerForReset,
   stripPasswords,
   planStaffAccount,
   createOrConvertStaffUser,
@@ -80,6 +95,8 @@ try {
   const { setPrismaClient } = require("./pushService");
   setPrismaClient(prisma);
 } catch {}
+const sessions = createSessionGuard(prisma);
+setSessionCheck(sessions.check);
 const PORT = process.env.PORT || 5000;
 
 // High-Speed Gzip/Brotli Compression (Reduces network payload & egress by 85-90%)
@@ -126,7 +143,7 @@ function sendServerError(res, err, label = "Request") {
     console.error(`${label} error: DR scope lookup failed:`, err.cause);
     return res.status(err.status).json({ error: err.message });
   }
-  if (err instanceof ClientError) {
+  if (err instanceof ClientError || err instanceof ReviewError || err instanceof WalletAdjustError) {
     return res.status(err.status).json({ error: err.message });
   }
   if (err instanceof OrderStatusError) {
@@ -316,6 +333,7 @@ function ordersInRegionsWhere(regionIds) {
 // Auto-Invalidate Catalog Cache on Mutations (POST, PUT, PATCH, DELETE).
 // Per-user writes (auth, cart, addresses, notifications...) don't touch cached catalog data,
 // so skipping them keeps the public catalog cache warm under normal customer traffic.
+// Only a change that worked, made by someone logged in, clears anything: anyone can send a POST that fails.
 const CACHE_NEUTRAL_PREFIXES = [
   "/api/v1/auth/",
   "/api/v1/cart",
@@ -326,62 +344,15 @@ const CACHE_NEUTRAL_PREFIXES = [
   "/api/v1/vendor/fcm-token",
 ];
 app.use((req, res, next) => {
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !CACHE_NEUTRAL_PREFIXES.some((p) => req.path.startsWith(p))) {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
     res.on("finish", () => {
-      invalidateCache();
+      if (res.statusCode >= 400 || !req.auth) return;
+      // An admin or DR may just have changed a staff account (password, status, role)
+      if (["ADMIN", "DR"].includes(req.auth.role)) sessions.clear();
+      if (!CACHE_NEUTRAL_PREFIXES.some((p) => req.path.startsWith(p))) invalidateCache();
     });
   }
   next();
-});
-
-// Dedicated Customer OTP Rate Limiters (DO NOT apply to Partner password login)
-const otpRequestLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
-  keyGenerator: (req) => {
-    const p = normalizePhone(req.body?.phone);
-    return p.length === 10 ? `otp-req:${p}` : `otp-req-ip:${req.ip}`;
-  },
-  message: { error: "Too many OTP requests. Please try again after an hour." },
-  standardHeaders: true,
-  legacyHeaders: false,
-  validate: false,
-});
-
-// Per-IP cap on OTP sends so one client can't pump SMS to many different numbers
-const otpRequestIpLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 30,
-  keyGenerator: (req) => String(req.ip),
-  message: { error: "Too many OTP requests. Please try again after an hour." },
-  standardHeaders: true,
-  legacyHeaders: false,
-  validate: false,
-});
-
-// Brute-force protection for Partner (Admin / DR / Vendor) password login
-const partnerLoginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 mins
-  max: 10,
-  keyGenerator: (req) => `${req.ip}|${String(req.body?.phone || "").replace(/\D/g, "")}`,
-  message: { error: "Too many login attempts. Please try again after 15 minutes." },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  validate: false,
-});
-
-const otpVerifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 mins
-  max: 10,
-  keyGenerator: (req) => {
-    const p = normalizePhone(req.body?.phone);
-    return p.length === 10 ? `otp-ver:${p}` : `otp-ver-ip:${req.ip}`;
-  },
-  message: { error: "Too many attempts. Please try again later." },
-  standardHeaders: true,
-  legacyHeaders: false,
-  validate: false,
 });
 
 // --- High-Speed In-Memory Cache (TTL: 60s) for Sub-Millisecond Page Loads ---
@@ -401,6 +372,7 @@ function setCached(key, data, ttlMs = 60000) {
 function invalidateCache(prefix) {
   if (!prefix) {
     memoryCache.clear();
+    publicCatalog.invalidate();
     drRegionResolver.clear();
   } else {
     for (const k of memoryCache.keys()) {
@@ -410,28 +382,8 @@ function invalidateCache(prefix) {
 }
 
 // Health check (Coolify/Railway healthcheck): cheap DB round-trip, 503 when the DB is unreachable.
-// The DB result is cached ~5s (and concurrent checks share one query) so anonymous probe floods
-// can't drain the Prisma pool.
-const HEALTH_CACHE_MS = 5000;
-let healthCache = { at: 0, ok: false, error: null };
-let healthInflight = null;
-async function checkDbHealth() {
-  if (Date.now() - healthCache.at < HEALTH_CACHE_MS) return healthCache;
-  if (!healthInflight) {
-    healthInflight = (async () => {
-      try {
-        await prisma.$queryRaw`SELECT 1`;
-        healthCache = { at: Date.now(), ok: true, error: null };
-      } catch (err) {
-        healthCache = { at: Date.now(), ok: false, error: err.message };
-      } finally {
-        healthInflight = null;
-      }
-      return healthCache;
-    })();
-  }
-  return healthInflight;
-}
+// See health.js: always answers within a few seconds, also when the database hangs.
+const checkDbHealth = createHealthCheck(() => prisma.$queryRaw`SELECT 1`);
 app.get(["/health", "/api/v1/health"], async (req, res) => {
   const h = await checkDbHealth();
   if (h.ok) {
@@ -541,70 +493,61 @@ let bannersList = [
 ];
 
 // ⚡ Unified Public Storefront Catalog (1 Single HTTP Request for 0.05s Storefront Loading)
-app.get("/api/v1/public-catalog", async (req, res) => {
-  const cacheKey = "public_catalog";
-  const cached = getCached(cacheKey);
-  if (cached) {
-    res.setHeader("X-Cache", "HIT");
-    return res.json(cached);
-  }
-
-  try {
-    const [categories, regions, listings, coupons, masterProducts, dbBanners, marts] = await Promise.all([
-      prisma.category.findMany({
-        include: { subCategories: { orderBy: { name: "asc" } } },
-        orderBy: { name: "asc" },
-      }).catch(() => []),
-      prisma.region.findMany({ orderBy: { name: "asc" } }).catch(() => []),
-      // Storefront only: approved, active listings of shops that are neither suspended nor soft-deleted
-      prisma.vendorProduct.findMany({
-        where: { approvalStatus: "APPROVED", isActive: true, vendor: { status: { not: "SUSPENDED" }, disabledAt: null } },
-        include: {
-          vendor: {
-            select: {
-              id: true,
-              shopName: true,
-              status: true,
-              regionId: true,
-              region: true,
-            },
+// Every read must succeed: a failed one is never shown as "no products" (see catalogCache.js)
+async function buildPublicCatalog() {
+  const [categories, regions, listings, dbCoupons, masterProducts, dbBanners, marts] = await Promise.all([
+    prisma.category.findMany({
+      include: { subCategories: { orderBy: { name: "asc" } } },
+      orderBy: { name: "asc" },
+    }),
+    prisma.region.findMany({ orderBy: { name: "asc" } }),
+    // Storefront only: approved, active listings of shops that are neither suspended nor soft-deleted
+    prisma.vendorProduct.findMany({
+      where: { approvalStatus: "APPROVED", isActive: true, vendor: { status: { not: "SUSPENDED" }, disabledAt: null } },
+      include: {
+        vendor: {
+          select: {
+            id: true,
+            shopName: true,
+            status: true,
+            regionId: true,
+            region: true,
           },
-          masterProduct: true,
         },
-        orderBy: { submittedOn: "desc" },
-      }).catch(() => []),
-      prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
-      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
-      prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
-      listMarts(prisma).catch(() => []),
-    ]);
+        masterProduct: true,
+      },
+      orderBy: { submittedOn: "desc" },
+    }),
+    prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }),
+    prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }),
+    listMarts(prisma),
+  ]);
 
-    const finalBanners = dbBanners && dbBanners.length > 0 ? dbBanners : bannersList;
+  return {
+    categories,
+    subCategories: categories.flatMap((cat) => (cat.subCategories || []).map((sc) => ({ ...sc, categoryName: cat.name }))),
+    regions,
+    listings,
     // The hardcoded list is only a fallback for an empty coupons table, never for "every DB coupon is inactive"
-    const dbCoupons = coupons || [];
-    const activeCoupons = dbCoupons.filter((c) => c.isActive === true);
-    const subCategories = (categories || []).flatMap((cat) =>
-      (cat.subCategories || []).map((sc) => ({ ...sc, categoryName: cat.name }))
-    );
+    coupons: (dbCoupons.length > 0 ? dbCoupons : couponsList).filter((c) => c.isActive === true),
+    masterProducts,
+    banners: dbBanners.length > 0 ? dbBanners : bannersList,
+    marts,
+  };
+}
+const publicCatalog = createCatalogCache({ build: buildPublicCatalog, ttlMs: () => 15 * 60 * 1000 });
 
-    const result = {
-      categories,
-      subCategories,
-      regions,
-      listings,
-      coupons: dbCoupons.length > 0 ? activeCoupons : couponsList.filter((c) => c.isActive),
-      masterProducts,
-      banners: finalBanners,
-      marts,
-    };
-
-    // No marts means that read failed: try again soon, so customers don't go on missing the minimum order
-    setCached(cacheKey, result, marts.length > 0 ? 900000 : 30000); // 15 mins (900s) cache — 95% Supabase Egress Reduction
-    res.setHeader("X-Cache", "MISS");
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-    res.json(result);
-  } catch (err) {
-    sendServerError(res, err);
+app.get("/api/v1/public-catalog", async (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  try {
+    const { body, state } = await publicCatalog.get();
+    res.setHeader("X-Cache", state);
+    res.type("json").send(body);
+  } catch {
+    // Already logged by the cache
+    res.setHeader("Retry-After", "5");
+    res.status(503).json({ error: "Products could not be loaded. Please try again in a moment." });
   }
 });
 
@@ -1020,7 +963,7 @@ app.delete("/api/v1/coupons/:id", requireAuth, requireRole("ADMIN"), async (req,
 // Banners Endpoints with Supabase PostgreSQL Direct Sync
 app.get("/api/v1/banners", async (req, res) => {
   try {
-    const { activeOnly } = req.query;
+    const activeOnly = req.query.activeOnly === "true";
     const cacheKey = `banners_${activeOnly}`;
     const cached = getCached(cacheKey);
     if (cached) {
@@ -1028,14 +971,13 @@ app.get("/api/v1/banners", async (req, res) => {
       return res.json(cached);
     }
 
-    const whereClause = activeOnly === "true" ? { isActive: true } : {};
     let list = await prisma.banner.findMany({
-      where: whereClause,
+      where: activeOnly ? { isActive: true } : {},
       orderBy: { displayOrder: "asc" },
-    }).catch(() => []);
+    });
 
-    if (!list || list.length === 0) {
-      list = activeOnly === "true" ? bannersList.filter((b) => b.isActive !== false) : bannersList;
+    if (list.length === 0) {
+      list = activeOnly ? bannersList.filter((b) => b.isActive !== false) : bannersList;
     }
     setCached(cacheKey, list, 900000); // 15 mins
     res.setHeader("X-Cache", "MISS");
@@ -1307,7 +1249,8 @@ app.put("/api/v1/admin/wallet-settings", requireAuth, requireRole("ADMIN"), asyn
 });
 
 // Helper: Calculate realtime wallet balance dynamically from the transactions ledger
-async function getRealtimeWalletBalance(userId) {
+// strict: throw when it can't be read, instead of answering 0 (checkout must not ignore the wallet silently)
+async function getRealtimeWalletBalance(userId, { strict = false } = {}) {
   if (!userId) return 0;
   try {
     const ledgerSum = await prisma.walletTransaction.aggregate({
@@ -1322,6 +1265,7 @@ async function getRealtimeWalletBalance(userId) {
     }).catch(() => {});
     return realtimeBalance;
   } catch (err) {
+    if (strict) throw err;
     console.warn("Realtime wallet calculation note:", err.message);
     return 0;
   }
@@ -1551,41 +1495,23 @@ app.get("/api/v1/admin/wallet-history/:userId", requireAuth, requireRole("ADMIN"
 app.post("/api/v1/admin/wallet-adjust", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const { userId, amount, action = "CREDIT", reason = "Admin Manual Adjustment" } = req.body;
-    const cleanAmount = Math.abs(Number(amount));
+    const cleanAmount = Math.round(Math.abs(Number(amount)) * 100) / 100;
 
-    if (!userId || isNaN(cleanAmount) || cleanAmount <= 0) {
+    if (!userId || !Number.isFinite(cleanAmount) || cleanAmount <= 0) {
       return res.status(400).json({ error: "Valid userId and positive amount required" });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(404).json({ error: "Customer not found" });
-    }
-
-    const currentBal = Number(user.walletBalance) || 0;
-    const delta = action === "DEBIT" ? -cleanAmount : cleanAmount;
-    const newBal = Math.max(0, currentBal + delta);
-
-    // Update user balance and insert audit transaction in DB
-    const [updatedUser, newTx] = await prisma.$transaction([
-      prisma.user.update({
-        where: { id: userId },
-        data: { walletBalance: newBal },
-      }),
-      prisma.walletTransaction.create({
-        data: {
-          userId,
-          amount: delta,
-          type: "ADMIN_ADJUST",
-          description: reason.trim() || `Admin ${action === "DEBIT" ? "deducted" : "credited"} ₹${cleanAmount}`,
-        },
-      }),
-    ]);
+    const isDebit = action === "DEBIT";
+    const { newBalance, transaction } = await adjustWallet(prisma, {
+      userId: String(userId),
+      amount: isDebit ? -cleanAmount : cleanAmount,
+      description: String(reason || "").trim() || `Admin ${isDebit ? "deducted" : "credited"} ₹${cleanAmount}`,
+    });
 
     res.json({
       success: true,
-      newBalance: Number(updatedUser.walletBalance),
-      transaction: { ...newTx, amount: Number(newTx.amount) },
+      newBalance,
+      transaction: { ...transaction, amount: Number(transaction.amount) },
     });
   } catch (err) {
     sendServerError(res, err);
@@ -1739,7 +1665,7 @@ app.post("/api/v1/auth/otp/request", otpRequestIpLimiter, otpRequestLimiter, asy
       return res.status(403).json({ error: "Staging: use a test number" });
     }
 
-    const isSpecial = phone10 === "9999999999" || phone10 === "7777777777";
+    const isSpecial = SPECIAL_PHONES.includes(phone10);
     const existingUser = isSpecial
       ? null
       : await prisma.user.findUnique({ where: { phone: phone10 }, select: { role: true } });
@@ -1749,6 +1675,7 @@ app.post("/api/v1/auth/otp/request", otpRequestIpLimiter, otpRequestLimiter, asy
       type,
       existingRole: existingUser ? existingUser.role : null,
       isSpecial,
+      canReset: type === "forgot_password" && !!(await findPartnerForReset(prisma, phone10)),
       legacyHints: legacyOtpHints(),
     });
     if (!plan.issue) return res.status(plan.status).json(plan.body);
@@ -1769,14 +1696,13 @@ app.post("/api/v1/auth/otp/request", otpRequestIpLimiter, otpRequestLimiter, asy
       return res.status(plan.status).json(plan.body);
     }
 
-    // Replace older OTPs for this phone and save the new one (hashed) before responding so verify never races
+    if (!smsCap.take()) {
+      return res.status(503).json({ error: "We can't send OTPs right now. Please try again after some time." });
+    }
+
+    // Save the new OTP (hashed) before responding so verify never races
     try {
-      await prisma.$transaction([
-        prisma.oTPVerification.deleteMany({ where: { phone: phone10 } }),
-        prisma.oTPVerification.create({
-          data: { phone: phone10, otp: hashOtp(phone10, generatedOtp), expiresAt: new Date(Date.now() + OTP_TTL_MS), attempts: 0 },
-        }),
-      ]);
+      await saveOtp(prisma, phone10, hashOtp(phone10, generatedOtp), new Date(Date.now() + OTP_TTL_MS));
     } catch (e) {
       console.error("[otp] could not save OTP row:", e.message);
       return sendServerError(res, e, "OTP dispatch");
@@ -1804,41 +1730,16 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
   const code = String(otp).trim();
 
   try {
-    const now = new Date();
-    const row = await prisma.oTPVerification.findFirst({
-      where: { phone: phone10, expiresAt: { gte: now } },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, otp: true, attempts: true },
-    });
-    if (!row || row.attempts >= OTP_MAX_ATTEMPTS) {
+    const row = await checkOtp(prisma, phone10, code);
+    // One-time use: a concurrent verify with the same code gets 401
+    if (!row || !(await consumeOtp(prisma, row, phone10))) {
       return res.status(401).json({ error: OTP_GENERIC_ERROR });
     }
-
-    // Reserve an attempt atomically before comparing, so parallel guesses can't exceed the cap
-    const slot = await prisma.oTPVerification.updateMany({
-      where: { id: row.id, attempts: { lt: OTP_MAX_ATTEMPTS }, expiresAt: { gte: now } },
-      data: { attempts: { increment: 1 } },
-    });
-    if (slot.count !== 1) return res.status(401).json({ error: OTP_GENERIC_ERROR });
-
-    if (!otpMatches(row, phone10, code, Date.now())) {
-      await prisma.oTPVerification
-        .deleteMany({ where: { id: row.id, attempts: { gte: OTP_MAX_ATTEMPTS } } })
-        .catch((e) => console.error("[otp] could not delete exhausted OTP row:", e.message));
-      return res.status(401).json({ error: OTP_GENERIC_ERROR });
-    }
-
-    // One-time use: only the request that deletes the row wins; a concurrent verify gets 401
-    const consumed = await prisma.oTPVerification.deleteMany({ where: { id: row.id } });
-    if (consumed.count !== 1) return res.status(401).json({ error: OTP_GENERIC_ERROR });
-    await prisma.oTPVerification
-      .deleteMany({ where: { phone: phone10 } })
-      .catch((e) => console.error("[otp] could not clear other OTP rows:", e.message));
 
     // Fast Indexed User Lookup
     let user = await prisma.user.findUnique({
       where: { phone: phone10 },
-    }).catch(() => null);
+    });
 
     // A disabled account gets the same answer as a wrong code
     if (user && !isActiveStatus(user.status)) {
@@ -1926,6 +1827,10 @@ app.get("/api/v1/users/me", requireAuth, async (req, res) => {
       user = await prisma.user.findUnique({ where: { phone: req.auth.phone } });
     }
 
+    // A staff session from before a password reset or suspension must not get a fresh token
+    if (user && user.role !== "CUSTOMER" && !isCurrent(user, req.auth)) {
+      return res.status(401).json(SESSION_EXPIRED_BODY);
+    }
     // Disabled, converted or deleted accounts: the token is not refreshed (no silent role change)
     if (user && (!isActiveStatus(user.status) || user.role !== req.auth.role)) {
       return res.status(401).json(SESSION_EXPIRED_BODY);
@@ -2036,13 +1941,13 @@ app.get("/api/v1/users/me", requireAuth, async (req, res) => {
 // Fetch Cloud Cart from Database for Logged-In User
 app.get("/api/v1/cart", requireAuth, async (req, res) => {
   try {
-    const user = await prisma.user.findUnique({ where: { id: req.auth.userId } }).catch(() => null);
+    const user = await prisma.user.findUnique({ where: { id: req.auth.userId } });
     if (!user) return res.status(404).json({ error: "User not found", invalidSession: true, cartItems: [] });
     const cartItems = Array.isArray(user.cartItems) ? user.cartItems : [];
     res.json({ success: true, cartItems });
   } catch (err) {
     console.warn("Fetch cart error (handled):", err.message);
-    res.json({ success: true, cartItems: [] });
+    res.status(503).json({ success: false, error: "Your cart could not be loaded. Please try again." });
   }
 });
 
@@ -2108,9 +2013,9 @@ app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
     const { name, email, preferredRegionId, preferredRegionName } = req.body;
 
     // Always act on the authenticated account (never on a phone number from the request body)
-    let user = await prisma.user.findUnique({ where: { id: req.auth.userId } }).catch(() => null);
+    let user = await prisma.user.findUnique({ where: { id: req.auth.userId } });
     if (!user && req.auth.phone) {
-      user = await prisma.user.findUnique({ where: { phone: req.auth.phone } }).catch(() => null);
+      user = await prisma.user.findUnique({ where: { phone: req.auth.phone } });
     }
     if (!user) {
       return res.status(404).json({ error: "User not found", invalidSession: true });
@@ -2263,7 +2168,7 @@ async function checkStaffPhoneChange(model, row, rawPhone) {
   return { phone10, changed: true };
 }
 
-// Mirrors name/phone/password onto the row's login and revokes its sessions when the status changes.
+// Mirrors name/phone/password onto the row's login and revokes its sessions when the status or password changes.
 // The shared admin login (9999999999 / ADMIN) is never touched from a staff row, nor is a user whose role
 // is not the row's (legacy inconsistent data: that user is not this row's login).
 async function updateLinkedStaffUser(tx, userId, userData, statusChanged, expectedRole) {
@@ -2271,7 +2176,7 @@ async function updateLinkedStaffUser(tx, userId, userData, statusChanged, expect
   const linked = await tx.user.findUnique({ where: { id: userId }, select: { phone: true, role: true } });
   if (!linked || linked.phone === ADMIN_PHONE || linked.role === "ADMIN" || linked.role !== expectedRole) return;
   const data = { ...userData };
-  if (statusChanged) data.tokenVersion = { increment: 1 };
+  if (statusChanged || userData.password) data.tokenVersion = { increment: 1 };
   if (Object.keys(data).length > 0) await tx.user.update({ where: { id: userId }, data });
 }
 
@@ -2672,7 +2577,7 @@ app.delete("/api/v1/vendors/:id", requireAuth, requireRole("ADMIN", "DR"), async
 });
 
 // Public Partner Self-Registration Endpoint — Naye Dealer / Vendor dwara app se sign up request bhejna
-app.post("/api/v1/auth/vendor/register", async (req, res) => {
+app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter, async (req, res) => {
   try {
     const { shopName, ownerName, phone, password, regionId, regionName, districtName, address, otp } = req.body || {};
 
@@ -2711,20 +2616,9 @@ app.post("/api/v1/auth/vendor/register", async (req, res) => {
       return res.status(400).json({ error: "Valid OTP is required to verify mobile number." });
     }
     const code = String(otp).trim();
-    const now = new Date();
-    const otpRow = await prisma.oTPVerification.findFirst({
-      where: { phone: phone10, expiresAt: { gte: now } },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!otpRow || otpRow.attempts >= OTP_MAX_ATTEMPTS || !otpMatches(otpRow, phone10, code, Date.now())) {
-      if (otpRow) {
-        await prisma.oTPVerification.update({
-          where: { id: otpRow.id },
-          data: { attempts: { increment: 1 } },
-        }).catch(() => {});
-      }
-      return res.status(401).json({ error: "Invalid or expired OTP. Please verify your mobile number." });
-    }
+    const badOtp = { error: "Invalid or expired OTP. Please verify your mobile number." };
+    const otpRow = await checkOtp(prisma, phone10, code);
+    if (!otpRow) return res.status(401).json(badOtp);
 
     const cleanShopName = shopName.trim();
     const cleanOwnerName = typeof ownerName === "string" && ownerName.trim() ? ownerName.trim() : cleanShopName;
@@ -2746,8 +2640,8 @@ app.post("/api/v1/auth/vendor/register", async (req, res) => {
         },
         include: { region: true, user: true },
       });
-      // Delete OTP only after vendor registration is successfully saved in database
-      await tx.oTPVerification.deleteMany({ where: { phone: phone10 } });
+      // The OTP is used up only if the registration is saved
+      if (!(await consumeOtp(tx, otpRow, phone10))) throw new StaffError(401, badOtp);
       await writeAudit(tx, req, "STAFF_SELF_REGISTER", { targetType: "VENDOR", targetId: vendor.id, targetUserId: userId });
       return vendor;
     });
@@ -2764,7 +2658,7 @@ app.post("/api/v1/auth/vendor/register", async (req, res) => {
 });
 
 // Partner Password Reset Endpoint — OTP verify karke naya password set karna
-app.post("/api/v1/auth/vendor/forgot-password", async (req, res) => {
+app.post("/api/v1/auth/vendor/forgot-password", partnerOtpIpLimiter, partnerOtpLimiter, async (req, res) => {
   try {
     const { phone, otp, newPassword } = req.body || {};
     const phone10 = normalizeStaffPhone(phone);
@@ -2779,28 +2673,11 @@ app.post("/api/v1/auth/vendor/forgot-password", async (req, res) => {
       return res.status(400).json({ error: "Valid OTP is required." });
     }
     const code = String(otp).trim();
-    const now = new Date();
-    const otpRow = await prisma.oTPVerification.findFirst({
-      where: { phone: phone10, expiresAt: { gte: now } },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!otpRow || otpRow.attempts >= OTP_MAX_ATTEMPTS || !otpMatches(otpRow, phone10, code, Date.now())) {
-      if (otpRow) {
-        await prisma.oTPVerification.update({
-          where: { id: otpRow.id },
-          data: { attempts: { increment: 1 } },
-        }).catch(() => {});
-      }
-      return res.status(401).json({ error: "Invalid or expired OTP. Please try again." });
-    }
-
-    // Find the user / staff record
-    let user = await prisma.user.findUnique({ where: { phone: phone10 } });
-    if (!user) {
-      const v = await prisma.vendor.findFirst({ where: { phone: phone10 } });
-      if (v) user = await prisma.user.findUnique({ where: { id: v.userId } });
-    }
-    if (!user) return res.status(404).json({ error: "No account found with this mobile number." });
+    // One answer for a wrong OTP and for a number that may not reset (admin, customer, suspended, deleted, unknown)
+    const badOtp = { error: "Invalid or expired OTP. Please try again." };
+    const otpRow = await checkOtp(prisma, phone10, code);
+    const user = otpRow && (await findPartnerForReset(prisma, phone10));
+    if (!user) return res.status(401).json(badOtp);
 
     const passwordHash = await bcrypt.hash(pw.value, 10);
 
@@ -2818,10 +2695,11 @@ app.post("/api/v1/auth/vendor/forgot-password", async (req, res) => {
         where: { userId: user.id },
         data: { password: passwordHash },
       });
-      await tx.oTPVerification.deleteMany({ where: { phone: phone10 } });
+      if (!(await consumeOtp(tx, otpRow, phone10))) throw new StaffError(401, badOtp);
       await writeAudit(tx, req, "STAFF_PASSWORD_RESET_SELF", { targetType: "USER", targetId: user.id, targetUserId: user.id });
     });
 
+    sessions.clear();
     console.log(`🔐 Password successfully reset via OTP for mobile: ${phone10}`);
     return res.json({ success: true, message: "Password reset successful! You can now log in with your new password." });
   } catch (err) {
@@ -4880,9 +4758,10 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     }
 
     // 1. The order always belongs to the authenticated account (never a customerId from the body)
-    let targetUser = await prisma.user.findUnique({ where: { id: req.auth.userId } }).catch(() => null);
+    // No .catch on the reads below: a database error must be a 5xx the customer can retry, never a logout or a changed order
+    let targetUser = await prisma.user.findUnique({ where: { id: req.auth.userId } });
     if (!targetUser && req.auth.phone) {
-      targetUser = await prisma.user.findUnique({ where: { phone: req.auth.phone } }).catch(() => null);
+      targetUser = await prisma.user.findUnique({ where: { phone: req.auth.phone } });
     }
     if (!targetUser) {
       return res.status(401).json({ error: "Session expired. Please log in again.", invalidSession: true });
@@ -4900,8 +4779,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     // Region list is near-static; cache briefly (catalog mutations clear it)
     let cachedRegions = getCached("checkout_regions");
     if (!cachedRegions) {
-      cachedRegions = await prisma.region.findMany().catch(() => []);
-      setCached("checkout_regions", cachedRegions, 5 * 60 * 1000);
+      cachedRegions = await prisma.region.findMany();
+      if (cachedRegions.length > 0) setCached("checkout_regions", cachedRegions, 5 * 60 * 1000);
     }
 
     let reg = null;
@@ -4933,7 +4812,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         },
         masterProduct: { select: { customPacks: true } },
       },
-    }).catch(() => []);
+    });
 
     // Listings that exist but can't be ordered now (disabled, not approved, shop suspended). The name lookup below is
     // only for carts without a listing id: it must not swap these for another shop's product at another price.
@@ -5149,7 +5028,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
             street: { equals: streetStr.trim(), mode: "insensitive" },
             city: { equals: cityStr.trim(), mode: "insensitive" },
           },
-        }).catch(() => null);
+        });
 
         if (existingAddress) {
           addressId = existingAddress.id;
@@ -5168,14 +5047,11 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
               pincode: typeof addrObj === "object" ? String(addrObj.pincode || "221001") : "221001",
               isDefault: false,
             },
-          }).catch((err) => {
-            console.warn("Address creation note:", err.message);
-            return null;
           });
-
-          if (createdAddress) addressId = createdAddress.id;
+          addressId = createdAddress.id;
         }
       }
+      if (!addressId) throw new ClientError("Your delivery address could not be saved. Please try again.", 503);
     }
 
     // Delivery fee: the district's base charge, same rule as the checkout screen (req.body.deliveryFee is ignored)
@@ -5220,7 +5096,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     const requestedUseWallet = req.body.useWallet === true || Boolean(req.body.walletDiscount) || Boolean(req.body.walletAmount);
 
     if (requestedUseWallet && settings.walletRedeemEnabled) {
-      const userBalance = await getRealtimeWalletBalance(targetCustomerId);
+      const userBalance = await getRealtimeWalletBalance(targetCustomerId, { strict: true });
       if (userBalance > 0) {
         const maxPercentLimit = Math.floor((cartTotalBeforeWallet * Number(settings.maxWalletUsagePercent || 10)) / 100);
         const maxAllowed = Math.min(Number(settings.maxWalletUsageFlat || 500), maxPercentLimit, Math.floor(userBalance));
@@ -5488,6 +5364,7 @@ app.get("/api/v1/reviews", async (req, res) => {
     const reviews = await prisma.review.findMany({
       where: whereClause,
       orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
     res.json(reviews);
@@ -5496,49 +5373,31 @@ app.get("/api/v1/reviews", async (req, res) => {
   }
 });
 
-app.post("/api/v1/reviews", requireAuth, async (req, res) => {
+app.post("/api/v1/reviews", requireAuth, reviewLimiter, async (req, res) => {
   try {
-    const userRole = String(req.auth?.role || "").toUpperCase();
-    if (userRole === "ADMIN" || userRole === "DR" || userRole === "VENDOR") {
+    if (req.auth.role !== "CUSTOMER") {
       return res.status(403).json({
         error: "Admin, DR, and Vendor accounts cannot post product reviews. Only verified customers can write reviews.",
       });
     }
 
-    const { productId, name, rating, comment } = req.body;
-    if (!productId || !comment) {
+    const { productId, rating } = req.body;
+    const comment = String(req.body.comment || "").trim();
+    if (!productId || typeof productId !== "string" || !comment) {
       return res.status(400).json({ error: "productId and comment are required" });
     }
-
     const cleanRating = Math.round(Number(rating) || 5);
     if (cleanRating < 1 || cleanRating > 5) {
       return res.status(400).json({ error: "Rating must be between 1 and 5" });
     }
-    if (String(comment).length > 2000) {
+    if (comment.length > 2000) {
       return res.status(400).json({ error: "Review is too long" });
     }
 
-    let authorName = String(name || "").trim().slice(0, 80);
-    if (!authorName || authorName.toLowerCase() === "customer") {
-      if (req.auth?.userId) {
-        const u = await prisma.user.findUnique({ where: { id: req.auth.userId } }).catch(() => null);
-        if (u?.name) authorName = u.name;
-      }
-    }
-    if (!authorName) authorName = "Verified Customer";
-
-    const review = await prisma.review.create({
-      data: {
-        productId: String(productId),
-        name: authorName,
-        rating: cleanRating,
-        comment: String(comment).trim(),
-      },
-    });
-
+    const review = await saveReview(prisma, { userId: req.auth.userId, productId, rating: cleanRating, comment });
     res.status(201).json(review);
   } catch (err) {
-    sendServerError(res, err);
+    sendServerError(res, err, "Review");
   }
 });
 
@@ -5753,6 +5612,9 @@ enforceBoot(prisma).then(async () => {
   server = app.listen(PORT, () => {
     console.log(`🚀 BuildCity Express Gateway running live on http://localhost:${PORT}`);
   });
+  // Longer than the proxy keeps an idle connection (Traefik: 90 s), so it never reuses one we are just closing
+  server.keepAliveTimeout = 95 * 1000;
+  server.headersTimeout = 100 * 1000;
 }).catch(async (e) => {
   // Never listen with a half-provisioned schema: exit non-zero so the deploy stays on the old container.
   console.error("[boot] refusing to start: " + String((e && e.message) || e).replace(/\s+/g, " ").trim());

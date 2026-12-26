@@ -4,6 +4,7 @@ import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import { ArrowRightIcon, CheckIcon, ChevronRightIcon, MinusIcon, PackageIcon, PlusIcon, TruckIcon } from "../../components/ui/Icons";
 import ProductCard from "../../components/ProductCard";
 import ProductImageSlider, { getProductImages } from "../../components/ProductImageSlider";
@@ -57,7 +58,7 @@ export default function ProductDetail() {
   const isCustomer = Boolean(user && !isPartner);
   const { addItem } = useCart();
   const { region } = useRegion();
-  const { products = [], masterProducts = [], vendors = [], productsLoading } = useStorefront();
+  const { products = [], masterProducts = [], vendors = [], productsLoading, catalogFailed } = useStorefront();
   const { orders = [] } = useOrders();
 
   const [directProduct, setDirectProduct] = useState(null);
@@ -634,7 +635,6 @@ export default function ProductDetail() {
 
   const [newRating, setNewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
-  const [reviewerName, setReviewerName] = useState(user?.name || "");
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -655,12 +655,6 @@ export default function ProductDetail() {
     } catch {}
     setReviewsList([]);
   }, [targetProductId]);
-
-  useEffect(() => {
-    if (user?.name && !reviewerName) {
-      setReviewerName(user.name);
-    }
-  }, [user]);
 
   // Backend API se live reviews fetch karne ka function
   useEffect(() => {
@@ -705,11 +699,12 @@ export default function ProductDetail() {
 
     return orders.some((order) => {
       const status = String(order.status || "").toUpperCase();
-      if (status === "CANCELLED" || status === "REJECTED") return false;
+      if (status !== "DELIVERED" && status !== "COMPLETED") return false;
 
       const items = Array.isArray(order.items) ? order.items : [];
       return items.some((item) => {
         if (!item) return false;
+        if (currentProdId && String(item.vendorProductId || "").toLowerCase() === currentProdId) return true;
         const itemId = String(item.productId || item.id || "").toLowerCase().trim();
         const itemName = String(item.name || item.productName || "").toLowerCase().trim();
         const itemMasterId = String(item.masterProductId || "").toLowerCase().trim();
@@ -725,7 +720,6 @@ export default function ProductDetail() {
   // Ek user ek product par sirf ek hi baar review de sakta hai
   const hasAlreadyReviewed = useMemo(() => {
     if (!user) return false;
-    const userName = String(user.name || "").toLowerCase().trim();
     const userId = String(user.id || "").toLowerCase().trim();
     const userPhone = String(user.phone || "").toLowerCase().trim();
 
@@ -736,7 +730,6 @@ export default function ProductDetail() {
       if (r.customerId && userId && String(r.customerId).toLowerCase().trim() === userId) return true;
       if (r.phone && userPhone && String(r.phone).toLowerCase().trim() === userPhone) return true;
       if (r.userPhone && userPhone && String(r.userPhone).toLowerCase().trim() === userPhone) return true;
-      if (r.name && userName && String(r.name).toLowerCase().trim() === userName) return true;
       return false;
     });
     if (inList) return true;
@@ -863,7 +856,7 @@ export default function ProductDetail() {
     }
 
     if (!hasPurchased) {
-      setReviewError("Only verified customers who have purchased this product can leave a review.");
+      setReviewError("You can review this product after it has been delivered to you.");
       return;
     }
 
@@ -877,7 +870,6 @@ export default function ProductDetail() {
       return;
     }
 
-    const nameToUse = reviewerName.trim() || user?.name || "Verified Customer";
     setIsSubmittingReview(true);
 
     try {
@@ -886,7 +878,6 @@ export default function ProductDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: targetProductId,
-          name: nameToUse,
           rating: Number(newRating),
           comment: reviewComment.trim(),
         }),
@@ -957,15 +948,17 @@ export default function ProductDetail() {
         </div>
         <MobileHeader title="Product" />
         <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex justify-center">
+          {catalogFailed ? <CatalogRetry /> : (
           <div className="w-full max-w-md rounded-2xl bg-white ring-1 ring-slate-200/80">
             <EmptyState
               icon={PackageIcon}
               title="This product isn't available"
-              description="It may have been removed by the shop, or your connection dropped. Browse other materials in your district."
+              description="It may have been removed by the shop. Browse other materials in your district."
               actionLabel="Browse materials"
               actionTo="/categories"
             />
           </div>
+          )}
         </main>
       </div>
     );
@@ -1354,7 +1347,7 @@ export default function ProductDetail() {
                   </span>
                 )}
               </div>
-              <p className="text-sm text-slate-500 mt-0.5">Only customers who bought this product can review it.</p>
+              <p className="text-sm text-slate-500 mt-0.5">You can review a product after it has been delivered to you.</p>
             </div>
 
             {!user ? (
@@ -1444,19 +1437,9 @@ export default function ProductDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Your name</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter your name"
-                    value={reviewerName}
-                    onChange={(e) => setReviewerName(e.target.value)}
-                    className="w-full h-11 bg-white text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                  />
-                </div>
-              </div>
+              <p className="text-sm text-slate-600">
+                Your review is shown with your account name{user?.name ? <>, <strong>{user.name}</strong></> : ""}.
+              </p>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Your experience</label>

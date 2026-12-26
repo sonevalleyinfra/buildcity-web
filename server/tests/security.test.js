@@ -666,7 +666,7 @@ async function staffLifecycle(ids, { admin, mzp }) {
     }
   });
 
-  await scenario("d5) old tokens of deleted or suspended DRs/vendors lose their data scope at once", async () => {
+  await scenario("d5) old tokens of deleted or suspended DRs/vendors stop working at once", async () => {
     // Fresh DR + vendor in the Mirzapur test district with one order on that vendor; tokens kept from before the change
     const makeDr = async (phone) => {
       const m = await req("POST", "/drs", { token: admin, body: { name: `DR Scope ${phone}`, phone, password: STRONG, regionId: mzp.id } });
@@ -693,15 +693,15 @@ async function staffLifecycle(ids, { admin, mzp }) {
     ok(delDr.status === 200 && delV.status === 200, "d5) admin deletes the DR and the vendor", [delDr.status, delV.status]);
 
     const drList = await req("GET", "/orders", { token: d.tok });
-    ok(drList.status === 200 && listIds(drList).length === 0, "d5) deleted DR's old token: GET /orders is empty", { s: drList.status, n: listIds(drList).length });
+    ok(drList.status === 401 && listIds(drList).length === 0, "d5) deleted DR's old token: GET /orders -> 401", { s: drList.status, n: listIds(drList).length });
     const drPatch = await req("PATCH", `/orders/${order.id}/status`, { token: d.tok, body: { status: "CONFIRMED" } });
-    ok(drPatch.status === 403, "d5) deleted DR's old token: PATCH /orders/:id/status -> 403", drPatch);
+    ok(drPatch.status === 401, "d5) deleted DR's old token: PATCH /orders/:id/status -> 401", drPatch);
     const vList = await req("GET", `/orders/vendor/${v.id}`, { token: v.tok });
-    ok(vList.status === 403, "d5) deleted vendor's old token: GET /orders/vendor/:id -> 403", { s: vList.status, n: listIds(vList).length });
+    ok(vList.status === 401 && listIds(vList).length === 0, "d5) deleted vendor's old token: GET /orders/vendor/:id -> 401", { s: vList.status, n: listIds(vList).length });
     const vSum = await req("GET", "/orders/summary", { token: v.tok });
-    ok(vSum.status === 403, "d5) deleted vendor's old token: GET /orders/summary -> 403", vSum);
+    ok(vSum.status === 401, "d5) deleted vendor's old token: GET /orders/summary -> 401", vSum);
     const vPatch = await req("PATCH", `/orders/${order.id}/status`, { token: v.tok, body: { status: "CONFIRMED" } });
-    ok(vPatch.status === 403, "d5) deleted vendor's old token: PATCH /orders/:id/status -> 403", vPatch);
+    ok(vPatch.status === 401, "d5) deleted vendor's old token: PATCH /orders/:id/status -> 401", vPatch);
     ok((await prisma.order.findUnique({ where: { id: order.id } })).status === "PENDING", "d5) order status unchanged");
 
     // Suspend instead of delete: same immediate loss of scope
@@ -713,9 +713,9 @@ async function staffLifecycle(ids, { admin, mzp }) {
     const susV = await req("PATCH", `/vendors/${sv.id}`, { token: admin, body: { status: "SUSPENDED" } });
     ok(susDr.status === 200 && susV.status === 200, "d5) admin suspends the DR and the vendor via the edit routes", [susDr.status, susV.status]);
     const sdList = await req("GET", "/orders", { token: sd.tok });
-    ok(sdList.status === 200 && listIds(sdList).length === 0, "d5) suspended DR's old token: GET /orders is empty", { s: sdList.status, n: listIds(sdList).length });
+    ok(sdList.status === 401 && listIds(sdList).length === 0, "d5) suspended DR's old token: GET /orders -> 401", { s: sdList.status, n: listIds(sdList).length });
     const svSum = await req("GET", "/orders/summary", { token: sv.tok });
-    ok(svSum.status === 403, "d5) suspended vendor's old token: GET /orders/summary -> 403", svSum);
+    ok(svSum.status === 401, "d5) suspended vendor's old token: GET /orders/summary -> 401", svSum);
   });
 
   let suspendedVendorId = null, suspendedDrId = null;
@@ -860,7 +860,7 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
     const r = await req("POST", "/notifications", { token: admin, body: { title: "PR5 ghost", message: "x", userId: crypto.randomUUID() } });
     ok(r.status === 404 && deepEqual(r.body, { error: "User not found" }), "PR5 b) unknown userId -> 404", { s: r.status, b: r.body });
     const p = await req("POST", "/notifications", { token: phantomAdmin, body: { title: "PR5 phantom", message: "x" } });
-    ok(p.status === 404 && deepEqual(p.body, { error: "User not found" }), "PR5 b) phantom admin broadcast -> 404", { s: p.status, b: p.body });
+    ok(p.status === 401 && deepEqual(p.body, SESSION_EXPIRED), "PR5 b) phantom admin broadcast -> 401", { s: p.status, b: p.body });
     const bad = await req("POST", "/notifications", { token: admin, body: { title: "  ", message: "x" } });
     ok(bad.status === 400, "PR5 b) blank title -> 400", bad.status);
     ok(await prisma.user.count() === usersBefore && !(await prisma.user.findUnique({ where: { phone: "7607650875" } })), "PR5 b) no user created (no 7607650875 system user)");
@@ -954,9 +954,10 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
     const offCoupon = await prisma.coupon.create({ data: { code: "PR5OFF", title: "PR5 off", isActive: false } });
     const onCoupon = await prisma.coupon.create({ data: { code: "PR5ON", title: "PR5 on", isActive: true } });
     const excluded = Object.values(listings).map((l) => l.id);
+    const clearCatalog = () => req("PATCH", `/regions/${reg}`, { token: admin, body: { isActive: true } });
     try {
-      // Any non-neutral admin mutation empties the in-memory cache when its response finishes
-      await req("PATCH", `/orders/${ids.orderB}/status`, { token: admin, body: { status: "NOT_A_STATUS" } });
+      // A successful admin change empties the in-memory cache when its response finishes (a failed one doesn't)
+      await clearCatalog();
       const r = await req("GET", "/public-catalog");
       ok(r.status === 200 && r.headers.get("x-cache") === "MISS", "PR5 f) catalog cache is cold", r.headers.get("x-cache"));
       const lids = (r.body.listings || []).map((l) => l.id);
@@ -982,7 +983,7 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
       // Every DB coupon inactive: an empty list, not the hardcoded fallback
       await prisma.coupon.updateMany({ where: { id: onCoupon.id }, data: { isActive: false } });
       const othersActive = await prisma.coupon.count({ where: { isActive: true } });
-      await req("PATCH", `/orders/${ids.orderB}/status`, { token: admin, body: { status: "NOT_A_STATUS" } });
+      await clearCatalog();
       const none = await req("GET", "/public-catalog");
       ok(othersActive > 0 || deepEqual(none.body.coupons, []), "PR5 f) all DB coupons inactive -> no coupons (no fallback list)", none.body.coupons);
     } finally {
@@ -990,7 +991,7 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
       await prisma.vendor.deleteMany({ where: { id: { in: seededVendors } } });
       await prisma.user.deleteMany({ where: { id: { in: seededUsers } } });
       await prisma.coupon.deleteMany({ where: { id: { in: [offCoupon.id, onCoupon.id] } } });
-      await req("PATCH", `/orders/${ids.orderB}/status`, { token: admin, body: { status: "NOT_A_STATUS" } });
+      await clearCatalog();
     }
   });
 }

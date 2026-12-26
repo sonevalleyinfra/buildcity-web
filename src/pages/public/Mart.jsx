@@ -6,6 +6,7 @@ import Footer from "../../components/Footer";
 import RegionPicker from "../../components/RegionPicker";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import { AlertIcon, ChevronDownIcon, PinIcon, StoreIcon } from "../../components/ui/Icons";
 import SpecPicker from "../../components/mart/SpecPicker";
 import BrandRows from "../../components/mart/BrandRows";
@@ -71,7 +72,7 @@ export default function Mart() {
 
 function TmtMart() {
   const { mart, listings, region, loading } = useTmtMart();
-  const { products } = useStorefront();
+  const { products, catalogFailed } = useStorefront();
   const { items, syncPrices } = useCart();
   const districtName = region?.name || "your district";
   const load = useLoad(listings, mart, districtName);
@@ -148,6 +149,7 @@ function TmtMart() {
 
   let content;
   if (loading && !hasBoard) content = <MartSkeleton />;
+  else if (catalogFailed && !hasBoard) content = <CatalogRetry />;
   else if (!mart) {
     content = (
       <EmptyState icon={AlertIcon} title={`${MARTS.tmt.name} couldn't be loaded`} description="Check your internet connection, then open this page again." actionLabel="See all steel" actionTo="/categories?cat=Steel" />

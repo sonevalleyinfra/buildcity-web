@@ -6,6 +6,7 @@ import Footer from "../../components/Footer";
 import ProductCard from "../../components/ProductCard";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
 import { ChevronRightIcon, StoreIcon } from "../../components/ui/Icons";
 import useTmtMart from "../../components/mart/useTmtMart";
@@ -22,7 +23,7 @@ const GRID = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-
 
 /** One category's mart: everything on sale in it in the chosen district, with its sub-categories to narrow it down. */
 export default function CategoryMart({ mart }) {
-  const { products, productsLoading } = useStorefront();
+  const { products, productsLoading, catalogFailed } = useStorefront();
   const { region } = useRegion();
   const [params, setParams] = useSearchParams();
   const title = `${mart.name} Mart`;
@@ -73,6 +74,8 @@ export default function CategoryMart({ mart }) {
 
         {productsLoading && all.length === 0 ? (
           <ProductGridSkeleton className={GRID} />
+        ) : catalogFailed && products.length === 0 ? (
+          <CatalogRetry />
         ) : all.length === 0 ? (
           <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
             <EmptyState

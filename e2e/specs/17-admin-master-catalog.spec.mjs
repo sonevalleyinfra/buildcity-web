@@ -1,0 +1,67 @@
+// Admin → Master products: search, filters, and one form that can't give a cement two types (issue #189).
+import { test, expect } from "../fixtures.mjs";
+import { ADMIN, apiFetch, partnerToken, passwordFor } from "../api.mjs";
+import { runId } from "../state.mjs";
+
+test("admin finds a product, corrects its cement type and adds a new one", async ({ page }) => {
+  const token = await partnerToken(ADMIN);
+  const brand = `Zeta${runId()}`;
+  const wrongName = `${brand} Champion PPC`;
+  const newName = `${brand} Gold`;
+  const { categories } = (await apiFetch("/api/v1/public-catalog")).json;
+  const cement = categories.find((c) => c.name === "Cement") || (await apiFetch("/api/v1/categories", { token, method: "POST", body: { name: "Cement" } })).json;
+  const made = await apiFetch("/api/v1/master-products", {
+    token,
+    method: "POST",
+    body: { name: wrongName, categoryId: cement.id, subCategoryName: "OPC 43", brand, type: "PPC", grade: "PPC Cement", unit: "50kg Bag", suggestedPrice: 350, imageUrl: "/categories/cement.png" },
+  });
+  expect(made.status).toBe(201);
+  const ids = [made.json.id];
+  const saved = async (name) => (await apiFetch("/api/v1/public-catalog")).json.masterProducts.find((p) => p.name === name);
+
+  try {
+    await page.goto("/vendor/login");
+    await page.getByPlaceholder("10-digit number").fill(ADMIN.phone);
+    await page.getByPlaceholder("Enter password").fill(passwordFor(ADMIN));
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/admin/);
+    await page.getByRole("button", { name: "Master products" }).click();
+
+    const rows = page.getByTestId("master-row");
+    await page.getByRole("searchbox").fill(wrongName);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Filed under OPC 43, but the name says PPC.");
+
+    await page.getByRole("button", { name: `Edit ${wrongName}` }).click();
+    const form = page.getByRole("dialog", { name: "Edit master product" });
+    await expect(form.getByText("Please check before saving")).toBeVisible();
+    await form.getByLabel("Cement type").selectOption("PPC");
+    await expect(form.getByText("Please check before saving")).toHaveCount(0);
+    await form.getByRole("button", { name: "Save changes" }).click();
+    await expect(form).toHaveCount(0);
+    await expect.poll(async () => (await saved(wrongName))?.subCategoryName).toBe("PPC");
+    expect(await saved(wrongName)).toMatchObject({ type: "PPC Cement", grade: "PPC (IS 1489 Part 1)", suggestedPrice: "350", description: null });
+    await page.getByRole("button", { name: "Understood" }).click();
+    await expect(rows).not.toContainText("Filed under");
+
+    await page.getByRole("button", { name: "New product" }).click();
+    const add = page.getByRole("dialog", { name: "New master product" });
+    await add.getByLabel("Category", { exact: true }).selectOption("Cement");
+    // Nothing is guessed for the admin
+    await expect(add.getByLabel("Brand")).toHaveValue("");
+    await expect(add.getByLabel("Suggested price")).toHaveValue("");
+    await add.getByLabel("Product name").fill(`  ${newName} `);
+    await add.getByLabel("Brand").fill(brand);
+    await add.getByLabel("Suggested price").fill("360");
+    await add.getByRole("button", { name: "Cement", exact: true }).click();
+    await add.getByRole("button", { name: "Add product" }).click();
+    await expect(add.getByRole("alert")).toHaveText("Choose the cement type.");
+    await add.getByLabel("Cement type").selectOption("OPC 53");
+    await add.getByRole("button", { name: "Add product" }).click();
+    await expect(add).toHaveCount(0);
+    await expect.poll(async () => (await saved(newName))?.type).toBe("OPC 53 Cement");
+    ids.push((await saved(newName)).id);
+  } finally {
+    for (const id of ids) await apiFetch(`/api/v1/master-products/${id}`, { token, method: "DELETE" }).catch(() => {});
+  }
+});

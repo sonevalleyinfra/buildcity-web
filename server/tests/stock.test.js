@@ -28,6 +28,10 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   await prisma.walletTransaction.createMany({ data: [ids.c1, ids.c2].map((userId) => ({ userId, amount: 1000, type: "ADMIN_ADJUST", description: "Test" })) });
   await prisma.user.updateMany({ where: { id: { in: [ids.c1, ids.c2] } }, data: { walletBalance: 1000 } });
   const wallet = { useWallet: true, walletDiscount: 20 };
+  const balanceFromLedger = async (id) => {
+    const sum = await prisma.walletTransaction.aggregate({ where: { userId: id }, _sum: { amount: true } });
+    await prisma.user.update({ where: { id }, data: { walletBalance: Number(sum._sum.amount) } });
+  };
 
   // ---- One shop
   await setStock(ids.la, 5);
@@ -65,6 +69,43 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const right = await buy(c1, [a(1), b(5)], { shownTotal: due + 40 });
   ok(right.status === 201, "and accepted when it is", right.body);
   await prisma.vendorProduct.update({ where: { id: ids.la }, data: { price: priceA } });
+
+  // ---- Paise prices: the server adds up exactly as the cart does (whole paise first, then whole rupees)
+  await setStock(ids.la, 1000);
+  await setStock(ids.lb, 1000);
+  const priceB = Number((await prisma.vendorProduct.findUnique({ where: { id: ids.lb } })).price);
+  const wrongTotals = [];
+  for (const [price, qty, other, otherQty] of [[22.65, 90], [32.3, 85], [200.2, 6, 798.8, 1], [200.3, 1, 599.9, 3], [1.13, 50]]) {
+    await prisma.vendorProduct.update({ where: { id: ids.la }, data: { price } });
+    if (other) await prisma.vendorProduct.update({ where: { id: ids.lb }, data: { price: other } });
+    const paise = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+    const goods = [price * qty, ...(other ? [other * otherQty] : [])].map(paise);
+    const fee = paise(goods.reduce((x, y) => x + y, 0)) >= 2000 ? 0 : 49;
+    const shownTotal = goods.reduce((sum, g) => sum + Math.round(g + fee), 0);
+    const r = await buy(c1, [a(qty), ...(other ? [b(otherQty)] : [])], { shownTotal });
+    if (r.status !== 201) wrongTotals.push({ price, qty, other, shownTotal, r });
+  }
+  ok(wrongTotals.length === 0, "carts with paise prices are charged what the cart shows", wrongTotals);
+  await prisma.vendorProduct.update({ where: { id: ids.la }, data: { price: priceA } });
+  await prisma.vendorProduct.update({ where: { id: ids.lb }, data: { price: priceB } });
+
+  // ---- One customer, two orders at the same moment: the same wallet money can't pay for both
+  const overspent = [];
+  for (let i = 0; i < 80; i++) {
+    await prisma.walletTransaction.deleteMany({ where: { userId: ids.c1 } });
+    await prisma.walletTransaction.create({ data: { userId: ids.c1, amount: 100, type: "ADMIN_ADJUST", description: "Test" } });
+    await prisma.user.update({ where: { id: ids.c1 }, data: { walletBalance: 100 } });
+    await setStock(ids.la, 1000);
+    await setStock(ids.lb, 1000);
+    const spend = { useWallet: true, walletDiscount: 100 };
+    const later = new Promise((r) => setTimeout(r, i % 30)).then(() => buy(c1, [b(30)], spend));
+    const answers = await Promise.all([buy(c1, [a(30)], spend), later]);
+    const left = Number((await prisma.walletTransaction.aggregate({ where: { userId: ids.c1 }, _sum: { amount: true } }))._sum.amount);
+    if (left < 0 || answers.some((r) => ![201, 409].includes(r.status))) overspent.push({ i, left, s: answers.map((r) => r.status) });
+  }
+  ok(overspent.length === 0, "two orders at the same moment never spend the same wallet money", overspent);
+  await prisma.walletTransaction.create({ data: { userId: ids.c1, amount: 1000, type: "ADMIN_ADJUST", description: "Test" } });
+  await balanceFromLedger(ids.c1);
 
   // ---- Two customers at the same time. The race is only sometimes hit, so it is run several times.
   const race = async (name, itemsOne, itemsTwo, reset) => {

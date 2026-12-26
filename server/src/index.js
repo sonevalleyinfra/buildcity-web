@@ -76,6 +76,7 @@ const {
   findSize,
   lowestSize,
   priceTmtLines,
+  round2,
   validateMasterSizeRates,
   validateListingSizeRates,
 } = require("./steelPricing");
@@ -85,7 +86,7 @@ const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus
 const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
 const { noticeStatusChange, noticeReturn } = require("./orderNotices");
 const { shortOrderId } = require("./orderNumber");
-const { readCoupon } = require("./coupons");
+const { indiaToday, readCoupon } = require("./coupons");
 const { inUse, plural } = require("./inUse");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
@@ -1887,7 +1888,7 @@ app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
     if (!user && req.auth.phone) {
       user = await prisma.user.findUnique({ where: { phone: req.auth.phone } });
     }
-    if (!user) {
+    if (!user || !isActiveStatus(user.status)) {
       return res.status(404).json({ error: "User not found", invalidSession: true });
     } else {
       user = await prisma.user.update({
@@ -4497,9 +4498,9 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
     const { fullName, phone, street, city, state, pincode, isDefault } = req.body;
     const owningUserId = req.auth.userId;
 
-    const targetUser = await prisma.user.findUnique({ where: { id: owningUserId } }).catch(() => null);
-    if (!targetUser) {
-      return res.status(404).json({ error: "Authenticated user not found" });
+    const targetUser = await prisma.user.findUnique({ where: { id: owningUserId } });
+    if (!targetUser || !isActiveStatus(targetUser.status)) {
+      return res.status(404).json({ error: "Authenticated user not found", invalidSession: true });
     }
 
     const regName = city || "Mirzapur";
@@ -4857,7 +4858,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         productName: liveVp.name || prodName,
         priceAtPurchase: packUnits ? itemTotal / units : verifiedPrice,
         quantity: units,
-        totalPrice: itemTotal,
+        totalPrice: round2(itemTotal),
         packUnits,
         unit: liveVp.unit,
         vendorId: liveVp.vendorId,
@@ -4938,7 +4939,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       reg = cachedRegions.find((r) => r.id === vendorRegionId) || cachedRegions[0] || null;
     }
     const targetRegionName = reg?.name || (req.body.districtName || req.body.address?.city || req.body.address?.district || "Varanasi").trim();
-    const materialsSubtotal = validatedItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
+    // Whole paise, as the cart adds them up: 22.65 x 90 is 2038.50, not 2038.4999
+    const materialsSubtotal = round2(validatedItems.reduce((sum, vi) => sum + vi.totalPrice, 0));
 
     // 4. Address Save / Link Logic
     let addressId = null;
@@ -4994,7 +4996,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     if (cleanCouponCode) {
       const coupon = await findCheckoutCoupon(cleanCouponCode);
-      const today = new Date().toISOString().split("T")[0];
+      const today = indiaToday();
       if (!coupon || coupon.isActive === false) {
         throw new ClientError(`Coupon "${cleanCouponCode}" is not valid. Please remove it and try again.`);
       }
@@ -5017,7 +5019,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     // Apply free delivery threshold if qualified. TMT and loose material have their own charge, so their value doesn't count here.
     const tmtSubtotal = sizedItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
-    if (settings.freeDeliveryEnabled !== false && cartTotalBeforeWallet - tmtSubtotal >= settings.freeDeliveryMinAmount) {
+    if (settings.freeDeliveryEnabled !== false && round2(cartTotalBeforeWallet - tmtSubtotal) >= settings.freeDeliveryMinAmount) {
       calculatedDeliveryFee = 0;
     }
 
@@ -5049,7 +5051,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         // TMT and loose material each bring their own charge, which replaces the normal fee; both apply if a shop sends both
         const ownCharges = [tmtPricing, loosePricing].map((pricing) => pricing.vendors[groupItems[0].vendorId]).filter(Boolean);
         return {
-          goods: groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0),
+          goods: round2(groupItems.reduce((sum, vi) => sum + vi.totalPrice, 0)),
           delivery: ownCharges.length > 0 ? ownCharges.reduce((sum, v) => sum + v.charge, 0) : calculatedDeliveryFee,
         };
       }),
@@ -5135,7 +5137,12 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
           where: { id: targetCustomerId, walletBalance: { gte: verifiedWalletDiscount } },
           data: { walletBalance: { decrement: verifiedWalletDiscount } },
         });
-        if (paid.count === 0) throw new ClientError("Your wallet balance has changed. Please check the new total and order again.", 409);
+        // The ledger decides: the balance column may have just been written back by a request that read it earlier.
+        // The update above holds the customer's row, so an order placed at the same moment is already counted here.
+        const ledger = await tx.walletTransaction.aggregate({ where: { userId: targetCustomerId, status: "COMPLETED" }, _sum: { amount: true } });
+        if (paid.count === 0 || round2(ledger._sum.amount ?? 0) < verifiedWalletDiscount) {
+          throw new ClientError("Your wallet balance has changed. Please check the new total and order again.", 409);
+        }
         // One ledger row for the whole checkout; it names the order when only one order used wallet money
         const walletOrders = created.filter((o) => Number(o.walletDiscount) > 0);
         await tx.walletTransaction.create({

@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
+import { indiaDay } from "../../utils/indiaDay";
 import { realMrp, rupees } from "../../utils/priceDisplay";
 import { isPackLine, isPackOnly } from "../../utils/productPacks";
 import EmptyState from "../../components/ui/EmptyState";
@@ -41,6 +42,7 @@ export default function Cart() {
     currentRegionName,
     updateCartToCurrentRegion,
     appliedCoupon,
+    syncCoupon,
     applyCoupon,
     removeCoupon,
   } = useCart();
@@ -263,7 +265,7 @@ export default function Cart() {
     }));
   }, [couponsLoaded, dbCoupons, adminCoupons]);
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = indiaDay();
   const validCoupons = availableCouponsList.filter((c) => {
     const isExpired = c.expiryDate && c.expiryDate < todayStr;
     return c.isActive !== false && !isExpired;
@@ -279,6 +281,9 @@ export default function Cart() {
     setCouponNotice(null);
     setCouponError(`Coupon ${couponEnded} has ended, so we removed it.`);
   }, [couponEnded, removeCoupon]);
+  useEffect(() => {
+    if (couponsLoaded) syncCoupon(dbCoupons);
+  }, [couponsLoaded, dbCoupons, syncCoupon]);
 
   const handleApplyCoupon = (codeToApply) => {
     const targetCode = (codeToApply || couponCode).trim().toUpperCase();

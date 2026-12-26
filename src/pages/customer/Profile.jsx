@@ -1,3 +1,4 @@
+import { indiaDay } from "../../utils/indiaDay";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
@@ -62,7 +63,7 @@ export default function Profile() {
   }, [coupons]);
 
   const activeSource = dbCoupons.length > 0 ? dbCoupons : coupons;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = indiaDay();
   const activeCoupons = (activeSource || []).filter((c) => {
     const isExpired = c.expiryDate && c.expiryDate < todayStr;
     return c.isActive !== false && !isExpired;

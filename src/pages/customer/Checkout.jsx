@@ -1,5 +1,5 @@
 import { authFetch, getToken } from "../../config/authFetch";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
@@ -13,6 +13,7 @@ import { useAddresses } from "../../context/AddressContext";
 import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
+import { indiaDay } from "../../utils/indiaDay";
 import { formatShortId } from "../../utils/formatId";
 import { checkAddress } from "../../utils/addressCheck";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
@@ -28,7 +29,7 @@ const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 const ORDER_KEY_MINUTES = 30;
 
 export default function Checkout() {
-  const { items, cartReady, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncPrices, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useCart();
+  const { items, cartReady, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncPrices, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, syncCoupon, removeCoupon } = useCart();
   const { placeOrder } = useOrders();
   const { showAlert } = useAlert();
   const { addNotification } = useNotifications();
@@ -120,6 +121,10 @@ export default function Checkout() {
   const [useWallet, setUseWallet] = useState(false);
 
   useEffect(() => {
+    syncCoupon(coupons);
+  }, [coupons, syncCoupon]);
+
+  const loadWallet = useCallback(() => {
     if (user) {
       authFetch(`${API_BASE_URL}/api/v1/wallet`)
         .then((r) => r.json())
@@ -134,6 +139,7 @@ export default function Checkout() {
         .catch(() => {});
     }
   }, [user]);
+  useEffect(() => loadWallet(), [loadWallet]);
 
   // Checkout coupon input state
   const [checkoutCouponCode, setCheckoutCouponCode] = useState("");
@@ -300,7 +306,7 @@ export default function Checkout() {
       setCouponError(`Invalid coupon code "${code}". Please enter a valid coupon.`);
       return;
     }
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = indiaDay();
     if (matched.isActive === false || (matched.expiryDate && matched.expiryDate < todayStr)) {
       setCouponError(`Coupon code "${matched.code}" is expired or inactive.`);
       return;
@@ -602,10 +608,14 @@ export default function Checkout() {
         return;
       }
 
-      // Rates moved since they were shown: load the new ones so the next try shows the right total
-      if (lowerMsg.includes("have changed")) fetchCloudData?.();
-
       const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network") || lowerMsg.includes("unable to connect");
+      // Refused: a price, stock, coupon, wallet or delivery fee may have moved. Load them all, so the next try shows the right total
+      if (!isNetworkIssue) {
+        fetchCloudData?.();
+        loadWallet();
+        window.dispatchEvent(new Event("buildcity_regions_updated"));
+      }
+      const totalChanged = /ha(s|ve) changed/.test(lowerMsg);
       const displayMsg = isNetworkIssue
         ? "The internet connection dropped, so we can't tell yet if your order went through. Please tap Place Order again: it will not be placed twice."
         : rawMsg && rawMsg !== "Order placement failed on server"
@@ -613,9 +623,9 @@ export default function Checkout() {
         : "Order not placed , please try again.";
 
       showAlert({
-        title: isNetworkIssue ? "Connection problem" : "Order Failed",
+        title: isNetworkIssue ? "Connection problem" : totalChanged ? "Please check the new total" : "Order not placed",
         message: displayMsg,
-        type: "error",
+        type: totalChanged ? "warning" : "error",
         buttonText: "OK",
       });
     } finally {

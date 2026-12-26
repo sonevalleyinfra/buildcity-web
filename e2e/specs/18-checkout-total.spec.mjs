@@ -90,3 +90,41 @@ test("a price raised while checkout is open: the order is refused, then goes thr
   expect((await response).status()).toBe(201);
   await expect(page.getByText("Order placed", { exact: true })).toBeVisible();
 });
+
+test("a coupon and the delivery fee change while checkout is open: the next try shows and charges the new total", async ({ page }) => {
+  const code = `E2E${Date.now().toString(36)}`.toUpperCase();
+  const made = await apiFetch("/api/v1/coupons", { method: "POST", token: admin, body: { code, discountAmount: 100, minOrder: 0 } });
+  expect(made.status, JSON.stringify(made.json)).toBe(201);
+  const region = (await apiFetch("/api/v1/public-catalog")).json.regions.find((r) => r.name === REGION_NAME);
+  const fee = Number(region.baseDeliveryCharge);
+  const setFee = (baseDeliveryCharge) => apiFetch(`/api/v1/regions/${region.id}`, { method: "PATCH", token: admin, body: { baseDeliveryCharge } });
+  try {
+    await autoPickRegion(page, REGION_NAME);
+    await addToCart(page, TWO);
+    await page.goto("/cart");
+    await page.getByPlaceholder(/coupon/i).fill(code);
+    await page.getByPlaceholder(/coupon/i).press("Enter");
+    await expect(page.getByText(`${code} applied`)).toBeVisible();
+    await page.getByRole("button", { name: /Proceed to Checkout/ }).click();
+    await expect(page.getByText(`₹${250 - 100 + fee}`).first()).toBeVisible();
+
+    expect((await apiFetch(`/api/v1/coupons/${made.json.id}`, { method: "PATCH", token: admin, body: { discountAmount: 50 } })).ok).toBe(true);
+    expect((await setFee(fee + 11)).ok).toBe(true);
+    const answer = () => page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/orders/checkout");
+    let response = answer();
+    await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
+    expect((await response).status()).toBe(409);
+    await page.getByRole("button", { name: "OK" }).click();
+    const total = 250 - 50 + fee + 11;
+    await expect(page.getByText(`₹${total}`).first()).toBeVisible();
+    response = answer();
+    await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
+    const placed = await response;
+    expect(placed.status()).toBe(201);
+    expect(Number((await placed.json()).order.totalAmount)).toBe(total);
+    await expect.poll(async () => (await apiFetch("/api/v1/cart", { token: customerToken() })).json?.cartItems?.length).toBe(0);
+  } finally {
+    await setFee(fee);
+    await apiFetch(`/api/v1/coupons/${made.json.id}`, { method: "DELETE", token: admin });
+  }
+});

@@ -69,6 +69,14 @@ export function CartProvider({ children }) {
     } catch {}
   };
 
+  // The admin may have changed the coupon since it was applied: the cart must show today's discount, or the order is refused
+  const syncCoupon = (liveCoupons) => {
+    const live = appliedCoupon && (liveCoupons || []).find((c) => c.code === appliedCoupon.code);
+    if (!live) return;
+    const next = { ...live, discountAmount: Number(live.discountAmount) || 0, minOrder: Number(live.minOrder) || 0 };
+    if (next.discountAmount !== Number(appliedCoupon.discountAmount) || next.minOrder !== Number(appliedCoupon.minOrder)) applyCoupon(next);
+  };
+
   const removeCoupon = () => {
     setAppliedCoupon(null);
     try {
@@ -440,6 +448,7 @@ export function CartProvider({ children }) {
         updateCartToCurrentRegion,
         appliedCoupon,
         applyCoupon,
+        syncCoupon,
         removeCoupon,
         couponDiscount: appliedCoupon ? Number(appliedCoupon.discountAmount || 0) : 0,
       }}

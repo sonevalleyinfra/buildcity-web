@@ -62,6 +62,7 @@ test("two shops and a raised price: the total shown is the cash the shops collec
   const { orders } = await (await placed).json();
   expect(orders).toHaveLength(2);
   expect(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)).toBe(total);
+  await expect(page.getByText("Order Confirmed & Placed")).toBeVisible(); // the cart is emptied by now
 });
 
 test("a price raised while checkout is open: the order is refused, then goes through at the new total", async ({ page }) => {

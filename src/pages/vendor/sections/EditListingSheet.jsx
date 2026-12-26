@@ -437,6 +437,7 @@ function EditListingSheetInner({
           <div className="flex items-center justify-between mb-3">
             <div>
               <h4 className="text-sm font-semibold text-navy-900">Bulk rates / pack sizes</h4>
+              <p className="text-xs text-slate-500">For cement, customers can then buy only these packs, not single bags.</p>
             </div>
 
             {/* Toggle Switch */}

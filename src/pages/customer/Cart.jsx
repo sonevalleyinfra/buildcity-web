@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import { realMrp, rupees } from "../../utils/priceDisplay";
+import { isPackLine, isPackOnly } from "../../utils/productPacks";
 import EmptyState from "../../components/ui/EmptyState";
 import { AlertIcon, ArrowRightIcon, CartIcon, CheckIcon, CloseIcon, MinusIcon, PinIcon, PlusIcon, TagIcon, TrashIcon as TrashOutline, TruckIcon } from "../../components/ui/Icons";
 import { useCart } from "../../context/CartContext";
@@ -138,6 +139,8 @@ export default function Cart() {
           matchedProd.isActive === false ||
           // Added before this product was priced by thickness: checkout needs a thickness
           (matchedProd.tmt && !isTmtItem(item)) ||
+          // A single bag, added before the vendor turned bulk rates on
+          (!isPackLine(item) && isPackOnly(matchedProd)) ||
           (matchedProd.stockQty !== undefined && Number(matchedProd.stockQty) <= 0)
         ) {
           set.add(item.id);
@@ -496,7 +499,10 @@ export default function Cart() {
                       {isItemUnavailable && (
                         <div className="mt-1">
                           <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700">
-                            <AlertIcon className="h-3.5 w-3.5" /> Unavailable — remove to continue
+                            <AlertIcon className="h-3.5 w-3.5" />{" "}
+                            {!isPackLine(item) && isPackOnly(matchedProd)
+                              ? "Sold only in packs now. Remove this and choose a pack."
+                              : "Unavailable — remove to continue"}
                           </span>
                         </div>
                       )}

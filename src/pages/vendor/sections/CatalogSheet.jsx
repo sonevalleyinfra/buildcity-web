@@ -107,6 +107,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
         <div className="flex items-center justify-between mb-2">
           <div>
             <p className="text-sm font-semibold text-navy-900">Bulk rates / pack sizes</p>
+            <p className="text-xs text-slate-500">For cement, customers can then buy only these packs, not single bags.</p>
           </div>
           <button
             type="button"

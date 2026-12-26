@@ -375,3 +375,26 @@ export function generateProductPacks(product) {
   return [basePack];
 }
 
+const isCement = (product) => {
+  const category = product?.categoryName || (typeof product?.category === "string" ? product.category : product?.category?.name) || "";
+  return /cement/i.test(category);
+};
+
+// Cement with bulk rates on is sold only in the vendor's packs, never as a single bag.
+// Checkout applies the same rule (server/src/packs.js).
+export function isPackOnly(product) {
+  return !product?.tmt && isCement(product) && generateProductPacks(product).length > 1;
+}
+
+// A cart line for a pack: "<listing id>-pack-<units>"
+export const isPackLine = (item) => /-pack-\d+$/.test(String(item?.id || ""));
+
+// The cheapest price per bag among the packs, for cement sold only in packs; null for everything else
+export function lowestPackRate(product) {
+  if (!isPackOnly(product)) return null;
+  const [best] = generateProductPacks(product)
+    .filter((pack) => pack.isBulk)
+    .sort((a, b) => a.price / a.qty - b.price / b.qty);
+  const perUnit = (amount) => Math.round((amount / best.qty) * 100) / 100;
+  return { price: perUnit(best.price), mrp: perUnit(best.mrp) };
+}

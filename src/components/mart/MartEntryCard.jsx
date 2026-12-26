@@ -3,7 +3,7 @@ import { ChevronRightIcon } from "../ui/Icons";
 import { RIBS } from "./ribs";
 
 /**
- * The way into a mart from the home page.
+ * The way into a mart from the category and search pages.
  * Wider screens: what it is on the left, a slice of its live board on the right.
  * Phones: one compact card, with the `primary` column's values as a row of chips.
  * columns: [{ key, label, head }], rows: [{ id, mark(className), name, note, values: { [key]: text } }].

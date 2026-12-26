@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import { Capacitor } from "@capacitor/core";
+import { useAlert } from "../../context/AlertContext";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
 import { useStorefront } from "../../context/AdminContext";
@@ -43,6 +44,7 @@ const supportLinks = [
 
 export default function Profile() {
   const { user, logout, updateProfile } = useAuth();
+  const { showAlert } = useAlert();
   const { orders, ordersSummary } = useOrders();
   const { coupons = [] } = useStorefront();
   const [dbCoupons, setDbCoupons] = useState(coupons);
@@ -144,6 +146,7 @@ export default function Profile() {
   };
 
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: user?.name || "", email: user?.email || "" });
 
   // Up to two initials, e.g. "Ravi Kumar" -> "RK"
@@ -162,9 +165,18 @@ export default function Profile() {
     navigate("/login");
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateProfile({ name: form.name.trim(), email: form.email.trim() });
+    const name = form.name.trim();
+    if (name.length < 2) return showAlert({ title: "Check your name", message: "Please enter your full name.", type: "warning", buttonText: "OK" });
+    setSaving(true);
+    try {
+      await updateProfile({ name, email: form.email.trim() });
+    } catch (err) {
+      return showAlert({ title: "Profile not saved", message: err.message, type: "warning", buttonText: "OK" });
+    } finally {
+      setSaving(false);
+    }
     setEditing(false);
     setSuccessMsg("Profile saved");
     setTimeout(() => setSuccessMsg(""), 4000);
@@ -278,9 +290,10 @@ export default function Profile() {
             </div>
             <button
               type="submit"
-              className="w-full h-12 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer active:scale-[0.98]"
+              disabled={saving}
+              className="w-full h-12 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60"
             >
-              Save changes
+              {saving ? "Saving…" : "Save changes"}
             </button>
           </form>
         )}

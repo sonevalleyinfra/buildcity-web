@@ -10,8 +10,8 @@ const BASE = `http://localhost:${process.env.TEST_PORT || 5055}/api/v1`;
 const NEW_PASSWORD = "Fresh-Pass#2027";
 let pass = 0, fail = 0;
 const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail++; console.log("FAIL", n, x !== undefined ? JSON.stringify(x).slice(0, 300) : ""); } };
-const req = async (method, p, { token, body } = {}) => {
-  const r = await fetch(BASE + p, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+const req = async (method, p, { token, body, id } = {}) => {
+  const r = await fetch(BASE + p, { method, headers: { "Content-Type": "application/json", ...(id ? { "X-Request-Id": id } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
   return { status: r.status, body: j, cache: r.headers.get("x-cache") };
 };
@@ -157,6 +157,16 @@ async function walletAndReviews(ids, admin, cust, orderId) {
   ok(over.status === 400 && /only ₹100/.test(over.body.error) && (await ledger()) === 100, "wallet: a debit above the balance is refused", over);
   const both = await Promise.all([adjust("DEBIT", 80), adjust("DEBIT", 80)]);
   ok(both.map((r) => r.status).sort().join() === "200,400" && (await ledger()) === 20, "wallet: two debits at once can't go below zero", both.map((r) => r.status));
+
+  const again = (id, amount = 5) => req("POST", "/admin/wallet-adjust", { token: admin, id, body: { userId: ids.c2, action: "CREDIT", amount, reason: "test" } });
+  const sent = crypto.randomUUID();
+  const same = [...(await Promise.all([again(sent), again(sent)])), await again(sent)];
+  ok(same.every((r) => r.status === 200 && r.body.newBalance === 25) && (await ledger()) === 25, "sent again: a wallet credit with the same id is added once", same);
+  await again(crypto.randomUUID());
+  ok((await ledger()) === 30, "sent again: the same credit with a new id is a new credit");
+  const failed = crypto.randomUUID();
+  const down = await without("users", () => again(failed));
+  ok(down.status >= 500 && (await again(failed)).status === 200 && (await ledger()) === 35, "sent again: after a server error the change can still be made", down.status);
 
   const review = (over2 = {}) => req("POST", "/reviews", { token: cust, body: { productId: ids.lb, rating: 4, comment: "Good", name: "Fake Name", ...over2 } });
   const early = await review();

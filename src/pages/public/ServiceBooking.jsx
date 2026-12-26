@@ -1875,10 +1875,6 @@ export default function ServiceBooking() {
 
                 <div className="space-y-2 pt-2 border-t border-slate-100 text-[11px] font-medium text-slate-500">
                   <div className="flex items-center gap-2">
-                    <ShieldCheckIcon className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>100% Milestone-Based Payment Protection</span>
-                  </div>
-                  <div className="flex items-center gap-2">
                     <HardHatIcon className="h-4 w-4 text-slate-500 shrink-0" />
                     <span>Verified Varanasi civil engineers &amp; mistries</span>
                   </div>

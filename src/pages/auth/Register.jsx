@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
 import { useAuth } from "../../context/AuthContext";
+import { saveToServer } from "../../config/saveToServer";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -61,8 +62,8 @@ export default function Register() {
       return;
     }
 
-    if (!/^[a-zA-Z\s]+$/.test(name.trim())) {
-      setError("Please enter a valid name (only letters and spaces allowed)");
+    if (!/^[\p{L}\p{M}\s.'-]+$/u.test(name.trim())) {
+      setError("Please enter a valid name (letters, spaces, dots, hyphens and apostrophes)");
       return;
     }
 
@@ -74,6 +75,12 @@ export default function Register() {
 
     setLoading(true);
     try {
+      // A code can't be added later, so a mistyped one is caught here
+      if (referralCode) {
+        await saveToServer("POST", "/api/v1/wallet/validate-code", { code: referralCode }).catch((err) => {
+          throw err.status === 404 ? new Error("This referral code was not found. Correct it, or leave the box empty.") : err;
+        });
+      }
       await requestOtp(cleanedMobile, "register");
       setStep("otp");
       const expireTime = Date.now() + 90 * 1000;
@@ -176,7 +183,7 @@ export default function Register() {
                 required
                 placeholder="e.g. Ramesh Kumar"
                 value={name}
-                onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
+                onChange={(e) => setName(e.target.value.replace(/[^\p{L}\p{M}\s.'-]/gu, ""))}
                 className="w-full bg-slate-50 border border-slate-200 text-xs font-bold rounded-xl px-3.5 py-3 outline-none focus:border-brand-500 focus:bg-white transition-all"
               />
             </div>

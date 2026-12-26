@@ -479,7 +479,7 @@ export default function Cart() {
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-1.5 w-full min-w-0">
-                        <Link to={productLink} className="text-sm font-medium text-navy-950 line-clamp-2 leading-snug hover:text-brand-700 transition-colors flex-1 min-w-0 pr-1">
+                        <Link to={productLink} className="text-sm font-medium text-navy-950 break-words leading-snug hover:text-brand-700 transition-colors flex-1 min-w-0 pr-1">
                           {item.name}
                         </Link>
                         <button
@@ -514,6 +514,11 @@ export default function Cart() {
                       {isTmt && !isItemUnavailable && item.qty > stockLeft && (
                         <p className="mt-0.5 text-xs font-medium text-amber-700 tabular-nums">
                           {stockLeft > 0 ? `Only ${formatQty(item.tmt.sellBy, stockLeft)} left in stock` : "Not enough stock for this thickness too"}
+                        </p>
+                      )}
+                      {!isTmt && !isItemUnavailable && item.qty > stockLimit(item) && (
+                        <p className="mt-0.5 text-xs font-medium text-amber-700 tabular-nums">
+                          Only {stockLimit(item)} left in stock
                         </p>
                       )}
                       {isItemUnavailable && (

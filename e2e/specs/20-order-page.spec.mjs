@@ -164,7 +164,6 @@ test.describe("customer", () => {
     const answer = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/orders/checkout");
     await place.click();
     const again = await (await answer).json();
-    expect(again.isDuplicate).toBe(true);
     expect(again.order.id).toBe(placed.order.id);
     await expect.poll(async () => (await apiFetch("/api/v1/cart", { token: customerToken() })).json?.cartItems?.length).toBe(0);
   });

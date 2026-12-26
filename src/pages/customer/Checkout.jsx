@@ -324,19 +324,6 @@ export default function Checkout() {
     setCheckoutCouponCode("");
   };
 
-  const fetchWithRetry = async (url, options = {}, retries = 3) => {
-    for (let i = 0; i < retries; i++) {
-      try {
-        const res = await authFetch(url, options);
-        if (res.ok) return res;
-      } catch (err) {
-        console.warn(`API retry ${i + 1}/${retries}:`, err.message);
-        if (i === retries - 1) throw err;
-        await new Promise((r) => setTimeout(r, 800 * (i + 1)));
-      }
-    }
-  };
-
   const handleAddNewAddress = async (e) => {
     e.preventDefault();
     if (!newStreet || !newCity) return;
@@ -352,51 +339,22 @@ export default function Checkout() {
       maybeUpdateProfileName(newFullName);
     }
 
-    const newObj = {
-      fullName: newFullName || user?.name || "Customer",
-      phone: newPhone || user?.phone || "",
-      line: newStreet,
-      street: newStreet,
-      city: newCity,
-      state: "Uttar Pradesh",
-      pincode: newPincode || "221001",
-      isDefault: true,
-    };
-
     try {
-      const added = await addContextAddress(newObj);
-      if (added && added.id) {
-        setDbAddresses((prev) => [added, ...prev.filter((p) => p.id !== added.id)]);
-        setSelectedAddrId(added.id);
-      }
-    } catch {}
-
-    try {
-      const res = await fetchWithRetry(`${API_BASE_URL}/api/v1/addresses`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: user?.id,
-          fullName: newObj.fullName,
-          phone: newObj.phone,
-          street: newObj.street,
-          city: newObj.city,
-          state: newObj.state,
-          pincode: newObj.pincode,
-        }),
+      const added = await addContextAddress({
+        fullName: newFullName || user?.name || "Customer",
+        phone: newPhone || user?.phone || "",
+        line: newStreet,
+        city: newCity,
+        state: "Uttar Pradesh",
+        pincode: newPincode,
+        isDefault: true,
       });
-
-      if (res && res.ok) {
-        const created = await res.json();
-        setDbAddresses((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
-        setSelectedAddrId(created.id);
-      }
+      setSelectedAddrId(added.id);
+      setShowAddModal(false);
+      setNewStreet("");
     } catch (err) {
-      console.warn("Address save note:", err.message);
+      showAlert({ title: "Address not saved", message: err.message, type: "warning", buttonText: "OK" });
     }
-
-    setShowAddModal(false);
-    setNewStreet("");
     setSavingAddr(false);
   };
 
@@ -915,7 +873,7 @@ export default function Checkout() {
                       className="h-12 w-12 rounded-lg object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm text-navy-900 ${isTmtItem(item) ? "" : "line-clamp-1"}`}>
+                      <p className="text-sm text-navy-900 break-words">
                         {item.name}
                       </p>
                       <p className="text-xs text-slate-500 tabular-nums">

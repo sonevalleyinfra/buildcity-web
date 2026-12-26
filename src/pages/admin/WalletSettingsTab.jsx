@@ -196,7 +196,7 @@ export default function WalletSettingsTab() {
     }
     setAdjustModal((prev) => ({ ...prev, submitting: true }));
     try {
-      await adjustUserWallet({
+      const saved = await adjustUserWallet({
         userId: adjustModal.user.id,
         amount: Number(adjustModal.amount),
         action: adjustModal.action,
@@ -204,7 +204,7 @@ export default function WalletSettingsTab() {
       });
       showAlert({
         title: "Wallet updated",
-        message: `New balance: ₹${(Number(adjustModal.user.walletBalance || 0) + (adjustModal.action === "CREDIT" ? Number(adjustModal.amount) : -Number(adjustModal.amount))).toLocaleString("en-IN")}`,
+        message: `New balance: ₹${Number(saved.newBalance).toLocaleString("en-IN")}`,
         type: "success",
       });
       setAdjustModal({ open: false, user: null, action: "CREDIT", amount: "", reason: "", submitting: false });

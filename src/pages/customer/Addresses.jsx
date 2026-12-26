@@ -147,7 +147,10 @@ export default function Addresses() {
       type: "warning",
       confirmText: "Delete",
       cancelText: "Keep",
-      onConfirm: () => removeAddress(a.id),
+      onConfirm: () =>
+        removeAddress(a.id)
+          .then(() => showStatus("Address deleted"))
+          .catch((err) => showAlert({ title: "Address not deleted", message: err.message, type: "warning", buttonText: "OK" })),
     });
 
   return (
@@ -410,8 +413,12 @@ export default function Addresses() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await setDefault(a.id, a);
-                      showStatus("Default address updated");
+                      try {
+                        await setDefault(a.id);
+                        showStatus("Default address updated");
+                      } catch (err) {
+                        showAlert({ title: "Default address not changed", message: err.message, type: "warning", buttonText: "OK" });
+                      }
                     }}
                     className="h-9 -ml-2 px-2 rounded-lg text-sm font-medium text-brand-700 hover:bg-brand-50 transition-colors mt-2 inline-flex items-center gap-1.5 cursor-pointer"
                   >

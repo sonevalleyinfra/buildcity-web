@@ -1,5 +1,8 @@
 import { API_BASE_URL, BACKEND_DIRECT_URL, WEB_URL } from "./api";
 import { Capacitor } from "@capacitor/core";
+import { createRequestIds } from "../utils/requestId";
+
+const requestIds = createRequestIds();
 
 const TOKEN_KEY = "buildcity_token";
 const AUTH_KEY = "buildcity_auth";
@@ -89,6 +92,11 @@ export const authFetch = async (path, options = {}) => {
     headers.set("Content-Type", "application/json");
   }
 
+  // A change is resent below when its answer gets lost: the id lets the server recognise it and not do it twice
+  const method = (options.method || "GET").toUpperCase();
+  const isChange = method !== "GET" && !(options.body instanceof FormData);
+  if (isChange) headers.set("X-Request-Id", requestIds.idFor(method, path, options.body || ""));
+
   let response;
   try {
     response = await fetch(primaryUrl, {
@@ -120,6 +128,9 @@ export const authFetch = async (path, options = {}) => {
       throw new Error("Unable to connect to BuildCity servers. Please check your internet connection or try again.");
     }
   }
+
+  // 502-504 come from the servers in between, or say "still busy": the change may have been done, so its id is kept
+  if (isChange && ![502, 503, 504].includes(response.status)) requestIds.answered(method, path, options.body || "");
 
   // If 401 occurs even though we had a token, a domain redirect (e.g. www.buildcity.in <-> buildcity.in on APK/Web)
   // may have stripped the Authorization header. Retry directly against the direct backend once before declaring token invalid.

@@ -87,6 +87,7 @@ const { ensureAddressSchema, addressError, editAddress, removeAddress } = requir
 const { noticeStatusChange, noticeReturn } = require("./orderNotices");
 const { shortOrderId } = require("./orderNumber");
 const { indiaToday, readCoupon } = require("./coupons");
+const { createRepeatGuard } = require("./repeatGuard");
 const { inUse, plural } = require("./inUse");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
@@ -127,6 +128,7 @@ app.use(
   )
 );
 app.use(express.json());
+app.use(createRepeatGuard());
 
 // Defense-in-depth: never serialize password hashes in any API response,
 // even when a Prisma query includes a full `user`/`vendor`/`dr` relation.

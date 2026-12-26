@@ -64,7 +64,7 @@ const {
   validateMasterSizeRates,
   validateListingSizeRates,
 } = require("./steelPricing");
-const { parseCartId, packPrice, samePrice } = require("./packs");
+const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -5186,6 +5186,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
           );
         }
         itemTotal = itemQty * price;
+      } else if (soldInPacksOnly(liveVp)) {
+        throw new ClientError(`${liveVp.name} is sold only in packs. Please remove it from your cart and choose a pack.`);
       }
       stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + units);
 

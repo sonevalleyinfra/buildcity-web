@@ -17,7 +17,15 @@ function packPrice(listing, units, shownPrice) {
   return prices.find((p) => samePrice(p, shownPrice)) ?? prices[0] ?? null;
 }
 
+// Cement with bulk rates on is sold only in the vendor's packs, never as a single bag.
+// The app hides the single bag by the same rule (src/utils/productPacks.js, isPackOnly).
+function soldInPacksOnly(listing) {
+  const cp = listing.customPacks;
+  const packs = Array.isArray(cp) ? cp : cp?.bulkEnabled === true && Array.isArray(cp.packs) ? cp.packs : [];
+  return /cement/i.test(listing.categoryName || "") && packs.some((p) => Number(p?.qty) > 1);
+}
+
 // The app rounds pack prices to whole rupees
 const samePrice = (real, shown) => Math.abs(real - Number(shown)) < 1;
 
-module.exports = { parseCartId, packPrice, samePrice };
+module.exports = { parseCartId, packPrice, samePrice, soldInPacksOnly };

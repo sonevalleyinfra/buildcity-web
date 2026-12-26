@@ -19,6 +19,7 @@ import { BRANDS } from "../../data/brands";
 import { availableFirst, brandsToShow, isAvailable } from "../../utils/availability";
 import { cldImage, cldSrcSet } from "../../utils/cloudinary";
 import { discountPercent } from "../../utils/priceDisplay";
+import { lowestPackRate } from "../../utils/productPacks";
 import { lowestSize } from "../../utils/steelPricing";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
@@ -154,8 +155,9 @@ export default function Home() {
     () =>
       liveDisplayProducts.filter(isAvailable).reduce((best, p) => {
         const size = p.tmt ? lowestSize(p.tmt) : null;
-        const price = size ? size.rate : Number(p.price || 0);
-        const mrp = size ? size.mrp : Number(p.mrp || p.masterProduct?.mrp || 0);
+        const packRate = lowestPackRate(p);
+        const price = size ? size.rate : packRate ? packRate.price : Number(p.price || 0);
+        const mrp = size || packRate ? (size || packRate).mrp : Number(p.mrp || p.masterProduct?.mrp || 0);
         return Math.max(best, discountPercent(price, mrp) || 0);
       }, 0),
     [liveDisplayProducts]

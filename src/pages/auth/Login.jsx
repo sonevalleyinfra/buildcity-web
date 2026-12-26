@@ -376,7 +376,7 @@ export default function Login({ forceVendorMode = false }) {
       }
       setForgotOtpSent(true);
       setForgotCooldown(90);
-      setSuccessMsg(`OTP sent to +91 ${cleaned}.`);
+      setSuccessMsg(`If +91 ${cleaned} has an active partner account, the OTP is on its way.`);
     } catch (err) {
       setError(err?.message || "Could not send OTP. Check mobile number.");
     } finally {

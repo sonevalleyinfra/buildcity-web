@@ -34,6 +34,8 @@ test.beforeAll(async () => {
 const addToCart = async (page, name) => {
   await page.goto(`/search?q=${encodeURIComponent(name)}`);
   await page.getByRole("link").filter({ hasText: name }).first().click();
+  // The search page has headings with this name too: wait until it is left
+  await expect(page).toHaveURL(/\/product\//);
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
@@ -57,9 +59,12 @@ test("two shops and a raised price: the total shown is the cash the shops collec
 
   await page.getByRole("button", { name: /Proceed to Checkout/ }).click();
   await expect(page.getByText(`₹${total}`).first()).toBeVisible();
+  const emptied = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && r.request().postDataJSON().items.length === 0);
   const placed = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/orders/checkout");
   await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
+  // The next test uses the same customer: don't close the page before the cart is emptied on the server
   const { orders } = await (await placed).json();
+  await emptied;
   expect(orders).toHaveLength(2);
   expect(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)).toBe(total);
 });

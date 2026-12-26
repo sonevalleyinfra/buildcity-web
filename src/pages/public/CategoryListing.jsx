@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import CatalogRetry from "../../components/CatalogRetry";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, SearchIcon } from "../../components/ui/Icons";
 import ProductCard from "../../components/ProductCard";
 import FilterSidebar from "../../components/FilterSidebar";
@@ -51,7 +52,7 @@ const PAGE_SIZE = 9;
 export default function CategoryListing() {
   const { slug } = useParams();
   const { region } = useRegion();
-  const { products = [], subCategories = [] } = useStorefront();
+  const { products = [], subCategories = [], catalogFailed } = useStorefront();
   const label = CATEGORY_LABELS[slug] || slug || "Products";
 
   const allProducts = useMemo(() => {
@@ -331,6 +332,8 @@ export default function CategoryListing() {
                   <ProductCard key={p.id} product={p} />
                 ))}
               </div>
+            ) : catalogFailed && products.length === 0 ? (
+              <CatalogRetry />
             ) : (
               <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
                 <EmptyState

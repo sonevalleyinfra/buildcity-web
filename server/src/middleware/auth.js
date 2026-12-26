@@ -36,6 +36,14 @@ function issueToken(user) {
   return jwt.sign(payload, JWT_SECRET, { expiresIn });
 }
 
+// Set at startup (see sessions.js): "ok" | "expired" | "unavailable" for a verified token
+let checkSession = async () => "ok";
+function setSessionCheck(fn) {
+  checkSession = fn;
+}
+
+const SESSION_UNAVAILABLE = { error: "We could not check your login right now. Please try again in a moment." };
+
 /**
  * Middleware: Requires a valid Authorization: Bearer <token> header
  */
@@ -58,8 +66,13 @@ function requireAuth(req, res, next) {
       return res.status(401).json({ error: "Session expired. Please log in again." });
     }
 
-    req.auth = toAuthContext(decoded);
-    next();
+    const auth = toAuthContext(decoded);
+    checkSession(auth).then((state) => {
+      if (state === "expired") return res.status(401).json({ error: "Session expired. Please log in again.", invalidSession: true });
+      if (state !== "ok") return res.status(503).json(SESSION_UNAVAILABLE);
+      req.auth = auth;
+      next();
+    }).catch(next);
   });
 }
 
@@ -83,10 +96,13 @@ function optionalAuth(req, res, next) {
   }
 
   jwt.verify(parts[1], JWT_SECRET, { algorithms: ["HS256"] }, (err, decoded) => {
-    if (!err && decoded?.sub) {
-      req.auth = toAuthContext(decoded);
-    }
-    next();
+    if (err || !decoded?.sub) return next();
+    const auth = toAuthContext(decoded);
+    checkSession(auth).then((state) => {
+      if (state === "unavailable") return res.status(503).json(SESSION_UNAVAILABLE);
+      if (state === "ok") req.auth = auth;
+      next();
+    }).catch(next);
   });
 }
 
@@ -145,6 +161,7 @@ function requireSelfOrAdmin(getTargetUserId) {
 
 module.exports = {
   issueToken,
+  setSessionCheck,
   requireAuth,
   optionalAuth,
   requireRole,

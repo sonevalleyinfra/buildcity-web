@@ -4,7 +4,7 @@ const features = [
   { title: "Top Quality Products", sub: "Cement, Steel, Paints & more" },
   { title: "Best Prices", sub: "Competitive prices, great value" },
   { title: "Fast Delivery", sub: "Quick delivery across your city" },
-  { title: "Trusted Service", sub: "24/7 customer support" },
+  { title: "Cash on Delivery", sub: "Pay in cash when it arrives" },
 ];
 
 export default function AuthLayout({ children, footerRight }) {

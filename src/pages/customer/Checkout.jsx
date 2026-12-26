@@ -575,14 +575,16 @@ export default function Checkout() {
         clearCart();
       }
       setSuccessOrder(realOrder);
+      // Drop the Buy Now item from the page's history, so a refresh can't order it a second time
+      if (directItem) navigate("/checkout", { replace: true, state: null });
 
       const customerName = targetAddr?.fullName || user?.name || "Customer";
       const displayId = formatShortId(realOrder.orderNumber || realOrder.id, "ORD");
       const orderConfirmedTotal = Number(realOrder.totalAmount || realOrder.total || total);
       addNotification({
         id: `order_confirmed_${Date.now()}`,
-        title: `Order ${displayId} Confirmed!`,
-        message: `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed and sent for dispatch.`,
+        title: `Order ${displayId} placed`,
+        message: `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed. The shop will confirm it soon.`,
         type: "order",
         link: `/orders`,
       });
@@ -1204,7 +1206,7 @@ export default function Checkout() {
             </div>
 
             <span className="inline-block text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full mb-2">
-              Order Confirmed & Placed
+              Order placed
             </span>
 
             <h2 id="order-success-title" className="text-xl sm:text-2xl font-semibold text-navy-950 tracking-tight mb-1">
@@ -1212,8 +1214,8 @@ export default function Checkout() {
             </h2>
             <p className="text-sm text-slate-500 mb-5">
               {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                ? `Your order has been split into ${successOrder.orders.length} vendor dispatch packages for immediate site delivery.`
-                : "Your construction material order has been confirmed for immediate site delivery."}
+                ? `Your order goes to ${successOrder.orders.length} shops. Each shop confirms, delivers and collects cash for its own part.`
+                : "The shop will confirm your order soon, then deliver to your site and collect cash."}
             </p>
 
             {/* Order ki details ka card */}

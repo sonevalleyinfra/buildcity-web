@@ -3657,7 +3657,7 @@ const CUSTOMER_ORDER_INCLUDE = {
   },
   customer: { select: SAFE_USER_SELECT },
   address: true,
-  returns: ORDER_RETURNS_SELECT,
+  returns: { ...ORDER_RETURNS_SELECT, select: { ...ORDER_RETURNS_SELECT.select, cashbackDeducted: true } },
 };
 
 const withVendorNames = (orders) =>

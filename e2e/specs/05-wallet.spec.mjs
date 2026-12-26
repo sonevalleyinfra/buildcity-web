@@ -53,7 +53,7 @@ test("wallet balance matches the ledger, cashback is credited and the order show
   await card.click();
   const passbook = page.locator("div.fixed").filter({ has: page.getByRole("heading", { name: "Wallet Passbook" }) });
   await expect(passbook).toContainText(inr(wallet.json.balance));
-  if (expectCashback) await expect(passbook).toContainText("ORDER_CASHBACK");
+  if (expectCashback) await expect(passbook).toContainText("Cashback on order");
   await page.getByTitle("Close").click();
 
   // Order page: delivered, with the return.

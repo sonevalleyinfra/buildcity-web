@@ -309,6 +309,9 @@ export default function OrderDetail() {
                   <p className="break-words font-medium text-navy-950">{(ret.returnItems || []).map(returnedItemText).join(", ")}</p>
                   <p className="mt-0.5 text-xs text-slate-500">{formatDateTimeIST(ret.createdAt)}</p>
                   <p className="mt-0.5 text-slate-600 tabular-nums">Cash refund: {inr(ret.netRefundCash)}</p>
+                  {Number(ret.cashbackDeducted) > 0 && (
+                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">{inr(ret.cashbackDeducted)} cashback already in your wallet was taken off the refund.</p>
+                  )}
                 </li>
               ))}
             </ul>

@@ -1,5 +1,6 @@
 import { SUPPORT_PHONES } from "../../config/support";
 import { indiaDay } from "../../utils/indiaDay";
+import { passbookText } from "../../utils/passbookText";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
@@ -713,8 +714,8 @@ export default function Profile() {
                           {isPositive ? "↓" : "↑"}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-navy-950 truncate">
-                            {t.description || t.type}
+                          <p className="text-sm font-medium text-navy-950 break-words">
+                            {passbookText(t).title}
                           </p>
                           <p className="text-xs text-slate-500">
                             {t.createdAt
@@ -738,8 +739,8 @@ export default function Profile() {
                         >
                           {isPositive ? `+ ₹${Number(t.amount).toLocaleString("en-IN")}` : `− ₹${Math.abs(Number(t.amount)).toLocaleString("en-IN")}`}
                         </span>
-                        <p className="font-mono text-[11px] text-slate-400">
-                          {t.type}
+                        <p className="text-xs text-slate-500">
+                          {passbookText(t).label}
                         </p>
                       </div>
                     </div>

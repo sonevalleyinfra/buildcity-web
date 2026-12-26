@@ -278,6 +278,24 @@ export function getDefaultMmRates(basePrice, baseMrp, baseDia = "10mm") {
   return rates;
 }
 
+// "50kg Bag" -> "bag", "1kg Pouch" -> "pouch". A unit that is only a measure ("20 Litre") has no such word: "pack".
+export function unitWordOf(unit) {
+  const word = String(unit || "Unit").replace(/^[\d.,]+\s*(kgs?|gm?|ml|litres?|ltr|l)?\b\s*/i, "").trim().toLowerCase();
+  return /^[a-z]+$/.test(word) ? word : "pack";
+}
+
+// "1 bag", "20 bags", "5 pouches"
+export function unitCount(n, unit) {
+  const word = unitWordOf(unit);
+  return `${Number(n).toLocaleString("en-IN")} ${Number(n) === 1 ? word : /(s|x|ch|sh)$/.test(word) ? `${word}es` : `${word}s`}`;
+}
+
+// Price and MRP of one unit in a pack, with paise
+export function packRateOf(pack) {
+  const perUnit = (amount) => Math.round((amount / pack.qty) * 100) / 100;
+  return { price: perUnit(pack.price), mrp: perUnit(pack.mrp) };
+}
+
 // Packs the customer can choose: the single unit plus the packs this vendor saved.
 // Never suggested packs: checkout only sells packs the vendor has priced (server/src/packs.js).
 export function generateProductPacks(product) {
@@ -344,10 +362,12 @@ export function generateProductPacks(product) {
         const savings = Math.max(0, mrp - price);
         const discountPct = (mrp > price && price > 0) ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
+        // Named from the product's own unit: a saved label can be wrong ("50 kg" on a 1 kg pouch)
+        const label = unitCount(qty, cleanUnit);
         return {
           qty,
-          unitName: pk.unitName || pk.label || cleanUnit,
-          label: pk.label || `${cleanUnit}, Pack of ${qty}`,
+          unitName: label,
+          label,
           price,
           mrp,
           savings,
@@ -356,7 +376,8 @@ export function generateProductPacks(product) {
           isBulk: true,
           stock: pk.stock !== undefined && pk.stock !== "" ? Number(pk.stock) : Number(product.stockQty ?? 100),
         };
-      });
+      })
+      .sort((a, b) => a.qty - b.qty);
 
     if (bulkOptions.length > 0) {
       return [basePack, ...bulkOptions];
@@ -386,6 +407,5 @@ export function lowestPackRate(product) {
   const [best] = generateProductPacks(product)
     .filter((pack) => pack.isBulk)
     .sort((a, b) => a.price / a.qty - b.price / b.qty);
-  const perUnit = (amount) => Math.round((amount / best.qty) * 100) / 100;
-  return { price: perUnit(best.price), mrp: perUnit(best.mrp) };
+  return packRateOf(best);
 }

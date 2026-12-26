@@ -66,19 +66,21 @@ test("cement in packs: lowest price per bag, and no way to add a single bag", as
     const spilling = await page.getByTestId("pack-list").getByRole("button").evaluateAll((boxes) =>
       boxes.filter((box) => {
         const b = box.getBoundingClientRect();
-        return [...box.querySelectorAll("div span")].some((el) => { const r = el.getBoundingClientRect(); return r.left < b.left || r.right > b.right; });
+        return [...box.querySelectorAll("span")].some((el) => { const r = el.getBoundingClientRect(); return r.left < b.left || r.right > b.right; });
       }).map((box) => box.innerText)
     );
     expect(spilling, `${width}px wide`).toEqual([]);
     if (width !== 390) await page.getByTestId("pack-list").screenshot({ path: info.outputPath(`packs-${width}.png`) });
   }
   await expect(page.getByText("₹372.40").first()).toBeVisible();
+  // Each quantity leads with the price of one bag, with its total under the quantity
+  await expect(page.getByRole("button", { name: /^5 bags/ })).toContainText("Total ₹1,862₹372.40 / bag");
   await page.setViewportSize({ width: 390, height: 1100 });
   await page.screenshot({ path: info.outputPath("before.png") });
   await page.getByRole("button", { name: "Select quantity" }).click();
-  await page.getByRole("button", { name: /Pack of 10\b/ }).click();
+  await page.getByRole("button", { name: /^10 bags/ }).click();
   await page.getByRole("button", { name: "Increase quantity" }).click();
-  await expect(page.getByText("= 20 bags")).toBeVisible();
+  await expect(page.getByText("Total for 20 bags")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Cart", exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("after.png") });
 });
@@ -109,7 +111,7 @@ test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
     await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
   };
   await open("Cement", PRODUCT_NAME);
-  await page.getByRole("button", { name: /Pack of 5/ }).click();
+  await page.getByRole("button", { name: /^5 bags/ }).click();
   await add();
   await open("Steel", WIRE);
   await add();

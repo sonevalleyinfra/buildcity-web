@@ -388,7 +388,7 @@ export default function DrReturnsTab({
               </div>
 
               {/* Order Bill Breakdown */}
-              <div className="min-w-[260px] rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 tabular-nums">
+              <div className="sm:min-w-[260px] rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 tabular-nums">
                 <div className="flex items-center justify-between text-slate-600 font-medium">
                   <span>Materials Subtotal:</span>
                   <span className="font-semibold text-slate-900">{inr(orderMaterialsSubtotal)}</span>

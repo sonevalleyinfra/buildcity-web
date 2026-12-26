@@ -3,7 +3,7 @@
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
-import { ADMIN, REGION_NAME, apiFetch, partnerToken } from "../api.mjs";
+import { ADMIN, REGION_NAME, apiFetch, customerToken, partnerToken } from "../api.mjs";
 import { STATE_DIR, runId } from "../state.mjs";
 
 const ONE = `E2E Shop One Sealant ${runId()}`;
@@ -34,7 +34,7 @@ test.beforeAll(async () => {
 const addToCart = async (page, name) => {
   await page.goto(`/search?q=${encodeURIComponent(name)}`);
   await page.getByRole("link").filter({ hasText: name }).first().click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
 };
@@ -62,6 +62,8 @@ test("two shops and a raised price: the total shown is the cash the shops collec
   const { orders } = await (await placed).json();
   expect(orders).toHaveLength(2);
   expect(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)).toBe(total);
+  // The order empties the saved cart too; leaving earlier would hand these products to the next test
+  await expect.poll(async () => (await apiFetch("/api/v1/cart", { token: customerToken() })).json?.cartItems?.length, { timeout: 10_000 }).toBe(0);
 });
 
 test("a price raised while checkout is open: the order is refused, then goes through at the new total", async ({ page }) => {

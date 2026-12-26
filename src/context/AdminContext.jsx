@@ -2,6 +2,8 @@ import { districtFee } from "../utils/orderTotals";
 import { createContext, useContext, useEffect, useState, useRef, useCallback } from "react";
 import { useAuth } from "./AuthContext";
 import { authFetch } from "../config/authFetch";
+import { saveToServer } from "../config/saveToServer";
+import { STORAGE_KEYS, createAdminSaves, storeList } from "./adminSaves";
 import { API_BASE_URL } from "../config/api";
 import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
 import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
@@ -86,10 +88,10 @@ const seedCategories = [
 
 const seedUsers = [];
 
-const CATS_STORAGE_KEY = "buildcity_admin_categories";
-const REGS_STORAGE_KEY = "buildcity_admin_regions";
-const DRS_STORAGE_KEY = "buildcity_admin_drs";
-const VENDORS_STORAGE_KEY = "buildcity_admin_vendors";
+const CATS_STORAGE_KEY = STORAGE_KEYS.categories;
+const REGS_STORAGE_KEY = STORAGE_KEYS.regions;
+const DRS_STORAGE_KEY = STORAGE_KEYS.drs;
+const VENDORS_STORAGE_KEY = STORAGE_KEYS.vendors;
 
 const loadInitialCategories = () => {
   try {
@@ -139,7 +141,7 @@ const loadInitialVendors = () => {
   return [];
 };
 
-const COUPONS_STORAGE_KEY = "buildcity_admin_coupons";
+const COUPONS_STORAGE_KEY = STORAGE_KEYS.coupons;
 
 const seedCoupons = [];
 
@@ -154,7 +156,7 @@ const loadInitialCoupons = () => {
   return seedCoupons;
 };
 
-const BANNERS_STORAGE_KEY = "buildcity_admin_banners";
+const BANNERS_STORAGE_KEY = STORAGE_KEYS.banners;
 
 const seedBanners = [
   {
@@ -199,9 +201,9 @@ const loadInitialBanners = () => {
   return seedBanners;
 };
 
-const USERS_STORAGE_KEY = "buildcity_admin_users";
-const PRODUCTS_STORAGE_KEY = "buildcity_admin_products";
-const MASTER_PRODUCTS_STORAGE_KEY = "buildcity_admin_master_products";
+const USERS_STORAGE_KEY = STORAGE_KEYS.users;
+const PRODUCTS_STORAGE_KEY = STORAGE_KEYS.products;
+const MASTER_PRODUCTS_STORAGE_KEY = STORAGE_KEYS.masterProducts;
 const ORDERS_STORAGE_KEY = "buildcity_admin_orders";
 // focus ya window change par baar baar sync na ho isliye throttle lagaya hai
 const EVENT_SYNC_MIN_INTERVAL_MS = 5000;
@@ -303,6 +305,8 @@ export function AdminProvider({ children }) {
   const fetchCloudDataRef = useRef(null);
   const lastEventSyncRef = useRef(0);
   const recentEditsRef = useRef(new Map());
+  // Something was saved while a sync was on its way, so that sync is already old
+  const syncAgainRef = useRef(false);
   // A vendor's or DR's sync carries only their own listings, for their dashboard. The shop pages need every
   // shop's, so those roles get the public catalog in a separate copy (see useStorefront).
   const hasScopedSync = userRole === "vendor" || userRole === "dr";
@@ -427,19 +431,6 @@ export function AdminProvider({ children }) {
       }
       if (Array.isArray(listingsRes)) {
         const masterList = Array.isArray(masterRes) && masterRes.length > 0 ? masterRes : masterProducts;
-        let storedCustomPacksMap = {};
-        let storedMrpsMap = {};
-        let storedBulkMap = {};
-        let storedMmMap = {};
-        let storedMmRatesMap = {};
-        try {
-          storedCustomPacksMap = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-          storedMrpsMap = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
-          storedBulkMap = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-          storedMmMap = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-          storedMmRatesMap = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-        } catch {}
-
         const formattedListings = listingsRes.map((l) => {
           const isVendorSuspended = l.vendor?.status === "SUSPENDED";
           const resolvedRegionName = l.regionName || l.districtName || l.vendor?.region?.name || "Mirzapur";
@@ -451,9 +442,7 @@ export function AdminProvider({ children }) {
           const matchedMaster = masterList.find((m) => m.id === l.masterProductId) || {};
 
           const rawCp = l.customPacks || l.custom_packs;
-          let parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
-          const fallbackCp = storedCustomPacksMap[l.id];
-          if (!parsedCp && fallbackCp) parsedCp = fallbackCp;
+          const parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
 
           let resolvedCustomPacks = null;
           let isBulkEnabled = false;
@@ -468,21 +457,9 @@ export function AdminProvider({ children }) {
             resolvedCustomPacks = parsedCp;
           }
 
-          if (storedBulkMap[l.id] !== undefined) {
-            isBulkEnabled = Boolean(storedBulkMap[l.id]);
-          }
-          if (storedMmMap[l.id] !== undefined) {
-            isMmPricingEnabled = Boolean(storedMmMap[l.id]);
-          }
+          const resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
 
-          let resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
-          if (storedMmRatesMap[l.id]) {
-            resolvedMmRates = storedMmRatesMap[l.id];
-          }
-
-          const rawMrp = Number(l.mrp || l.masterProduct?.mrp || matchedMaster.mrp || 0);
-          const fallbackMrp = Number(storedMrpsMap[l.id] || 0);
-          const resolvedMrp = rawMrp > 0 ? rawMrp : (fallbackMrp > 0 ? fallbackMrp : 0);
+          const resolvedMrp = Math.max(0, Number(l.mrp || l.masterProduct?.mrp || matchedMaster.mrp || 0));
 
           const item = {
             id: l.id,
@@ -911,19 +888,6 @@ export function AdminProvider({ children }) {
       }
 
       if (listingsRes && Array.isArray(listingsRes)) {
-        let storedCustomPacksMap = {};
-        let storedMrpsMap = {};
-        let storedBulkMap = {};
-        let storedMmMap = {};
-        let storedMmRatesMap = {};
-        try {
-          storedCustomPacksMap = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-          storedMrpsMap = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
-          storedBulkMap = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-          storedMmMap = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-          storedMmRatesMap = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-        } catch {}
-
         const formattedListings = listingsRes.map((l) => {
           const matchedVendor = l.vendorId
             ? vendorsRes?.find((v) => String(v.id).toLowerCase() === String(l.vendorId).toLowerCase())
@@ -934,9 +898,7 @@ export function AdminProvider({ children }) {
           const isListingApproved = l.approvalStatus === "APPROVED" || !l.approvalStatus || l.approvalStatus === "";
 
           const rawCp = l.customPacks || l.custom_packs;
-          let parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
-          const fallbackCp = storedCustomPacksMap[l.id];
-          if (!parsedCp && fallbackCp) parsedCp = fallbackCp;
+          const parsedCp = typeof rawCp === "string" ? (() => { try { return JSON.parse(rawCp); } catch { return null; } })() : rawCp;
 
           let resolvedCustomPacks = null;
           let isBulkEnabled = false;
@@ -951,21 +913,9 @@ export function AdminProvider({ children }) {
             resolvedCustomPacks = parsedCp;
           }
 
-          if (storedBulkMap[l.id] !== undefined) {
-            isBulkEnabled = Boolean(storedBulkMap[l.id]);
-          }
-          if (storedMmMap[l.id] !== undefined) {
-            isMmPricingEnabled = Boolean(storedMmMap[l.id]);
-          }
+          const resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
 
-          let resolvedMmRates = (parsedCp && typeof parsedCp === "object" && parsedCp.mmRates) ? parsedCp.mmRates : (l.mmRates || null);
-          if (storedMmRatesMap[l.id]) {
-            resolvedMmRates = storedMmRatesMap[l.id];
-          }
-
-          const rawMrp = Number(l.mrp || l.masterProduct?.mrp || 0);
-          const fallbackMrp = Number(storedMrpsMap[l.id] || 0);
-          const resolvedMrp = rawMrp > 0 ? rawMrp : (fallbackMrp > 0 ? fallbackMrp : 0);
+          const resolvedMrp = Math.max(0, Number(l.mrp || l.masterProduct?.mrp || 0));
 
           let item = {
             id: l.id,
@@ -1033,17 +983,7 @@ export function AdminProvider({ children }) {
               hasChanged = true;
               return f;
             }
-            if (
-              p.approvalStatus !== f.approvalStatus ||
-              p.price !== f.price ||
-              p.mrp !== f.mrp ||
-              p.stockQty !== f.stockQty ||
-              p.isActive !== f.isActive ||
-              p.name !== f.name ||
-              p.vendorName !== f.vendorName ||
-              JSON.stringify(p.customPacks) !== JSON.stringify(f.customPacks) ||
-              JSON.stringify(p.tmt) !== JSON.stringify(f.tmt)
-            ) {
+            if (JSON.stringify(p) !== JSON.stringify(f)) {
               hasChanged = true;
               return f;
             }
@@ -1059,9 +999,18 @@ export function AdminProvider({ children }) {
       isFetchingRef.current = false;
       setProductsLoading(false);
       syncQueuedRef.current = false;
+      if (syncAgainRef.current) {
+        syncAgainRef.current = false;
+        fetchCloudDataRef.current?.();
+      }
     }
   };
   fetchCloudDataRef.current = fetchCloudData;
+
+  const refreshAfterSave = () => {
+    if (isFetchingRef.current) syncAgainRef.current = true;
+    else fetchCloudData();
+  };
 
   const runQueuedSync = () => {
     if (!syncQueuedRef.current) return;
@@ -1136,1034 +1085,12 @@ export function AdminProvider({ children }) {
     };
   }, [user, userRole]);
 
-  // Staff create: a non-2xx answer is thrown as { message, code } for the form (no local fallback row).
-  // A customer's number is only converted after the admin/DR confirms the server's question.
-  // confirmConvert: async (message) => boolean; absent means the conversion is cancelled.
-  const postStaffCreate = async (path, body, confirmConvert) => {
-    const send = (extra) => authFetch(`${API_BASE_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, ...extra }),
-    });
-    let res = await send({});
-    if (res.ok) return res;
-    let data = await res.json().catch(() => ({}));
-    if (data.code === "CONVERT_CONFIRM_REQUIRED") {
-      const ok = confirmConvert ? await confirmConvert(data.error) : false;
-      if (!ok) {
-        throw Object.assign(new Error(data.error), { code: data.code, staffError: true, cancelled: true });
-      }
-      res = await send({ confirmConvert: true });
-      if (res.ok) return res;
-      data = await res.json().catch(() => ({}));
-    }
-    throw await staffRequestError(res, data);
-  };
-
-  // Non-2xx staff answer -> Error carrying the server's { error, code } (shown by the calling form)
-  const staffRequestError = async (res, data) => {
-    const body = data || (await res.json().catch(() => ({})));
-    return Object.assign(new Error(body.error || `Request failed (${res.status})`), { code: body.code, staffError: true });
-  };
-
-  const addDr = async (drData, { confirmConvert } = {}) => {
-    const regionObj = regions.find((r) => r.id === drData.regionId) || {};
-    const targetRegionName = regionObj.name || drData.regionName || "Varanasi";
-
-    try {
-      const res = await postStaffCreate("/api/v1/drs", {
-        name: drData.name,
-        phone: drData.phone.trim(),
-        password: (drData.password || "").trim(),
-        regionId: drData.regionId,
-      }, confirmConvert);
-      if (res.ok) {
-        const created = await res.json();
-        const formattedNewDr = {
-          id: created.id,
-          name: created.name,
-          phone: created.phone,
-          regionId: created.regionId,
-          regionName: created.region?.name || targetRegionName,
-          status: created.status || "ACTIVE",
-          vendorCount: 0,
-          productCount: 0,
-          joinedOn: created.joinedOn ? created.joinedOn.split("T")[0] : new Date().toISOString().split("T")[0],
-        };
-        setDrs((prev) => {
-          const updated = [formattedNewDr, ...prev.filter((d) => d.id !== formattedNewDr.id && d.phone !== formattedNewDr.phone)];
-          try { localStorage.setItem(DRS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-          return updated;
-        });
-        fetchCloudData();
-        return formattedNewDr;
-      }
-    } catch (err) {
-      if (err.staffError) throw err;
-      console.warn("DB DR add note:", err.message);
-    }
-
-    const fallbackDr = {
-      id: "dr-" + Date.now(),
-      name: drData.name,
-      phone: drData.phone.trim(),
-      regionId: drData.regionId,
-      regionName: targetRegionName,
-      status: "ACTIVE",
-      vendorCount: 0,
-      productCount: 0,
-      joinedOn: new Date().toISOString().split("T")[0],
-    };
-    setDrs((prev) => {
-      const updated = [fallbackDr, ...prev];
-      try {
-        const sanitized = updated.map(({ password, ...rest }) => rest);
-        localStorage.setItem(DRS_STORAGE_KEY, JSON.stringify(sanitized));
-      } catch {}
-      return updated;
-    });
-    return fallbackDr;
-  };
-
-  const updateDr = async (id, drData) => {
-    const regionObj = regions.find((r) => r.id === drData.regionId) || {};
-    const newRegName = regionObj.name || drData.regionName || "General";
-    markRecentEdit(id, { ...drData, regionName: newRegName });
-
-    setDrs((prev) => {
-      const updated = prev.map((d) =>
-        d.id === id
-          ? {
-              ...d,
-              name: drData.name || d.name,
-              phone: drData.phone || d.phone,
-              password: drData.password || d.password,
-              regionId: drData.regionId || d.regionId,
-              regionName: newRegName,
-            }
-          : d
-      );
-      try {
-        const sanitized = updated.map(({ password, ...rest }) => rest);
-        localStorage.setItem(DRS_STORAGE_KEY, JSON.stringify(sanitized));
-      } catch {}
-      return updated;
-    });
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/drs/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: drData.name,
-          phone: drData.phone,
-          password: drData.password ? drData.password.trim() : undefined,
-          regionId: drData.regionId,
-        }),
-      });
-      fetchCloudData();
-      if (!res.ok) throw await staffRequestError(res);
-    } catch (err) {
-      if (err.staffError) throw err;
-      console.warn("Update DR error:", err.message);
-    }
-  };
-
-  const toggleDrActive = async (id) => {
-    let nextStatus = "ACTIVE";
-    setDrs((prev) => {
-      const updated = prev.map((d) => {
-        if (d.id === id) {
-          nextStatus = d.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
-          return { ...d, status: nextStatus };
-        }
-        return d;
-      });
-      try { localStorage.setItem(DRS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    markRecentEdit(id, { status: nextStatus });
-
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/drs/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      fetchCloudData();
-    } catch {}
-  };
-
-  const removeDr = async (id) => {
-    setDrs((prev) => {
-      const updated = prev.filter((d) => d.id !== id);
-      try { localStorage.setItem(DRS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/drs/${id}`, {
-        method: "DELETE",
-      });
-      // Success shows the server's list; a refusal reverts the optimistic removal
-      fetchCloudData();
-    } catch (err) {
-      console.warn("Delete DR error:", err.message);
-    }
-  };
-
-  const addVendor = async (vendorData, { confirmConvert } = {}) => {
-    const regionObj = regions.find((r) => r.id === vendorData.regionId || r.name?.toLowerCase() === (vendorData.regionName || "").toLowerCase()) || {};
-    const targetRegionName = regionObj.name || vendorData.regionName || vendorData.districtName || "Mirzapur";
-
-    try {
-      const res = await postStaffCreate("/api/v1/vendors", {
-        shopName: vendorData.shopName,
-        ownerName: vendorData.ownerName,
-        phone: vendorData.phone,
-        password: vendorData.password,
-        status: vendorData.status || "APPROVED",
-        regionId: vendorData.regionId,
-        regionName: targetRegionName,
-        districtName: targetRegionName,
-        commissionRate: vendorData.commissionRate,
-        addedByDr: vendorData.addedByDr,
-      }, confirmConvert);
-      if (res.ok) {
-        const createdV = await res.json();
-        const formattedNewVendor = {
-          id: createdV.id,
-          shopName: createdV.shopName,
-          ownerName: createdV.ownerName,
-          phone: createdV.phone,
-          regionId: createdV.regionId,
-          regionName: createdV.region?.name || targetRegionName,
-          districtName: createdV.region?.name || targetRegionName,
-          status: createdV.status || "APPROVED",
-          commissionRate: Number(createdV.commissionRate) || 10,
-          productCount: 0,
-          joinedOn: createdV.joinedOn ? createdV.joinedOn.split("T")[0] : new Date().toISOString().split("T")[0],
-          addedByDr: createdV.addedByDr || vendorData.addedByDr || "Admin",
-        };
-        setVendors((prev) => {
-          const updated = [formattedNewVendor, ...prev.filter((v) => v.id !== formattedNewVendor.id && v.phone !== formattedNewVendor.phone)];
-          try { localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-          return updated;
-        });
-        fetchCloudData();
-        return formattedNewVendor;
-      }
-    } catch (err) {
-      if (err.staffError) throw err;
-      console.warn("Add vendor DB note:", err.message);
-    }
-
-    const fallbackVendor = {
-      id: "v-" + Date.now(),
-      shopName: vendorData.shopName,
-      ownerName: vendorData.ownerName,
-      phone: vendorData.phone,
-      regionId: vendorData.regionId || "r1",
-      regionName: targetRegionName,
-      districtName: targetRegionName,
-      status: "APPROVED",
-      commissionRate: vendorData.commissionRate || 10,
-      productCount: 0,
-      joinedOn: new Date().toISOString().split("T")[0],
-      addedByDr: vendorData.addedByDr || "Admin",
-    };
-    setVendors((prev) => {
-      const updated = [fallbackVendor, ...prev];
-      try { localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    return fallbackVendor;
-  };
-
-  const updateVendor = async (id, vendorData) => {
-    markRecentEdit(id, vendorData);
-    setVendors((prev) => {
-      const updatedList = prev.map((v) =>
-        v.id === id
-          ? {
-              ...v,
-              shopName: vendorData.shopName || v.shopName,
-              ownerName: vendorData.ownerName || v.ownerName,
-              phone: vendorData.phone || v.phone,
-              password: vendorData.password || v.password,
-              commissionRate: vendorData.commissionRate !== undefined ? vendorData.commissionRate : v.commissionRate,
-              status: vendorData.status || v.status,
-            }
-          : v
-      );
-      try {
-        const sanitized = updatedList.map(({ password, ...rest }) => rest);
-        localStorage.setItem("buildcity_admin_vendors", JSON.stringify(sanitized));
-        localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(sanitized));
-      } catch {}
-      return updatedList;
-    });
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendors/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopName: vendorData.shopName,
-          ownerName: vendorData.ownerName,
-          phone: vendorData.phone,
-          password: vendorData.password,
-          commissionRate: vendorData.commissionRate,
-          status: vendorData.status,
-        }),
-      });
-
-      if (res.ok) {
-        const updatedApiV = await res.json();
-        setVendors((prev) => {
-          const freshList = prev.map((v) => (v.id === id ? { ...v, ...updatedApiV, password: vendorData.password || v.password } : v));
-          try {
-            const sanitized = freshList.map(({ password, ...rest }) => rest);
-            localStorage.setItem("buildcity_admin_vendors", JSON.stringify(sanitized));
-            localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(sanitized));
-          } catch {}
-          return freshList;
-        });
-        fetchCloudData();
-      } else {
-        fetchCloudData();
-        throw await staffRequestError(res);
-      }
-    } catch (err) {
-      if (err.staffError) throw err;
-      console.warn("Update vendor error:", err.message);
-    }
-  };
-
-  const setVendorStatus = async (id, status) => {
-    markRecentEdit(id, { status });
-    const isSusp = status === "SUSPENDED";
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendors/${id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-
-      if (res.ok) {
-        // backend me update hone ke baad local state aur storage ko sync kar rahe hai
-        setVendors((prev) => {
-          const updated = prev.map((v) => (v.id === id ? { ...v, status } : v));
-          try {
-            localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-
-        setProducts((prev) => {
-          const targetVendor = vendors.find((v) => v.id === id);
-          const targetShop = (targetVendor?.shopName || "").toLowerCase().trim();
-
-          const updated = prev.map((p) => {
-            const pShop = (p.vendorName || "").toLowerCase().trim();
-            if (p.vendorId === id || (pShop && targetShop && pShop === targetShop)) {
-              return { ...p, isVendorSuspended: isSusp, isActive: !isSusp };
-            }
-            return p;
-          });
-          try {
-            localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-      } else {
-        fetchCloudData();
-      }
-    } catch (err) {
-      console.warn("Set vendor status error:", err.message);
-    }
-  };
-
-  const removeVendor = async (id) => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendors/${id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setVendors((prev) => {
-          const updated = prev.filter((v) => v.id !== id);
-          try {
-            localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-        await fetchCloudData();
-        return { success: true };
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        console.warn("Delete vendor warning:", errData);
-        await fetchCloudData();
-        throw new Error(errData.error || "Failed to delete vendor from database");
-      }
-    } catch (err) {
-      console.warn("Delete vendor network error:", err.message);
-      await fetchCloudData();
-      throw err;
-    }
-  };
-
-  const removeCustomer = async (id) => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/users/${id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setUsers((prev) => {
-          const updated = prev.filter((u) => u.id !== id && u.phone !== id);
-          try {
-            localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-        await fetchCloudData();
-        return { success: true };
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to delete customer from database");
-      }
-    } catch (err) {
-      console.warn("Delete customer error:", err.message);
-      await fetchCloudData();
-      throw err;
-    }
-  };
-
-  const addCategory = async (categoryData) => {
-    const newCat = {
-      id: "c-" + Date.now(),
-      name: categoryData.name,
-      productCount: 0,
-      isActive: true,
-    };
-
-    setCategories((prev) => {
-      const updated = [newCat, ...prev];
-      localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_categories_updated"));
-      return updated;
-    });
-
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/categories`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(categoryData),
-      });
-      fetchCloudData();
-    } catch {}
-
-    return newCat;
-  };
-
-  const updateCategory = async (id, updates) => {
-    markRecentEdit(id, updates);
-    setCategories((prev) => {
-      const updated = prev.map((c) => (c.id === id ? { ...c, ...updates } : c));
-      localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_categories_updated"));
-      return updated;
-    });
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/categories/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-    } catch (err) {
-      console.warn("Update category note:", err.message);
-    }
-  };
-
-  const removeCategory = async (catTarget) => {
-    const catId = typeof catTarget === "object" ? catTarget.id : catTarget;
-    const catName = typeof catTarget === "object" ? catTarget.name : null;
-
-    setCategories((prev) => {
-      const updated = prev.filter((c) => {
-        if (catId && c.id === catId) return false;
-        if (catName && c.name.toLowerCase().trim() === catName.toLowerCase().trim()) return false;
-        return true;
-      });
-      localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_categories_updated"));
-      return updated;
-    });
-
-    try {
-      const targetParam = catId || catName;
-      if (targetParam) {
-        await authFetch(`${API_BASE_URL}/api/v1/categories/${encodeURIComponent(targetParam)}`, {
-          method: "DELETE",
-        });
-      }
-    } catch (err) {
-      console.warn("Delete category note:", err.message);
-    }
-  };
-
-  const toggleCategoryActive = (catTarget) => {
-    const catId = typeof catTarget === "object" ? catTarget.id : catTarget;
-    const catName = typeof catTarget === "object" ? catTarget.name : null;
-
-    let nextState = true;
-    setCategories((prev) => {
-      const target = prev.find((c) => (catId && c.id === catId) || (catName && c.name.toLowerCase().trim() === catName.toLowerCase().trim()));
-      nextState = target ? (target.isActive === false ? true : false) : true;
-      const updated = prev.map((c) => {
-        if ((catId && c.id === catId) || (catName && c.name.toLowerCase().trim() === catName.toLowerCase().trim())) {
-          return { ...c, isActive: nextState };
-        }
-        return c;
-      });
-      localStorage.setItem(CATS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_categories_updated"));
-      return updated;
-    });
-
-    if (catId) markRecentEdit(catId, { isActive: nextState });
-    if (catName) markRecentEdit(catName, { isActive: nextState });
-
-    const targetParam = catId || catName;
-    if (targetParam) {
-      authFetch(`${API_BASE_URL}/api/v1/categories/${encodeURIComponent(targetParam)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: nextState }),
-      }).catch((err) => console.warn("Toggle category DB note:", err.message));
-    }
-  };
-
-  const addSubCategory = async ({ categoryId, name }) => {
-    const trimmed = (name || "").trim();
-    if (!categoryId || !trimmed) return null;
-    const parentCat = categories.find((c) => c.id === categoryId);
-    const localItem = {
-      id: `sub-${categoryId}-${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-      name: trimmed,
-      categoryId,
-      categoryName: parentCat?.name || "",
-      isActive: true,
-    };
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/subcategories`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ categoryId, name: trimmed }),
-      });
-      if (res.ok) {
-        const created = await res.json();
-        const finalItem = { ...localItem, ...created, categoryName: created.categoryName || parentCat?.name || "" };
-        setSubCategories((prev) => {
-          const exists = prev.some(
-            (s) => s.categoryId === finalItem.categoryId && s.name.toLowerCase() === finalItem.name.toLowerCase()
-          );
-          return exists ? prev : [...prev, finalItem];
-        });
-        return finalItem;
-      }
-    } catch (err) {
-      console.warn("Add subcategory DB note:", err.message);
-    }
-
-    setSubCategories((prev) => {
-      const exists = prev.some(
-        (s) => s.categoryId === categoryId && s.name.toLowerCase() === trimmed.toLowerCase()
-      );
-      return exists ? prev : [...prev, localItem];
-    });
-    return localItem;
-  };
-
-  const removeSubCategory = async (subCatId) => {
-    if (!subCatId) return;
-    setSubCategories((prev) => prev.filter((s) => s.id !== subCatId));
-    setMasterProducts((prev) =>
-      prev.map((mp) => (mp.subCategoryId === subCatId ? { ...mp, subCategoryId: null, subCategoryName: "" } : mp))
-    );
-    setProducts((prev) =>
-      prev.map((p) => (p.subCategoryId === subCatId ? { ...p, subCategoryId: null, subCategoryName: "" } : p))
-    );
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/subcategories/${encodeURIComponent(subCatId)}`, {
-        method: "DELETE",
-      });
-    } catch (err) {
-      console.warn("Delete subcategory DB note:", err.message);
-    }
-  };
-
-  const backfillSubCategories = async () => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/subcategories/backfill`, {
-        method: "POST",
-      });
-      if (res.ok) {
-        const summary = await res.json();
-        fetchCloudData();
-        return summary;
-      }
-    } catch (err) {
-      console.warn("Backfill subcategories DB note:", err.message);
-    }
-    return null;
-  };
-
-  const addRegion = async (regionData) => {
-    const payload = {
-      name: regionData.name,
-      state: regionData.state || "Uttar Pradesh",
-      baseDeliveryCharge: districtFee(regionData),
-      isActive: true,
-    };
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/regions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        const savedDbReg = await res.json();
-        setRegions((prev) => {
-          const filtered = prev.filter((r) => r.name.toLowerCase().trim() !== payload.name.toLowerCase().trim());
-          const updated = [savedDbReg, ...filtered];
-          localStorage.setItem(REGS_STORAGE_KEY, JSON.stringify(updated));
-          localStorage.setItem("buildcity_all_regions", JSON.stringify(updated));
-          window.dispatchEvent(new Event("buildcity_regions_updated"));
-          return updated;
-        });
-        return savedDbReg;
-      }
-    } catch (err) {
-      console.warn("DB Region save note:", err.message);
-    }
-
-    const fallbackReg = {
-      id: "r-" + Date.now(),
-      ...payload,
-    };
-
-    setRegions((prev) => {
-      const filtered = prev.filter((r) => r.name.toLowerCase().trim() !== payload.name.toLowerCase().trim());
-      const updated = [fallbackReg, ...filtered];
-      localStorage.setItem(REGS_STORAGE_KEY, JSON.stringify(updated));
-      localStorage.setItem("buildcity_all_regions", JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_regions_updated"));
-      return updated;
-    });
-
-    return fallbackReg;
-  };
-
-  const updateRegion = async (id, updates) => {
-    markRecentEdit(id, updates);
-    setRegions((prev) => {
-      const updated = prev.map((r) => (r.id === id ? { ...r, ...updates } : r));
-      localStorage.setItem(REGS_STORAGE_KEY, JSON.stringify(updated));
-      localStorage.setItem("buildcity_all_regions", JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_regions_updated"));
-      return updated;
-    });
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/regions/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-    } catch (err) {
-      console.warn("Update region note:", err.message);
-    }
-  };
-
-  const removeRegion = async (regTarget) => {
-    const regId = typeof regTarget === "object" ? regTarget.id : regTarget;
-    const regName = typeof regTarget === "object" ? regTarget.name : null;
-
-    setRegions((prev) => {
-      const updated = prev.filter((r) => {
-        if (regId && r.id === regId) return false;
-        if (regName && r.name.toLowerCase().trim() === regName.toLowerCase().trim()) return false;
-        return true;
-      });
-      localStorage.setItem(REGS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_regions_updated"));
-      return updated;
-    });
-
-    try {
-      if (regId) {
-        await authFetch(`${API_BASE_URL}/api/v1/regions/${regId}`, {
-          method: "DELETE",
-        });
-      }
-    } catch (err) {
-      console.warn("Delete region note:", err.message);
-    }
-  };
-
-  const toggleRegionActive = (regTarget) => {
-    const regId = typeof regTarget === "object" ? regTarget.id : regTarget;
-    const regName = typeof regTarget === "object" ? regTarget.name : null;
-
-    let nextState = true;
-    setRegions((prev) => {
-      const target = prev.find((r) => (regId && r.id === regId) || (regName && r.name.toLowerCase().trim() === regName.toLowerCase().trim()));
-      nextState = target ? (target.isActive === false ? true : false) : true;
-      const updated = prev.map((r) => {
-        if ((regId && r.id === regId) || (regName && r.name.toLowerCase().trim() === regName.toLowerCase().trim())) {
-          return { ...r, isActive: nextState };
-        }
-        return r;
-      });
-      localStorage.setItem(REGS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_regions_updated"));
-      return updated;
-    });
-
-    if (regId) markRecentEdit(regId, { isActive: nextState });
-    if (regName) markRecentEdit(regName, { isActive: nextState });
-
-    const targetParam = regId || regName;
-    if (targetParam) {
-      authFetch(`${API_BASE_URL}/api/v1/regions/${encodeURIComponent(targetParam)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: nextState }),
-      }).catch((err) => console.warn("Toggle region DB note:", err.message));
-    }
-  };
-
-  const addCoupon = async (couponData) => {
-    const cleanCode = (couponData.code || "").trim().toUpperCase();
-    const payload = {
-      code: cleanCode,
-      title: couponData.title ? couponData.title.trim() : `Flat ₹${couponData.discountAmount || 100} OFF`,
-      discountAmount: Number(couponData.discountAmount) || 100,
-      minOrder: Number(couponData.minOrder) || 1000,
-      expiryDate: couponData.expiryDate || "2026-12-31",
-      desc: couponData.desc || `Valid on orders above ₹${couponData.minOrder || 1000}`,
-      isActive: couponData.isActive !== false,
-    };
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/coupons`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        const savedDbCp = await res.json();
-        setCoupons((prev) => {
-          const filtered = prev.filter((c) => c.code !== cleanCode);
-          const updated = [savedDbCp, ...filtered];
-          localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
-          window.dispatchEvent(new Event("buildcity_coupons_updated"));
-          return updated;
-        });
-        return savedDbCp;
-      }
-    } catch (err) {
-      console.warn("DB Coupon save note:", err.message);
-    }
-
-    const fallbackCp = {
-      id: "cp-" + Date.now(),
-      ...payload,
-    };
-
-    setCoupons((prev) => {
-      const filtered = prev.filter((c) => c.code !== cleanCode);
-      const updated = [fallbackCp, ...filtered];
-      localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_coupons_updated"));
-      return updated;
-    });
-
-    return fallbackCp;
-  };
-
-  const updateCoupon = async (id, updates) => {
-    markRecentEdit(id, updates);
-    if (updates.code) markRecentEdit(updates.code, updates);
-    setCoupons((prev) => {
-      const updated = prev.map((c) => (c.id === id || c.code === id ? { ...c, ...updates } : c));
-      localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_coupons_updated"));
-      return updated;
-    });
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/coupons/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-    } catch (err) {
-      console.warn("Update coupon note:", err.message);
-    }
-  };
-
-  const toggleCouponActive = (target) => {
-    const cpId = typeof target === "object" ? target.id : target;
-    const cpCode = typeof target === "object" ? target.code : null;
-
-    let nextState = true;
-    setCoupons((prev) => {
-      const item = prev.find((c) => (cpId && c.id === cpId) || (cpCode && c.code === cpCode));
-      nextState = item ? (item.isActive === false ? true : false) : true;
-      const updated = prev.map((c) => {
-        if ((cpId && c.id === cpId) || (cpCode && c.code === cpCode)) {
-          return { ...c, isActive: nextState };
-        }
-        return c;
-      });
-      localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_coupons_updated"));
-      return updated;
-    });
-
-    if (cpId) markRecentEdit(cpId, { isActive: nextState });
-    if (cpCode) markRecentEdit(cpCode, { isActive: nextState });
-
-    const param = cpId || cpCode;
-    if (param) {
-      authFetch(`${API_BASE_URL}/api/v1/coupons/${encodeURIComponent(param)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: nextState }),
-      }).catch(() => {});
-    }
-  };
-
-  const removeCoupon = async (target) => {
-    const cpId = typeof target === "object" ? target.id : target;
-    const cpCode = typeof target === "object" ? target.code : null;
-
-    setCoupons((prev) => {
-      const updated = prev.filter((c) => {
-        if (cpId && c.id === cpId) return false;
-        if (cpCode && c.code === cpCode) return false;
-        return true;
-      });
-      localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_coupons_updated"));
-      return updated;
-    });
-
-    const param = cpId || cpCode;
-    if (param) {
-      try {
-        await authFetch(`${API_BASE_URL}/api/v1/coupons/${encodeURIComponent(param)}`, {
-          method: "DELETE",
-        });
-      } catch {}
-    }
-  };
-
-  const setBannerPosition = async (id, newPosition) => {
-    const targetPos = Math.max(1, parseInt(newPosition, 10) || 1);
-    let finalUpdated = [];
-
-    setBanners((prev) => {
-      const sorted = [...prev].sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
-      const currentIdx = sorted.findIndex((b) => b.id === id);
-      if (currentIdx === -1) return prev;
-
-      const targetIdx = Math.max(0, Math.min(sorted.length - 1, targetPos - 1));
-      if (currentIdx === targetIdx) return prev;
-
-      const [moved] = sorted.splice(currentIdx, 1);
-      sorted.splice(targetIdx, 0, moved);
-
-      finalUpdated = sorted.map((b, idx) => ({
-        ...b,
-        displayOrder: idx + 1,
-      }));
-
-      try {
-        localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(finalUpdated));
-        window.dispatchEvent(new Event("buildcity_banners_updated"));
-      } catch {}
-
-      return finalUpdated;
-    });
-
-    if (finalUpdated.length > 0) {
-      for (const b of finalUpdated) {
-        recentEditsRef.current.set(String(b.id), { updates: { displayOrder: b.displayOrder }, timestamp: Date.now() });
-        authFetch(`${API_BASE_URL}/api/v1/banners/${encodeURIComponent(b.id)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ displayOrder: b.displayOrder }),
-        }).catch((e) => console.warn("Sync banner position note:", e.message));
-      }
-    }
-  };
-
-  const addBanner = async (bannerData) => {
-    if (!bannerData || !bannerData.imageUrl) throw new Error("Image URL is required");
-
-    const desiredOrder = Math.max(1, Number(bannerData.displayOrder) || (banners.length + 1));
-
-    const payload = {
-      tag: bannerData.tag || "BUILD YOUR DREAM SPACE",
-      title: bannerData.title || "Quality Products. Best Prices.",
-      imageUrl: bannerData.imageUrl.trim(),
-      targetUrl: bannerData.targetUrl || "/categories",
-      isActive: bannerData.isActive !== false,
-      displayOrder: desiredOrder,
-    };
-
-    let saved = null;
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/banners`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        saved = await res.json();
-      }
-    } catch (err) {
-      console.warn("DB Banner save note:", err.message);
-    }
-
-    if (!saved) {
-      saved = {
-        id: "b-" + Date.now(),
-        ...payload,
-        createdAt: new Date().toISOString(),
-      };
-    }
-
-    let finalUpdated = [];
-    setBanners((prev) => {
-      const filtered = prev.filter((b) => b.id !== saved.id).sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
-      const targetIdx = Math.max(0, Math.min(filtered.length, desiredOrder - 1));
-      filtered.splice(targetIdx, 0, saved);
-
-      finalUpdated = filtered.map((b, idx) => ({ ...b, displayOrder: idx + 1 }));
-      try {
-        localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(finalUpdated));
-        window.dispatchEvent(new Event("buildcity_banners_updated"));
-      } catch {}
-      return finalUpdated;
-    });
-
-    if (finalUpdated.length > 0) {
-      for (const b of finalUpdated) {
-        if (b.id !== saved.id) {
-          recentEditsRef.current.set(String(b.id), { updates: { displayOrder: b.displayOrder }, timestamp: Date.now() });
-          authFetch(`${API_BASE_URL}/api/v1/banners/${encodeURIComponent(b.id)}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ displayOrder: b.displayOrder }),
-          }).catch(() => {});
-        }
-      }
-    }
-
-    return saved;
-  };
-
-  const updateBanner = async (id, updates) => {
-    recentEditsRef.current.set(String(id), { updates, timestamp: Date.now() });
-
-    if (updates.displayOrder !== undefined && Number(updates.displayOrder) > 0) {
-      await setBannerPosition(id, Number(updates.displayOrder));
-    }
-
-    setBanners((prev) => {
-      const updated = prev.map((b) => (b.id === id ? { ...b, ...updates } : b));
-      try {
-        localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event("buildcity_banners_updated"));
-      } catch {}
-      return updated;
-    });
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/banners/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-      if (res.ok) {
-        const saved = await res.json();
-        setBanners((prev) => {
-          const updated = prev.map((b) => (b.id === saved.id ? { ...b, ...saved } : b));
-          try {
-            localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-      }
-    } catch (err) {
-      console.warn("Update banner note:", err.message);
-    }
-  };
-
-  const toggleBannerActive = async (id) => {
-    let nextState = true;
-    setBanners((prev) => {
-      const item = prev.find((b) => b.id === id);
-      nextState = item ? (item.isActive === false ? true : false) : true;
-      recentEditsRef.current.set(String(id), { updates: { isActive: nextState }, timestamp: Date.now() });
-      const updated = prev.map((b) => (b.id === id ? { ...b, isActive: nextState } : b));
-      localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("buildcity_banners_updated"));
-      return updated;
-    });
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/banners/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: nextState }),
-      });
-      if (res.ok) {
-        const saved = await res.json();
-        setBanners((prev) => {
-          const updated = prev.map((b) => (b.id === saved.id ? { ...b, ...saved } : b));
-          localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(updated));
-          return updated;
-        });
-      }
-    } catch (err) {
-      console.warn("Toggle banner DB sync note:", err.message);
-    }
-  };
-
-  const removeBanner = async (id) => {
-    recentEditsRef.current.delete(String(id));
-    setBanners((prev) => {
-      const remaining = prev
-        .filter((b) => b.id !== id)
-        .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0))
-        .map((b, idx) => ({ ...b, displayOrder: idx + 1 }));
-      localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(remaining));
-      window.dispatchEvent(new Event("buildcity_banners_updated"));
-      return remaining;
-    });
-
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/banners/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
-    } catch (err) {
-      console.warn("Delete banner note:", err.message);
-    }
-  };
+  const adminSaves = createAdminSaves({
+    lists: { regions, banners },
+    set: { drs: setDrs, vendors: setVendors, users: setUsers, products: setProducts, categories: setCategories, subCategories: setSubCategories, regions: setRegions, coupons: setCoupons, banners: setBanners },
+    refresh: refreshAfterSave,
+    markRecentEdit,
+  });
 
   const fetchWalletSettings = useCallback(async () => {
     try {
@@ -2182,35 +1109,14 @@ export function AdminProvider({ children }) {
   }, []);
 
   const updateWalletSettings = async (newSettings) => {
-    try {
-      setWalletSettings((prev) => ({ ...prev, ...newSettings }));
-      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-settings`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newSettings),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.settings) {
-          setWalletSettings(data.settings);
-          return data.settings;
-        }
-      }
-    } catch (err) {
-      console.error("updateWalletSettings error:", err);
-      throw err;
-    }
+    const { settings } = await saveToServer("PUT", "/api/v1/admin/wallet-settings", newSettings);
+    setWalletSettings(settings);
+    return settings;
   };
 
   const updateMart = async (slug, changes) => {
-    const res = await authFetch(`${API_BASE_URL}/api/v1/marts/${slug}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(changes),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data) throw new Error(data?.error || "Please try again.");
-    setMarts((prev) => prev.map((m) => (m.slug === slug ? data : m)));
+    const saved = await saveToServer("PATCH", `/api/v1/marts/${slug}`, changes);
+    setMarts((prev) => prev.map((m) => (m.slug === slug ? saved : m)));
   };
 
   const fetchWalletUsers = async (search = "") => {
@@ -2274,159 +1180,63 @@ export function AdminProvider({ children }) {
     return null;
   };
 
-  const readServerError = async (res, fallback) => {
-    const data = await res.json().catch(() => null);
-    return data?.error || data?.message || `${fallback} (${res.status})`;
-  };
+  // Changes the listings on screen and their stored copy
+  const changeProducts = (update) => setProducts((prev) => {
+    const next = update(prev);
+    storeList(PRODUCTS_STORAGE_KEY, next);
+    return next;
+  });
+  const changeMasterProducts = (update) => setMasterProducts((prev) => {
+    const next = update(prev);
+    storeList(MASTER_PRODUCTS_STORAGE_KEY, next);
+    return next;
+  });
 
   const addMasterProduct = async (mpData) => {
-    const catObj = categories.find((c) => c.id === mpData.categoryId) || {};
-    const catName = catObj.name || mpData.categoryName || "General";
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/master-products`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mpData),
-      });
-      if (res.ok) {
-        const created = await res.json();
-        const formattedNewMp = {
-          id: created.id,
-          name: created.name,
-          categoryId: created.categoryId,
-          categoryName: created.category?.name || catName,
-          subCategoryId: created.subCategoryId || mpData.subCategoryId || null,
-          subCategoryName: created.subCategoryName || created.subCategory?.name || mpData.subCategoryName || "",
-          brand: created.brand || mpData.brand || "Generic",
-          type: created.type || mpData.type || "Standard",
-          grade: created.grade || mpData.grade || "Standard Grade",
-          unit: created.unit || mpData.unit || "Unit",
-          customPacks: created.customPacks || mpData.customPacks || null,
-          suggestedPrice: Number(created.suggestedPrice) || Number(mpData.suggestedPrice) || 100,
-          imageUrl: (created.imageUrl && !created.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || (mpData.imageUrl && !mpData.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || "",
-          description: created.description !== undefined ? created.description : (mpData.description || null),
-          addedBy: created.addedBy || mpData.addedBy || "Admin",
-        };
-        setMasterProducts((prev) => {
-          const updated = [formattedNewMp, ...prev.filter((m) => m.id !== formattedNewMp.id)];
-          try { localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-          return updated;
-        });
-        fetchCloudData();
-        return formattedNewMp;
-      }
-      throw new Error(await readServerError(res, "Failed to add master product"));
-    } catch (err) {
-      console.warn("DB Master product add note:", err.message);
-      throw err;
-    }
+    const catName = categories.find((c) => c.id === mpData.categoryId)?.name || mpData.categoryName || "General";
+    const created = await saveToServer("POST", "/api/v1/master-products", mpData);
+    const row = {
+      id: created.id,
+      name: created.name,
+      categoryId: created.categoryId,
+      categoryName: created.category?.name || catName,
+      subCategoryId: created.subCategoryId || mpData.subCategoryId || null,
+      subCategoryName: created.subCategoryName || created.subCategory?.name || mpData.subCategoryName || "",
+      brand: created.brand || "Generic",
+      type: created.type || "Standard",
+      grade: created.grade || "Standard Grade",
+      unit: created.unit || "Unit",
+      customPacks: created.customPacks || null,
+      suggestedPrice: Number(created.suggestedPrice) || 100,
+      imageUrl: created.imageUrl && !created.imageUrl.includes("photo-1589939705384-5185137a7f0f") ? created.imageUrl : "",
+      description: created.description || null,
+      addedBy: created.addedBy || "Admin",
+    };
+    changeMasterProducts((prev) => [row, ...prev.filter((m) => m.id !== row.id)]);
+    refreshAfterSave();
+    return row;
   };
 
   const updateMasterProduct = async (id, updates) => {
     const targetPrice = Number(updates.suggestedPrice !== undefined ? updates.suggestedPrice : updates.price);
-    // Snapshots so a rejected edit can be rolled back
-    const prevMasterProducts = masterProducts;
-    const prevProducts = products;
-    const prevRecentEdit = recentEditsRef.current.get(String(id));
-    const readStored = (key) => {
-      try { return localStorage.getItem(key); } catch { return null; }
-    };
-    const prevStoredMasterProducts = readStored(MASTER_PRODUCTS_STORAGE_KEY);
-    const prevStoredProducts = readStored(PRODUCTS_STORAGE_KEY);
-    const rollback = () => {
-      setMasterProducts(prevMasterProducts);
-      setProducts(prevProducts);
-      if (prevRecentEdit) recentEditsRef.current.set(String(id), prevRecentEdit);
-      else recentEditsRef.current.delete(String(id));
-      try {
-        if (prevStoredMasterProducts === null) localStorage.removeItem(MASTER_PRODUCTS_STORAGE_KEY);
-        else localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, prevStoredMasterProducts);
-        if (prevStoredProducts === null) localStorage.removeItem(PRODUCTS_STORAGE_KEY);
-        else localStorage.setItem(PRODUCTS_STORAGE_KEY, prevStoredProducts);
-      } catch {}
-    };
+    await saveToServer("PATCH", `/api/v1/master-products/${id}`, { ...updates, suggestedPrice: !isNaN(targetPrice) ? targetPrice : undefined });
 
-    markRecentEdit(id, {
-      ...updates,
-      suggestedPrice: !isNaN(targetPrice) && targetPrice > 0 ? targetPrice : updates.suggestedPrice,
-    });
-
-    setMasterProducts((prev) => {
-      const updated = prev.map((mp) => (mp.id === id ? { ...mp, ...updates, suggestedPrice: !isNaN(targetPrice) && targetPrice > 0 ? targetPrice : mp.suggestedPrice } : mp));
-      try { localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    setProducts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.masterProductId === id || p.id === id) {
-          let mergedCp = updates.customPacks !== undefined ? updates.customPacks : p.customPacks;
-          if (
-            updates.customPacks !== undefined &&
-            p.customPacks &&
-            typeof p.customPacks === "object" &&
-            !Array.isArray(p.customPacks) &&
-            typeof updates.customPacks === "object" &&
-            !Array.isArray(updates.customPacks)
-          ) {
-            mergedCp = { ...p.customPacks, ...updates.customPacks };
-          }
-          const item = {
-            ...p,
-            ...masterFieldsForListing(updates),
-            ...(updates.customPacks !== undefined ? { customPacks: mergedCp } : {}),
-            // NOTE: Master product edit only updates suggestedPrice reference; vendors retain their individual selling prices (p.price)
-            ...(!isNaN(targetPrice) && targetPrice > 0 ? { suggestedPrice: targetPrice } : {}),
-          };
-          return withTmt(item, p.id, updates.customPacks, p.tmt ? { sizeRates: p.tmt } : null);
-        }
-        return p;
-      });
-      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/master-products/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...updates,
-          suggestedPrice: !isNaN(targetPrice) ? targetPrice : undefined,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(await readServerError(res, "Failed to update master product"));
-      }
-      fetchCloudData();
-    } catch (err) {
-      console.warn("Update master product error:", err.message);
-      rollback();
-      throw err;
-    }
+    const priced = targetPrice > 0 ? { suggestedPrice: targetPrice } : {};
+    markRecentEdit(id, { ...updates, ...priced });
+    changeMasterProducts((prev) => prev.map((mp) => (mp.id === id ? { ...mp, ...updates, suggestedPrice: targetPrice > 0 ? targetPrice : mp.suggestedPrice } : mp)));
+    changeProducts((prev) => prev.map((p) => {
+      if (p.masterProductId !== id) return p;
+      // Packs on screen are the vendor's own; the refresh below brings what the master changed in them.
+      // The vendor's price never changes here: suggestedPrice is only a reference.
+      return withTmt({ ...p, ...masterFieldsForListing(updates), ...priced }, p.id, updates.customPacks, p.tmt ? { sizeRates: p.tmt } : null);
+    }));
+    refreshAfterSave();
   };
 
   const removeMasterProduct = async (id) => {
-    setMasterProducts((prev) => {
-      const updated = prev.filter((mp) => mp.id !== id);
-      try { localStorage.setItem(MASTER_PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    setProducts((prev) => {
-      const updated = prev.filter((p) => p.masterProductId !== id && p.id !== id);
-      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    try {
-      await authFetch(`${API_BASE_URL}/api/v1/master-products/${id}`, {
-        method: "DELETE",
-      });
-      fetchCloudData();
-    } catch (err) {
-      console.warn("Delete master product error:", err.message);
-    }
+    await saveToServer("DELETE", `/api/v1/master-products/${id}`);
+    changeMasterProducts((prev) => prev.filter((mp) => mp.id !== id));
+    refreshAfterSave();
   };
 
   const assignMasterProductToVendor = async ({ masterProductId, vendorId, vendorName, regionId, regionName, districtName, price, mrp, stockQty, customPacks, addedBy }) => {
@@ -2435,237 +1245,84 @@ export function AdminProvider({ children }) {
     const validUuidRegionId = (regionId && regionId.length > 10) ? regionId : (matchedVendor?.regionId && matchedVendor.regionId.length > 10) ? matchedVendor.regionId : undefined;
     const mp = masterProducts.find((m) => m.id === masterProductId);
 
-    const tempId = "temp-" + Date.now();
-    const tmtSetup = readSizeRates(mp?.customPacks);
-    const optimisticListing = withTmt({
-      id: tempId,
-      masterProductId: masterProductId || mp?.id,
-      name: mp ? mp.name : "Construction Material Product",
-      categoryId: mp ? mp.categoryId : "c1",
-      categoryName: mp ? mp.categoryName : "General",
-      brand: mp ? mp.brand : "Generic",
-      type: mp ? mp.type : "Standard",
-      grade: mp ? mp.grade : "Standard Grade",
-      unit: mp ? mp.unit : "Unit",
-      description: mp?.description || null,
-      vendorId: vendorId || ("v-" + Date.now()),
-      vendorName: vendorName || "District Vendor",
-      regionId: regionId || "r1",
+    const created = await saveToServer("POST", "/api/v1/vendor/listings", {
+      masterProductId,
+      vendorId,
+      vendorName,
+      regionId: validUuidRegionId,
       regionName: regName,
       districtName: regName,
-      mrp: Number(mrp) || Number(mp?.mrp) || 0,
-      price: Number(price) || (mp ? mp.suggestedPrice : 100),
-      stockQty: Number(stockQty) || 100,
+      price,
+      mrp,
+      stockQty,
       customPacks: customPacks || null,
-      imageUrl: (mp?.imageUrl && !mp.imageUrl.includes("photo-1589939705384-5185137a7f0f")) ? mp.imageUrl : "",
-      isActive: (addedBy === "Admin" || addedBy === "DR") ? true : false,
-      approvalStatus: (addedBy === "Admin" || addedBy === "DR") ? "APPROVED" : "PENDING_REVIEW",
-      addedBy: addedBy || "Vendor",
-    }, tempId, tmtSetup ? mp.customPacks : null, customPacks);
-
-    // screen par bina ruke turant change dikhane ke liye optimistic update kiya hai
-    setProducts((prev) => [optimisticListing, ...prev]);
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          masterProductId,
-          vendorId,
-          vendorName,
-          regionId: validUuidRegionId,
-          regionName: regName,
-          districtName: regName,
-          price,
-          mrp,
-          stockQty,
-          customPacks: customPacks || null,
-          description: mp?.description || null,
-          addedBy,
-          approvalStatus: optimisticListing.approvalStatus,
-          isActive: optimisticListing.isActive,
-        }),
-      });
-      if (res.ok) {
-        const createdItem = await res.json().catch(() => null);
-        if (createdItem && createdItem.id) {
-          const resolvedItem = withTmt({
-            ...optimisticListing,
-            ...createdItem,
-            id: createdItem.id,
-            imageUrl: createdItem.imageUrl || mp?.imageUrl || optimisticListing.imageUrl,
-            isActive: createdItem.isActive !== undefined ? createdItem.isActive : optimisticListing.isActive,
-            approvalStatus: createdItem.approvalStatus || optimisticListing.approvalStatus,
-            mrp: Number(createdItem.mrp || mrp || optimisticListing.mrp),
-            price: Number(createdItem.price || price),
-            stockQty: Number(createdItem.stockQty !== undefined ? createdItem.stockQty : stockQty),
-            customPacks: createdItem.customPacks || createdItem.custom_packs || customPacks || null,
-          }, createdItem.id, tmtSetup ? mp.customPacks : null, createdItem.customPacks || customPacks);
-          setProducts((prev) => {
-            const updated = prev.map((p) => (p.id === tempId ? resolvedItem : p));
-            try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-            return updated;
-          });
-        }
-      } else {
-        throw new Error(await readServerError(res, "Failed to add listing"));
-      }
-    } catch (err) {
-      console.warn("Assign master product error:", err.message);
-      setProducts((prev) => prev.filter((p) => p.id !== tempId));
-      throw err;
-    }
+      description: mp?.description || null,
+      addedBy,
+    });
+    const packs = created.customPacks || null;
+    const row = withTmt({
+      ...created,
+      vendorName: created.vendor?.shopName || vendorName || "District Vendor",
+      regionName: created.regionName || regName,
+      districtName: created.regionName || regName,
+      price: Number(created.price),
+      mrp: Number(created.mrp) || 0,
+      stockQty: Number(created.stockQty),
+      customPacks: Array.isArray(packs?.packs) ? packs.packs : null,
+      bulkEnabled: Boolean(packs?.bulkEnabled),
+      mmPricingEnabled: Boolean(packs?.mmPricingEnabled),
+      mmRates: packs?.mmRates || null,
+      images: (created.imageUrl || "").split(",").map((s) => s.trim()).filter(Boolean),
+    }, created.id, created.masterProduct?.customPacks, packs);
+    changeProducts((prev) => [row, ...prev.filter((p) => p.id !== row.id)]);
+    refreshAfterSave();
   };
 
+  // What the server saved, in the shape the screens use
+  const savedListingFields = (saved) => ({
+    price: Number(saved.price),
+    mrp: Number(saved.mrp) || 0,
+    stockQty: Number(saved.stockQty),
+    approvalStatus: saved.approvalStatus,
+    isActive: saved.isActive !== false,
+  });
+  const applySavedListing = (id, fields) => {
+    markRecentEdit(id, fields);
+    changeProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...fields } : p)));
+    refreshAfterSave();
+  };
+
+  // updates: only what the vendor changed. Returns the saved listing.
   const updateVendorProductListing = async (id, updates) => {
-    markRecentEdit(id, updates);
-
-    // Vendor ke custom packs aur mrp ko local storage map me turant persist karte hai
-    try {
-      const storedPacks = JSON.parse(localStorage.getItem("buildcity_custom_packs") || "{}");
-      if (updates.customPacks !== undefined) {
-        if (updates.customPacks === null) {
-          delete storedPacks[id];
-        } else {
-          storedPacks[id] = updates.customPacks;
-        }
-      }
-      localStorage.setItem("buildcity_custom_packs", JSON.stringify(storedPacks));
-    } catch {}
-
-    try {
-      if (updates.bulkEnabled !== undefined) {
-        const storedBulk = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-        storedBulk[id] = Boolean(updates.bulkEnabled);
-        localStorage.setItem("buildcity_bulk_enabled", JSON.stringify(storedBulk));
-      }
-    } catch {}
-
-    try {
-      if (updates.mmPricingEnabled !== undefined) {
-        const storedMm = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-        storedMm[id] = Boolean(updates.mmPricingEnabled);
-        localStorage.setItem("buildcity_mm_pricing", JSON.stringify(storedMm));
-      }
-    } catch {}
-
-    try {
-      if (updates.mmRates !== undefined) {
-        const storedMmRates = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-        storedMmRates[id] = updates.mmRates;
-        localStorage.setItem("buildcity_mm_rates", JSON.stringify(storedMmRates));
-      }
-    } catch {}
-
-    try {
-      const storedMrps = JSON.parse(localStorage.getItem("buildcity_listing_mrps") || "{}");
-      if (updates.mrp && Number(updates.mrp) > 0) {
-        storedMrps[id] = Number(updates.mrp);
-        localStorage.setItem("buildcity_listing_mrps", JSON.stringify(storedMrps));
-      }
-    } catch {}
-
-    setProducts((prev) => {
-      const updated = prev.map((p) => (p.id === id ? { ...p, ...updates } : p));
-      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    // Customer page aur other tabs ko turant live update karne ke liye event bhej rahe hai
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("buildcity_products_updated", { detail: { id, updates } }));
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, updates);
+    const fields = savedListingFields(saved);
+    if (updates.description !== undefined) fields.description = saved.description;
+    if (updates.customPacks !== undefined || updates.bulkEnabled !== undefined) {
+      const packs = saved.customPacks || {};
+      Object.assign(fields, { customPacks: Array.isArray(packs.packs) ? packs.packs : null, bulkEnabled: Boolean(packs.bulkEnabled), mmPricingEnabled: Boolean(packs.mmPricingEnabled), mmRates: packs.mmRates || null });
     }
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-      if (res.ok) {
-        fetchCloudData();
-      }
-    } catch (err) {
-      console.warn("Live listing price update note:", err.message);
-    }
+    applySavedListing(id, fields);
+    return saved;
   };
 
-  // TMT rates decide what customers are charged, so nothing changes on screen until the server has accepted them
+  // TMT: the headline price follows the size rates, so the listing is resolved again from what was saved
   const saveTmtListing = async (id, { sizeRates, stockQty, isActive }) => {
-    const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ customPacks: { sizeRates }, stockQty, isActive }),
-    });
-    if (!res.ok) throw new Error(await readServerError(res, "Failed to save the rates"));
-    const saved = await res.json();
-    setProducts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id !== id) return p;
-        return withTmt({ ...p, stockQty: Number(saved.stockQty), isActive: saved.isActive !== false }, id, saved.masterProduct?.customPacks, saved.customPacks);
-      });
-      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    fetchCloudData();
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { customPacks: { sizeRates }, stockQty, isActive });
+    const { stockQty: stock, approvalStatus, isActive: active } = savedListingFields(saved);
+    changeProducts((prev) => prev.map((p) => (p.id === id ? withTmt({ ...p, stockQty: stock, approvalStatus, isActive: active }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
+    refreshAfterSave();
+    return saved;
   };
 
-  // Take a listing off sale or put it back. Nothing changes on screen until the server has saved it.
+  // Take a listing off sale or put it back
   const setListingActive = async (id, isActive) => {
-    const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive }),
-    });
-    if (!res.ok) throw new Error(await readServerError(res, "Failed to update the product"));
-    const saved = { isActive: (await res.json()).isActive !== false };
-    markRecentEdit(id, saved);
-    setProducts((prev) => {
-      const updated = prev.map((p) => (p.id === id ? { ...p, ...saved } : p));
-      try { localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-    fetchCloudData();
-  };
-
-  const removeVendorProductListing = (id) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { isActive });
+    applySavedListing(id, { isActive: saved.isActive !== false });
   };
 
   const updateListingApprovalStatus = async (id, approvalStatus) => {
-    markRecentEdit(id, { approvalStatus, isActive: approvalStatus === "APPROVED" });
-    // targeted item ke liye turant optimistic update kar rahe hai
-    setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, approvalStatus, isActive: approvalStatus === "APPROVED" } : p))
-    );
-
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/vendor/listings/${id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ approvalStatus }),
-      });
-
-      if (res.ok) {
-        const updatedItem = await res.json().catch(() => null);
-        if (updatedItem) {
-          setProducts((prev) =>
-            prev.map((p) =>
-              p.id === id || (updatedItem.id && p.id === updatedItem.id)
-                ? {
-                    ...p,
-                    approvalStatus: updatedItem.approvalStatus || approvalStatus,
-                    isActive: updatedItem.isActive !== undefined ? updatedItem.isActive : (approvalStatus === "APPROVED"),
-                  }
-                : p
-            )
-          );
-        }
-      }
-    } catch (err) {
-      console.warn("Live status update note:", err.message);
-    }
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}/status`, { approvalStatus });
+    applySavedListing(id, { approvalStatus: saved.approvalStatus, isActive: saved.isActive });
   };
 
   // customers tab me users ka agla page load karne ke liye
@@ -2759,36 +1416,8 @@ export function AdminProvider({ children }) {
         hasScopedSync,
         openStorefront,
         stats,
-        addDr,
-        updateDr,
-        removeDr,
-        toggleDrActive,
-        addVendor,
-        updateVendor,
-        setVendorStatus,
-        removeVendor,
-        removeCustomer,
-        addCategory,
-        updateCategory,
-        removeCategory,
-        toggleCategoryActive,
-        addSubCategory,
-        removeSubCategory,
-        backfillSubCategories,
-        addRegion,
-        updateRegion,
-        removeRegion,
-        toggleRegionActive,
-        addCoupon,
-        updateCoupon,
-        toggleCouponActive,
-        removeCoupon,
         banners,
-        addBanner,
-        updateBanner,
-        toggleBannerActive,
-        removeBanner,
-        setBannerPosition,
+        ...adminSaves,
         addMasterProduct,
         updateMasterProduct,
         removeMasterProduct,
@@ -2796,7 +1425,6 @@ export function AdminProvider({ children }) {
         updateVendorProductListing,
         saveTmtListing,
         setListingActive,
-        removeVendorProductListing,
         updateListingApprovalStatus,
         updateOrderStatus,
         fetchCloudData,

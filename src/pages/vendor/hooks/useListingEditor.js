@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isDisabled } from "../utils/listingState";
+import { listingChanges } from "../../../utils/listingChanges";
 import { withMrp, withDiscount, withPrice, discountFor } from "../utils/pricing";
 import { getDefaultPacksForProduct, getDefaultMmRates, STEEL_DIAMETERS } from "../../../utils/productPacks";
 import { checkTmtDraft, makeTmtDraft } from "../../../components/tmt/tmtDraft";
@@ -7,11 +7,15 @@ import { checkTmtDraft, makeTmtDraft } from "../../../components/tmt/tmtDraft";
 /** "Edit listing" sheet: the listing being edited, MRP ⇄ discount ⇄ price sync, stock, and save. */
 export default function useListingEditor({ updateVendorProductListing, saveTmtListing, showAlert }) {
   const [editingProduct, setEditingProduct] = useState(null);
+  // The form as it was opened, to tell what the vendor changed
+  const [opened, setOpened] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const open = (p) => {
     if (p.tmt) {
-      setEditingProduct({ ...p, tmtDraft: makeTmtDraft(p.tmt, p.stockQty) });
+      const draft = { ...p, tmtDraft: makeTmtDraft(p.tmt, p.stockQty) };
+      setOpened(draft);
+      setEditingProduct(draft);
       return;
     }
     const price = Number(p.price) || 100;
@@ -49,15 +53,6 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
       rawMmRates = p.mmRates;
     }
 
-    try {
-      const storedMm = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-      if (storedMm[p.id] !== undefined) isMmOn = Boolean(storedMm[p.id]);
-      const storedBulk = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-      if (storedBulk[p.id] !== undefined) isBulkOn = Boolean(storedBulk[p.id]);
-      const storedMmRates = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-      if (storedMmRates[p.id]) rawMmRates = storedMmRates[p.id];
-    } catch {}
-
     const defaultMm = getDefaultMmRates(price, mrp, "10mm");
     const mergedMmRates = {};
     for (const dia of STEEL_DIAMETERS) {
@@ -68,7 +63,7 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
       };
     }
 
-    setEditingProduct({
+    const draft = {
       ...p,
       mrp,
       price,
@@ -78,7 +73,9 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
       bulkEnabled: isBulkOn,
       mmPricingEnabled: isMmOn,
       mmRates: mergedMmRates,
-    });
+    };
+    setOpened(draft);
+    setEditingProduct(draft);
   };
 
   // TMT rates are what customers get charged, so the sheet stays open until the server has saved them
@@ -90,81 +87,37 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
       showAlert({ title: "Check your rates", message: error, type: "warning" });
       return;
     }
+    // Stock goes along only when it was changed, so sales made since the form opened still count
+    const typedStock = String(opened.tmtDraft.stockQty);
+    const stockQty = typedStock !== "" && Number(typedStock) === value.stockQty ? undefined : value.stockQty;
+    await send(() => saveTmtListing(editingProduct.id, { sizeRates: value.sizeRates, stockQty }), "Rates saved", "Customers now see your new rates.");
+  };
+
+  // The sheet stays open, with everything typed, until the server has saved it
+  const send = async (request, title, liveMessage) => {
     setIsSaving(true);
     try {
-      await saveTmtListing(editingProduct.id, { sizeRates: value.sizeRates, stockQty: value.stockQty });
+      const saved = await request();
       setEditingProduct(null);
-      showAlert({ title: "Rates saved", message: isDisabled(editingProduct) ? "Customers will see them once you enable this product." : "Customers now see your new rates.", type: "success", buttonText: "Done" });
+      const message =
+        saved.approvalStatus !== "APPROVED" ? "Your district team will review it before customers see it."
+        : saved.isActive === false ? "Customers will see it once you enable this product."
+        : liveMessage;
+      showAlert({ title: saved.approvalStatus !== "APPROVED" ? "Sent for review" : title, message, type: "success", buttonText: "Done" });
     } catch (err) {
-      showAlert({ title: "Couldn't save the rates", message: err.message || "Please try again.", type: "warning" });
+      showAlert({ title: "Not saved", message: err.message || "Please try again.", type: "warning" });
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Close first and confirm, then save in the background
   const save = async (e) => {
     e.preventDefault();
-    if (!editingProduct) return;
-    const prod = { ...editingProduct };
-    setEditingProduct(null);
-    showAlert({
-      title: "Listing updated",
-      message: `Customers ${isDisabled(prod) ? "will see this price once you enable the product:" : "now see"} ₹${prod.price}${Number(prod.discountPct) > 0 ? ` (${prod.discountPct}% off)` : ""}.`,
-      type: "success",
-      buttonText: "Done",
-    });
-    try {
-      const unitMrp = Number(prod.mrp) || Math.round((Number(prod.price) || 0) * 1.2);
-      let sanitizedPacks = null;
-      if (Array.isArray(prod.customPacks) && prod.customPacks.length > 0) {
-        sanitizedPacks = prod.customPacks
-          .filter((pk) => Number(pk.qty) > 1)
-          .map((pk) => {
-            const qty = Number(pk.qty) || 5;
-            const packMrp = Math.round(unitMrp * qty);
-            const numPrice = pk.price === "" || pk.price === undefined ? 0 : Number(pk.price);
-            const numStock = pk.stock === "" || pk.stock === undefined ? 0 : Number(pk.stock);
-            return {
-              label: pk.label && String(pk.label).trim() ? String(pk.label).trim() : `${prod.unit || "Unit"}, Pack of ${qty}`,
-              qty,
-              price: numPrice >= 0 ? numPrice : 0,
-              mrp: packMrp,
-              stock: numStock >= 0 ? numStock : 0,
-            };
-          });
-      }
-
-      const isBulkActive = Boolean(prod.bulkEnabled && sanitizedPacks && sanitizedPacks.length > 0);
-      const isMmActive = Boolean(prod.mmPricingEnabled);
-
-      if (prod.mmRates) {
-        try {
-          const storedRates = JSON.parse(localStorage.getItem("buildcity_mm_rates") || "{}");
-          storedRates[prod.id] = prod.mmRates;
-          localStorage.setItem("buildcity_mm_rates", JSON.stringify(storedRates));
-        } catch {}
-      }
-
-      const customPacksPayload = {
-        bulkEnabled: isBulkActive,
-        mmPricingEnabled: isMmActive,
-        mmRates: isMmActive ? prod.mmRates : null,
-        packs: isBulkActive ? sanitizedPacks : [],
-      };
-
-      await updateVendorProductListing(prod.id, {
-        price: Number(prod.price),
-        mrp: Number(prod.mrp),
-        stockQty: Number(prod.stockQty),
-        customPacks: customPacksPayload,
-        bulkEnabled: isBulkActive,
-        mmPricingEnabled: isMmActive,
-        mmRates: isMmActive ? prod.mmRates : null,
-      });
-    } catch (err) {
-      console.warn("Background update listing note:", err.message);
-    }
+    if (!editingProduct || isSaving) return;
+    const { changes, error } = listingChanges(opened, editingProduct);
+    if (error) return showAlert({ title: "Check the listing", message: error, type: "warning" });
+    if (Object.keys(changes).length === 0) return setEditingProduct(null);
+    await send(() => updateVendorProductListing(editingProduct.id, changes), "Listing updated", "Customers now see your changes.");
   };
 
   return {

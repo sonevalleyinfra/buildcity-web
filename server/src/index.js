@@ -6,7 +6,7 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const bcrypt = require("bcryptjs");
 const compression = require("compression");
-const { PrismaClient } = require("@prisma/client");
+const { Prisma, PrismaClient } = require("@prisma/client");
 const { issueToken, requireAuth, optionalAuth, requireRole, requireSelfOrAdmin } = require("./middleware/auth");
 const appEnv = require("./appEnv");
 const { enforceBoot, getEnvInfo } = appEnv;
@@ -66,6 +66,8 @@ const {
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
 const { districtFee, orderTotals } = require("./orderTotals");
+const { readCoupon } = require("./coupons");
+const { inUse, plural } = require("./inUse");
 const STAGING_OTP = "654321";
 const TEST_PHONE_RE = /^10000\d{5}$/;
 
@@ -487,23 +489,11 @@ if (process.env.KEEP_ALIVE_URL) {
   }, 8 * 60 * 1000);
 }
 
-let couponsList = [
-  { id: "cp-1", code: "BUILDCITY100", title: "Flat ₹100 OFF", minOrder: 1000, discountAmount: 100, expiryDate: "2026-12-31", isActive: true, desc: "Valid on orders above ₹1,000" },
-  { id: "cp-2", code: "SUPER500", title: "Flat ₹500 OFF", minOrder: 5000, discountAmount: 500, expiryDate: "2026-12-31", isActive: true, desc: "Bulk order discount above ₹5,000" },
-  { id: "cp-3", code: "WELCOME200", title: "Flat ₹200 OFF", minOrder: 1500, discountAmount: 200, expiryDate: "2026-12-31", isActive: true, desc: "Special welcome coupon for new site orders" },
-];
+// Coupon for checkout: only a coupon saved in the database is valid
+const findCheckoutCoupon = (code) => prisma.coupon.findUnique({ where: { code } });
 
-// Coupon for checkout, from the same source the storefront lists (public-catalog):
-// the coupons table, or the built-in list above only while that table is empty.
-async function findCheckoutCoupon(code) {
-  const dbCoupon = await prisma.coupon.findUnique({ where: { code } });
-  if (dbCoupon) return dbCoupon;
-  const couponCount = await prisma.coupon.count();
-  if (couponCount > 0) return null;
-  return couponsList.find((c) => c.code === code) || null;
-}
-
-let bannersList = [
+// Shown only while the banners table is empty
+const bannersList = [
   {
     id: "b-1",
     tag: "",
@@ -573,9 +563,6 @@ app.get("/api/v1/public-catalog", async (req, res) => {
     ]);
 
     const finalBanners = dbBanners && dbBanners.length > 0 ? dbBanners : bannersList;
-    // The hardcoded list is only a fallback for an empty coupons table, never for "every DB coupon is inactive"
-    const dbCoupons = coupons || [];
-    const activeCoupons = dbCoupons.filter((c) => c.isActive === true);
     const subCategories = (categories || []).flatMap((cat) =>
       (cat.subCategories || []).map((sc) => ({ ...sc, categoryName: cat.name }))
     );
@@ -585,7 +572,7 @@ app.get("/api/v1/public-catalog", async (req, res) => {
       subCategories,
       regions,
       listings,
-      coupons: dbCoupons.length > 0 ? activeCoupons : couponsList.filter((c) => c.isActive),
+      coupons: (coupons || []).filter((c) => c.isActive === true),
       masterProducts,
       banners: finalBanners,
       marts,
@@ -609,7 +596,13 @@ const listingsInRegionsWhere = (regionIds) => ({
 const CLOUD_SYNC_CACHE_TTL_MS = 15000;
 const SYNC_ORDERS_PAGE_SIZE = 50;
 const SYNC_USERS_PAGE_SIZE = 100;
-const SYNC_USER_SELECT = { id: true, name: true, phone: true, email: true, role: true, status: true, productCount: true, createdAt: true };
+// A deleted customer's row stays for their past orders, but is no longer in any list
+const NOT_DELETED_USER = { status: { not: "DELETED" } };
+const NEWEST_ADDRESS = { orderBy: { createdAt: "desc" }, take: 1, select: { street: true, city: true, state: true, pincode: true } };
+const SYNC_USER_SELECT = {
+  id: true, name: true, phone: true, email: true, role: true, status: true, productCount: true, createdAt: true,
+  addresses: NEWEST_ADDRESS, _count: { select: { orders: true } },
+};
 
 // Single Unified Cloud Sync Endpoint (100% Real-time Live DB query for Staff and Partners)
 app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"), async (req, res) => {
@@ -719,19 +712,21 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
     if (role === "ADMIN") {
       fetchPromises.push(
         Promise.all([
-          findPage(prisma.user, { select: SYNC_USER_SELECT }, { take: SYNC_USERS_PAGE_SIZE, cursor: null }),
-          prisma.user.count(),
-          prisma.user.count({ where: { role: "CUSTOMER" } }),
+          findPage(prisma.user, { where: NOT_DELETED_USER, select: SYNC_USER_SELECT }, { take: SYNC_USERS_PAGE_SIZE, cursor: null }),
+          prisma.user.count({ where: NOT_DELETED_USER }),
+          prisma.user.count({ where: { ...NOT_DELETED_USER, role: "CUSTOMER" } }),
+          prisma.user.count({ where: { ...NOT_DELETED_USER, role: "CUSTOMER", addresses: { some: {} } } }),
+          prisma.user.count({ where: { ...NOT_DELETED_USER, role: "CUSTOMER", orders: { some: {} } } }),
         ]).catch((err) => {
           console.error("Cloud sync users error:", err);
-          return [{ items: [], nextCursor: null, hasMore: false }, 0, 0];
+          return [{ items: [], nextCursor: null, hasMore: false }, 0, 0, 0, 0];
         })
       );
     }
 
     const results = await Promise.all(fetchPromises);
     const [drs, vendors, masterProducts, categories, regions, ordersPage, listings, coupons, dbBanners, marts, ordersSummary, usersResult] = results;
-    const [usersPage, usersTotal, customersTotal] = usersResult || [null, 0, 0];
+    const [usersPage, usersTotal, customersTotal, withAddress, withOrders] = usersResult || [null, 0, 0, 0, 0];
 
     const subCategories = (categories || []).flatMap((cat) =>
       (cat.subCategories || []).map((sc) => ({ ...sc, categoryName: cat.name }))
@@ -750,7 +745,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       listings,
       coupons: coupons || [],
       users: usersPage ? usersPage.items : [],
-      usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal } : null,
+      usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal, withAddress, withOrders } : null,
       banners: skipsSyncOrders ? [] : dbBanners && dbBanners.length > 0 ? dbBanners : bannersList,
       marts,
     };
@@ -886,128 +881,45 @@ app.post("/api/v1/auth/vendor/login", partnerLoginLimiter, async (req, res) => {
 // Coupons Endpoints with Prisma PostgreSQL DB
 app.get("/api/v1/coupons", async (req, res) => {
   try {
-    const dbCoupons = await prisma.coupon.findMany({ where: { isActive: true }, orderBy: { createdAt: "desc" } }).catch(() => []);
-    res.json(dbCoupons || []);
-  } catch {
-    res.json([]);
+    res.json(await prisma.coupon.findMany({ where: { isActive: true }, orderBy: { createdAt: "desc" } }));
+  } catch (err) {
+    // Not an empty list: the cart would take away a coupon that is still valid
+    sendServerError(res, err, "List coupons");
   }
 });
 
 app.post("/api/v1/coupons", requireAuth, requireRole("ADMIN"), async (req, res) => {
-  const { code, title, discountAmount, minOrder, expiryDate, desc, isActive } = req.body;
-  if (!code || !code.trim()) {
-    return res.status(400).json({ error: "Coupon code is required" });
-  }
-  const cleanCode = code.trim().toUpperCase();
-
   try {
-    const created = await prisma.coupon.create({
-      data: {
-        code: cleanCode,
-        title: title ? title.trim() : `Flat ₹${discountAmount || 100} OFF`,
-        discountAmount: Number(discountAmount) || 100,
-        minOrder: Number(minOrder) || 1000,
-        expiryDate: expiryDate || "2026-12-31",
-        desc: desc || `Valid on orders above ₹${minOrder || 1000}`,
-        isActive: isActive !== false,
-      },
-    });
-
-    couponsList = couponsList.filter((c) => c.code !== cleanCode);
-    couponsList.unshift(created);
-
-    res.status(201).json(created);
+    const { value, error } = readCoupon(req.body);
+    if (error) return res.status(400).json({ error });
+    res.status(201).json(await prisma.coupon.create({ data: value }));
   } catch (err) {
-    console.error("Create coupon DB note:", err.message);
-    const newCoupon = {
-      id: "cp-" + Date.now(),
-      code: cleanCode,
-      title: title ? title.trim() : `Flat ₹${discountAmount || 100} OFF`,
-      discountAmount: Number(discountAmount) || 100,
-      minOrder: Number(minOrder) || 1000,
-      expiryDate: expiryDate || "2026-12-31",
-      desc: desc || `Valid on orders above ₹${minOrder || 1000}`,
-      isActive: isActive !== false,
-    };
-    couponsList = couponsList.filter((c) => c.code !== cleanCode);
-    couponsList.unshift(newCoupon);
-    res.status(201).json(newCoupon);
+    if (err?.code === "P2002") return res.status(409).json({ error: "A coupon with this code already exists." });
+    sendServerError(res, err, "Create coupon");
   }
 });
 
 app.patch("/api/v1/coupons/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
-  const { id } = req.params;
-  const { code, title, discountAmount, minOrder, expiryDate, desc, isActive } = req.body;
-
-  let targetCoupon = await prisma.coupon.findFirst({
-    where: { OR: [{ id }, { code: { equals: id.trim(), mode: "insensitive" } }] },
-  }).catch(() => null);
-
-  const cleanCode = code ? code.trim().toUpperCase() : undefined;
-
-  if (targetCoupon) {
-    try {
-      const updated = await prisma.coupon.update({
-        where: { id: targetCoupon.id },
-        data: {
-          ...(cleanCode ? { code: cleanCode } : {}),
-          ...(title ? { title: title.trim() } : {}),
-          ...(discountAmount !== undefined ? { discountAmount: Number(discountAmount) } : {}),
-          ...(minOrder !== undefined ? { minOrder: Number(minOrder) } : {}),
-          ...(expiryDate !== undefined ? { expiryDate } : {}),
-          ...(desc !== undefined ? { desc: desc.trim() } : {}),
-          ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
-        },
-      });
-
-      couponsList = couponsList.map((c) => (c.id === updated.id || c.code === updated.code ? updated : c));
-      return res.json(updated);
-    } catch (err) {
-      console.error("Patch coupon DB error:", err.message);
-    }
+  try {
+    const current = await prisma.coupon.findUnique({ where: { id: req.params.id } });
+    if (!current) return res.status(404).json({ error: "Coupon not found" });
+    const { value, error } = readCoupon(req.body, current);
+    if (error) return res.status(400).json({ error });
+    res.json(await prisma.coupon.update({ where: { id: current.id }, data: value }));
+  } catch (err) {
+    if (err?.code === "P2002") return res.status(409).json({ error: "A coupon with this code already exists." });
+    sendServerError(res, err, "Update coupon");
   }
-
-  const index = couponsList.findIndex((c) => c.id === id || c.code === id.toUpperCase());
-  if (index !== -1) {
-    const current = couponsList[index];
-    const updated = {
-      ...current,
-      ...(cleanCode ? { code: cleanCode } : {}),
-      ...(title ? { title: title.trim() } : {}),
-      ...(discountAmount !== undefined ? { discountAmount: Number(discountAmount) } : {}),
-      ...(minOrder !== undefined ? { minOrder: Number(minOrder) } : {}),
-      ...(expiryDate !== undefined ? { expiryDate } : {}),
-      ...(desc !== undefined ? { desc: desc.trim() } : {}),
-      ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
-    };
-    couponsList[index] = updated;
-    return res.json(updated);
-  }
-
-  res.status(404).json({ error: "Coupon not found" });
 });
 
 app.delete("/api/v1/coupons/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
-  const { id } = req.params;
-  const rawId = (id || "").trim();
-
   try {
-    const del = await prisma.coupon.deleteMany({
-      where: {
-        OR: [
-          { id: rawId },
-          { code: { equals: rawId.toUpperCase(), mode: "insensitive" } },
-        ],
-      },
-    }).catch(() => null);
-
-    console.log(`✓ Deleted ${del?.count || 0} coupon(s) for "${rawId}" from Supabase DB`);
+    const { count } = await prisma.coupon.deleteMany({ where: { id: req.params.id } });
+    if (count === 0) return res.status(404).json({ error: "Coupon not found" });
+    res.json({ success: true, message: "Coupon deleted" });
   } catch (err) {
-    console.error("Delete coupon DB error:", err.message);
+    sendServerError(res, err, "Delete coupon");
   }
-
-  couponsList = couponsList.filter((c) => c.id !== rawId && c.code !== rawId.toUpperCase());
-  res.json({ success: true, message: "Coupon deleted" });
 });
 
 // Banners Endpoints with Supabase PostgreSQL Direct Sync
@@ -1039,15 +951,20 @@ app.get("/api/v1/banners", async (req, res) => {
   }
 });
 
+// The admin sees the built-in banners while the table is empty, so they are saved before the first change to any of them
+async function saveBuiltInBanners() {
+  if ((await prisma.banner.count()) === 0) await prisma.banner.createMany({ data: bannersList, skipDuplicates: true });
+}
+
 app.post("/api/v1/banners", requireAuth, requireRole("ADMIN"), async (req, res) => {
   const { tag, title, imageUrl, targetUrl, isActive, displayOrder } = req.body;
   if (!imageUrl || !imageUrl.trim()) {
     return res.status(400).json({ error: "Banner Image URL is required" });
   }
 
-  const cleanOrder = Number(displayOrder) || (await prisma.banner.count().catch(() => bannersList.length)) + 1;
-
   try {
+    await saveBuiltInBanners();
+    const cleanOrder = Number(displayOrder) || (await prisma.banner.count()) + 1;
     const created = await prisma.banner.create({
       data: {
         tag: tag ? tag.trim() : "BUILD YOUR DREAM SPACE",
@@ -1059,27 +976,12 @@ app.post("/api/v1/banners", requireAuth, requireRole("ADMIN"), async (req, res) 
       },
     });
 
-    bannersList = bannersList.filter((b) => b.id !== created.id);
-    bannersList.push(created);
     invalidateCache();
 
     console.log(`✅ Banner created directly in Supabase DB: "${created.title}" (${created.id})`);
     return res.status(201).json(created);
   } catch (err) {
-    console.error("Create banner DB note:", err.message);
-    const newBanner = {
-      id: "b-" + Date.now(),
-      tag: tag ? tag.trim() : "BUILD YOUR DREAM SPACE",
-      title: title ? title.trim() : "Quality Products. Best Prices.",
-      imageUrl: imageUrl.trim(),
-      targetUrl: targetUrl ? targetUrl.trim() : "/categories",
-      isActive: isActive !== false,
-      displayOrder: cleanOrder,
-      createdAt: new Date().toISOString(),
-    };
-    bannersList.push(newBanner);
-    invalidateCache();
-    return res.status(201).json(newBanner);
+    sendServerError(res, err, "Create banner");
   }
 });
 
@@ -1097,69 +999,28 @@ app.patch("/api/v1/banners/:id", requireAuth, requireRole("ADMIN"), async (req, 
   };
 
   try {
-    // Upsert directly into Supabase DB: updates if exists, creates if missing (handles seed IDs like b-1, b-2, b-3)
-    const existing = await prisma.banner.findUnique({ where: { id } }).catch(() => null);
-
-    let result;
-    if (existing) {
-      result = await prisma.banner.update({
-        where: { id },
-        data: updateData,
-      });
-    } else {
-      const fallbackItem = bannersList.find((b) => b.id === id) || {};
-      result = await prisma.banner.create({
-        data: {
-          id,
-          tag: tag !== undefined ? tag.trim() : (fallbackItem.tag || "BUILD YOUR DREAM SPACE"),
-          title: title !== undefined ? title.trim() : (fallbackItem.title || "Quality Products. Best Prices."),
-          imageUrl: imageUrl !== undefined ? imageUrl.trim() : (fallbackItem.imageUrl || "https://res.cloudinary.com/lbwxvqmg/image/upload/v1788936739/buildcitybanner.jpg"),
-          targetUrl: targetUrl !== undefined ? targetUrl.trim() : (fallbackItem.targetUrl || "/categories"),
-          isActive: isActive !== undefined ? Boolean(isActive) : (fallbackItem.isActive !== false),
-          displayOrder: displayOrder !== undefined ? Number(displayOrder) : (fallbackItem.displayOrder || 1),
-        },
-      });
-    }
-
-    // Sync in-memory fallback list
-    bannersList = bannersList.map((b) => (b.id === id ? { ...b, ...result } : b));
-    if (!bannersList.some((b) => b.id === id)) {
-      bannersList.push(result);
-    }
+    await saveBuiltInBanners();
+    const result = await prisma.banner.update({ where: { id }, data: updateData });
     invalidateCache();
 
     console.log(`✅ Banner ${id} updated live in Supabase DB: isActive=${result.isActive}, title="${result.title}"`);
     return res.json(result);
   } catch (err) {
-    console.error("Patch banner DB error:", err.message);
-    const index = bannersList.findIndex((b) => b.id === id);
-    if (index !== -1) {
-      const updated = {
-        ...bannersList[index],
-        ...updateData,
-        updatedAt: new Date().toISOString(),
-      };
-      bannersList[index] = updated;
-      invalidateCache();
-      return res.json(updated);
-    }
-    return res.status(404).json({ error: "Banner not found" });
+    sendServerError(res, err, "Update banner");
   }
 });
 
 app.delete("/api/v1/banners/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   const { id } = req.params;
   try {
-    await prisma.banner.deleteMany({ where: { id } }).catch(() => null);
-    console.log(`✅ Banner ${id} deleted from Supabase DB`);
+    await saveBuiltInBanners();
+    const { count } = await prisma.banner.deleteMany({ where: { id } });
+    if (count === 0) return res.status(404).json({ error: "Banner not found" });
+    invalidateCache();
+    res.json({ success: true, deleted: true });
   } catch (err) {
-    console.error("Delete banner DB error:", err.message);
+    sendServerError(res, err, "Delete banner");
   }
-
-  const prevCount = bannersList.length;
-  bannersList = bannersList.filter((b) => b.id !== id);
-  invalidateCache();
-  res.json({ success: true, deleted: prevCount !== bannersList.length });
 });
 
 // ==========================================
@@ -1217,7 +1078,7 @@ async function getActiveWalletSettings() {
         maxWalletUsagePercent: Number(settings.maxWalletUsagePercent),
         maxWalletUsageFlat: Number(settings.maxWalletUsageFlat),
         freeDeliveryEnabled: settings.freeDeliveryEnabled !== undefined ? Boolean(settings.freeDeliveryEnabled) : true,
-        freeDeliveryMinAmount: !isNaN(Number(settings.freeDeliveryMinAmount)) ? Number(settings.freeDeliveryMinAmount) : 25000.0,
+        freeDeliveryMinAmount: Number(settings.freeDeliveryMinAmount ?? DEFAULT_WALLET_SETTINGS.freeDeliveryMinAmount),
       };
     }
   } catch (err) {
@@ -1257,34 +1118,41 @@ app.put("/api/v1/admin/wallet-settings", requireAuth, requireRole("ADMIN"), asyn
       freeDeliveryMinAmount,
     } = req.body;
 
+    const current = await getActiveWalletSettings();
+    // 0 is a real value. A field that wasn't sent keeps its value; anything that isn't a number is refused.
+    const amount = (sent, saved, label) => {
+      if (sent === undefined) return saved;
+      const n = sent === null || String(sent).trim() === "" ? NaN : Number(sent);
+      if (!Number.isFinite(n) || n < 0) throw new ClientError(`${label} must be a number, 0 or more.`);
+      return n;
+    };
+    const flag = (sent, saved) => (sent === undefined ? saved : Boolean(sent));
+
     const updatedData = {
-      referralEnabled: referralEnabled !== undefined ? Boolean(referralEnabled) : cachedWalletSettings.referralEnabled,
-      cashbackEnabled: cashbackEnabled !== undefined ? Boolean(cashbackEnabled) : cachedWalletSettings.cashbackEnabled,
+      referralEnabled: flag(referralEnabled, current.referralEnabled),
+      cashbackEnabled: flag(cashbackEnabled, current.cashbackEnabled),
       cashbackType: "PERCENTAGE",
-      cashbackValue: !isNaN(Number(cashbackValue)) ? Number(cashbackValue) : cachedWalletSettings.cashbackValue,
-      minOrderForCashback: !isNaN(Number(minOrderForCashback)) ? Math.max(0, Number(minOrderForCashback)) : cachedWalletSettings.minOrderForCashback,
-      maxCashbackCap: !isNaN(Number(maxCashbackCap)) ? Math.max(0, Number(maxCashbackCap)) : cachedWalletSettings.maxCashbackCap,
+      cashbackValue: amount(cashbackValue, current.cashbackValue, "Cashback"),
+      minOrderForCashback: amount(minOrderForCashback, current.minOrderForCashback, "Minimum order for cashback"),
+      maxCashbackCap: amount(maxCashbackCap, current.maxCashbackCap, "Maximum cashback"),
       referralRewardType: "PERCENTAGE",
-      referrerReward: !isNaN(Number(referrerReward)) ? Math.max(0, Number(referrerReward)) : cachedWalletSettings.referrerReward,
-      maxReferralRewardCap: !isNaN(Number(maxReferralRewardCap)) ? Math.max(0, Number(maxReferralRewardCap)) : cachedWalletSettings.maxReferralRewardCap,
-      refereeRewardType: refereeRewardType === "PERCENTAGE" ? "PERCENTAGE" : "FLAT",
-      refereeReward: !isNaN(Number(refereeReward)) ? Math.max(0, Number(refereeReward)) : cachedWalletSettings.refereeReward,
-      walletRedeemEnabled: walletRedeemEnabled !== undefined ? Boolean(walletRedeemEnabled) : cachedWalletSettings.walletRedeemEnabled,
-      maxWalletUsagePercent: !isNaN(Number(maxWalletUsagePercent)) ? Math.min(100, Math.max(0, Number(maxWalletUsagePercent))) : cachedWalletSettings.maxWalletUsagePercent,
-      maxWalletUsageFlat: !isNaN(Number(maxWalletUsageFlat)) ? Math.max(0, Number(maxWalletUsageFlat)) : cachedWalletSettings.maxWalletUsageFlat,
-      freeDeliveryEnabled: freeDeliveryEnabled !== undefined ? Boolean(freeDeliveryEnabled) : cachedWalletSettings.freeDeliveryEnabled,
-      freeDeliveryMinAmount: !isNaN(Number(freeDeliveryMinAmount)) ? Math.max(0, Number(freeDeliveryMinAmount)) : cachedWalletSettings.freeDeliveryMinAmount,
+      referrerReward: amount(referrerReward, current.referrerReward, "Referral reward"),
+      maxReferralRewardCap: amount(maxReferralRewardCap, current.maxReferralRewardCap, "Maximum referral reward"),
+      refereeRewardType: refereeRewardType === undefined ? current.refereeRewardType : refereeRewardType === "PERCENTAGE" ? "PERCENTAGE" : "FLAT",
+      refereeReward: amount(refereeReward, current.refereeReward, "New customer reward"),
+      walletRedeemEnabled: flag(walletRedeemEnabled, current.walletRedeemEnabled),
+      maxWalletUsagePercent: Math.min(100, amount(maxWalletUsagePercent, current.maxWalletUsagePercent, "Wallet use per order (%)")),
+      maxWalletUsageFlat: amount(maxWalletUsageFlat, current.maxWalletUsageFlat, "Wallet use per order (₹)"),
+      freeDeliveryEnabled: flag(freeDeliveryEnabled, current.freeDeliveryEnabled),
+      freeDeliveryMinAmount: amount(freeDeliveryMinAmount, current.freeDeliveryMinAmount, "Free delivery minimum"),
     };
 
-    try {
-      await prisma.appSetting.upsert({
-        where: { id: "wallet_config" },
-        update: updatedData,
-        create: { id: "wallet_config", ...updatedData },
-      });
-    } catch (dbErr) {
-      console.warn("DB save note for appSetting:", dbErr.message);
-    }
+    // A failed save must reach the admin, so it is not caught here
+    await prisma.appSetting.upsert({
+      where: { id: "wallet_config" },
+      update: updatedData,
+      create: { id: "wallet_config", ...updatedData },
+    });
 
     cachedWalletSettings = {
       ...updatedData,
@@ -1326,10 +1194,10 @@ app.get("/api/v1/admin/wallet-users", requireAuth, requireRole("ADMIN"), async (
     const { search = "" } = req.query;
     const cleanSearch = String(search).trim();
 
-    let whereClause = { role: "CUSTOMER" };
+    let whereClause = { ...NOT_DELETED_USER, role: "CUSTOMER" };
     if (cleanSearch) {
       whereClause = {
-        role: "CUSTOMER",
+        ...whereClause,
         OR: [
           { phone: { contains: cleanSearch, mode: "insensitive" } },
           { name: { contains: cleanSearch, mode: "insensitive" } },
@@ -1669,7 +1537,7 @@ app.get("/api/v1/wallet", requireAuth, async (req, res) => {
         maxWalletUsagePercent: settings.maxWalletUsagePercent,
         maxWalletUsageFlat: settings.maxWalletUsageFlat,
         freeDeliveryEnabled: settings.freeDeliveryEnabled !== false,
-        freeDeliveryMinAmount: Number(settings.freeDeliveryMinAmount || 2000),
+        freeDeliveryMinAmount: settings.freeDeliveryMinAmount,
       },
       transactions: transactions.map((t) => ({
         ...t,
@@ -1797,11 +1665,11 @@ async function handleOrderDeliveredRewards(order) {
         if (customer && customer.referredBy) {
           let referrerReward = 0;
           if (settings.referralRewardType === "PERCENTAGE" || !settings.referralRewardType) {
-            const raw = (eligibleMaterialsAmount * Number(settings.referrerReward || 2)) / 100;
+            const raw = (eligibleMaterialsAmount * Number(settings.referrerReward)) / 100;
             const cap = Number(settings.maxReferralRewardCap || 0);
             referrerReward = cap > 0 ? Math.min(cap, raw) : raw;
           } else {
-            referrerReward = Number(settings.referrerReward || 100);
+            referrerReward = Number(settings.referrerReward);
           }
           referrerReward = Math.round(referrerReward * 100) / 100;
 
@@ -2253,8 +2121,10 @@ app.get("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) => 
   try {
     const page = getPageParams(req);
     const args = {
+      where: NOT_DELETED_USER,
       include: {
-        addresses: true,
+        addresses: { orderBy: { createdAt: "desc" } },
+        _count: { select: { orders: true } },
         orders: {
           take: 3,
           orderBy: { createdAt: "desc" },
@@ -2308,42 +2178,54 @@ app.post("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) =>
   }
 });
 
-// Admin Delete Customer Endpoint — Admin customer account aur uske related data ko delete kar sake
+// Delete a customer. Their past orders, returns and wallet entries stay, on an account that no longer says who they were.
 app.delete("/api/v1/users/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const rawId = req.params.id;
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [{ id: rawId }, { phone: rawId }],
-      },
-    });
+    const user = await prisma.user.findFirst({ where: { ...NOT_DELETED_USER, OR: [{ id: rawId }, { phone: rawId }] } });
     if (!user) return res.status(404).json({ error: "Customer not found" });
-    if (user.role === "ADMIN") return res.status(403).json({ error: "Cannot delete Admin account" });
+    if (user.role !== "CUSTOMER") return res.status(403).json({ error: "This is a staff or vendor account. Only customers can be deleted here." });
 
     await prisma.$transaction(async (tx) => {
-      // 1. Delete associated orders, returns and items if customer had placed orders
-      const custOrders = await tx.order.findMany({ where: { customerId: user.id }, select: { id: true } });
-      if (custOrders.length > 0) {
-        const orderIds = custOrders.map((o) => o.id);
-        await tx.orderReturn.deleteMany({ where: { orderId: { in: orderIds } } });
-        await tx.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
-        await tx.order.deleteMany({ where: { id: { in: orderIds } } });
+      const openOrders = await tx.order.count({ where: { customerId: user.id, status: { notIn: ["DELIVERED", "COMPLETED", "CANCELLED"] } } });
+      if (openOrders > 0) {
+        throw new ClientError(`This customer has ${plural(openOrders, "open order")}. Deliver or cancel ${openOrders === 1 ? "it" : "them"} first.`, 409);
       }
 
-      // 2. Delete user's addresses, notifications, wallet transactions, audit logs, OTP rows
-      await tx.address.deleteMany({ where: { userId: user.id } });
+      const gone = { phone: `deleted-${user.id}`, name: "Deleted customer" };
+      await tx.orderReturn.updateMany({ where: { order: { customerId: user.id } }, data: { customerPhone: gone.phone, customerName: gone.name } });
+      // An address on a past order keeps only its area
+      await tx.address.deleteMany({ where: { userId: user.id, orders: { none: {} } } });
+      await tx.address.updateMany({ where: { userId: user.id }, data: { fullName: gone.name, phone: "", street: "Removed" } });
       await tx.notification.deleteMany({ where: { userId: user.id } });
-      await tx.walletTransaction.deleteMany({ where: { userId: user.id } });
-      await tx.auditLog.deleteMany({ where: { userId: user.id } });
-      await tx.oTPVerification.deleteMany({ where: { phone: user.phone } }).catch(() => {});
-
-      // 3. Delete user row
-      await tx.user.delete({ where: { id: user.id } });
+      await tx.oTPVerification.deleteMany({ where: { phone: user.phone } });
+      // Nobody they referred earns them money any more
+      await tx.user.updateMany({ where: { referredBy: { in: [user.id, user.referralCode].filter(Boolean) } }, data: { referredBy: null } });
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          ...gone,
+          email: null,
+          password: null,
+          cartItems: Prisma.DbNull,
+          preferredRegionId: null,
+          preferredRegionName: null,
+          referralCode: null,
+          referredBy: null,
+          status: "DELETED",
+          tokenVersion: { increment: 1 },
+        },
+      });
+      await writeAudit(tx, req, "CUSTOMER_DELETE", { targetType: "CUSTOMER", targetUserId: user.id });
     });
+
+    // Their phone stops getting messages from us
+    const { removeCustomerToken } = require("./pushService");
+    await removeCustomerToken(user.id).catch((err) => console.warn("Delete customer push token:", err.message));
 
     res.json({ success: true, message: "Customer account deleted successfully", id: user.id, phone: user.phone });
   } catch (err) {
-    sendServerError(res, err);
+    sendServerError(res, err, "Delete customer");
   }
 });
 
@@ -3033,6 +2915,8 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
   }
 });
 
+const tidyUnit = (unit) => String(unit || "").replace(/\s+/g, " ").trim().toLowerCase();
+
 // Master Product Update Endpoint — Admin dwara Product Title, Brand, Grade, Unit, Price, Image, Description update karne ke liye
 app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
@@ -3061,6 +2945,17 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
         }
         // An edit that doesn't mention the sizes (e.g. an older admin app) keeps them
         if (sizeRates) customPacks = { ...plainObject(customPacks), sizeRates };
+      }
+
+      // ₹400 per bag must never start reading as ₹400 per kg on listings that already exist
+      if (unit && !sizeRates && tidyUnit(unit) !== tidyUnit(mp.unit)) {
+        const listingCount = await prisma.vendorProduct.count({ where: { masterProductId: mp.id } });
+        if (listingCount > 0) {
+          return res.status(409).json({
+            error: `The unit can't be changed: ${plural(listingCount, "vendor listing")} already ${listingCount === 1 ? "has a price" : "have prices"} per ${mp.unit}. Add a new product instead.`,
+            code: "IN_USE",
+          });
+        }
       }
 
       const updateData = {};
@@ -3170,8 +3065,14 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
 app.delete("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const rawId = req.params.id;
-    await prisma.vendorProduct.deleteMany({ where: { masterProductId: rawId } }).catch(() => null);
-    await prisma.productMaster.delete({ where: { id: rawId } }).catch(() => null);
+    const mp = await prisma.productMaster.findUnique({ where: { id: rawId }, select: { id: true, name: true } });
+    if (!mp) return res.status(404).json({ error: "Master product not found" });
+    // Deleting it would delete the listings with it, so the condition is part of the delete
+    const { count } = await prisma.productMaster.deleteMany({ where: { id: mp.id, listings: { none: {} } } });
+    if (count === 0) {
+      const listings = await prisma.vendorProduct.count({ where: { masterProductId: mp.id } });
+      return res.status(409).json(inUse(mp.name, [[Math.max(1, listings), "vendor listing"]], "To stop selling it, reject those listings instead."));
+    }
     invalidateCache();
     res.json({ success: true, message: "Master product deleted" });
   } catch (err) {
@@ -3184,8 +3085,17 @@ app.get("/api/v1/vendor/listings", optionalAuth, async (req, res) => {
   try {
     // Opt-in `?mine=1` from a signed-in DR returns only their district; everyone else gets the full catalog
     const drRegionIds = req.query.mine === "1" && req.auth?.role === "DR" ? await resolveCallerDrRegionIds(req.auth) : null;
+    // Listings under review, rejected or switched off are only for staff and for the shop that owns them
+    const onSale = { approvalStatus: "APPROVED", isActive: true, vendor: { status: { not: "SUSPENDED" }, disabledAt: null } };
+    let where = onSale;
+    if (drRegionIds) where = listingsInRegionsWhere(drRegionIds);
+    else if (["ADMIN", "DR"].includes(req.auth?.role)) where = undefined;
+    else if (req.auth?.role === "VENDOR") {
+      const own = await resolveOwnVendor(req);
+      if (own) where = { OR: [{ vendorId: own.id }, onSale] };
+    }
     const listings = await prisma.vendorProduct.findMany({
-      where: drRegionIds ? listingsInRegionsWhere(drRegionIds) : undefined,
+      where,
       include: {
         vendor: {
           select: {
@@ -3474,6 +3384,12 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
         }
       }
 
+      // A rejected listing the vendor has corrected goes back to review
+      if (isVendorRole && listing.approvalStatus === "REJECTED" && Object.keys(updateData).some((k) => k !== "isActive")) {
+        updateData.approvalStatus = "PENDING_REVIEW";
+        updateData.isActive = false;
+      }
+
       const updatedListing = await prisma.vendorProduct.update({
         where: { id: listing.id },
         data: updateData,
@@ -3590,7 +3506,7 @@ app.post("/api/v1/subcategories", requireAuth, requireRole("ADMIN"), async (req,
       include: { category: { select: { id: true, name: true } } },
     });
     if (existing) {
-      return res.json({ ...existing, categoryName: cat.name });
+      return res.status(409).json({ error: `"${existing.name}" is already in ${cat.name}.` });
     }
     const created = await prisma.subCategory.create({
       data: { categoryId: cat.id, name: trimmed, isActive: true },
@@ -3610,26 +3526,22 @@ app.patch("/api/v1/subcategories/:id", requireAuth, requireRole("ADMIN"), async 
     if (!sc) {
       return res.status(404).json({ error: "SubCategory not found" });
     }
-    const updated = await prisma.subCategory.update({
-      where: { id: sc.id },
-      data: {
-        ...(name && name.trim() ? { name: name.trim() } : {}),
-        ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
-      },
-      include: { category: { select: { id: true, name: true } } },
-    });
-    if (name && name.trim()) {
-      await Promise.all([
-        prisma.productMaster.updateMany({
-          where: { subCategoryId: sc.id },
-          data: { subCategoryName: updated.name },
-        }),
-        prisma.vendorProduct.updateMany({
-          where: { subCategoryId: sc.id },
-          data: { subCategoryName: updated.name },
-        }),
-      ]).catch(() => null);
-    }
+    const newName = name && name.trim() ? name.trim() : null;
+    // The name is also copied on products and listings: all of them change, or none
+    const [updated] = await prisma.$transaction([
+      prisma.subCategory.update({
+        where: { id: sc.id },
+        data: {
+          ...(newName ? { name: newName } : {}),
+          ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
+        },
+        include: { category: { select: { id: true, name: true } } },
+      }),
+      ...(newName ? [
+        prisma.productMaster.updateMany({ where: { subCategoryId: sc.id }, data: { subCategoryName: newName } }),
+        prisma.vendorProduct.updateMany({ where: { subCategoryId: sc.id }, data: { subCategoryName: newName } }),
+      ] : []),
+    ]);
     invalidateCache();
     res.json({ ...updated, categoryName: updated.category?.name || "" });
   } catch (err) {
@@ -3644,16 +3556,12 @@ app.delete("/api/v1/subcategories/:id", requireAuth, requireRole("ADMIN"), async
     if (!sc) {
       return res.status(404).json({ error: "SubCategory not found" });
     }
-    await Promise.all([
-      prisma.productMaster.updateMany({
-        where: { subCategoryId: sc.id },
-        data: { subCategoryId: null, subCategoryName: null },
-      }),
-      prisma.vendorProduct.updateMany({
-        where: { subCategoryId: sc.id },
-        data: { subCategoryId: null, subCategoryName: null },
-      }),
-    ]).catch(() => null);
+    const [products, listings] = await Promise.all([
+      prisma.productMaster.count({ where: { subCategoryId: sc.id } }),
+      prisma.vendorProduct.count({ where: { subCategoryId: sc.id } }),
+    ]);
+    const used = inUse(sc.name, [[products, "master product"], [listings, "vendor listing"]], "Move those products to another sub-category first.");
+    if (used) return res.status(409).json(used);
     await prisma.subCategory.delete({ where: { id: sc.id } });
     invalidateCache();
     res.json({ success: true, id: sc.id });
@@ -3680,7 +3588,7 @@ app.post("/api/v1/categories", requireAuth, requireRole("ADMIN"), async (req, re
     }
     const existing = await prisma.category.findFirst({ where: { name: { equals: name.trim(), mode: "insensitive" } } });
     if (existing) {
-      return res.json(existing);
+      return res.status(409).json({ error: `The category "${existing.name}" already exists.` });
     }
     const newCategory = await prisma.category.create({
       data: {
@@ -3710,14 +3618,24 @@ app.patch("/api/v1/categories/:id", requireAuth, requireRole("ADMIN"), async (re
       return res.status(404).json({ error: "Category not found" });
     }
 
-    const updated = await prisma.category.update({
-      where: { id: cat.id },
-      data: {
-        ...(name ? { name: name.trim() } : {}),
-        ...(productCount !== undefined ? { productCount: Number(productCount) } : {}),
-        ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
-      },
-    });
+    const newName = name && String(name).trim() ? String(name).trim() : null;
+    if (newName) {
+      const taken = await prisma.category.findFirst({ where: { id: { not: cat.id }, name: { equals: newName, mode: "insensitive" } } });
+      if (taken) return res.status(409).json({ error: `The category "${taken.name}" already exists.` });
+    }
+    // Every listing carries a copy of the category name: all of them change, or none
+    const [updated] = await prisma.$transaction([
+      prisma.category.update({
+        where: { id: cat.id },
+        data: {
+          ...(newName ? { name: newName } : {}),
+          ...(productCount !== undefined ? { productCount: Number(productCount) } : {}),
+          ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
+        },
+      }),
+      ...(newName ? [prisma.vendorProduct.updateMany({ where: { categoryId: cat.id }, data: { categoryName: newName } })] : []),
+    ]);
+    invalidateCache();
     res.json(updated);
   } catch (err) {
     console.error("Patch category error:", err.message);
@@ -3745,13 +3663,15 @@ app.delete("/api/v1/categories/:id", requireAuth, requireRole("ADMIN"), async (r
     }
 
     if (!cat) {
-      return res.json({ success: true, message: "Category removed" });
+      return res.status(404).json({ error: "Category not found" });
     }
 
-    // Unlink or delete referencing master products first to avoid FK errors
-    await prisma.productMaster.deleteMany({
-      where: { categoryId: cat.id },
-    }).catch(() => null);
+    const [products, listings] = await Promise.all([
+      prisma.productMaster.count({ where: { categoryId: cat.id } }),
+      prisma.vendorProduct.count({ where: { categoryId: cat.id } }),
+    ]);
+    const used = inUse(cat.name, [[products, "master product"], [listings, "vendor listing"]], "Move those products to another category first.");
+    if (used) return res.status(409).json(used);
 
     // Delete the category row from Supabase DB
     await prisma.category.delete({
@@ -3805,7 +3725,7 @@ app.post("/api/v1/regions", requireAuth, requireRole("ADMIN"), async (req, res) 
     }
     const existing = await prisma.region.findFirst({ where: { name: { equals: name.trim(), mode: "insensitive" } } });
     if (existing) {
-      return res.json(existing);
+      return res.status(409).json({ error: `The region "${existing.name}" already exists.` });
     }
     const newRegion = await prisma.region.create({
       data: {
@@ -3836,13 +3756,18 @@ app.patch("/api/v1/regions/:id", requireAuth, requireRole("ADMIN"), async (req, 
     if (!reg) {
       return res.status(404).json({ error: "Region not found" });
     }
+    // 0 is free delivery; an empty box is not 0
+    const fee = baseDeliveryCharge === null || String(baseDeliveryCharge).trim() === "" ? NaN : Number(baseDeliveryCharge);
+    if (baseDeliveryCharge !== undefined && !(Number.isFinite(fee) && fee >= 0)) {
+      return res.status(400).json({ error: "Enter the delivery charge as a number. Use 0 for free delivery." });
+    }
 
     const updated = await prisma.region.update({
       where: { id: reg.id },
       data: {
         ...(name ? { name: name.trim() } : {}),
         ...(state ? { state } : {}),
-        ...(baseDeliveryCharge !== undefined ? { baseDeliveryCharge: Number(baseDeliveryCharge) } : {}),
+        ...(baseDeliveryCharge !== undefined ? { baseDeliveryCharge: fee } : {}),
         ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
       },
     });
@@ -3892,19 +3817,21 @@ app.delete("/api/v1/regions/:id", requireAuth, requireRole("ADMIN"), async (req,
     }
 
     if (!reg) {
-      return res.json({ success: true, message: "Region removed" });
+      return res.status(404).json({ error: "Region not found" });
     }
 
-    // Unlink DRs & Vendors referencing this region
-    await prisma.dR.updateMany({
-      where: { regionId: reg.id },
-      data: { regionId: null },
-    }).catch(() => null);
-
-    await prisma.vendor.updateMany({
-      where: { regionId: reg.id },
-      data: { regionId: null },
-    }).catch(() => null);
+    const [vendors, drs, addresses, listings] = await Promise.all([
+      prisma.vendor.count({ where: { regionId: reg.id } }),
+      prisma.dR.count({ where: { regionId: reg.id } }),
+      prisma.address.count({ where: { regionId: reg.id } }),
+      prisma.vendorProduct.count({ where: { regionId: reg.id } }),
+    ]);
+    const used = inUse(
+      reg.name,
+      [[vendors, "vendor"], [drs, "District Representative"], [addresses, "customer address"], [listings, "vendor listing"]],
+      "Switch the region off instead."
+    );
+    if (used) return res.status(409).json(used);
 
     // Delete region row from Supabase DB
     await prisma.region.delete({
@@ -5042,7 +4969,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (!targetUser && req.auth.phone) {
       targetUser = await prisma.user.findUnique({ where: { phone: req.auth.phone } }).catch(() => null);
     }
-    if (!targetUser) {
+    if (!targetUser || !isActiveStatus(targetUser.status)) {
       return res.status(401).json({ error: "Session expired. Please log in again.", invalidSession: true });
     }
     const targetCustomerId = targetUser.id;
@@ -5375,7 +5302,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     // Apply free delivery threshold if qualified. TMT and loose material have their own charge, so their value doesn't count here.
     const tmtSubtotal = sizedItems.reduce((sum, vi) => sum + vi.totalPrice, 0);
-    if (settings.freeDeliveryEnabled !== false && cartTotalBeforeWallet - tmtSubtotal >= (Number(settings.freeDeliveryMinAmount) || 2000)) {
+    if (settings.freeDeliveryEnabled !== false && cartTotalBeforeWallet - tmtSubtotal >= settings.freeDeliveryMinAmount) {
       calculatedDeliveryFee = 0;
     }
 
@@ -5385,8 +5312,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (requestedUseWallet && settings.walletRedeemEnabled) {
       const userBalance = await getRealtimeWalletBalance(targetCustomerId);
       if (userBalance > 0) {
-        const maxPercentLimit = Math.floor((cartTotalBeforeWallet * Number(settings.maxWalletUsagePercent || 10)) / 100);
-        const maxAllowed = Math.min(Number(settings.maxWalletUsageFlat || 500), maxPercentLimit, Math.floor(userBalance));
+        const maxPercentLimit = Math.floor((cartTotalBeforeWallet * settings.maxWalletUsagePercent) / 100);
+        const maxAllowed = Math.min(settings.maxWalletUsageFlat, maxPercentLimit, Math.floor(userBalance));
         const requested = req.body.walletDiscount !== undefined ? Number(req.body.walletDiscount) : (req.body.walletAmount !== undefined ? Number(req.body.walletAmount) : userBalance);
         verifiedWalletDiscount = Math.max(0, Math.min(Math.round(requested), maxAllowed));
       }

@@ -71,7 +71,7 @@ BuildCity is an on-demand, hyperlocal marketplace designed to modernize the frag
   - Cart automatic price-adjustment or item-removal if user switches districts.
 - **Customer Checkout:**
   - Saved addresses with default selection and inline new address modal.
-  - Single-click coupon validation (`BUILDCITY100`, `SUPER500`, etc.).
+  - Single-click coupon validation (only coupons the admin created).
   - Wallet balance redemption (capped by super admin safety limits e.g. 10% or ₹500).
   - Cash on Delivery (COD) payment mode with server-side stock decrement locking.
 - **Customer Orders & Passbook:**

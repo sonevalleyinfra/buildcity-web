@@ -291,12 +291,7 @@ export default function Checkout() {
     setCouponError("");
     if (!code) return;
 
-    const list = Array.isArray(coupons) && coupons.length > 0 ? coupons : [
-      { code: "BUILDCITY100", title: "Flat ₹100 OFF", minOrder: 1000, discountAmount: 100, expiryDate: "2026-12-31", isActive: true },
-      { code: "SUPER500", title: "Flat ₹500 OFF", minOrder: 5000, discountAmount: 500, expiryDate: "2026-12-31", isActive: true },
-      { code: "WELCOME200", title: "Flat ₹200 OFF", minOrder: 1500, discountAmount: 200, expiryDate: "2026-12-31", isActive: true },
-    ];
-    const matched = list.find((c) => c.code === code);
+    const matched = (coupons || []).find((c) => c.code === code);
     if (!matched) {
       setCouponError(`Invalid coupon code "${code}". Please enter a valid coupon.`);
       return;
@@ -874,7 +869,8 @@ export default function Checkout() {
                         setCheckoutCouponCode(e.target.value.toUpperCase());
                         setCouponError("");
                       }}
-                      placeholder="e.g. BUILDCITY100"
+                      placeholder="Enter coupon code"
+                      aria-label="Coupon code"
                       className="flex-1 text-xs border border-slate-200 rounded-lg px-3 py-2 uppercase font-mono font-bold tracking-wider outline-none focus:border-brand-500"
                     />
                     <button

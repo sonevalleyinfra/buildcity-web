@@ -3,6 +3,24 @@ import { useAdmin } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
 import { BoltIcon, CartIcon, ChartIcon, CloseIcon, LinkIcon, MailIcon, SettingsIcon, UserIcon, UsersIcon, WalletIcon } from "../../components/ui/Icons";
 
+// Used only for a setting the server doesn't have yet. Free delivery is set in the Regions tab.
+const USUAL_SETTINGS = {
+  referralEnabled: true,
+  cashbackEnabled: true,
+  cashbackType: "PERCENTAGE",
+  cashbackValue: 2.0,
+  minOrderForCashback: 5000.0,
+  maxCashbackCap: 500.0,
+  referralRewardType: "PERCENTAGE",
+  referrerReward: 2.0,
+  maxReferralRewardCap: 1000.0,
+  refereeRewardType: "FLAT",
+  refereeReward: 50.0,
+  walletRedeemEnabled: true,
+  maxWalletUsagePercent: 10.0,
+  maxWalletUsageFlat: 500.0,
+};
+
 export default function WalletSettingsTab() {
   const { showAlert } = useAlert();
   const {
@@ -16,25 +34,7 @@ export default function WalletSettingsTab() {
     fetchWalletHistory,
   } = useAdmin();
 
-  // Local form state initialized from context
-  const [form, setForm] = useState({
-    referralEnabled: true,
-    cashbackEnabled: true,
-    cashbackType: "PERCENTAGE",
-    cashbackValue: 2.0,
-    minOrderForCashback: 5000.0,
-    maxCashbackCap: 500.0,
-    referralRewardType: "PERCENTAGE",
-    referrerReward: 2.0,
-    maxReferralRewardCap: 1000.0,
-    refereeRewardType: "FLAT",
-    refereeReward: 50.0,
-    walletRedeemEnabled: true,
-    maxWalletUsagePercent: 10.0,
-    maxWalletUsageFlat: 500.0,
-    freeDeliveryEnabled: true,
-    freeDeliveryMinAmount: 25000.0,
-  });
+  const [form, setForm] = useState(USUAL_SETTINGS);
 
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -151,26 +151,9 @@ export default function WalletSettingsTab() {
   }, []);
 
   useEffect(() => {
-    if (walletSettings) {
-      setForm({
-        referralEnabled: walletSettings.referralEnabled ?? true,
-        cashbackEnabled: walletSettings.cashbackEnabled ?? true,
-        cashbackType: walletSettings.cashbackType || "PERCENTAGE",
-        cashbackValue: Number(walletSettings.cashbackValue) || 2.0,
-        minOrderForCashback: Number(walletSettings.minOrderForCashback) || 5000.0,
-        maxCashbackCap: Number(walletSettings.maxCashbackCap) || 500.0,
-        referralRewardType: walletSettings.referralRewardType || "PERCENTAGE",
-        referrerReward: Number(walletSettings.referrerReward) || 2.0,
-        maxReferralRewardCap: Number(walletSettings.maxReferralRewardCap ?? 1000.0),
-        refereeRewardType: walletSettings.refereeRewardType || "FLAT",
-        refereeReward: Number(walletSettings.refereeReward) || 50.0,
-        walletRedeemEnabled: walletSettings.walletRedeemEnabled ?? true,
-        maxWalletUsagePercent: Number(walletSettings.maxWalletUsagePercent) || 10.0,
-        maxWalletUsageFlat: Number(walletSettings.maxWalletUsageFlat) || 500.0,
-        freeDeliveryEnabled: walletSettings.freeDeliveryEnabled !== false,
-        freeDeliveryMinAmount: Number(walletSettings.freeDeliveryMinAmount ?? 25000.0),
-      });
-    }
+    if (!walletSettings) return;
+    // 0 is a real choice, so only a missing value gets the usual one
+    setForm(Object.fromEntries(Object.entries(USUAL_SETTINGS).map(([key, usual]) => [key, walletSettings[key] ?? usual])));
   }, [walletSettings]);
 
   const handleSaveSettings = async (e) => {
@@ -178,17 +161,7 @@ export default function WalletSettingsTab() {
     setSaving(true);
     setSaveSuccess(false);
     try {
-      await updateWalletSettings({
-        ...form,
-        cashbackValue: Number(form.cashbackValue) || 0,
-        minOrderForCashback: Number(form.minOrderForCashback) || 0,
-        maxCashbackCap: Number(form.maxCashbackCap) || 0,
-        referrerReward: Number(form.referrerReward) || 0,
-        maxWalletUsagePercent: Number(form.maxWalletUsagePercent) || 10,
-        maxWalletUsageFlat: Number(form.maxWalletUsageFlat) || 500,
-        freeDeliveryEnabled: Boolean(form.freeDeliveryEnabled),
-        freeDeliveryMinAmount: Number(form.freeDeliveryMinAmount) || 0,
-      });
+      await updateWalletSettings(form);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3500);
     } catch (err) {
@@ -448,7 +421,8 @@ export default function WalletSettingsTab() {
                   min="0"
                   max="100"
                   placeholder="0"
-                  value={form.cashbackValue === 0 || form.cashbackValue === "0" ? "" : (form.cashbackValue ?? "")}
+                  required
+                  value={form.cashbackValue}
                   onChange={(e) => {
                     const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
                     setForm({ ...form, cashbackValue: cleaned });
@@ -475,7 +449,8 @@ export default function WalletSettingsTab() {
                   step="500"
                   min="0"
                   placeholder="0"
-                  value={form.minOrderForCashback === 0 || form.minOrderForCashback === "0" ? "" : (form.minOrderForCashback ?? "")}
+                  required
+                  value={form.minOrderForCashback}
                   onChange={(e) => {
                     const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
                     setForm({ ...form, minOrderForCashback: cleaned });
@@ -500,7 +475,8 @@ export default function WalletSettingsTab() {
                   step="50"
                   min="0"
                   placeholder="0"
-                  value={form.maxCashbackCap === 0 || form.maxCashbackCap === "0" ? "" : (form.maxCashbackCap ?? "")}
+                  required
+                  value={form.maxCashbackCap}
                   onChange={(e) => {
                     const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
                     setForm({ ...form, maxCashbackCap: cleaned });
@@ -560,7 +536,8 @@ export default function WalletSettingsTab() {
                     min="0"
                     max="100"
                     placeholder="0"
-                    value={form.referrerReward === 0 || form.referrerReward === "0" ? "" : (form.referrerReward ?? "")}
+                    required
+                  value={form.referrerReward}
                     onChange={(e) => {
                       const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
                       setForm({ ...form, referrerReward: cleaned });
@@ -633,10 +610,11 @@ export default function WalletSettingsTab() {
                   <input
                     type="number"
                     step="1"
-                    min="1"
+                    min="0"
                     max="100"
-                    placeholder="10"
-                    value={form.maxWalletUsagePercent === 0 || form.maxWalletUsagePercent === "0" ? "" : (form.maxWalletUsagePercent ?? "")}
+                    placeholder="0"
+                    required
+                  value={form.maxWalletUsagePercent}
                     onChange={(e) => {
                       const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
                       setForm({ ...form, maxWalletUsagePercent: cleaned });
@@ -658,7 +636,8 @@ export default function WalletSettingsTab() {
                     step="50"
                     min="0"
                     placeholder="500"
-                    value={form.maxWalletUsageFlat === 0 || form.maxWalletUsageFlat === "0" ? "" : (form.maxWalletUsageFlat ?? "")}
+                    required
+                  value={form.maxWalletUsageFlat}
                     onChange={(e) => {
                       const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
                       setForm({ ...form, maxWalletUsageFlat: cleaned });
@@ -667,7 +646,7 @@ export default function WalletSettingsTab() {
                   />
                   <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">₹</span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">Ceiling per single order.</p>
+                <p className="text-[11px] text-slate-400 mt-1">Most a customer can use on one order.</p>
               </div>
             </div>
           </div>

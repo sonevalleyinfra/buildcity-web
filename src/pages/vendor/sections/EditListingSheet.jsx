@@ -58,10 +58,6 @@ function EditListingSheetInner({
     if (product.customPacks && typeof product.customPacks === "object" && !Array.isArray(product.customPacks)) {
       if (product.customPacks.mmPricingEnabled !== undefined) return Boolean(product.customPacks.mmPricingEnabled);
     }
-    try {
-      const stored = JSON.parse(localStorage.getItem("buildcity_mm_pricing") || "{}");
-      if (stored[product.id] !== undefined) return Boolean(stored[product.id]);
-    } catch {}
     return false;
   });
 
@@ -94,10 +90,6 @@ function EditListingSheetInner({
     if (product.customPacks && typeof product.customPacks === "object" && !Array.isArray(product.customPacks)) {
       if (product.customPacks.bulkEnabled !== undefined) return Boolean(product.customPacks.bulkEnabled);
     }
-    try {
-      const stored = JSON.parse(localStorage.getItem("buildcity_bulk_enabled") || "{}");
-      if (stored[product.id] !== undefined) return Boolean(stored[product.id]);
-    } catch {}
     return Boolean(parsedCustomPacks && parsedCustomPacks.length > 0);
   });
 

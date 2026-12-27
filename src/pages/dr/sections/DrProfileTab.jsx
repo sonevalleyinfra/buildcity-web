@@ -11,10 +11,10 @@ import {
 } from "../../vendor/ui/icons";
 import { PageHeader, Card } from "../../vendor/ui/primitives";
 
-function DetailRow({ icon: IconCmp, label, value, tone = "bg-slate-100 text-slate-500" }) {
+function DetailRow({ icon: IconCmp, label, value }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
         <IconCmp className="h-[18px] w-[18px]" />
       </span>
       <span className="w-32 shrink-0 text-sm text-slate-500">{label}</span>
@@ -51,8 +51,7 @@ export default function DrProfileTab({
 
       {/* Profile Hero Card */}
       <div className="vd-hero relative flex items-center gap-4 overflow-hidden rounded-2xl p-4 text-white sm:p-5">
-        <span className="vd-blueprint absolute inset-0" aria-hidden="true" />
-        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-amber-500 text-lg font-semibold text-white shadow-[0_8px_20px_-8px_rgba(234,88,12,0.7)] ring-4 ring-white/10">
+        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-lg font-semibold text-white">
           {(drName || "D").trim().charAt(0).toUpperCase()}
         </div>
         <div className="relative min-w-0 flex-1">
@@ -63,7 +62,6 @@ export default function DrProfileTab({
             Verified DR Partner
           </p>
         </div>
-        <span className="vd-hairline absolute inset-x-0 bottom-0 h-[3px]" aria-hidden="true" />
       </div>
 
       {/* Quick Actions */}
@@ -75,7 +73,7 @@ export default function DrProfileTab({
           <button
             type="button"
             onClick={onAddVendor}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 px-3 text-xs sm:text-sm font-semibold text-white shadow-[0_6px_16px_-6px_rgba(194,65,12,0.55),inset_0_1px_0_rgba(255,255,255,0.14)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98] cursor-pointer"
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 px-3 text-xs sm:text-sm font-semibold text-white transition-colors active:scale-[0.98] cursor-pointer"
           >
             <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
             Add Vendor
@@ -99,37 +97,31 @@ export default function DrProfileTab({
         <Card className="divide-y divide-slate-100">
           <DetailRow
             icon={UserIcon}
-            tone="bg-indigo-50 text-indigo-600"
             label="Representative"
             value={drName}
           />
           <DetailRow
             icon={MapPinIcon}
-            tone="bg-amber-50 text-amber-600"
             label="District"
             value={`${districtName}, UP`}
           />
           <DetailRow
             icon={PhoneIcon}
-            tone="bg-emerald-50 text-emerald-600"
             label="Mobile"
             value={drPhone || "Not added"}
           />
           <DetailRow
             icon={MailIcon}
-            tone="bg-sky-50 text-sky-600"
             label="Email"
             value={drEmail || "Not added"}
           />
           <DetailRow
             icon={StoreIcon}
-            tone="bg-brand-50 text-brand-600"
             label="District vendors"
             value={`${totalVendorsCount} (${approvedVendorsCount} approved)`}
           />
           <DetailRow
             icon={PackageIcon}
-            tone="bg-purple-50 text-purple-600"
             label="Product listings"
             value={`${totalProductsCount} (${pendingApprovalsCount} pending)`}
           />

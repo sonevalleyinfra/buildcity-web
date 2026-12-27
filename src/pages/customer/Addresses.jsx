@@ -83,7 +83,6 @@ export default function Addresses() {
       /^user\s*\d*$/i.test(current);
 
     if (isPlaceholder && clean.toLowerCase() !== current) {
-      console.log("👤 Auto-updating customer profile name to:", clean);
       updateProfile({ name: clean }).catch(() => null);
     }
   };
@@ -185,7 +184,7 @@ export default function Addresses() {
           <h1 className="text-2xl font-semibold tracking-tight text-navy-950">Saved addresses</h1>
           <button
             onClick={openAdd}
-            className="inline-flex h-10 items-center gap-1.5 text-sm font-semibold bg-navy-950 hover:bg-navy-900 text-white px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer"
           >
             <PlusIcon className="h-4 w-4" />
             Add address
@@ -314,7 +313,7 @@ export default function Addresses() {
                   <button
                     type="submit"
                     disabled={submitting || isSavingAddress}
-                    className="flex-1 h-12 bg-navy-950 hover:bg-navy-900 active:scale-[0.98] transition-colors text-white text-sm font-semibold rounded-xl disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                    className="flex-1 h-12 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white text-sm font-semibold rounded-xl disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                   >
                     {submitting || isSavingAddress ? (
                       <>

@@ -24,7 +24,9 @@ import {
   LogOutIcon,
   MailIcon,
   MapIcon,
+  MinusIcon,
   PhoneIcon,
+  PlusIcon,
   ReceiptIcon,
   ShieldCheckIcon,
   TagIcon,
@@ -190,7 +192,7 @@ export default function Profile() {
       </div>
       <MobileHeader title="Profile" />
 
-      <main className="bc-fade-in max-w-2xl w-full mx-auto px-4 py-4 sm:py-6 pb-24 lg:pb-12 space-y-4 flex-1">
+      <main className={`bc-fade-in max-w-2xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 ${Capacitor.isNativePlatform() ? "pb-24" : "pb-10"} lg:pb-12 space-y-4 flex-1`}>
         {successMsg && (
           <div role="status" className="bc-rise-in bg-emerald-50 ring-1 ring-inset ring-emerald-600/20 text-emerald-800 text-sm px-4 py-3 rounded-xl">
             {successMsg}
@@ -198,12 +200,10 @@ export default function Profile() {
         )}
 
         {/* Profile header: dark brand card with initials, contact details and a verified-number chip */}
-        <section className="bc-rise-in relative overflow-hidden rounded-2xl bg-navy-950 text-white p-4 sm:p-5 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.7)]">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-20 h-48 w-48 rounded-full bg-brand-500/25 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 left-1/4 h-36 w-36 rounded-full bg-sky-400/10 blur-3xl" />
+        <section className="bc-rise-in relative overflow-hidden rounded-2xl bg-navy-950 text-white p-4 sm:p-5">
 
           <div className="relative flex items-center gap-3.5 sm:gap-4">
-            <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-600 text-white text-xl sm:text-2xl font-semibold flex items-center justify-center shrink-0 select-none ring-4 ring-white/10 shadow-lg shadow-black/20">
+            <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-white/10 text-white text-xl sm:text-2xl font-semibold flex items-center justify-center shrink-0 select-none">
               {initials}
             </div>
 
@@ -292,7 +292,7 @@ export default function Profile() {
             <button
               type="submit"
               disabled={saving}
-              className="w-full h-12 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60"
+              className="w-full h-12 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60"
             >
               {saving ? "Saving…" : "Save changes"}
             </button>
@@ -308,7 +308,6 @@ export default function Profile() {
                 label: "Wallet",
                 link: "Passbook",
                 icon: WalletIcon,
-                chip: "bg-brand-50 text-brand-600 ring-brand-600/15",
                 onClick: () => setShowPassbookModal(true),
                 value:
                   loadingWallet && !walletData ? null : `₹${displayedWalletBalance.toLocaleString("en-IN")}`,
@@ -318,7 +317,6 @@ export default function Profile() {
                 label: "Coupons",
                 link: "View all",
                 icon: TagIcon,
-                chip: "bg-emerald-50 text-emerald-600 ring-emerald-600/15",
                 onClick: () => setShowCouponsModal(true),
                 value: activeCouponsCount,
               },
@@ -327,11 +325,10 @@ export default function Profile() {
                 label: "Orders",
                 link: "History",
                 icon: ReceiptIcon,
-                chip: "bg-sky-50 text-sky-600 ring-sky-600/15",
                 onClick: () => navigate("/orders"),
                 value: (ordersSummary?.totalOrders ?? myOrders.length) || 0,
               },
-            ].map(({ key, label, link, icon: Icon, chip, onClick, value }, i) => (
+            ].map(({ key, label, link, icon: Icon, onClick, value }, i) => (
               <button
                 key={key}
                 type="button"
@@ -339,7 +336,7 @@ export default function Profile() {
                 style={{ animationDelay: `${60 + i * 50}ms` }}
                 className="bc-rise-in group flex flex-col rounded-2xl bg-white p-3 sm:p-4 text-left ring-1 ring-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:ring-slate-300 hover:shadow-[0_14px_28px_-18px_rgba(15,23,42,0.4)] active:translate-y-0 active:scale-[0.98] cursor-pointer min-w-0"
               >
-                <span className={`grid h-9 w-9 place-items-center rounded-xl ring-1 ring-inset ${chip}`}>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600">
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
                 {value === null ? (
@@ -351,8 +348,8 @@ export default function Profile() {
                 )}
                 <span className="block text-xs text-slate-500">{label}</span>
                 <span className="mt-auto pt-2.5">
-                  <span className="flex items-center justify-between gap-1 border-t border-slate-100 pt-2.5 text-xs font-medium text-brand-700">
-                    <span className="truncate">{link}</span>
+                  <span className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-medium text-brand-700">
+                    <span>{link}</span>
                     <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </span>
@@ -400,7 +397,7 @@ export default function Profile() {
                   className={`flex-1 sm:flex-none h-10 text-sm font-semibold px-3 rounded-xl active:scale-[0.98] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                     copiedReferral
                       ? "bg-emerald-600 text-white"
-                      : "bg-navy-950 hover:bg-navy-900 text-white"
+                      : "border border-slate-200 bg-white hover:bg-slate-50 text-navy-950"
                   }`}
                 >
                   <CopyIcon className="h-4 w-4 shrink-0" />
@@ -587,7 +584,7 @@ export default function Profile() {
                         className={`h-9 text-sm font-semibold px-3.5 rounded-lg active:scale-[0.97] transition-colors cursor-pointer shrink-0 ${
                           copiedCode === c.code
                             ? "bg-emerald-600 text-white"
-                            : "bg-navy-950 hover:bg-navy-900 text-white"
+                            : "border border-slate-200 bg-white hover:bg-slate-50 text-navy-950"
                         }`}
                       >
                         {copiedCode === c.code ? "Copied" : "Copy"}
@@ -705,13 +702,13 @@ export default function Profile() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold text-xs ${
+                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-semibold text-xs ${
                             isPositive
                               ? "bg-emerald-100 text-emerald-700"
                               : "bg-rose-100 text-rose-700"
                           }`}
                         >
-                          {isPositive ? "↓" : "↑"}
+                          {isPositive ? <PlusIcon className="h-4 w-4" /> : <MinusIcon className="h-4 w-4" />}
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-navy-950 break-words">

@@ -11,7 +11,7 @@ import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import CatalogRetry from "../../components/CatalogRetry";
 import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
-import { GridIcon, PackageIcon } from "../../components/ui/Icons";
+import { CloseIcon, GridIcon, PackageIcon } from "../../components/ui/Icons";
 import Footer from "../../components/Footer";
 import MartCard from "../../components/mart/MartCard";
 import { Capacitor } from "@capacitor/core";
@@ -240,7 +240,7 @@ export default function Categories() {
         <SearchField value={searchQuery} onChange={setSearchQuery} onSubmit={handleSearch} />
       </MobileHeader>
 
-      <main className="bc-fade-in max-w-6xl w-full mx-auto px-4 pt-4 sm:pt-6 pb-24 lg:pb-12 space-y-7 flex-1">
+      <main className={`bc-fade-in max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 ${Capacitor.isNativePlatform() ? "pb-24" : "pb-10"} lg:pb-12 space-y-7 flex-1`}>
         <section className="space-y-3">
           <SectionHeader title="Shop by category" />
 
@@ -351,17 +351,17 @@ export default function Categories() {
                   className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 cursor-pointer"
                 >
                   {activePill}
-                  <span aria-hidden="true" className="text-slate-400">×</span>
+                  <CloseIcon className="h-3.5 w-3.5 text-slate-400" />
                   <span className="sr-only">Clear category filter</span>
                 </button>
                 {activeSubPill !== "All" && (
                   <button
                     type="button"
                     onClick={() => setActiveSubPill("All")}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-orange-50 px-3 text-[11px] font-semibold text-brand-700 ring-1 ring-orange-200 transition-colors hover:bg-orange-100 cursor-pointer"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 transition-colors hover:bg-brand-100 cursor-pointer"
                   >
                     {activeSubPill}
-                    <span aria-hidden="true" className="text-brand-500">×</span>
+                    <CloseIcon className="h-3.5 w-3.5 text-brand-500" />
                   </button>
                 )}
               </div>

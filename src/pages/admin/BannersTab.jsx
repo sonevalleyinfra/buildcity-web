@@ -54,7 +54,7 @@ export default function BannersTab() {
           </div>
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 self-start sm:self-auto"
+            className="bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 self-start sm:self-auto"
           >
             <span>{showForm ? "Close Form" : "Add banner"}</span>
           </button>
@@ -64,14 +64,14 @@ export default function BannersTab() {
         {showForm && (
           <form onSubmit={addSubmit} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4 animate-in fade-in duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h4 className="font-bold text-navy-900 text-xs">Create New Homepage Banner</h4>
+              <h4 className="font-semibold text-navy-900 text-xs">Create New Homepage Banner</h4>
               <span className="text-[11px] text-slate-400 font-medium">Recommended: 5:2 landscape banner (e.g. 1200×480 or 1000×400)</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1">Banner Image URL *</label>
+                  <label className="block text-xs font-semibold text-navy-900 mb-1">Banner Image URL *</label>
                   <input
                     type="url"
                     required
@@ -82,25 +82,25 @@ export default function BannersTab() {
                   />
                   {/* Quick Preset Buttons */}
                   <div className="flex flex-wrap gap-1.5 mt-2">
-                    <span className="text-[11px] text-slate-400 font-bold self-center">Presets:</span>
+                    <span className="text-[11px] text-slate-400 font-semibold self-center">Presets:</span>
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, imageUrl: "https://res.cloudinary.com/lbwxvqmg/image/upload/v1788936739/buildcitybanner.jpg", tag: "BUILD YOUR DREAM SPACE", title: "Quality Products. Best Prices." })}
-                      className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md cursor-pointer"
+                      className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md cursor-pointer"
                     >
                       Banner 1 (Cloudinary)
                     </button>
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, imageUrl: "https://res.cloudinary.com/lbwxvqmg/image/upload/v1788938503/banner3.png", tag: "DIRECT SITE DELIVERY", title: "Wholesale Rates. Zero Middlemen." })}
-                      className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md cursor-pointer"
+                      className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md cursor-pointer"
                     >
                       Banner 2 (Site Delivery)
                     </button>
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, imageUrl: "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791021553/banner_6.png.png", tag: "100% CERTIFIED MATERIALS", title: "Lab Tested. Site Delivered." })}
-                      className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md cursor-pointer"
+                      className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md cursor-pointer"
                     >
                       Banner 3 (Architectural)
                     </button>
@@ -109,29 +109,29 @@ export default function BannersTab() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Banner Tag / Small Header</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Banner Tag / Small Header</label>
                     <input
                       type="text"
                       placeholder="e.g. DIWALI MEGA SALE"
                       value={form.tag}
                       onChange={(e) => setForm({ ...form, tag: e.target.value.toUpperCase() })}
-                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold uppercase"
+                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold uppercase"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Main Heading / Title</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Main Heading / Title</label>
                     <input
                       type="text"
                       placeholder="e.g. Up to 25% OFF on Paints & Cement"
                       value={form.title}
                       onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1">Click Redirect Link (Target URL)</label>
+                  <label className="block text-xs font-semibold text-navy-900 mb-1">Click Redirect Link (Target URL)</label>
                   <input
                     type="text"
                     placeholder="e.g. /categories, /categories?cat=Cement, /search?q=Steel"
@@ -140,7 +140,7 @@ export default function BannersTab() {
                     className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-medium"
                   />
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    <span className="text-[11px] text-slate-400 font-bold self-center">Shortcuts:</span>
+                    <span className="text-[11px] text-slate-400 font-semibold self-center">Shortcuts:</span>
                     {["/services/construction", "/categories", "/categories?cat=Cement", "/categories?cat=Paints", "/categories?cat=Steel", "/categories?cat=Plumbing"].map((path) => (
                       <button
                         key={path}
@@ -157,13 +157,13 @@ export default function BannersTab() {
                 {/* Slider Position (Slide Number) & Active Selector */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100">
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">
                       Slider Position (Slide Number) *
                     </label>
                     <select
                       value={form.displayOrder}
                       onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
-                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold text-navy-900 focus:border-brand-500 cursor-pointer"
+                      className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none font-semibold text-navy-900 focus:border-brand-500 cursor-pointer"
                     >
                       <option value={1}>Slide 1 (First Slide)</option>
                       {sortedBanners.map((_, i) => (
@@ -185,7 +185,7 @@ export default function BannersTab() {
                       onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                       className="w-4 h-4 text-brand-600 rounded cursor-pointer"
                     />
-                    <label htmlFor="banner_active_checkbox" className="text-xs font-bold text-navy-900 cursor-pointer">
+                    <label htmlFor="banner_active_checkbox" className="text-xs font-semibold text-navy-900 cursor-pointer">
                       Active & Visible on Homepage
                     </label>
                   </div>
@@ -194,7 +194,7 @@ export default function BannersTab() {
 
               {/* Live Image Preview */}
               <div className="flex flex-col">
-                <label className="block text-xs font-bold text-navy-900 mb-1">Live Image Preview</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Live Image Preview</label>
                 <div className="flex-1 min-h-[160px] bg-slate-100 border-2 border-dashed border-slate-200 rounded-2xl overflow-hidden flex items-center justify-center relative group">
                   {form.imageUrl ? (
                     <img
@@ -208,7 +208,7 @@ export default function BannersTab() {
                   ) : (
                     <div className="text-center p-6 text-slate-400">
                       <p className="text-3xl mb-1"><ImageIcon className="h-[1em] w-[1em]" /></p>
-                      <p className="text-xs font-bold">No image URL provided</p>
+                      <p className="text-xs font-semibold">No image URL provided</p>
                       <p className="text-[11px]">Enter image URL above to preview</p>
                     </div>
                   )}
@@ -227,7 +227,7 @@ export default function BannersTab() {
               <button
                 type="submit"
                 disabled={busy === "add"}
-                className="px-5 py-2 text-xs font-bold text-white bg-brand-500 hover:bg-brand-600 active:scale-[0.98] rounded-xl shadow-xs disabled:opacity-50 flex items-center gap-1.5 cursor-pointer transition-all"
+                className="px-5 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 active:scale-[0.98] rounded-xl shadow-xs disabled:opacity-50 flex items-center gap-1.5 cursor-pointer transition-all"
               >
                 {busy === "add" ? (
                   <>
@@ -263,15 +263,15 @@ export default function BannersTab() {
                     <img
                       src={bImg}
                       alt={bTitle}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover"
                       onError={(e) => {
                         e.target.src = "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791020539/banner_5.png.png";
                       }}
                     />
-                    <span className={`absolute top-2 right-2 text-[11px] font-semibold px-2 py-0.5 rounded-full shadow-xs ${isActive ? "bg-emerald-500 text-white" : "bg-slate-700 text-white"}`}>
-                      {isActive ? "ACTIVE" : "INACTIVE"}
+                    <span className={`absolute top-2 right-2 text-[11px] font-semibold px-2 py-0.5 rounded-full shadow-xs ${isActive ? "bg-emerald-600 text-white" : "bg-slate-700 text-white"}`}>
+                      {isActive ? "Active" : "Inactive"}
                     </span>
-                    <span className="absolute bottom-2 left-2 text-[11px] font-semibold bg-navy-950/85 text-white px-2.5 py-1 rounded-lg backdrop-blur-xs flex items-center border border-white/20 shadow-md">
+                    <span className="absolute bottom-2 left-2 text-[11px] font-semibold bg-navy-950/85 text-white px-2.5 py-1 rounded-lg flex items-center">
                       Slide #{currentPos}
                     </span>
                   </div>
@@ -300,19 +300,19 @@ export default function BannersTab() {
                         type="button"
                         disabled={idx === 0 || busy !== null}
                         onClick={() => move(b, idx)}
-                        className="px-2.5 py-1 text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer active:scale-95 transition-all shadow-2xs"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] transition-all shadow-2xs"
                         title="Move Up"
                       >
-                        &larr; Up
+                        Move up
                       </button>
                       <button
                         type="button"
                         disabled={idx === sortedBanners.length - 1 || busy !== null}
                         onClick={() => move(b, idx + 2)}
-                        className="px-2.5 py-1 text-[11px] font-bold bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer active:scale-95 transition-all shadow-2xs"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] transition-all shadow-2xs"
                         title="Move Down"
                       >
-                        Down &rarr;
+                        Move down
                       </button>
                     </div>
                   </div>
@@ -339,7 +339,7 @@ export default function BannersTab() {
                   <button
                     disabled={busy === b.id}
                     onClick={() => run(b.id, () => toggleBannerActive(b))}
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                    className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
                       isActive
                         ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
                         : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
@@ -350,14 +350,14 @@ export default function BannersTab() {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setEditing({ ...b, imageUrl: bImg, targetUrl: bLink, isActive, displayOrder: currentPos })}
-                      className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1 cursor-pointer active:scale-95 transition-all"
+                      className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1 cursor-pointer active:scale-[0.98] transition-all"
                     >
                       Edit
                     </button>
                     <button
                       disabled={busy === `delete ${b.id}`}
                       onClick={() => askDelete(b)}
-                      className="text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1 cursor-pointer disabled:opacity-50 flex items-center gap-1 active:scale-95 transition-all"
+                      className="text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1 cursor-pointer disabled:opacity-50 flex items-center gap-1 active:scale-[0.98] transition-all"
                     >
                       {busy === `delete ${b.id}` ? (
                         <>
@@ -380,7 +380,7 @@ export default function BannersTab() {
         <div className="bc-fade-in fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
           <div className="bc-pop-in bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-bold text-navy-900 text-base">Edit Homepage Banner</h3>
+              <h3 className="font-semibold text-navy-900 text-base">Edit Homepage Banner</h3>
               <button onClick={() => setEditing(null)} className="text-slate-400 hover:text-navy-900 text-lg leading-none cursor-pointer"><CloseIcon className="h-4 w-4" /></button>
             </div>
             <form onSubmit={editSubmit} className="space-y-4">
@@ -397,7 +397,7 @@ export default function BannersTab() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Banner Image URL *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Banner Image URL *</label>
                 <input
                   type="url"
                   required
@@ -409,27 +409,27 @@ export default function BannersTab() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1">Tag / Small Header</label>
+                  <label className="block text-xs font-semibold text-navy-900 mb-1">Tag / Small Header</label>
                   <input
                     type="text"
                     value={editing.tag || ""}
                     onChange={(e) => setEditing({ ...editing, tag: e.target.value.toUpperCase() })}
-                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold uppercase"
+                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1">Main Heading</label>
+                  <label className="block text-xs font-semibold text-navy-900 mb-1">Main Heading</label>
                   <input
                     type="text"
                     value={editing.title || ""}
                     onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Click Redirect Link</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Click Redirect Link</label>
                 <input
                   type="text"
                   value={editing.targetUrl || ""}
@@ -452,13 +452,13 @@ export default function BannersTab() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100">
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1">
+                  <label className="block text-xs font-semibold text-navy-900 mb-1">
                     Slider Position (Slide Number)
                   </label>
                   <select
                     value={editing.displayOrder || 1}
                     onChange={(e) => setEditing({ ...editing, displayOrder: Number(e.target.value) })}
-                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold text-navy-900 focus:border-brand-500 cursor-pointer"
+                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none font-semibold text-navy-900 focus:border-brand-500 cursor-pointer"
                   >
                     {sortedBanners.map((_, i) => (
                       <option key={i + 1} value={i + 1}>
@@ -479,7 +479,7 @@ export default function BannersTab() {
                     onChange={(e) => setEditing({ ...editing, isActive: e.target.checked })}
                     className="w-4 h-4 text-brand-600 rounded cursor-pointer"
                   />
-                  <label htmlFor="edit_banner_active" className="text-xs font-bold text-navy-900 cursor-pointer">
+                  <label htmlFor="edit_banner_active" className="text-xs font-semibold text-navy-900 cursor-pointer">
                     Active & Visible on Homepage
                   </label>
                 </div>
@@ -496,7 +496,7 @@ export default function BannersTab() {
                 <button
                   type="submit"
                   disabled={busy === "edit"}
-                  className="px-5 py-2 text-xs font-bold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs disabled:opacity-50 flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+                  className="px-5 py-2 text-xs font-semibold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs disabled:opacity-50 flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
                 >
                   {busy === "edit" ? (
                     <>

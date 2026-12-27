@@ -62,7 +62,7 @@ function MartRow({ mart }) {
         <span className="text-xs text-slate-600">{unit}</span>
         <button
           type="submit" disabled={!changed || saving}
-          className="h-11 rounded-xl bg-navy-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+          className="h-11 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
         >
           {saving ? "Saving…" : "Save"}
         </button>

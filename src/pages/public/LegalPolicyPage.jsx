@@ -46,7 +46,7 @@ export default function LegalPolicyPage({ defaultPolicyId }) {
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link to="/" className="active:scale-95 transition-transform flex items-center">
+            <Link to="/" className="active:scale-[0.98] transition-transform flex items-center">
               <Logo size="sm" />
             </Link>
             <span className="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true" />

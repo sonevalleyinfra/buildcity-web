@@ -10,7 +10,6 @@ export default function NewOrderToast({ order, onView, onDismiss }) {
   return (
     <div key={order.id} className="fixed inset-x-3 top-3 z-50 sm:inset-x-auto sm:right-6 sm:top-6 sm:w-96 vd-toast" role="status" aria-live="polite">
       <div className="vd-hero relative flex items-start gap-3 overflow-hidden rounded-2xl border border-amber-300/30 p-4 text-white shadow-[0_24px_48px_-16px_rgba(7,19,43,0.55)]">
-        <span className="vd-blueprint absolute inset-0" aria-hidden="true" />
         <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-400 text-navy-950">
           <BellIcon className="h-5 w-5" />
         </span>
@@ -32,7 +31,7 @@ export default function NewOrderToast({ order, onView, onDismiss }) {
           <CloseIcon className="h-4 w-4" />
         </button>
         <span className="absolute inset-x-0 bottom-0 h-0.5 bg-white/10" aria-hidden="true">
-          <span className="vd-countdown vd-hairline block h-full" />
+          <span className="vd-countdown bg-amber-400 block h-full" />
         </span>
       </div>
     </div>

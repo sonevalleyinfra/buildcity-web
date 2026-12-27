@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
+import { AuthField, AuthHeading, AuthTabs, OtpField, SendOtpButton, TextButton } from "../../components/ui/AuthForm";
 import { useAuth } from "../../context/AuthContext";
 
 import { Capacitor } from "@capacitor/core";
@@ -160,9 +161,9 @@ export default function Login({ forceVendorMode = false }) {
             <Link
               to={`/register?phone=${cleanedMobile}&redirect=${encodeURIComponent(redirectTo)}`}
               state={location.state}
-              className="underline font-bold text-brand-600 block mt-1.5"
+              className="mt-1.5 block font-semibold underline underline-offset-2"
             >
-               Click here to Create Account →
+              Create an account
             </Link>
           </span>
         );
@@ -423,8 +424,6 @@ export default function Login({ forceVendorMode = false }) {
     }
   };
 
-  const footerVendorAction = null;
-
   const errorBox = (text) => text && (
     <div role="alert" className={`bc-fade-in mb-5 p-3.5 rounded-xl border text-sm leading-relaxed ${
       typeof text === "string" && (text.includes("Partner") || text.includes("Vendor") || text.includes("DR") || text.includes("Admin"))
@@ -435,514 +434,221 @@ export default function Login({ forceVendorMode = false }) {
     </div>
   );
 
-  return (
-    <AuthLayout footerRight={footerVendorAction}>
-      {!isVendorApp && mode === "standard" && (
-        <div className="flex items-center bg-slate-100/80 p-1 rounded-xl mb-6 border border-slate-200/80">
-          <button
-            type="button"
-            className="flex-1 py-2 text-xs font-black rounded-lg bg-white text-navy-900 shadow-2xs transition-all"
-          >
-             Customer Login
-          </button>
-          <Link
-            to={`/register?redirect=${encodeURIComponent(redirectTo)}`}
-            state={location.state}
-            className="flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 hover:text-navy-900 text-center transition-colors"
-          >
-             Create Account
-          </Link>
-        </div>
-      )}
+  const isStandard = mode !== "vendor";
+  const openPartnerView = (view) => {
+    setError("");
+    setOtpError("");
+    setSuccessMsg("");
+    setPartnerSubView(view);
+  };
+  const setReg = (field) => (e) => setRegForm({ ...regForm, [field]: e.target.value });
+  const setForgot = (field) => (e) => setForgotForm({ ...forgotForm, [field]: e.target.value });
+  const digits = (setter) => (e) => setter({ target: { value: e.target.value.replace(/\D/g, "") } });
 
-      <h1 className={mode === "vendor" ? "text-2xl font-semibold text-slate-900 mb-1 tracking-tight" : "text-2xl font-semibold text-navy-950 mb-1 tracking-tight"}>
-        {mode === "vendor"
-          ? partnerSubView === "register"
-            ? "Become a BuildCity partner"
-            : partnerSubView === "forgot"
-            ? "Reset password"
-            : "Partner sign in"
-          : "Welcome back"}
-      </h1>
-      <p className="text-sm text-slate-500 mb-6">
-        {mode === "vendor"
-          ? partnerSubView === "register"
-            ? "Fill in your shop details to join our vendor & supplier network."
-            : partnerSubView === "forgot"
-            ? "Verify your mobile number via OTP to set a new password."
-            : "Use your registered mobile number and password."
-          : step === "phone"
-          ? "Login with your registered phone number via OTP"
-          : `Enter the OTP sent to +91 ${phone}`}
-      </p>
+  const heading = isStandard
+    ? { title: "Welcome back", text: step === "phone" ? "Log in with an OTP sent to your registered mobile number." : `Enter the OTP sent to +91 ${phone}.` }
+    : partnerSubView === "register"
+    ? { title: "Become a BuildCity partner", text: "Add your shop details to start selling on BuildCity." }
+    : partnerSubView === "forgot"
+    ? { title: "Reset password", text: "Verify your mobile number to set a new password." }
+    : { title: "Partner sign in", text: "Use your registered mobile number and password." };
+
+  return (
+    <AuthLayout>
+      {!isVendorApp && isStandard && <AuthTabs active="login" redirectTo={redirectTo} state={location.state} />}
+
+      <AuthHeading title={heading.title}>{heading.text}</AuthHeading>
 
       {successMsg && (
-        <div role="status" className="bc-fade-in mb-5 rounded-xl bg-emerald-50 ring-1 ring-inset ring-emerald-600/20 px-3.5 py-3 text-sm text-emerald-800">
+        <div role="status" className="bc-fade-in mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800">
           {successMsg}
         </div>
       )}
 
-      {!(mode === "vendor" && partnerSubView !== "login") && errorBox(error)}
+      {(isStandard || partnerSubView === "login") && errorBox(error)}
 
-      {mode === "vendor" ? (
-        partnerSubView === "register" ? (
-          /* ============================================================== */
-          /* 1. BECOME A PARTNER / VENDOR REGISTRATION FORM                 */
-          /* ============================================================== */
-          <form onSubmit={handlePartnerRegisterSubmit} noValidate className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Shop / Business Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={regForm.shopName}
-                onChange={(e) => setRegForm({ ...regForm, shopName: e.target.value })}
-                placeholder="e.g. Shree Ram Hardware & Building Materials"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-500 font-medium"
-              />
-            </div>
+      {!isStandard && partnerSubView === "register" ? (
+        <form onSubmit={handlePartnerRegisterSubmit} noValidate className="space-y-4">
+          <AuthField label="Shop name" required value={regForm.shopName} onChange={setReg("shopName")} placeholder="e.g. Shree Ram Hardware & Building Materials" />
+          <AuthField label="Owner name" required value={regForm.ownerName} onChange={setReg("ownerName")} placeholder="e.g. Ramesh Kumar" />
+          <AuthField
+            label="Mobile number"
+            prefix="+91"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={regForm.phone}
+            onChange={digits(setReg("phone"))}
+            placeholder="10-digit number"
+            action={<SendOtpButton cooldown={regCooldown} sent={regOtpSent} disabled={loading || regCooldown > 0} onClick={handleRegisterPartnerSendOtp} />}
+          />
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Owner / Contact Person *
-              </label>
-              <input
-                type="text"
-                required
-                value={regForm.ownerName}
-                onChange={(e) => setRegForm({ ...regForm, ownerName: e.target.value })}
-                placeholder="e.g. Ramesh Kumar"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-500 font-medium"
-              />
-            </div>
+          {errorBox(otpError)}
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Mobile Number (For Login & OTP) *
-              </label>
-              <div className="flex gap-2">
-                <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-brand-500">
-                  <span className="text-xs text-slate-500 shrink-0 font-bold">+91</span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={regForm.phone}
-                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value.replace(/\D/g, "") })}
-                    placeholder="10-digit number"
-                    className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none font-bold"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={loading || regCooldown > 0}
-                  onClick={handleRegisterPartnerSendOtp}
-                  className="px-3.5 h-11 text-xs font-bold rounded-xl bg-slate-900 hover:bg-slate-800 text-white shrink-0 disabled:opacity-50 cursor-pointer active:scale-95 transition-all"
-                >
-                  {regCooldown > 0 ? `${regCooldown}s` : regOtpSent ? "Resend OTP" : "Send OTP"}
-                </button>
-              </div>
-            </div>
+          {regOtpSent && <OtpField label="6-digit OTP" value={regForm.otp} onChange={digits(setReg("otp"))} placeholder="Enter SMS OTP" />}
 
-            {errorBox(otpError)}
+          <AuthField label="District" value={regForm.district} onChange={setReg("district")}>
+            <option value="Varanasi">Varanasi</option>
+            <option value="Prayagraj">Prayagraj</option>
+            <option value="Mirzapur">Mirzapur</option>
+            <option value="Jaunpur">Jaunpur</option>
+          </AuthField>
+          <AuthField label="Shop address" optional value={regForm.address} onChange={setReg("address")} placeholder="e.g. Near Shiv Mandir, Main Road" />
 
-            {regOtpSent && (
-              <div>
-                <label className="block text-xs font-bold text-brand-700 mb-1">
-                  Enter 6-digit OTP sent to Mobile *
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={regForm.otp}
-                  onChange={(e) => setRegForm({ ...regForm, otp: e.target.value.replace(/\D/g, "") })}
-                  placeholder="Enter SMS OTP"
-                  className="h-11 w-full rounded-xl border border-brand-300 bg-brand-50/50 px-3.5 text-sm font-bold text-center tracking-widest text-slate-900 outline-none focus:border-brand-600 focus:bg-white"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                District / Delivery Region *
-              </label>
-              <select
-                value={regForm.district}
-                onChange={(e) => setRegForm({ ...regForm, district: e.target.value })}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-brand-500 font-medium"
-              >
-                <option value="Varanasi">Varanasi</option>
-                <option value="Prayagraj">Prayagraj</option>
-                <option value="Mirzapur">Mirzapur</option>
-                <option value="Jaunpur">Jaunpur</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Shop Address / Landmark (Optional)
-              </label>
-              <input
-                type="text"
-                value={regForm.address}
-                onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                placeholder="e.g. Near Shiv Mandir, Main Road"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-500"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Create Password *
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={regForm.password}
-                  onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
-                  placeholder="Min 8 characters"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-brand-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Confirm Password *
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={regForm.confirmPassword}
-                  onChange={(e) => setRegForm({ ...regForm, confirmPassword: e.target.value })}
-                  placeholder="Re-enter password"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-brand-500"
-                />
-              </div>
-            </div>
-
-            {errorBox(error)}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white transition-colors hover:bg-brand-700 cursor-pointer disabled:opacity-60 shadow-xs mt-2"
-            >
-              {loading && <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />}
-              {loading ? "Submitting Request..." : "Register as Partner"}
-            </button>
-
-            <div className="text-center pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setError("");
-                  setOtpError("");
-                  setSuccessMsg("");
-                  setPartnerSubView("login");
-                }}
-                className="text-xs font-bold text-slate-600 hover:text-brand-600 cursor-pointer underline"
-              >
-                ← Already have an account? Sign In
-              </button>
-            </div>
-          </form>
-        ) : partnerSubView === "forgot" ? (
-          /* ============================================================== */
-          /* 2. FORGOT PASSWORD (OTP RESET) FORM                            */
-          /* ============================================================== */
-          <form onSubmit={handleForgotSubmit} noValidate className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Registered Mobile Number *
-              </label>
-              <div className="flex gap-2">
-                <div className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-brand-500">
-                  <span className="text-xs text-slate-500 shrink-0 font-bold">+91</span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={forgotForm.phone}
-                    onChange={(e) => setForgotForm({ ...forgotForm, phone: e.target.value.replace(/\D/g, "") })}
-                    placeholder="10-digit number"
-                    className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none font-bold"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={loading || forgotCooldown > 0}
-                  onClick={handleForgotSendOtp}
-                  className="px-3.5 h-11 text-xs font-bold rounded-xl bg-slate-900 hover:bg-slate-800 text-white shrink-0 disabled:opacity-50 cursor-pointer active:scale-95 transition-all"
-                >
-                  {forgotCooldown > 0 ? `${forgotCooldown}s` : forgotOtpSent ? "Resend OTP" : "Send OTP"}
-                </button>
-              </div>
-            </div>
-
-            {errorBox(otpError)}
-
-            {forgotOtpSent && (
-              <div>
-                <label className="block text-xs font-bold text-brand-700 mb-1">
-                  Enter 6-digit OTP received via SMS *
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={forgotForm.otp}
-                  onChange={(e) => setForgotForm({ ...forgotForm, otp: e.target.value.replace(/\D/g, "") })}
-                  placeholder="Enter SMS OTP"
-                  className="h-11 w-full rounded-xl border border-brand-300 bg-brand-50/50 px-3.5 text-sm font-bold text-center tracking-widest text-slate-900 outline-none focus:border-brand-600 focus:bg-white"
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  New Password *
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={forgotForm.newPassword}
-                  onChange={(e) => setForgotForm({ ...forgotForm, newPassword: e.target.value })}
-                  placeholder="Min 8 characters"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-brand-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Confirm Password *
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={forgotForm.confirmPassword}
-                  onChange={(e) => setForgotForm({ ...forgotForm, confirmPassword: e.target.value })}
-                  placeholder="Re-enter password"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-brand-500"
-                />
-              </div>
-            </div>
-
-            {errorBox(error)}
-
-            <button
-              type="submit"
-              disabled={loading || !forgotOtpSent}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white transition-colors hover:bg-brand-700 cursor-pointer disabled:opacity-60 shadow-xs mt-2"
-            >
-              {loading && <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />}
-              {loading ? "Resetting Password..." : "Reset Password & Login"}
-            </button>
-
-            <div className="text-center pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setError("");
-                  setOtpError("");
-                  setSuccessMsg("");
-                  setPartnerSubView("login");
-                }}
-                className="text-xs font-bold text-slate-600 hover:text-brand-600 cursor-pointer underline"
-              >
-                ← Back to Partner Sign In
-              </button>
-            </div>
-          </form>
-        ) : (
-          /* ============================================================== */
-          /* 3. PARTNER SIGN IN (LOGIN) FORM                                */
-          /* ============================================================== */
-          <form onSubmit={handleVendorPasswordLogin} noValidate className="space-y-4">
-            <div>
-              <label htmlFor="partner-phone" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Mobile number
-              </label>
-              <div className="flex h-12 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 transition-colors focus-within:border-slate-400">
-                <span className="text-sm text-slate-500 shrink-0">+91</span>
-                <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
-                <input
-                  id="partner-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                  placeholder="10-digit number"
-                  className="w-full bg-transparent text-base text-slate-900 placeholder:text-slate-400 outline-none font-medium"
-                  autoFocus
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="partner-password" className="block text-sm font-medium text-slate-700">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError("");
-                    setOtpError("");
-                    setSuccessMsg("");
-                    setForgotForm({ phone: phone || "", otp: "", newPassword: "", confirmPassword: "" });
-                    setPartnerSubView("forgot");
-                  }}
-                  className="text-xs font-bold text-brand-600 hover:text-brand-700 cursor-pointer"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-              <input
-                id="partner-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white transition-colors hover:bg-brand-700 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {loading && <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" aria-hidden="true" />}
-              {loading ? "Signing in" : "Sign in"}
-            </button>
-
-            {/* Become a Partner Callout */}
-            <div className="pt-4 mt-2 border-t border-slate-200/80 text-center">
-              <p className="text-xs text-slate-500 font-medium mb-2">New dealer or material supplier?</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setError("");
-                  setOtpError("");
-                  setSuccessMsg("");
-                  setRegForm({
-                    shopName: "",
-                    ownerName: "",
-                    phone: phone || "",
-                    district: "Varanasi",
-                    address: "",
-                    password: "",
-                    confirmPassword: "",
-                    otp: "",
-                  });
-                  setPartnerSubView("register");
-                }}
-                className="w-full py-2.5 px-3 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                Become a partner — register your shop
-              </button>
-            </div>
-          </form>
-        )
-      ) : step === "phone" ? (
-        /* Customer phone number daal kar OTP request karne ka form */
-        <form onSubmit={handleSendOtp} noValidate>
-          <label className="block text-sm font-medium text-navy-900 mb-1.5">
-            Phone Number
-          </label>
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 mb-6 focus-within:border-brand-500">
-            <span className="text-sm text-slate-500 shrink-0">+91</span>
-            <span className="text-slate-200">|</span>
-            <input
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-              placeholder="Enter 10-digit mobile number"
-              className="w-full bg-transparent text-sm text-navy-900 placeholder:text-slate-400 outline-none font-bold"
-              autoFocus
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AuthField label="Password" type="password" autoComplete="new-password" required value={regForm.password} onChange={setReg("password")} placeholder="Min 8 characters" />
+            <AuthField label="Confirm password" type="password" autoComplete="new-password" required value={regForm.confirmPassword} onChange={setReg("confirmPassword")} placeholder="Re-enter password" />
           </div>
 
-          <Button type="submit" disabled={loading}>
-            {loading ? "Sending OTP..." : "Continue with OTP"}
-          </Button>
+          {errorBox(error)}
 
-          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-            <p className="text-xs text-slate-500 font-medium">
-              Don't have an account yet?{" "}
-              <Link
-                to={`/register?redirect=${encodeURIComponent(redirectTo)}`}
-                state={location.state}
-                className="font-black text-brand-600 hover:text-brand-700 underline ml-1 inline-flex items-center gap-0.5"
-              >
-                Create Account (Register) →
-              </Link>
-            </p>
-            {!Capacitor.isNativePlatform() && !isVendorApp && (
-              <div className="mt-4 pt-3 border-t border-slate-100">
-                <Link
-                  to="/vendor/login"
-                  className="text-xs font-bold text-slate-500 hover:text-brand-600 transition-colors inline-flex items-center gap-1"
-                >
-                  Looking for Partner / Vendor Login? Click here →
-                </Link>
-              </div>
-            )}
+          <Button type="submit" loading={loading}>{loading ? "Submitting…" : "Register as Partner"}</Button>
+          <div className="text-center">
+            <TextButton onClick={() => openPartnerView("login")}>Already a partner? Sign in</TextButton>
           </div>
         </form>
-      ) : (
-        /* Customer OTP daal kar login verify karne ka form */
-        <form onSubmit={handleVerify} noValidate>
-          <label className="block text-sm font-medium text-navy-900 mb-1.5">
-            One-Time Password
-          </label>
-          <input
-            type="text"
+      ) : !isStandard && partnerSubView === "forgot" ? (
+        <form onSubmit={handleForgotSubmit} noValidate className="space-y-4">
+          <AuthField
+            label="Registered mobile number"
+            prefix="+91"
+            type="tel"
             inputMode="numeric"
-            maxLength={6}
+            maxLength={10}
+            value={forgotForm.phone}
+            onChange={digits(setForgot("phone"))}
+            placeholder="10-digit number"
+            action={<SendOtpButton cooldown={forgotCooldown} sent={forgotOtpSent} disabled={loading || forgotCooldown > 0} onClick={handleForgotSendOtp} />}
+          />
+
+          {errorBox(otpError)}
+
+          {forgotOtpSent && <OtpField label="6-digit OTP" value={forgotForm.otp} onChange={digits(setForgot("otp"))} placeholder="Enter SMS OTP" />}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AuthField label="New password" type="password" autoComplete="new-password" required value={forgotForm.newPassword} onChange={setForgot("newPassword")} placeholder="Min 8 characters" />
+            <AuthField label="Confirm password" type="password" autoComplete="new-password" required value={forgotForm.confirmPassword} onChange={setForgot("confirmPassword")} placeholder="Re-enter password" />
+          </div>
+
+          {errorBox(error)}
+
+          <Button type="submit" loading={loading} disabled={!forgotOtpSent}>{loading ? "Saving…" : "Set new password"}</Button>
+          <div className="text-center">
+            <TextButton onClick={() => openPartnerView("login")}>Back to sign in</TextButton>
+          </div>
+        </form>
+      ) : !isStandard ? (
+        <form onSubmit={handleVendorPasswordLogin} noValidate className="space-y-4">
+          <AuthField
+            id="partner-phone"
+            label="Mobile number"
+            prefix="+91"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            maxLength={10}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+            placeholder="10-digit number"
+            autoFocus
+          />
+          <AuthField
+            id="partner-password"
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter password"
+            labelAction={
+              <TextButton
+                accent
+                onClick={() => {
+                  setForgotForm({ phone: phone || "", otp: "", newPassword: "", confirmPassword: "" });
+                  openPartnerView("forgot");
+                }}
+              >
+                Forgot password?
+              </TextButton>
+            }
+          />
+
+          <Button type="submit" loading={loading}>{loading ? "Signing in" : "Sign in"}</Button>
+
+          <div className="space-y-3 border-t border-slate-200 pt-5 text-center">
+            <p className="text-sm text-slate-500">New dealer or material supplier?</p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setRegForm({
+                  shopName: "",
+                  ownerName: "",
+                  phone: phone || "",
+                  district: "Varanasi",
+                  address: "",
+                  password: "",
+                  confirmPassword: "",
+                  otp: "",
+                });
+                openPartnerView("register");
+              }}
+            >
+              Become a partner
+            </Button>
+          </div>
+        </form>
+      ) : step === "phone" ? (
+        <form onSubmit={handleSendOtp} noValidate className="space-y-4">
+          <AuthField
+            label="Mobile number"
+            prefix="+91"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+            placeholder="Enter 10-digit mobile number"
+            autoFocus
+          />
+          <Button type="submit" loading={loading}>{loading ? "Sending OTP…" : "Continue with OTP"}</Button>
+
+          {!Capacitor.isNativePlatform() && !isVendorApp && (
+            <p className="border-t border-slate-200 pt-5 text-center text-sm text-slate-500">
+              Selling on BuildCity?{" "}
+              <Link to="/vendor/login" className="font-semibold text-brand-700 hover:text-brand-600">
+                Partner sign in
+              </Link>
+            </p>
+          )}
+        </form>
+      ) : (
+        <form onSubmit={handleVerify} noValidate className="space-y-4">
+          <OtpField
+            label="6-digit OTP"
             value={otp}
             onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
             placeholder="Enter 6-digit OTP"
             autoFocus
-            className="w-full text-center tracking-[0.5em] text-lg font-bold rounded-xl border border-slate-200 bg-white px-3.5 py-3 mb-5 outline-none focus:border-brand-500 shadow-2xs"
           />
+          <Button type="submit" loading={loading}>{loading ? "Verifying…" : "Verify & Login"}</Button>
 
-          <Button type="submit" disabled={loading}>
-            {loading ? "Verifying..." : "Verify & Login"}
-          </Button>
-
-          <div className="flex items-center justify-between mt-5 pt-3 border-t border-slate-100">
-            <button
-              type="button"
+          <div className="flex items-center justify-between gap-3">
+            <TextButton
               onClick={() => {
                 setStep("phone");
                 setOtp("");
                 setError("");
               }}
-              className="text-xs font-semibold text-slate-500 hover:text-navy-900 cursor-pointer transition-colors"
             >
-              ← Change Number
-            </button>
-
+              Change number
+            </TextButton>
             {cooldown > 0 ? (
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100/90 border border-slate-200 px-3 py-1.5 rounded-xl shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0" aria-hidden="true" />
-                <span>Resend OTP in</span>
-                <span className="font-mono font-semibold text-navy-950 tabular-nums">{formatCooldown(cooldown)}</span>
-              </div>
+              <span className="py-1 text-sm text-slate-500 tabular-nums">Resend OTP in {formatCooldown(cooldown)}</span>
             ) : (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleSendOtp}
-                className="text-xs font-extrabold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
-              >
-                 Resend OTP
-              </button>
+              <TextButton accent disabled={loading} onClick={handleSendOtp}>
+                Resend OTP
+              </TextButton>
             )}
           </div>
         </form>

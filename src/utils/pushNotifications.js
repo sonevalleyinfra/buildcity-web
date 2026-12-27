@@ -103,7 +103,6 @@ export async function preRegisterDeviceTokenOnBoot() {
 
       await PushNotifications.addListener("registration", (token) => {
         if (!token?.value) return;
-        console.log("📱 Device FCM Token ready on boot:", token.value.substring(0, 15) + "...");
         try {
           localStorage.setItem("vendor_fcm_token", token.value);
           localStorage.setItem("buildcity_permanent_device_token", token.value);
@@ -208,14 +207,12 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
       // 2. Attach listeners FIRST before calling register()
       await PushNotifications.addListener("registration", async (token) => {
         if (!token?.value) return;
-        console.log("📱 FCM Registration Token obtained:", token.value.substring(0, 15) + "...");
         try {
           localStorage.setItem("vendor_fcm_token", token.value);
           localStorage.setItem("buildcity_permanent_device_token", token.value);
         } catch {}
         try {
           await syncTokenWithBackend(vendorId, token.value, phone);
-          console.log(`✅ FCM token synced with backend for vendor: ${vendorId}`);
         } catch (err) {
           console.warn("FCM token sync note:", err.message);
         }
@@ -227,7 +224,6 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
 
       // ⚡ Foreground notification received: Play loud sound + vibrate + show Android system heads-up alert!
       await PushNotifications.addListener("pushNotificationReceived", async (notification) => {
-        console.log("🔔 Push Notification received (Foreground):", notification.title);
         playOrderAlertChime();
         triggerOrderVibration();
 
@@ -275,7 +271,6 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
 
       // ⚡ User clicked notification (App opened / resumed from background or killed state)
       await PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
-        console.log("👉 Push notification clicked:", action.notification?.data);
         const data = action.notification?.data || {};
         const orderId = data.orderId || data.id || data.orderNumber;
         const cleanOrderNumber = data.orderNumber || orderId;
@@ -330,7 +325,6 @@ export async function unregisterVendorPushNotifications(vendorId) {
   isRegistered = false;
   currentRegisteredVendorId = null;
   lastSyncedTokenKey = null;
-  console.log(`🔒 Vendor FCM token successfully unlinked on logout for vendor: ${vendorId || "current"}`);
 }
 
 let isCustomerRegistered = false;
@@ -391,7 +385,6 @@ export async function initCustomerPushNotifications(userId, meta = {}) {
 
       await PushNotifications.addListener("registration", async (token) => {
         if (!token?.value) return;
-        console.log("📱 Customer FCM Registration Token ready:", token.value.substring(0, 15) + "...");
         try {
           localStorage.setItem("customer_fcm_token", token.value);
           localStorage.setItem("buildcity_permanent_device_token", token.value);
@@ -402,7 +395,6 @@ export async function initCustomerPushNotifications(userId, meta = {}) {
       });
 
       await PushNotifications.addListener("pushNotificationReceived", async (notification) => {
-        console.log("🔔 Customer push notification received (Foreground):", notification.title);
         playOrderAlertChime();
         triggerOrderVibration();
 
@@ -467,6 +459,5 @@ export async function unregisterCustomerPushNotifications(userId) {
   isCustomerRegistered = false;
   currentRegisteredCustomerId = null;
   lastSyncedCustomerTokenKey = null;
-  console.log(`🔒 Customer FCM token successfully unlinked on logout for: ${userId || "current"}`);
 }
 

@@ -31,7 +31,7 @@ export default function Footer() {
   const linkClass = "text-slate-400 hover:text-white transition-colors inline-block py-1";
 
   return (
-    <footer data-storefront className="relative z-20 bg-[#07132B] text-slate-300 pt-10 pb-24 lg:pb-8">
+    <footer data-storefront className="relative z-20 bg-navy-950 text-slate-300 pt-10 pb-24 lg:pb-8">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <ul className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 pb-8 mb-8 border-b border-white/10">
           {TRUST_POINTS.map(({ icon: Icon, title, text }) => (
@@ -53,12 +53,8 @@ export default function Footer() {
               <Logo variant="light" size="md" />
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-slate-400">
-              {COMPANY_CONTACT.tagline}. Connecting contractors, builders, retailers and homeowners with verified local material suppliers.
+              Cement, steel, paint and other building material from local shops, delivered to homes and construction sites in eastern Uttar Pradesh.
             </p>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-md bg-white/5 px-2.5 py-1 text-slate-300 ring-1 ring-white/10">B2B & B2C</span>
-              <span className="rounded-md bg-white/5 px-2.5 py-1 text-slate-300 ring-1 ring-white/10">Eastern Uttar Pradesh</span>
-            </div>
           </div>
 
           <nav className="lg:col-span-3" aria-label="Policies">

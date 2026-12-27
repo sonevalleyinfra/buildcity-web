@@ -201,7 +201,7 @@ function TmtMart() {
       <div className="hidden lg:block"><Navbar /></div>
       <MobileHeader title={MARTS.tmt.name} fallback="/" />
 
-      <main className={`bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 pt-3 lg:pb-12 lg:pt-8 ${hasBoard ? "pb-60" : "pb-24"}`}>
+      <main className={`bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 sm:px-6 pt-4 sm:pt-6 lg:pb-12 ${hasBoard ? "pb-60" : "pb-24"}`}>
         {hasBoard ? (
           <header className="relative overflow-hidden rounded-2xl bg-navy-950 px-5 pb-4 pl-6 pt-4 text-white lg:flex lg:items-end lg:justify-between lg:gap-10 lg:px-8 lg:py-6 lg:pl-10">
             <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-brand-500" style={RIBS} />

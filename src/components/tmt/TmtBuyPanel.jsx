@@ -166,7 +166,7 @@ export default function TmtBuyPanel({ product, onBuyNow }) {
           </button>
           <button
             type="button" onClick={() => onBuyNow(line)} disabled={shortKg > 0} aria-describedby={shortKg > 0 ? minimumId : undefined}
-            className="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(154,52,18,0.3)] transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none"
+            className="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none"
           >
             Buy Now
           </button>

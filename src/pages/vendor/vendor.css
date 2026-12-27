@@ -1,26 +1,8 @@
 /* Vendor app motion — calm, purposeful, and off under prefers-reduced-motion */
 
-/* Colour: the storefront landing hero (deep navy gradient + warm orange glow)
-   carried into the partner app for headline surfaces */
+/* Headline surfaces share the storefront navy */
 .vd-hero {
-  background-color: #07132b;
-  background-image:
-    radial-gradient(120% 140% at 100% 0%, rgba(234, 88, 12, 0.24) 0%, rgba(234, 88, 12, 0) 48%),
-    linear-gradient(100deg, #07132b 0%, #0a1a3a 55%, #0d224d 100%);
-}
-/* Faint blueprint grid, fading in from the right */
-.vd-blueprint {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 22px 22px;
-  -webkit-mask-image: linear-gradient(115deg, transparent 30%, #000 100%);
-  mask-image: linear-gradient(115deg, transparent 30%, #000 100%);
-  pointer-events: none;
-}
-/* Brand hairline: the orange-to-amber of the roof mark */
-.vd-hairline {
-  background-image: linear-gradient(90deg, #c2410c 0%, #f97316 55%, #fbbf24 100%);
+  background-color: var(--color-navy-950, #0f172a);
 }
 
 /* Soft ring pulse for the one thing that needs the vendor right now */

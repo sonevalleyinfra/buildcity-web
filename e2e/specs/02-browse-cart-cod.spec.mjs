@@ -39,7 +39,7 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
   await expect(page.locator('input[type="text"][readonly]')).toHaveValue(REGION_NAME);
   await page.getByRole("button", { name: /Save & Select Delivery Address/ }).click();
   await expect(page.getByText(`Plot ${runId()}, E2E Site Road`).first()).toBeVisible();
-  await expect(page.getByText("✓ Deliverable").first()).toBeVisible();
+  await expect(page.getByText("Deliverable", { exact: true }).first()).toBeVisible();
   await expect(page.locator('input[name="address"]:checked')).toHaveCount(1);
 
   // Pay with COD (the only method) and place the order.

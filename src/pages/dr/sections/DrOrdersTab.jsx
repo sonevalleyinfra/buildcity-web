@@ -25,11 +25,11 @@ import { statusConfirm } from "../../../utils/orderActions";
 
 const ORDER_FILTERS = [
   { key: "ALL", label: "All open", dot: null },
-  { key: "PENDING", label: "Pending", dot: "bg-amber-400" },
+  { key: "PENDING", label: "Pending", dot: "bg-coral-500" },
   { key: "PROCESSING", label: "Processing", dot: "bg-sky-500" },
   { key: "OUT_FOR_DELIVERY", label: "Out for delivery", dot: "bg-indigo-500" },
   { key: "DELIVERED", label: "Delivered", dot: "bg-emerald-500" },
-  { key: "COMPLETED", label: "Completed", dot: "bg-teal-500" },
+  { key: "COMPLETED", label: "Completed", dot: "bg-teal-600" },
   { key: "CANCELLED", label: "Cancelled", dot: "bg-rose-400" },
 ];
 
@@ -109,7 +109,7 @@ export default function DrOrdersTab({
             <SearchField
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Search order ID, customer, phone..."
+              placeholder="Search order, name or phone"
             />
           </div>
         </div>
@@ -182,7 +182,7 @@ export default function DrOrdersTab({
                 key={ord.id}
                 style={{ "--i": idx }}
                 className={cx(
-                  "relative flex flex-col justify-between overflow-hidden p-4 sm:p-5 transition-shadow duration-300 hover:shadow-[0_12px_28px_-18px_rgba(15,23,42,0.2)]",
+                  "relative flex flex-col justify-between overflow-hidden p-4 sm:p-5 transition-shadow duration-300",
                   isTransitioning && "ring-2 ring-brand-500/30"
                 )}
               >
@@ -190,7 +190,7 @@ export default function DrOrdersTab({
                 {/* Status Transition Top Progress Bar */}
                 {isTransitioning && (
                   <span className="absolute inset-x-0 top-0 h-0.5 overflow-hidden z-10" aria-hidden="true">
-                    <span className="vd-indeterminate block h-full w-2/5 bg-gradient-to-r from-brand-500 to-amber-400" />
+                    <span className="vd-indeterminate block h-full w-2/5 bg-brand-600" />
                   </span>
                 )}
 
@@ -227,7 +227,7 @@ export default function DrOrdersTab({
                     {custPhone && (
                       <a
                         href={`tel:${custPhone}`}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition-colors hover:bg-emerald-100 active:scale-95"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition-colors hover:bg-emerald-100 active:scale-[0.98]"
                       >
                         <PhoneIcon className="h-3.5 w-3.5" />
                         Call
@@ -298,7 +298,7 @@ export default function DrOrdersTab({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         {ord.couponCode && (
-                          <span className="inline-flex items-center rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-700 ring-1 ring-inset ring-purple-600/20">
+                          <span className="inline-flex items-center rounded bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-600/20">
                             {ord.couponCode}{" "}
                             {Number(ord.discountAmount) > 0 ? `(-${inr(ord.discountAmount)})` : ""}
                           </span>
@@ -314,7 +314,7 @@ export default function DrOrdersTab({
                     {!isTransitioning && (
                       <div className="flex items-center gap-2">
                         {isCompletedLocked ? (
-                          <span className="inline-flex h-11 items-center rounded-xl bg-teal-50 px-3.5 text-xs font-bold text-teal-800 ring-1 ring-inset ring-teal-600/20">
+                          <span className="inline-flex h-11 items-center rounded-xl bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 ring-1 ring-inset ring-teal-600/20">
                             Completed
                           </span>
                         ) : (

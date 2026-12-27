@@ -383,7 +383,7 @@ export default function Cart() {
       </div>
       <MobileHeader title={`Cart (${items.length})`} showCart={false} />
 
-      <main className="bc-fade-in max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-28 md:pb-12 w-full min-w-0">
+      <main className="bc-fade-in max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-28 md:pb-12 w-full min-w-0">
         <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-navy-950 mb-5">
           Cart <span className="text-slate-400 font-normal tabular-nums">({items.length})</span>
         </h1>
@@ -418,7 +418,7 @@ export default function Cart() {
             <button
               disabled={isUpdatingPrices}
               onClick={handleUpdateRegionPrices}
-              className="w-full sm:w-auto h-11 bg-navy-950 hover:bg-navy-900 active:scale-[0.98] text-white text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
+              className="w-full sm:w-auto h-11 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
             >
               {isUpdatingPrices ? (
                 <>
@@ -484,7 +484,7 @@ export default function Cart() {
                         </Link>
                         <button
                           onClick={() => removeItem(item.id)}
-                          className="-mr-1 -mt-1 flex h-9 w-9 items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl shrink-0 transition-colors cursor-pointer active:scale-95"
+                          className="-mr-1 -mt-1 flex h-9 w-9 items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl shrink-0 transition-colors cursor-pointer active:scale-[0.98]"
                           title="Remove item"
                           aria-label={`Remove ${item.name}`}
                         >
@@ -628,7 +628,7 @@ export default function Cart() {
                     />
                     <button
                       type="submit"
-                      className="h-11 bg-navy-950 hover:bg-navy-900 text-white font-semibold text-sm px-4 rounded-xl active:scale-[0.98] transition-colors cursor-pointer shrink-0"
+                      className="h-11 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 font-semibold text-sm px-4 rounded-xl active:scale-[0.98] transition-colors cursor-pointer shrink-0"
                     >
                       Apply
                     </button>
@@ -808,12 +808,12 @@ export default function Cart() {
               <button
                 disabled={hasUnavailableItems || hasRegionMismatch}
                 onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : looseToAdd > 0 ? fixLooseMinimums : handleProceedToCheckout}
-                className={`w-full h-12 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 ${
+                className={`hidden w-full h-12 text-sm font-semibold rounded-xl transition-colors md:flex items-center justify-center gap-2 ${
                   hasUnavailableItems
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                     : hasRegionMismatch
                     ? "bg-slate-100 text-slate-500 cursor-not-allowed"
-                    : "bg-brand-600 hover:bg-brand-700 text-white shadow-[0_1px_2px_rgba(154,52,18,0.3)] active:scale-[0.98] cursor-pointer"
+                    : "bg-brand-600 hover:bg-brand-700 text-white active:scale-[0.98] cursor-pointer"
                 }`}
               >
                 {hasUnavailableItems
@@ -912,7 +912,7 @@ export default function Cart() {
 
                   <button
                     onClick={() => handleApplyCoupon(c.code)}
-                    className="h-9 bg-navy-950 hover:bg-navy-900 text-white font-semibold text-sm px-3.5 rounded-xl active:scale-[0.98] transition-colors cursor-pointer shrink-0"
+                    className="h-9 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 font-semibold text-sm px-3.5 rounded-xl active:scale-[0.98] transition-colors cursor-pointer shrink-0"
                   >
                     Apply
                   </button>

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
-import { CheckIcon, ClockIcon, CloseIcon, PhoneIcon, PinIcon, StoreIcon, WhatsAppIcon } from "../../components/ui/Icons";
+import { CheckIcon, ChevronLeftIcon, ClockIcon, CloseIcon, PhoneIcon, PinIcon, StoreIcon, WhatsAppIcon } from "../../components/ui/Icons";
 import { useAlert } from "../../context/AlertContext";
 import { useOrders } from "../../context/OrderContext";
 import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
@@ -159,7 +159,7 @@ export default function OrderDetail() {
             <section className={`${card} text-center`} role="alert">
               <h1 className="text-base font-semibold text-navy-950">We couldn't load this order</h1>
               <p className="mt-1 text-sm text-slate-500">Please check your internet connection.</p>
-              <button type="button" onClick={retry} className="mt-4 h-11 rounded-xl bg-navy-950 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-900 cursor-pointer">
+              <button type="button" onClick={retry} className="mt-4 h-11 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 cursor-pointer">
                 Try again
               </button>
             </section>
@@ -215,7 +215,8 @@ export default function OrderDetail() {
     <OrderPageFrame title={`Order ${formatShortId(order.id, "ORD")}`}>
       <main className="bc-fade-in max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
         <Link to="/orders" className="hidden lg:inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy-950">
-          ← All orders
+          <ChevronLeftIcon className="h-4 w-4" />
+          All orders
         </Link>
 
         {/* Summary */}

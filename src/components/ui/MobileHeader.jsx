@@ -65,7 +65,7 @@ export default function MobileHeader({
           )}
         </div>
       </div>
-      {children && <div className="mx-auto max-w-6xl px-4 pb-3">{children}</div>}
+      {children && <div className="mx-auto max-w-6xl px-4 pb-3 sm:px-6">{children}</div>}
     </header>
   );
 }

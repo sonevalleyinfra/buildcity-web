@@ -26,7 +26,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "50kg Bag",
     defaultSuggestedPrice: "390",
     titlePlaceholder: "e.g. UltraTech Super PPC Cement",
-    badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
   },
   paints: {
     categoryType: "paints",
@@ -41,7 +41,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "20 Litre Bucket",
     defaultSuggestedPrice: "4200",
     titlePlaceholder: "e.g. Asian Paints Apex Ultima Exterior Emulsion",
-    badgeColor: "bg-purple-100 text-purple-800 border-purple-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
     // Special variant pack sizes supported in paints
     availablePackSizes: ["1 Litre", "4 Litre", "10 Litre", "20 Litre Bucket"],
   },
@@ -58,7 +58,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "Per Piece (12m)",
     defaultSuggestedPrice: "680",
     titlePlaceholder: "e.g. Tata Tiscon 550D TMT Bar",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
     // TMT bars are priced by thickness (docs/rules.md section 6); other steel uses the normal unit and price
     sizePricing: true,
   },
@@ -75,7 +75,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "Box (16 Sq. Ft. / 4 Pcs)",
     defaultSuggestedPrice: "680",
     titlePlaceholder: "e.g. Kajaria Vitrified Floor Tiles (2x2 ft)",
-    badgeColor: "bg-teal-100 text-teal-800 border-teal-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
     tileSizes: ["2x2 ft (600x600mm)", "4x2 ft (1200x600mm)", "1x1 ft (300x300mm)", "2x1 ft (600x300mm)"],
   },
   plumbing: {
@@ -91,7 +91,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "10 ft Pipe",
     defaultSuggestedPrice: "240",
     titlePlaceholder: "e.g. Astral CPVC Pro Pipe 1 inch (10 ft)",
-    badgeColor: "bg-cyan-100 text-cyan-800 border-cyan-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
     pipeSizes: ["1/2 inch", "3/4 inch", "1 inch", "1.25 inch", "1.5 inch", "2 inch", "3 inch", "4 inch"],
   },
   aggregates: {
@@ -107,7 +107,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "CFT",
     defaultSuggestedPrice: "48",
     titlePlaceholder: "e.g. Sone River Sand (Balu)",
-    badgeColor: "bg-orange-100 text-orange-800 border-orange-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
     // Sand and gitti are sold loose by the CFT, with a rate per size where the material has sizes (docs/rules.md section 7)
     sizePricing: true,
     loosePricing: true,
@@ -125,7 +125,7 @@ export const CATEGORY_SPECS = {
     defaultUnit: "Piece",
     defaultSuggestedPrice: "100",
     titlePlaceholder: "e.g. Product Name / Specification",
-    badgeColor: "bg-slate-100 text-slate-800 border-slate-200",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
   },
 };
 

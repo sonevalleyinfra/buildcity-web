@@ -131,7 +131,7 @@ export default function Navbar() {
             <div className="ml-2 hidden items-center gap-1 lg:flex">
               <Link
                 to="/login"
-                className="inline-flex h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(154,52,18,0.3)] transition-colors hover:bg-brand-700 active:scale-[0.98]"
+                className="inline-flex h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]"
               >
                 Log in
               </Link>

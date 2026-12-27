@@ -125,7 +125,7 @@ export function AlertProvider({ children }) {
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                       config.type === "warning"
-                        ? "bg-orange-50 text-orange-700"
+                        ? "bg-brand-50 text-brand-600"
                         : config.type === "success"
                         ? "bg-emerald-50 text-emerald-700"
                         : config.type === "error"
@@ -181,7 +181,7 @@ export function AlertProvider({ children }) {
                   <button
                     type="button"
                     onClick={hideAlert}
-                    className="w-full h-11 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-6 rounded-xl transition-colors cursor-pointer flex items-center justify-center"
+                    className="w-full h-11 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-6 rounded-xl transition-colors cursor-pointer flex items-center justify-center"
                   >
                     {config.buttonText}
                   </button>

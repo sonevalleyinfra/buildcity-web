@@ -1,8 +1,8 @@
-import { SUPPORT_PHONES } from "../config/support";
+import { SUPPORT_PHONES, whatsAppLink } from "../config/support";
 import { Link } from "react-router-dom";
 import Logo from "./Logo";
 import { COMPANY_CONTACT } from "../data/legalPolicies";
-import { MailIcon, PhoneIcon, PinIcon, RupeeIcon, ShieldCheckIcon, StoreIcon, TruckIcon } from "./ui/Icons";
+import { PhoneIcon, PinIcon, RupeeIcon, ShieldCheckIcon, TruckIcon, WhatsAppIcon } from "./ui/Icons";
 
 const TRUST_POINTS = [
   { icon: ShieldCheckIcon, title: "Genuine brands", text: "Sourced from authorised dealers" },
@@ -11,138 +11,126 @@ const TRUST_POINTS = [
   { icon: PinIcon, title: "Order tracking", text: "Status updates till delivery" },
 ];
 
+const MATERIAL_LINKS = [
+  { name: "Cement & binding", path: "/search?q=cement" },
+  { name: "Steel & TMT bars", path: "/search?q=steel" },
+  { name: "Sand & aggregates", path: "/search?q=sand" },
+  { name: "Bricks & blocks", path: "/search?q=brick" },
+  { name: "Paint & putty", path: "/search?q=paint" },
+  { name: "Pipes & plumbing", path: "/search?q=plumbing" },
+];
+
+const COMPANY_LINKS = [
+  { name: "Construction services", path: "/services" },
+  { name: "Partner login", path: "/vendor/login" },
+  { name: "Terms & conditions", path: "/terms" },
+  { name: "Privacy policy", path: "/privacy" },
+  { name: "Returns & refunds", path: "/refund" },
+  { name: "Shipping & delivery", path: "/shipping" },
+];
+
+function LinkColumn({ title, links, className = "" }) {
+  return (
+    <nav className={className} aria-label={title}>
+      <h3 className="mb-1.5 text-sm font-semibold text-white">{title}</h3>
+      <ul className="text-sm">
+        {links.map((item) => (
+          <li key={item.path}>
+            {/* 40px rows on phones so each link is easy to tap */}
+            <Link to={item.path} className="flex min-h-10 items-center text-slate-400 transition-colors hover:text-white lg:min-h-8">
+              {item.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+const actionClass =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white/5 text-sm font-semibold text-white ring-1 ring-inset ring-white/15 transition-colors hover:bg-white/10";
+const contactLink = "font-medium text-slate-200 transition-colors hover:text-white";
+
 export default function Footer() {
-  const materialsList = [
-    { name: "Cement & binding", query: "cement" },
-    { name: "Sand & aggregates", query: "sand" },
-    { name: "Bricks & fly ash blocks", query: "brick" },
-    { name: "TMT steel & rebars", query: "steel" },
-    { name: "Paint, putty & wall care", query: "paint" },
-    { name: "Pipes & plumbing", query: "plumbing" },
-  ];
-
-  const policyLinks = [
-    { name: "Terms & Conditions", path: "/terms" },
-    { name: "Privacy Policy", path: "/privacy" },
-    { name: "Return & Refund Policy", path: "/refund" },
-    { name: "Shipping & Delivery Policy", path: "/shipping" },
-  ];
-
-  const linkClass = "text-slate-400 hover:text-white transition-colors inline-block py-1";
+  const { grievanceOfficer: officer, email, address, city } = COMPANY_CONTACT;
 
   return (
-    <footer data-storefront className="relative z-20 bg-navy-950 text-slate-300 pt-10 pb-24 lg:pb-8">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <ul className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 pb-8 mb-8 border-b border-white/10">
+    <footer data-storefront className="relative z-20 bg-navy-950 pb-24 pt-8 text-slate-300 lg:pb-8 lg:pt-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-4 border-b border-white/10 pb-6 md:grid-cols-4 lg:pb-8">
           {TRUST_POINTS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 text-slate-200 ring-1 ring-white/10">
-                <Icon className="h-5 w-5" />
-              </span>
+            <li key={title} className="flex items-center gap-2.5 md:items-start md:gap-3">
+              <Icon className="h-5 w-5 shrink-0 text-brand-400" />
               <span className="min-w-0">
-                <span className="block text-sm font-medium text-white">{title}</span>
-                <span className="block text-xs leading-snug text-slate-400">{text}</span>
+                <span className="block text-[13px] font-medium text-white md:text-sm">{title}</span>
+                <span className="hidden text-xs leading-snug text-slate-400 md:block">{text}</span>
               </span>
             </li>
           ))}
         </ul>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-8">
-          <div className="sm:col-span-2 lg:col-span-4 space-y-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 py-7 lg:grid-cols-12 lg:gap-10 lg:py-8">
+          <div className="col-span-2 space-y-4 lg:col-span-4">
             <Link to="/" aria-label="BuildCity home" className="inline-block rounded-lg">
               <Logo variant="light" size="md" />
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-slate-400">
-              Cement, steel, paint and other building material from local shops, delivered to homes and construction sites in eastern Uttar Pradesh.
+              Building material from local shops, delivered to homes and construction sites in eastern Uttar Pradesh.
             </p>
+            <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+              <a href={SUPPORT_PHONES[0].href} className={actionClass}>
+                <PhoneIcon className="h-4 w-4" />
+                Call us
+              </a>
+              <a href={whatsAppLink("Hello BuildCity, I need help.")} target="_blank" rel="noopener noreferrer" className={actionClass}>
+                <WhatsAppIcon className="h-4 w-4" />
+                WhatsApp
+              </a>
+            </div>
           </div>
 
-          <nav className="lg:col-span-3" aria-label="Policies">
-            <h3 className="mb-2 text-sm font-semibold text-white">Policies</h3>
-            <ul className="text-sm">
-              {policyLinks.map((item) => (
-                <li key={item.path}>
-                  <Link to={item.path} className={linkClass}>
-                    {item.name}
-                  </Link>
-                </li>
-              ))}
-              <li className="pt-2">
-                <Link to="/vendor/login" className="inline-flex items-center gap-2 py-1 text-sm font-medium text-sky-300 transition-colors hover:text-sky-200">
-                  <StoreIcon className="h-4 w-4" />
-                  Partner / vendor login
-                </Link>
-              </li>
-            </ul>
-          </nav>
+          <LinkColumn title="Materials" links={MATERIAL_LINKS} className="lg:col-span-2" />
+          <LinkColumn title="Company" links={COMPANY_LINKS} className="lg:col-span-3" />
 
-          <nav className="lg:col-span-2" aria-label="Materials">
-            <h3 className="mb-2 text-sm font-semibold text-white">Materials</h3>
-            <ul className="text-sm">
-              {materialsList.map((m) => (
-                <li key={m.query}>
-                  <Link to={`/search?q=${encodeURIComponent(m.query)}`} className={linkClass}>
-                    {m.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <div className="sm:col-span-2 lg:col-span-3">
-            <h3 className="mb-2 text-sm font-semibold text-white">Grievance & contact</h3>
-            <dl className="space-y-3 rounded-2xl bg-white/[0.03] p-4 text-sm ring-1 ring-white/10">
-              <div>
-                <dt className="text-xs text-slate-400">Grievance officer</dt>
-                <dd className="font-medium text-white">{COMPANY_CONTACT.grievanceOfficer.name}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-400">Phone</dt>
-                <dd>
-                  <a href={`tel:${COMPANY_CONTACT.grievanceOfficer.contact}`} className="inline-flex items-center gap-1.5 font-medium text-sky-300 hover:text-sky-200 tabular-nums">
-                    <PhoneIcon className="h-3.5 w-3.5" />
-                    +91 {COMPANY_CONTACT.grievanceOfficer.contact}
-                  </a>
-                </dd>
-              </div>
+          <div className="col-span-2 border-t border-white/10 pt-6 lg:col-span-3 lg:border-0 lg:pt-0">
+            <h3 className="mb-3 text-sm font-semibold text-white">Contact & grievance</h3>
+            <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-slate-400">Help & support</dt>
-                <dd className="flex flex-wrap gap-x-4 gap-y-1">
+                <dd className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1">
                   {SUPPORT_PHONES.map((phone) => (
-                    <a key={phone.href} href={phone.href} className="font-medium text-sky-300 hover:text-sky-200 tabular-nums">
+                    <a key={phone.href} href={phone.href} className={`${contactLink} tabular-nums`}>
                       +91 {phone.display}
                     </a>
                   ))}
                 </dd>
               </div>
-              <div className="min-w-0">
-                <dt className="text-xs text-slate-400">Email</dt>
-                <dd className="min-w-0">
-                  <a href={`mailto:${COMPANY_CONTACT.email}`} className="inline-flex max-w-full items-center gap-1.5 font-medium text-sky-300 hover:text-sky-200">
-                    <MailIcon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{COMPANY_CONTACT.email}</span>
+              <div>
+                <dt className="text-xs text-slate-400">Grievance officer</dt>
+                <dd className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 font-medium text-slate-200">
+                  <span>{officer.name}</span>
+                  <a href={`tel:+91${officer.contact}`} className={`${contactLink} tabular-nums`}>
+                    +91 {officer.contact.replace(/(\d{5})(\d{5})/, "$1 $2")}
                   </a>
                 </dd>
               </div>
-              <div className="border-t border-white/10 pt-3">
-                <dt className="text-xs text-slate-400">Registered address</dt>
-                <dd className="text-[13px] leading-snug text-slate-300">
-                  {COMPANY_CONTACT.address}, {COMPANY_CONTACT.city}
+              <div>
+                <dt className="text-xs text-slate-400">Email</dt>
+                <dd className="mt-0.5">
+                  <a href={`mailto:${email}`} className={`${contactLink} break-words`}>{email}</a>
                 </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-400">Registered address</dt>
+                <dd className="mt-0.5 leading-snug text-slate-300">{address}, {city}</dd>
               </div>
             </dl>
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
-          <p>© {new Date().getFullYear()} BuildCity. All rights reserved. Governed by the applicable laws of India.</p>
-          <div className="flex items-center gap-4">
-            <Link to="/privacy" className="hover:text-white transition-colors">Privacy</Link>
-            <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
-            <Link to="/refund" className="hover:text-white transition-colors">Refunds</Link>
-            <Link to="/shipping" className="hover:text-white transition-colors">Shipping</Link>
-          </div>
-        </div>
+        <p className="border-t border-white/10 pt-5 text-xs leading-relaxed text-slate-400">
+          © {new Date().getFullYear()} BuildCity. All rights reserved. Governed by the applicable laws of India.
+        </p>
       </div>
     </footer>
   );

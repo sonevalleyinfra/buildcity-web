@@ -12,7 +12,7 @@ import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 
 import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
+import PartnerLogin from "./pages/auth/PartnerLogin";
 import Home from "./pages/public/Home";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
@@ -32,6 +32,7 @@ import ServiceBooking from "./pages/public/ServiceBooking";
 import ServicesHub from "./pages/public/ServicesHub";
 
 import BottomNav from "./components/BottomNav";
+import LoginSheet from "./components/auth/LoginSheet";
 import { isVendorApp } from "./config/appMode";
 
 function NativeBackButtonHandler() {
@@ -62,7 +63,7 @@ function NativeBackButtonHandler() {
       }
 
       const currentPath = pathnameRef.current;
-      const exitRoutes = ["/", "/login", "/vendor/login", "/vendor/dashboard"];
+      const exitRoutes = ["/", "/login", "/vendor/login", "/admin/login", "/vendor/dashboard"];
       if (exitRoutes.includes(currentPath)) {
         CapApp.exitApp();
       } else if (canGoBack || window.history.length > 1) {
@@ -104,8 +105,8 @@ function VendorRoot() {
 }
 
 // /vendor/login is where the BuildCity Partner app opens: partners who are already signed in go straight
-// to their dashboard, everyone else gets the partner (password) login.
-function VendorLoginRoute() {
+// to their dashboard, everyone else gets the partner (password) login. /admin/login is the same for admins.
+function VendorLoginRoute({ admin = false }) {
   const { user, loading } = useAuth();
   if (loading) {
     return Capacitor.isNativePlatform() ? <SplashScreen minDuration={800} /> : null;
@@ -118,7 +119,7 @@ function VendorLoginRoute() {
   if (role === "admin") return <Navigate to="/admin/dashboard" replace />;
   if (role === "dr") return <Navigate to="/dr/dashboard" replace />;
   if (role === "vendor" || user?.vendorInfo || user?.vendorId) return <Navigate to="/vendor/dashboard" replace />;
-  return <Login forceVendorMode />;
+  return <PartnerLogin key={admin ? "admin" : "partner"} admin={admin} />;
 }
 
 function CatchAll() {
@@ -146,8 +147,9 @@ function StorefrontLocationModal() {
 }
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navType = useNavigationType();
+  const sheetOpen = Boolean(state?.loginSheet);
 
   const lastPath = useRef(null);
 
@@ -156,9 +158,10 @@ function ScrollToTop() {
     lastPath.current = pathname;
     // Only scroll to top on forward navigation ("PUSH"), never on back ("POP").
     // A page that rewrites its own address (a filter kept in the query, "REPLACE") stays where it is.
-    if (navType === "POP" || (navType === "REPLACE" && samePage)) return;
+    // The login sheet opens over the page, which stays where it is behind it.
+    if (navType === "POP" || sheetOpen || (navType === "REPLACE" && samePage)) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname, navType]);
+  }, [pathname, navType, sheetOpen]);
 
   return null;
 }
@@ -209,11 +212,14 @@ export default function App() {
                         {!isVendorApp && <StorefrontLocationModal />}
                         <StorefrontMobileNav />
                         {!isVendorApp && <FloatingCartBar />}
+                        {!isVendorApp && <LoginSheet />}
                         <Routes>
                   <Route path="/login" element={<Login />} />
                   {/* Vendor (partner) password login on the web */}
                   <Route path="/vendor/login" element={<VendorLoginRoute />} />
-                  <Route path="/register" element={<Register />} />
+                  <Route path="/admin/login" element={<VendorLoginRoute admin />} />
+                  {/* Signing up is the same as logging in; the address stays for old links */}
+                  <Route path="/register" element={<Login />} />
 
                   {/* Public Storefront or Dedicated Vendor Root */}
                   <Route path="/" element={isVendorApp ? <VendorRoot /> : <Home />} />

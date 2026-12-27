@@ -27,6 +27,7 @@ const { createCatalogCache } = require("./catalogCache");
 const { createHealthCheck } = require("./health");
 const { createSessionGuard, isCurrent } = require("./sessions");
 const { ReviewError, saveReview } = require("./reviews");
+const { realName, nameError } = require("./customerName");
 const { WalletAdjustError, adjustWallet, readWalletBalance } = require("./walletAdjust");
 const {
   OTP_TTL_MS,
@@ -1909,6 +1910,41 @@ app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
     res.json({ success: true, user: safeUser });
   } catch (err) {
     sendServerError(res, err, "Profile update");
+  }
+});
+
+// The form a new customer fills in after the first OTP. A referral code counts only here, once, before the account has
+// a name or an order, and only from a customer who joined earlier: the same limits as a code given at sign-up.
+app.post("/api/v1/users/onboarding", requireAuth, requireRole("CUSTOMER"), async (req, res) => {
+  try {
+    const problem = nameError(req.body?.name);
+    if (problem) return res.status(400).json({ error: problem, field: "name" });
+    const code = String(req.body.referralCode ?? "").trim().toUpperCase();
+
+    const user = await prisma.user.findUnique({ where: { id: req.auth.userId } });
+    if (!user || !isActiveStatus(user.status)) {
+      return res.status(404).json({ error: "User not found", invalidSession: true });
+    }
+
+    let referredBy = null;
+    if (code) {
+      const taken = user.referredBy || realName(user.name) || (await prisma.order.count({ where: { customerId: user.id } })) > 0;
+      if (taken) return res.status(400).json({ error: "A referral code can only be added when you join.", field: "referralCode" });
+      const referrer = await prisma.user.findFirst({ where: { referralCode: code, createdAt: { lt: user.createdAt } }, select: { id: true } });
+      if (!referrer || referrer.id === user.id) {
+        return res.status(400).json({ error: "This referral code was not found. Correct it, or leave the box empty.", field: "referralCode" });
+      }
+      referredBy = referrer.id;
+    }
+
+    const saved = await prisma.user.update({
+      where: { id: user.id },
+      data: { name: realName(req.body.name), ...(referredBy ? { referredBy } : {}) },
+    });
+    const { password, ...safeUser } = saved;
+    res.json({ success: true, user: safeUser });
+  } catch (err) {
+    sendServerError(res, err, "Onboarding");
   }
 });
 
@@ -4719,6 +4755,13 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       return res.json({ success: true, order: existingOrders[0], orders: existingOrders, isDuplicate: true });
     }
 
+    // The shop must know who is ordering: the name on the address, or else the one on the account
+    const sentAddress = req.body.address && typeof req.body.address === "object" ? req.body.address : {};
+    const orderName = realName(sentAddress.fullName) || realName(sentAddress.name) || realName(targetUser.name);
+    if (!orderName) {
+      return res.status(400).json({ error: "Please add your name to place this order.", code: "DETAILS_REQUIRED" });
+    }
+
     // Region list is near-static; cache briefly (catalog mutations clear it)
     let cachedRegions = getCached("checkout_regions");
     if (!cachedRegions) {
@@ -4960,7 +5003,6 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (req.body.address || req.body.districtName || req.body.regionId) {
       const addrObj = req.body.address || {};
       const streetStr = String(typeof addrObj === "string" ? addrObj : (addrObj.street || addrObj.line || addrObj.address || "Main Site Delivery Address"));
-      const fullNameStr = typeof addrObj === "object" ? (addrObj.fullName || addrObj.name || "Customer") : "Customer";
       const phoneStr = typeof addrObj === "object" ? (addrObj.phone || targetUser.phone || "") : (targetUser.phone || "");
       const cityStr = targetRegionName;
 
@@ -4976,6 +5018,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
         if (existingAddress) {
           addressId = existingAddress.id;
+          // Saved before the customer gave a name; orders already placed keep the old details
+          if (!realName(existingAddress.fullName)) await editAddress(prisma, existingAddress, { fullName: orderName });
         } else {
           const badPhone = addressError({ phone: phoneStr || undefined });
           if (badPhone) throw new ClientError(badPhone);
@@ -4983,7 +5027,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
             data: {
               userId: targetCustomerId,
               regionId: reg.id,
-              fullName: String(fullNameStr),
+              fullName: orderName,
               phone: String(phoneStr),
               street: streetStr,
               city: cityStr,

@@ -16,6 +16,9 @@ import { API_BASE_URL } from "../../config/api";
 import { indiaDay } from "../../utils/indiaDay";
 import { formatShortId } from "../../utils/formatId";
 import { checkAddress } from "../../utils/addressCheck";
+import { realName } from "../../utils/customerName";
+import SlideSheet from "../../components/ui/SlideSheet";
+import DetailsForm from "../../components/auth/DetailsForm";
 import { cleanProductImage } from "../../utils/productImage";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
@@ -148,7 +151,7 @@ export default function Checkout() {
 
   // Naya address add karne ke modal ka state
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newFullName, setNewFullName] = useState(user?.name || "");
+  const [newFullName, setNewFullName] = useState(realName(user?.name));
   const [newPhone, setNewPhone] = useState(user?.phone || "");
   const [newStreet, setNewStreet] = useState("");
   const [newCity, setNewCity] = useState(region?.name || "Varanasi");
@@ -156,6 +159,7 @@ export default function Checkout() {
   const [savingAddr, setSavingAddr] = useState(false);
 
   const [successOrder, setSuccessOrder] = useState(null);
+  const [askDetails, setAskDetails] = useState(false); // the name is asked for before the order, if it is still missing
 
   useEffect(() => {
     if (region?.name) {
@@ -165,22 +169,8 @@ export default function Checkout() {
 
   // Agar customer ka naam missing ya default hai toh auto update karo
   const maybeUpdateProfileName = (enteredName) => {
-    if (!enteredName || typeof enteredName !== "string" || !updateProfile) return;
-    const clean = enteredName.trim();
-    if (clean.length < 2) return;
-
-    const current = (user?.name || "").trim().toLowerCase();
-    const isPlaceholder =
-      !current ||
-      current === "customer" ||
-      current === "user" ||
-      current === "verified customer" ||
-      /^customer\s*\d*$/i.test(current) ||
-      /^user\s*\d*$/i.test(current);
-
-    if (isPlaceholder && clean.toLowerCase() !== current) {
-      updateProfile({ name: clean }).catch(() => null);
-    }
+    const name = realName(enteredName);
+    if (name && !realName(user?.name)) updateProfile({ name }).catch(() => null);
   };
 
   // Check kar rahe hain ki address active district me deliver ho sakta hai ya nahi
@@ -208,7 +198,7 @@ export default function Checkout() {
       }
       return {
         id: ca.id || "addr_" + Date.now(),
-        fullName: ca.fullName || user?.name || "Customer",
+        fullName: realName(ca.fullName) || realName(user?.name) || ca.fullName || "Customer",
         phone: ca.phone || user?.phone || "",
         street: ca.line || ca.street || "",
         city: city,
@@ -359,7 +349,8 @@ export default function Checkout() {
   };
 
   // Order place karne ka main function - vendor aur address map karke
-  const handlePlaceOrder = async () => {
+  // givenName: just saved in the details sheet, `user` here is still the one from before
+  const submitOrder = async (givenName = "") => {
     if (!user || !getToken()) {
       showAlert({
         title: "Login Required",
@@ -414,9 +405,13 @@ export default function Checkout() {
       return;
     }
 
-    if (targetAddr.fullName && targetAddr.fullName.trim()) {
-      maybeUpdateProfileName(targetAddr.fullName);
+    const orderName = realName(targetAddr.fullName) || realName(givenName) || realName(user?.name);
+    if (!orderName) {
+      setAskDetails(true);
+      return;
     }
+    targetAddr.fullName = orderName;
+    if (!givenName) maybeUpdateProfileName(orderName);
 
     // Check karo ki koi item suspended vendor ka ya inactive toh nahi hai
     const hasSuspendedItems = checkoutItems.some((item) => {
@@ -566,6 +561,11 @@ export default function Checkout() {
         return;
       }
 
+      if (err?.code === "DETAILS_REQUIRED") {
+        setAskDetails(true);
+        return;
+      }
+
       const isNetworkIssue = lowerMsg.includes("failed to fetch") || lowerMsg.includes("network") || lowerMsg.includes("unable to connect");
       // Refused: a price, stock, coupon, wallet or delivery fee may have moved. Load them all, so the next try shows the right total
       if (!isNetworkIssue) {
@@ -592,8 +592,23 @@ export default function Checkout() {
     }
   };
 
+  const handlePlaceOrder = () => submitOrder();
+
   return (
     <div data-storefront className="min-h-screen bg-surface pb-16">
+      <SlideSheet open={askDetails} onClose={() => setAskDetails(false)} backdropCloses={false} labelledBy="order-details-title">
+        <div className="mb-5 pr-12">
+          <h2 id="order-details-title" className="text-[22px] font-semibold leading-tight tracking-tight text-navy-950">One last detail</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">The shop needs your name to deliver this order.</p>
+        </div>
+        <DetailsForm
+          submitLabel="Save and place order"
+          onSaved={(name) => {
+            setAskDetails(false);
+            submitOrder(name);
+          }}
+        />
+      </SlideSheet>
       <div className="hidden lg:block">
         <Navbar />
       </div>

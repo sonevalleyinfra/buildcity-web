@@ -7,6 +7,7 @@ import { CheckIcon, CloseIcon, EditIcon, MapIcon, PhoneIcon, PinIcon, PlusIcon, 
 import { useAddresses } from "../../context/AddressContext";
 import { useAuth } from "../../context/AuthContext";
 import { useRegion } from "../../context/RegionContext";
+import { realName } from "../../utils/customerName";
 import { checkAddress } from "../../utils/addressCheck";
 
 const emptyForm = {
@@ -69,22 +70,8 @@ export default function Addresses() {
   };
 
   const maybeUpdateProfileName = (enteredName) => {
-    if (!enteredName || typeof enteredName !== "string" || !updateProfile) return;
-    const clean = enteredName.trim();
-    if (clean.length < 2) return;
-
-    const current = (user?.name || "").trim().toLowerCase();
-    const isPlaceholder =
-      !current ||
-      current === "customer" ||
-      current === "user" ||
-      current === "verified customer" ||
-      /^customer\s*\d*$/i.test(current) ||
-      /^user\s*\d*$/i.test(current);
-
-    if (isPlaceholder && clean.toLowerCase() !== current) {
-      updateProfile({ name: clean }).catch(() => null);
-    }
+    const name = realName(enteredName);
+    if (name && !realName(user?.name)) updateProfile({ name }).catch(() => null);
   };
 
   const handleChange = (e) => {
@@ -93,7 +80,7 @@ export default function Addresses() {
   };
 
   const openAdd = () => {
-    setForm({ ...emptyForm, fullName: user?.name || "", city: region?.name || "Varanasi" });
+    setForm({ ...emptyForm, fullName: realName(user?.name), city: region?.name || "Varanasi" });
     setEditingId(null);
     setShowForm(true);
   };
@@ -102,7 +89,7 @@ export default function Addresses() {
     setForm({
       ...addr,
       line: addr.line || addr.street || "",
-      fullName: addr.fullName || user?.name || "",
+      fullName: realName(addr.fullName) || realName(user?.name),
       city: addr.city || region?.name || "Varanasi",
       isDefault: Boolean(addr.isDefault),
     });

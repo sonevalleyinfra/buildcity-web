@@ -1,31 +1,6 @@
 import { useId } from "react";
-import { Link } from "react-router-dom";
 
 // Shared pieces of the sign-in, create-account and partner forms, so every one of them lines up the same way.
-
-export function AuthTabs({ active, redirectTo, state }) {
-  const redirect = encodeURIComponent(redirectTo);
-  const tab = "flex h-10 flex-1 items-center justify-center rounded-lg text-sm transition-colors";
-  const tabs = [
-    { key: "login", label: "Log in", to: `/login?redirect=${redirect}` },
-    { key: "register", label: "Create account", to: `/register?redirect=${redirect}` },
-  ];
-  return (
-    <nav aria-label="Account" className="mb-6 flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-      {tabs.map((t) =>
-        t.key === active ? (
-          <span key={t.key} aria-current="page" className={`${tab} bg-white font-semibold text-navy-950 shadow-2xs`}>
-            {t.label}
-          </span>
-        ) : (
-          <Link key={t.key} to={t.to} state={state} className={`${tab} font-medium text-slate-500 hover:text-navy-950`}>
-            {t.label}
-          </Link>
-        )
-      )}
-    </nav>
-  );
-}
 
 export function AuthHeading({ title, children }) {
   return (
@@ -40,7 +15,7 @@ const SHELL = "h-12 w-full rounded-xl border border-slate-200 bg-white transitio
 const INPUT_TEXT = "text-base text-slate-900 placeholder:text-slate-400 outline-none";
 
 // `prefix` puts a fixed label such as +91 inside the box; `action` sits beside it; `labelAction` beside the label.
-export function AuthField({ id, label, hint, optional, prefix, action, labelAction, className = "", children, ...input }) {
+export function AuthField({ id, label, hint, optional, prefix, action, labelAction, className = "", inputRef, children, ...input }) {
   const autoId = useId();
   const fieldId = id || autoId;
   return (
@@ -61,10 +36,10 @@ export function AuthField({ id, label, hint, optional, prefix, action, labelActi
           <div className={`${SHELL} flex min-w-0 items-center gap-2.5 px-3.5 focus-within:border-brand-500`}>
             <span className="shrink-0 text-base text-slate-500">{prefix}</span>
             <span className="h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
-            <input id={fieldId} className={`w-full min-w-0 bg-transparent ${INPUT_TEXT}`} {...input} />
+            <input ref={inputRef} id={fieldId} className={`w-full min-w-0 bg-transparent ${INPUT_TEXT}`} {...input} />
           </div>
         ) : (
-          <input id={fieldId} className={`${SHELL} ${INPUT_TEXT} min-w-0 px-3.5 focus:border-brand-500 ${className}`} {...input} />
+          <input ref={inputRef} id={fieldId} className={`${SHELL} ${INPUT_TEXT} min-w-0 px-3.5 focus:border-brand-500 ${className}`} {...input} />
         )}
         {action}
       </div>

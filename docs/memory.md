@@ -52,6 +52,9 @@ git push origin main
    - On returns, never refund the delivery charge (`order.deliveryFee`) in cash or wallet.
 4. **Customers NEVER have passwords:**
    - Customers log in strictly via 6-digit OTP. Passwords in `User` table for customer accounts must remain `null`.
+   - New and returning customers start the same way: number, OTP, then new customers give their name (and an optional referral code). They may skip it, but the server refuses an order until there is a real name on the account or the delivery address (`server/src/customerName.js`).
+   - "Log in" opens a sheet over the page (`src/components/auth/LoginSheet.jsx`). `LOGIN_SHEET = false` in `src/config/features.js` brings back the `/login` page, which works either way.
+   - After logging out, admins land on `/admin/login`, vendors and DRs on `/vendor/login`, customers on `/login` (`src/utils/loginPath.js`).
 5. **Staff accounts are strictly BLOCKED from OTP login:**
    - Vendors, DRs, and Admins must use password authentication. If a staff phone is entered on Customer OTP screen, the backend explicitly rejects it to prevent role confusion.
 6. **`COMPLETED` Order Status is an IMMUTABLE LOCK:**

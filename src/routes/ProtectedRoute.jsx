@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { CUSTOMER_LOGIN, loginPathFor } from "../utils/loginPath";
 
 // Wrap any route: <ProtectedRoute role="vendor"><VendorDashboard /></ProtectedRoute>
 // role omitted = just needs to be logged in (any role)
@@ -10,8 +11,9 @@ export default function ProtectedRoute({ children, role }) {
   if (loading) return null; // could render a spinner here
 
   if (!user) {
-    // Partners and staff sign in on their own login page; it sends them back to the dashboard.
-    if (["vendor", "dr", "admin"].includes((role || "").toLowerCase())) return <Navigate to="/vendor/login" replace />;
+    // Partners and admins sign in on their own page; it sends them back to the dashboard.
+    const loginPath = loginPathFor({ role });
+    if (loginPath !== CUSTOMER_LOGIN) return <Navigate to={loginPath} replace />;
     // The state carries the Buy Now item through login
     const redirectParam = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?redirect=${redirectParam}`} state={location.state} replace />;

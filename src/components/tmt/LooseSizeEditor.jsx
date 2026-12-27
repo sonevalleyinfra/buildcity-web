@@ -32,12 +32,12 @@ export default function LooseSizeEditor({ value, onChange }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4 space-y-4" data-testid="loose-size-editor">
       <div>
-        <p className="text-xs font-bold text-navy-900 mb-1">Sold loose, per CFT *</p>
+        <p className="text-xs font-semibold text-navy-900 mb-1">Sold loose, per CFT *</p>
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Rates">
           {[[false, "One rate (sand, stone dust)"], [true, "A rate per size (gitti)"]].map(([bySize, label]) => (
             <button
               key={label} type="button" role="radio" aria-checked={bySize === !oneRate} onClick={() => setMode(bySize)}
-              className={`min-h-[40px] rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-h-[40px] rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer ${
                 bySize === !oneRate ? "bg-white text-navy-950 shadow-xs" : "text-slate-500 hover:text-navy-950"
               }`}
             >
@@ -50,7 +50,7 @@ export default function LooseSizeEditor({ value, onChange }) {
 
       {oneRate ? (
         <label className="block">
-          <span className="block text-xs font-bold text-navy-900 mb-1">Suggested rate (₹ / CFT) *</span>
+          <span className="block text-xs font-semibold text-navy-900 mb-1">Suggested rate (₹ / CFT) *</span>
           <input
             type="number" inputMode="decimal" min="0" step="any" placeholder="e.g. 48" aria-label="Suggested rate per CFT"
             value={sizes[0].rate} onChange={(e) => setSize(sizes[0].mm, { rate: e.target.value })} className={inputCls}
@@ -58,7 +58,7 @@ export default function LooseSizeEditor({ value, onChange }) {
         </label>
       ) : (
         <div>
-          <p className="text-xs font-bold text-navy-900">Sizes *</p>
+          <p className="text-xs font-semibold text-navy-900">Sizes *</p>
           <div className="grid grid-cols-[64px_1fr_36px] gap-2 text-[11px] font-semibold text-slate-500 px-0.5 pb-1 mt-1">
             <span>Size</span>
             <span>Rate ₹ / CFT</span>
@@ -67,7 +67,7 @@ export default function LooseSizeEditor({ value, onChange }) {
           <div className="divide-y divide-slate-100 border-y border-slate-100">
             {sizes.map((s) => (
               <div key={s.mm} className="grid grid-cols-[64px_1fr_36px] gap-2 items-center py-2">
-                <span className="text-sm font-bold text-navy-950 tabular-nums">{s.mm} mm</span>
+                <span className="text-sm font-semibold text-navy-950 tabular-nums">{s.mm} mm</span>
                 <input
                   type="number" inputMode="decimal" min="0" step="any" aria-label={`${s.mm} mm suggested rate`} placeholder="e.g. 60"
                   value={s.rate} onChange={(e) => setSize(s.mm, { rate: e.target.value })} className={inputCls}
@@ -110,7 +110,7 @@ export default function LooseSizeEditor({ value, onChange }) {
       )}
 
       <label className="block">
-        <span className="block text-xs font-bold text-navy-900 mb-1">Lowest minimum order a vendor may set (CFT) *</span>
+        <span className="block text-xs font-semibold text-navy-900 mb-1">Lowest minimum order a vendor may set (CFT) *</span>
         <input
           type="number" inputMode="numeric" min="1" step="1" aria-label="Lowest minimum order in CFT"
           value={value.minQty ?? ""} onChange={(e) => onChange({ ...value, minQty: e.target.value === "" ? "" : Number(e.target.value) })} className={inputCls}

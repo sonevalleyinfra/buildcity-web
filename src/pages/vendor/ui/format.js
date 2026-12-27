@@ -14,7 +14,7 @@ export const ORDER_STATUS = {
     accent: "bg-coral-500",
     text: "text-coral-700",
     select: "bg-coral-50/70 text-coral-700 ring-coral-200 hover:bg-coral-50",
-    tile: "bg-gradient-to-b from-coral-50/70 to-white to-45% border-coral-300/70",
+    tile: "bg-white border-coral-300/70",
     halo: "ring-coral-500/20",
   },
   PROCESSING: {
@@ -24,7 +24,7 @@ export const ORDER_STATUS = {
     accent: "bg-sky-500",
     text: "text-sky-800",
     select: "bg-sky-50/70 text-sky-800 ring-sky-200 hover:bg-sky-50",
-    tile: "bg-gradient-to-b from-sky-50/60 to-white to-45% border-sky-300/70",
+    tile: "bg-white border-sky-300/70",
     halo: "ring-sky-500/20",
   },
   OUT_FOR_DELIVERY: {
@@ -34,7 +34,7 @@ export const ORDER_STATUS = {
     accent: "bg-indigo-500",
     text: "text-indigo-800",
     select: "bg-indigo-50/70 text-indigo-800 ring-indigo-200 hover:bg-indigo-50",
-    tile: "bg-gradient-to-b from-indigo-50/60 to-white to-45% border-indigo-300/70",
+    tile: "bg-white border-indigo-300/70",
     halo: "ring-indigo-500/20",
   },
   DELIVERED: {
@@ -44,7 +44,7 @@ export const ORDER_STATUS = {
     accent: "bg-emerald-500",
     text: "text-emerald-800",
     select: "bg-emerald-50/70 text-emerald-800 ring-emerald-200 hover:bg-emerald-50",
-    tile: "bg-gradient-to-b from-emerald-50/60 to-white to-45% border-emerald-300/60",
+    tile: "bg-white border-emerald-300/60",
     halo: "ring-emerald-500/20",
   },
   COMPLETED: {
@@ -54,7 +54,7 @@ export const ORDER_STATUS = {
     accent: "bg-teal-600",
     text: "text-teal-800",
     select: "bg-teal-50/70 text-teal-800 ring-teal-200",
-    tile: "bg-gradient-to-b from-teal-50/60 to-white to-45% border-teal-300/60",
+    tile: "bg-white border-teal-300/60",
     halo: "ring-teal-500/20",
   },
   CANCELLED: {
@@ -64,7 +64,7 @@ export const ORDER_STATUS = {
     accent: "bg-rose-300",
     text: "text-rose-700",
     select: "bg-rose-50/60 text-rose-700 ring-rose-200 hover:bg-rose-50",
-    tile: "bg-gradient-to-b from-slate-50/60 to-white to-45% border-slate-300/80",
+    tile: "bg-white border-slate-300/80",
     halo: "ring-rose-400/20",
   },
 };

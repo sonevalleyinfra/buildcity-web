@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAlert } from "../../../context/AlertContext";
 import { formatShortId, formatDateTimeIST } from "../../../utils/formatId";
-import { SearchIcon } from "../../vendor/ui/icons";
+import { CheckIcon, SearchIcon } from "../../vendor/ui/icons";
 import { RotateCcwIcon } from "../DrShell";
 import { Card, StatusBadge, EmptyState, Spinner } from "../../vendor/ui/primitives";
 import { cx } from "../../vendor/ui/format";
@@ -201,7 +201,7 @@ export default function DrReturnsTab({
           <button
             type="submit"
             disabled={isSearchingReturnOrder}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-navy-950 px-6 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#0d224d] active:scale-[0.98] cursor-pointer disabled:opacity-50"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 text-sm font-semibold text-white shadow-xs transition-all hover:bg-brand-700 active:scale-[0.98] cursor-pointer disabled:opacity-50"
           >
             {isSearchingReturnOrder ? (
               <>
@@ -216,7 +216,7 @@ export default function DrReturnsTab({
 
         {/* Status / Error Message (e.g. "Order not delivered" or "Order not found.") */}
         {returnSearchMessage && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-center text-xs font-bold text-rose-700">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-center text-xs font-semibold text-rose-700">
             {returnSearchMessage}
           </div>
         )}
@@ -225,11 +225,11 @@ export default function DrReturnsTab({
         {selectedReturnOrder && returnSearchResults.length > 1 && !isOrderListVisible && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white shadow-xs">
-                ✓
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white shadow-xs">
+                <CheckIcon className="h-4 w-4" strokeWidth={2.5} />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900 truncate">
+                <p className="text-xs font-semibold text-slate-900 truncate">
                   Order <span className="font-mono text-emerald-800">{formatShortId(selectedReturnOrder.id || selectedReturnOrder.orderNumber, "ORD")}</span> Selected for Return
                 </p>
                 <p className="text-[11px] text-slate-600 truncate">
@@ -240,7 +240,7 @@ export default function DrReturnsTab({
             <button
               type="button"
               onClick={() => setShowOrderList(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-400 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-400 active:scale-[0.98] transition-all cursor-pointer"
             >
               <span>Change Order ({returnSearchResults.length})</span>
             </button>
@@ -252,7 +252,7 @@ export default function DrReturnsTab({
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-semibold text-white">
                   {returnSearchResults.length}
                 </span>
                 <p className="text-sm font-semibold text-slate-800">
@@ -298,7 +298,7 @@ export default function DrReturnsTab({
                       <div className="flex items-center justify-between gap-1.5">
                         <span
                           className={cx(
-                            "font-mono text-xs font-bold",
+                            "font-mono text-xs font-semibold",
                             isSel ? "text-emerald-700" : "text-slate-900"
                           )}
                         >
@@ -309,7 +309,7 @@ export default function DrReturnsTab({
                             "rounded-full px-2 py-0.5 text-[11px] font-semibold",
                             ro.status === "COMPLETED"
                               ? "bg-emerald-100 text-emerald-800"
-                              : "bg-blue-100 text-blue-800"
+                              : "bg-sky-100 text-sky-800"
                           )}
                         >
                           {ro.status === "COMPLETED" ? "Completed" : "Delivered"}
@@ -333,16 +333,16 @@ export default function DrReturnsTab({
                     <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between w-full">
                       <div className="tabular-nums">
                         <span className="text-[11px] text-slate-500 block">Total Paid</span>
-                        <span className="text-xs font-bold text-slate-900">{inr(ro.totalAmount || 0)}</span>
+                        <span className="text-xs font-semibold text-slate-900">{inr(ro.totalAmount || 0)}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleSelectOrder(ro)}
                         className={cx(
-                          "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all cursor-pointer active:scale-95",
+                          "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-all cursor-pointer active:scale-[0.98]",
                           isSel
                             ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
-                            : "bg-navy-950 text-white hover:bg-[#0d224d] shadow-xs"
+                            : "bg-brand-600 text-white hover:bg-brand-700"
                         )}
                       >
                         {isSel ? "Selected" : "Select Order"}
@@ -362,7 +362,7 @@ export default function DrReturnsTab({
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="text-sm font-bold text-slate-900">
+                  <span className="text-sm font-semibold text-slate-900">
                     Order ID:{" "}
                     <span className="font-mono text-slate-900">
                       {formatShortId(selectedReturnOrder.id || selectedReturnOrder.orderNumber, "ORD")}
@@ -377,7 +377,7 @@ export default function DrReturnsTab({
                   </span>
                   {"  "}·{"  "}
                   Phone:{" "}
-                  <span className="font-bold text-brand-700 tabular-nums">
+                  <span className="font-semibold text-brand-700 tabular-nums">
                     {selectedReturnOrder.customer?.phone || selectedReturnOrder.address?.phone || "N/A"}
                   </span>
                 </p>
@@ -404,12 +404,12 @@ export default function DrReturnsTab({
                   </div>
                 )}
                 {orderCouponDiscount > 0 && (
-                  <div className="flex items-center justify-between text-purple-700 font-medium">
+                  <div className="flex items-center justify-between text-slate-700 font-medium">
                     <span>Coupon Discount:</span>
                     <span className="font-semibold">- {inr(orderCouponDiscount)}</span>
                   </div>
                 )}
-                <div className="border-t border-slate-200 pt-1 flex items-center justify-between font-bold text-slate-900">
+                <div className="border-t border-slate-200 pt-1 flex items-center justify-between font-semibold text-slate-900">
                   <span>Total Cash Paid on Delivery:</span>
                   <span className="text-sm">{inr(orderTotalCashPaid)}</span>
                 </div>
@@ -467,7 +467,7 @@ export default function DrReturnsTab({
                           type="button"
                           disabled={item.selectedQty <= 0}
                           onClick={() => handleReturnQtyChange(item.key, Math.ceil(item.selectedQty) - 1, item.maxReturnable)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-base font-bold text-slate-900 shadow-2xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer disabled:opacity-40"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-base font-semibold text-slate-900 shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98] cursor-pointer disabled:opacity-40"
                         >
                           -
                         </button>
@@ -479,13 +479,13 @@ export default function DrReturnsTab({
                           aria-invalid={!Number.isInteger(item.selectedQty)}
                           value={item.selectedQty}
                           onChange={(e) => handleReturnQtyChange(item.key, e.target.value, item.maxReturnable)}
-                          className="w-16 rounded-lg border border-slate-200 bg-white py-1.5 text-center text-xs font-bold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
+                          className="w-16 rounded-lg border border-slate-200 bg-white py-1.5 text-center text-xs font-semibold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
                         />
                         <button
                           type="button"
                           disabled={item.selectedQty >= item.maxReturnable}
                           onClick={() => handleReturnQtyChange(item.key, Math.floor(item.selectedQty) + 1, item.maxReturnable)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-base font-bold text-slate-900 shadow-2xs transition-all hover:bg-slate-50 active:scale-95 cursor-pointer disabled:opacity-40"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-base font-semibold text-slate-900 shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98] cursor-pointer disabled:opacity-40"
                         >
                           +
                         </button>
@@ -516,7 +516,7 @@ export default function DrReturnsTab({
                         </span>
                         <span
                           className={cx(
-                            "text-sm font-bold",
+                            "text-sm font-semibold",
                             item.lineReturnVal > 0 ? "text-emerald-700" : "text-slate-400"
                           )}
                         >
@@ -565,7 +565,7 @@ export default function DrReturnsTab({
                     step="any"
                     value={customCashbackDeduct}
                     onChange={(e) => setCustomCashbackDeduct(e.target.value)}
-                    className={`h-10 w-full rounded-xl border bg-slate-50 px-3 text-xs font-bold tabular-nums text-rose-700 outline-none focus:border-emerald-500 ${isCashbackOverLimit ? "border-rose-500" : "border-slate-200"}`}
+                    className={`h-10 w-full rounded-xl border bg-slate-50 px-3 text-xs font-semibold tabular-nums text-rose-700 outline-none focus:border-emerald-500 ${isCashbackOverLimit ? "border-rose-500" : "border-slate-200"}`}
                     placeholder="0.00"
                   />
                   {isCashbackOverLimit && (
@@ -580,7 +580,7 @@ export default function DrReturnsTab({
 
                 <div className="pt-2 border-t border-slate-100 space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-slate-800">
+                    <label className="block text-xs font-semibold text-slate-800">
                       Additional Deduction (Delivery / Logistics / Handling Fee):
                     </label>
                     <span className="text-[11px] font-medium text-slate-500">
@@ -611,7 +611,7 @@ export default function DrReturnsTab({
                         step="any"
                         value={deliveryDeductFee}
                         onChange={(e) => setDeliveryDeductFee(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
+                        className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold tabular-nums text-slate-900 outline-none focus:border-emerald-500"
                         placeholder="0.00"
                       />
                     </div>
@@ -636,45 +636,45 @@ export default function DrReturnsTab({
                     </p>
                     <div className="flex items-center justify-between text-xs font-medium text-slate-700">
                       <span>Total Order Value (with Delivery):</span>
-                      <span className="font-bold text-slate-900">
+                      <span className="font-semibold text-slate-900">
                         {inr(totalReturnItemsVal + orderDeliveryFee)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs font-medium text-rose-600">
                       <span>(-) Delivery Charge Deducted:</span>
-                      <span className="font-bold">- {inr(orderDeliveryFee)}</span>
+                      <span className="font-semibold">- {inr(orderDeliveryFee)}</span>
                     </div>
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-800 border-t border-dashed border-slate-200 pt-1">
                       <span>Returned Product Value (Materials):</span>
-                      <span className="font-bold">{inr(totalReturnItemsVal)}</span>
+                      <span className="font-semibold">{inr(totalReturnItemsVal)}</span>
                     </div>
                     {walletToCredit > 0 && (
                       <div className="flex items-center justify-between text-xs font-medium text-amber-800">
                         <span>(-) Wallet Used (Added Back to Wallet):</span>
-                        <span className="font-bold">- {inr(walletToCredit)}</span>
+                        <span className="font-semibold">- {inr(walletToCredit)}</span>
                       </div>
                     )}
                     {checkoutDiscountOnReturn > walletToCredit && (
-                      <div className="flex items-center justify-between text-xs font-medium text-purple-700">
+                      <div className="flex items-center justify-between text-xs font-medium text-slate-700">
                         <span>(-) Coupon Discount Deducted:</span>
-                        <span className="font-bold">- {inr(checkoutDiscountOnReturn - walletToCredit)}</span>
+                        <span className="font-semibold">- {inr(checkoutDiscountOnReturn - walletToCredit)}</span>
                       </div>
                     )}
                     {cashbackDeductFromCash > 0 && (
                       <div className="flex items-center justify-between text-xs font-medium text-rose-600">
                         <span>(-) Cashback (Already in Customer Wallet):</span>
-                        <span className="font-bold">- {inr(cashbackDeductFromCash)}</span>
+                        <span className="font-semibold">- {inr(cashbackDeductFromCash)}</span>
                       </div>
                     )}
                     {returnDeliveryDeduct > 0 && (
                       <div className="flex items-center justify-between text-xs font-medium text-rose-600">
                         <span>(-) {deliveryDeductReason?.trim() || "Return Delivery / Logistics Fee"} Deducted:</span>
-                        <span className="font-bold">- {inr(returnDeliveryDeduct)}</span>
+                        <span className="font-semibold">- {inr(returnDeliveryDeduct)}</span>
                       </div>
                     )}
-                    <div className="border-t border-slate-200 pt-1.5 flex items-center justify-between text-xs font-bold text-emerald-800">
+                    <div className="border-t border-slate-200 pt-1.5 flex items-center justify-between text-xs font-semibold text-emerald-800">
                       <span>(=) Net Cash to Give Customer:</span>
-                      <span className="text-sm font-bold text-emerald-700">{inr(netCashToRefund)}</span>
+                      <span className="text-sm font-semibold text-emerald-700">{inr(netCashToRefund)}</span>
                     </div>
                   </div>
 
@@ -686,13 +686,13 @@ export default function DrReturnsTab({
                       </p>
                       <div className="flex items-center justify-between text-xs font-medium text-slate-700">
                         <span>Cashback Already in Customer Wallet:</span>
-                        <span className="font-bold text-slate-900">{inr(cashbackDeductFromCash)}</span>
+                        <span className="font-semibold text-slate-900">{inr(cashbackDeductFromCash)}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs font-medium text-emerald-700">
                         <span>(+) Wallet Used at Order (We Add Now):</span>
-                        <span className="font-bold">+ {inr(walletToCredit)}</span>
+                        <span className="font-semibold">+ {inr(walletToCredit)}</span>
                       </div>
-                      <div className="border-t border-amber-200/80 pt-1.5 flex items-center justify-between text-xs font-bold text-amber-900">
+                      <div className="border-t border-amber-200/80 pt-1.5 flex items-center justify-between text-xs font-semibold text-amber-900">
                         <span>(=) Total in Customer Wallet:</span>
                         <span className="text-sm text-emerald-700">
                           {inr(totalWalletSettled)} ({inr(cashbackDeductFromCash)} Already + {inr(walletToCredit)} Added Now)
@@ -704,8 +704,8 @@ export default function DrReturnsTab({
                   {/* 3. Final Total Order Settled Proof (Cash + Wallet = Product Value) */}
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-emerald-900">Net Cash Refund (In Hand):</span>
-                      <span className="text-lg font-bold text-emerald-700">{inr(netCashToRefund)}</span>
+                      <span className="text-xs font-semibold text-emerald-900">Net Cash Refund (In Hand):</span>
+                      <span className="text-lg font-semibold text-emerald-700">{inr(netCashToRefund)}</span>
                     </div>
                     {returnDeliveryDeduct > 0 && (
                       <div className="flex items-center justify-between text-xs font-semibold text-rose-700">
@@ -714,12 +714,12 @@ export default function DrReturnsTab({
                       </div>
                     )}
                     {totalWalletSettled > 0 && (
-                      <div className="flex items-center justify-between text-xs font-bold text-amber-800">
+                      <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
                         <span>+ Total in Wallet ({inr(cashbackDeductFromCash)} Cashback + {inr(walletToCredit)} Wallet):</span>
                         <span>{inr(totalWalletSettled)}</span>
                       </div>
                     )}
-                    <div className="border-t border-emerald-200/80 pt-1.5 flex items-center justify-between text-xs font-bold text-slate-900">
+                    <div className="border-t border-emerald-200/80 pt-1.5 flex items-center justify-between text-xs font-semibold text-slate-900">
                       <span>Total Returned Value Accounted:</span>
                       <span>
                         {inr(netCashToRefund)} Cash {returnDeliveryDeduct > 0 ? `+ ${inr(returnDeliveryDeduct)} ${deliveryDeductReason?.trim() || "Delivery"} ` : ""}+ {inr(totalWalletSettled)} Wallet = {inr(netCashToRefund + returnDeliveryDeduct + totalWalletSettled)}
@@ -755,24 +755,24 @@ export default function DrReturnsTab({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-semibold text-slate-900">
-                Saved Return Records in {districtName}
+                Return records
               </h3>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
                 {processedReturns.length}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Complete log of all returns filed by DR, stock restored, and net cash refunded.
+              Returns filed, stock restored and cash refunded.
             </p>
           </div>
           <button
             type="button"
             disabled={isRefreshing || loadingReturnsHistory}
             onClick={handleRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 hover:text-brand-600 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 hover:text-brand-600 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
           >
             <RotateCcwIcon className={cx("h-3.5 w-3.5 text-slate-500", (isRefreshing || loadingReturnsHistory) && "animate-spin text-brand-600")} />
-            <span>{isRefreshing || loadingReturnsHistory ? "Refreshing..." : "Refresh List"}</span>
+            <span>{isRefreshing || loadingReturnsHistory ? "Refreshing..." : "Refresh"}</span>
           </button>
         </div>
 
@@ -804,7 +804,7 @@ export default function DrReturnsTab({
                         </span>
                         <p className="text-[11px] text-slate-400">{formatDateTimeIST(ret.createdAt)}</p>
                       </div>
-                      <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold tabular-nums text-emerald-800">
+                      <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-800">
                         Refund: {inr(ret.netRefundCash || 0)}
                       </span>
                     </div>
@@ -876,7 +876,7 @@ export default function DrReturnsTab({
                             {rItems.map((ri, i) => (
                               <div key={i} className="text-[11px]">
                                 <span className="font-semibold text-slate-900">· {ri.productName}</span>
-                                <span className="ml-1.5 font-bold text-emerald-700">
+                                <span className="ml-1.5 font-semibold text-emerald-700">
                                   Returned: {orderQtyText(ri, ri.quantity)} {ri.orderedQuantity ? `(of ${ri.orderedQuantity})` : ""}
                                 </span>
                                 <span className="ml-1 text-slate-400">@ {inr(ri.price)}</span>
@@ -894,7 +894,7 @@ export default function DrReturnsTab({
                           - {inr(ret.cashbackDeducted || 0)}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold tabular-nums text-emerald-800">
+                          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-800">
                             {inr(ret.netRefundCash || 0)}
                           </span>
                         </td>
@@ -911,7 +911,7 @@ export default function DrReturnsTab({
                 <button
                   type="button"
                   onClick={() => setVisibleHistoryCount((prev) => prev + 15)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 active:scale-95 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <span>Load More Return History ({processedReturns.length - visibleHistoryCount} more)</span>
                 </button>

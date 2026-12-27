@@ -67,7 +67,7 @@ export default function CategoriesTab() {
         <MartSettings />
         <div data-testid="categories-header" className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
           <div>
-            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Categories</h2>
+            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">Categories</h2>
             <p className="text-xs text-slate-500">Categories &amp; subcategories shown on the storefront and catalog.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -79,7 +79,7 @@ export default function CategoriesTab() {
             >
               {busy === "backfill" ? "Syncing..." : "Auto-Assign Subcategories"}
             </button>
-            <button onClick={() => setShowForm((v) => !v)} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-navy-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98] cursor-pointer">
+            <button onClick={() => setShowForm((v) => !v)} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer">
               <PlusIcon className="h-4 w-4" /> Add category
             </button>
           </div>
@@ -95,7 +95,7 @@ export default function CategoriesTab() {
               onChange={(e) => setName(e.target.value)}
               className="bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2 min-w-0 flex-1"
             />
-            <button type="submit" disabled={busy === "add"} className="bg-brand-500 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer disabled:opacity-50">{busy === "add" ? "Saving…" : "Save"}</button>
+            <button type="submit" disabled={busy === "add"} className="bg-brand-500 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer disabled:opacity-50">{busy === "add" ? "Saving…" : "Save"}</button>
           </form>
         )}
 
@@ -123,9 +123,9 @@ export default function CategoriesTab() {
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="font-bold text-navy-900 text-sm">{c.name}</h3>
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-600 border border-rose-200"}`}>
-                          {isActive ? "ACTIVE" : "INACTIVE"}
+                        <h3 className="font-semibold text-navy-900 text-sm">{c.name}</h3>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-600 border border-rose-200"}`}>
+                          {isActive ? "Active" : "Inactive"}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">{realCount} products listed</p>
@@ -172,9 +172,9 @@ export default function CategoriesTab() {
                         type="button"
                         disabled={busy === `sub ${c.id}`}
                         onClick={() => addSub(c)}
-                        className="px-2.5 py-1.5 rounded-lg bg-navy-950 hover:bg-brand-600 text-white text-[11px] font-semibold cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-[11px] font-semibold cursor-pointer"
                       >
-                        + Add
+                        Add
                       </button>
                     </div>
                   </div>
@@ -184,7 +184,7 @@ export default function CategoriesTab() {
                   <button
                     disabled={busy === c.id}
                     onClick={() => run(c.id, () => toggleCategoryActive(c))}
-                    className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${isActive ? "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100" : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"}`}
+                    className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${isActive ? "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100" : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50 cursor-pointer"}`}
                   >
                     {isActive ? "Deactivate" : "Activate"}
                   </button>
@@ -219,23 +219,23 @@ export default function CategoriesTab() {
         <div className="bc-fade-in fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bc-pop-in bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-bold text-navy-900 text-base">Edit Category</h3>
+              <h3 className="font-semibold text-navy-900 text-base">Edit Category</h3>
               <button onClick={() => setEditing(null)} className="text-slate-400 hover:text-navy-900 text-lg leading-none"><CloseIcon className="h-4 w-4" /></button>
             </div>
             <form onSubmit={editSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Category Name *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Category Name *</label>
                 <input
                   type="text"
                   required
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
-                <button type="submit" disabled={busy === "edit"} className="px-5 py-2 text-xs font-bold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs disabled:opacity-50 flex items-center gap-1.5 cursor-pointer">
+                <button type="submit" disabled={busy === "edit"} className="px-5 py-2 text-xs font-semibold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs disabled:opacity-50 flex items-center gap-1.5 cursor-pointer">
                   {busy === "edit" ? (
                     <>
                       <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />

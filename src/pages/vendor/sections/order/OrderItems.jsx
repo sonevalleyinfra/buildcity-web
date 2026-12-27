@@ -77,10 +77,10 @@ export default function OrderItems({ items, deliveryFee, splitOf, discountAmount
         )}
         <li className="flex items-baseline gap-2 pt-2 border-t border-slate-100 text-slate-900">
           <span className="w-9 shrink-0" />
-          <span className="flex-1 text-xs font-black text-slate-900">
+          <span className="flex-1 text-xs font-semibold text-slate-900">
             {status === "DELIVERED" ? "Total Collected" : (collect ? "Total Collect" : "Total Amount")}
           </span>
-          <span className="shrink-0 tabular-nums text-sm font-black text-slate-900">
+          <span className="shrink-0 tabular-nums text-sm font-semibold text-slate-900">
             {inr(grandTotal)}
           </span>
         </li>

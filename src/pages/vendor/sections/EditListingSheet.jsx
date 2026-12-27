@@ -283,8 +283,8 @@ function EditListingSheetInner({
         </div>
 
         {/* Customer Base Preview */}
-        <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-white px-4 py-3 ring-1 ring-inset ring-emerald-200/70">
-          <p className="text-xs font-medium text-emerald-700">Customers see for 1 {product.unit || "unit"}</p>
+        <div className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+          <p className="text-xs font-medium text-slate-600">Customers see for 1 {product.unit || "unit"}</p>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="text-base font-semibold tabular-nums text-slate-900">{inr(price)}</span>
             <span className="text-slate-400">/ {product.unit || "unit"}</span>
@@ -327,12 +327,12 @@ function EditListingSheetInner({
             </div>
 
             {mmPricingEnabled && (
-              <div className="mt-3 space-y-2.5 bg-blue-50/70 p-3 rounded-xl border border-blue-200/90">
+              <div className="mt-3 space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-blue-950 flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
                     Rate and stock for each size
                   </span>
-                  <span className="text-[11px] text-blue-700 font-medium">
+                  <span className="text-[11px] text-slate-500 font-medium">
                     Uncheck to disable unavailable sizes
                   </span>
                 </div>
@@ -356,7 +356,7 @@ function EditListingSheetInner({
                         key={dia}
                         className={`p-2.5 rounded-lg border transition-all ${
                           isActive
-                            ? "bg-white border-blue-200/80 shadow-2xs"
+                            ? "bg-white border-slate-200 shadow-2xs"
                             : "bg-slate-100/70 border-slate-200 opacity-60"
                         }`}
                       >
@@ -370,13 +370,13 @@ function EditListingSheetInner({
                             />
                             <span className="text-xs font-semibold text-navy-900">{dia} Rebar</span>
                             {!isActive && (
-                              <span className="text-[11px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
+                              <span className="text-[11px] font-semibold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
                                 Disabled / Out of Stock
                               </span>
                             )}
                           </label>
                           {isActive && diaDiscount > 0 && (
-                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
                               {diaDiscount}% OFF
                             </span>
                           )}
@@ -385,11 +385,11 @@ function EditListingSheetInner({
                         {isActive && (
                           <div className="grid grid-cols-2 gap-2">
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                                 Selling Price (₹)
                               </label>
                               <div className="relative flex items-center">
-                                <span className="absolute left-2 text-[11px] text-slate-400 font-bold">₹</span>
+                                <span className="absolute left-2 text-[11px] text-slate-400 font-semibold">₹</span>
                                 <input
                                   type="number"
                                   min="0.01"
@@ -397,16 +397,16 @@ function EditListingSheetInner({
                                   value={diaPrice}
                                   onChange={(e) => onMmRateChange?.(dia, "price", e.target.value)}
                                   placeholder="e.g. 680"
-                                  className="w-full pl-5 pr-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-md font-bold text-slate-900 focus:border-brand-500 focus:bg-white outline-none"
+                                  className="w-full pl-5 pr-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-md font-semibold text-slate-900 focus:border-brand-500 focus:bg-white outline-none"
                                 />
                               </div>
                             </div>
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                                 Cut-off MRP (₹)
                               </label>
                               <div className="relative flex items-center">
-                                <span className="absolute left-2 text-[11px] text-slate-400 font-bold">₹</span>
+                                <span className="absolute left-2 text-[11px] text-slate-400 font-semibold">₹</span>
                                 <input
                                   type="number"
                                   min="0.01"
@@ -414,7 +414,7 @@ function EditListingSheetInner({
                                   value={diaMrp}
                                   onChange={(e) => onMmRateChange?.(dia, "mrp", e.target.value)}
                                   placeholder="e.g. 750"
-                                  className="w-full pl-5 pr-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-md font-bold text-slate-900 focus:border-brand-500 focus:bg-white outline-none"
+                                  className="w-full pl-5 pr-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-md font-semibold text-slate-900 focus:border-brand-500 focus:bg-white outline-none"
                                 />
                               </div>
                             </div>
@@ -484,7 +484,7 @@ function EditListingSheetInner({
                           <button
                             type="button"
                             onClick={() => onRemoveCustomPack(idx)}
-                            className="p-1 text-slate-400 hover:text-red-600 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors cursor-pointer"
                             title="Remove pack"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -506,7 +506,7 @@ function EditListingSheetInner({
                           value={pack.label || ""}
                           onChange={(e) => handlePackLabelChange(idx, e.target.value)}
                           placeholder={`e.g. ${packQty} ${product.unit || "Units"} Bulk`}
-                          className="w-full px-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-lg outline-none font-bold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
+                          className="w-full px-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-lg outline-none font-semibold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
                         />
                       </div>
 
@@ -530,7 +530,7 @@ function EditListingSheetInner({
                                 handlePackQtyChange(idx, "2");
                               }
                             }}
-                            className="w-24 px-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-l-lg outline-none font-bold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
+                            className="w-24 px-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-l-lg outline-none font-semibold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
                           />
                           <span className="flex-1 px-2.5 py-1.5 bg-slate-100 border border-l-0 border-slate-200 rounded-r-lg text-[11px] text-slate-600 font-semibold truncate select-none">
                             × {product.unit || "unit"}
@@ -546,7 +546,7 @@ function EditListingSheetInner({
                           Selling Price (₹) *
                         </label>
                         <div className="relative flex items-center">
-                          <span className="absolute left-2.5 text-xs text-slate-400 font-bold">₹</span>
+                          <span className="absolute left-2.5 text-xs text-slate-400 font-semibold">₹</span>
                           <input
                             type="number"
                             min="0.01"
@@ -554,7 +554,7 @@ function EditListingSheetInner({
                             placeholder="e.g. 1850"
                             value={pack.price !== undefined ? pack.price : ""}
                             onChange={(e) => handlePackPriceChange(idx, e.target.value)}
-                            className="w-full pl-6 pr-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-lg outline-none font-bold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
+                            className="w-full pl-6 pr-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-lg outline-none font-semibold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
                           />
                         </div>
                       </div>
@@ -569,7 +569,7 @@ function EditListingSheetInner({
                           placeholder="e.g. 50"
                           value={pack.stock !== undefined ? pack.stock : ""}
                           onChange={(e) => handlePackStockChange(idx, e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-lg outline-none font-bold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
+                          className="w-full px-2.5 py-1.5 bg-slate-50 text-xs border border-slate-200 rounded-lg outline-none font-semibold text-slate-900 focus:border-brand-500 focus:bg-white transition-colors"
                         />
                       </div>
                     </div>
@@ -588,7 +588,7 @@ function EditListingSheetInner({
                 <button
                   type="button"
                   onClick={onAddCustomPack}
-                  className="w-full py-2.5 px-3 border border-dashed border-brand-300 bg-brand-50/60 hover:bg-brand-50 rounded-xl text-xs font-bold text-brand-700 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-3 border border-dashed border-brand-300 bg-brand-50/60 hover:bg-brand-50 rounded-xl text-xs font-semibold text-brand-700 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />

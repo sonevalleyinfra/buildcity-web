@@ -26,7 +26,7 @@ export default function StatusControl({ orderId, status, phone, customerName, is
       {isCompletedLocked ? (
         <div
           className={cx(
-            "flex h-11 flex-1 items-center justify-between rounded-xl px-3.5 text-sm font-bold ring-1 ring-inset select-none",
+            "flex h-11 flex-1 items-center justify-between rounded-xl px-3.5 text-sm font-semibold ring-1 ring-inset select-none",
             statusCfg.select
           )}
         >

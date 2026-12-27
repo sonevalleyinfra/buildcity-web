@@ -158,7 +158,7 @@ export default function DrApprovalsTab({
                     {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : (
                     <div>
                       <span className="text-slate-500">Selling Price: </span>
-                      <span className="font-bold text-slate-900">{inr(p.price)}</span>
+                      <span className="font-semibold text-slate-900">{inr(p.price)}</span>
                       <span className="text-slate-400"> / {p.unit || "unit"}</span>
                     </div>
                     )}
@@ -272,7 +272,7 @@ export default function DrApprovalsTab({
                         <td className="py-3.5 px-4 text-slate-600">
                           {p.categoryName || "Category"} · {p.brand} ({p.grade})
                         </td>
-                        <td className="py-3.5 px-4 font-bold tabular-nums text-slate-900">
+                        <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-900">
                           {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : inr(p.price)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-700">

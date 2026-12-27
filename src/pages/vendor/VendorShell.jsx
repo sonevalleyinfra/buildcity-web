@@ -29,14 +29,12 @@ export default function VendorShell({ shopName, ownerName, districtName, activeT
     <div data-vendor-app className="min-h-dvh bg-slate-50 text-slate-900">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white md:flex">
-        <span className="vd-hairline h-0.5 shrink-0" aria-hidden="true" />
         <div className="flex h-16 items-center gap-2 px-5">
           <Logo size="sm" hideSubtitle />
           <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-600/15">Partner</span>
         </div>
 
         <div className="vd-hero relative mx-3 mb-4 overflow-hidden rounded-xl px-3 py-3 text-white">
-          <span className="vd-blueprint absolute inset-0" aria-hidden="true" />
           <p className="relative truncate text-sm font-semibold" title={shopName}>{shopName}</p>
           <p className="relative mt-0.5 flex items-center gap-1 truncate text-xs text-slate-300">
             <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-brand-400" />
@@ -75,9 +73,9 @@ export default function VendorShell({ shopName, ownerName, districtName, activeT
           <button
             type="button"
             onClick={onAddProduct}
-            className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 text-sm font-semibold text-white shadow-[0_6px_16px_-6px_rgba(194,65,12,0.55),inset_0_1px_0_rgba(255,255,255,0.14)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98] cursor-pointer"
+            className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-sm font-semibold text-white transition-colors active:scale-[0.98] cursor-pointer"
           >
-            <PlusIcon className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.25} />
+            <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
             Add product
           </button>
         </div>
@@ -85,7 +83,6 @@ export default function VendorShell({ shopName, ownerName, districtName, activeT
 
       {/* Phone top bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur md:hidden">
-        <span className="vd-hairline block h-0.5" aria-hidden="true" />
         <div className="flex h-14 items-center gap-2.5 px-4">
           <Logo size="sm" iconOnly />
           <div className="min-w-0 flex-1 leading-tight">
@@ -102,7 +99,7 @@ export default function VendorShell({ shopName, ownerName, districtName, activeT
             className={cx(
               "flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold transition-colors cursor-pointer",
               activeTab === "profile"
-                ? "bg-gradient-to-br from-brand-500 to-amber-500 text-white ring-2 ring-brand-200"
+                ? "bg-brand-600 text-white ring-2 ring-brand-200"
                 : "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100"
             )}
           >
@@ -112,7 +109,7 @@ export default function VendorShell({ shopName, ownerName, districtName, activeT
       </header>
 
       <main className="md:pl-64">
-        <div key={activeTab} className="vd-page mx-auto w-full max-w-5xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8">{children}</div>
+        <div key={activeTab} className="vd-page mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8">{children}</div>
       </main>
 
       {overlays}

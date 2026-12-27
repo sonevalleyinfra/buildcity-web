@@ -75,7 +75,7 @@ export default function Orders() {
       </div>
       <MobileHeader title="My orders" />
 
-      <main className="bc-fade-in max-w-4xl mx-auto px-4 pt-4 sm:pt-6 space-y-4">
+      <main className="bc-fade-in max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4">
         <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-navy-950">My orders</h1>
 
         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar" role="tablist" aria-label="Filter orders by status">

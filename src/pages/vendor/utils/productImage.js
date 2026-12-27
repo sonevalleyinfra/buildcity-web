@@ -4,6 +4,11 @@ const bundledAssetFor = (categoryName = "", productName = "") => {
   const cat = (categoryName || "").toLowerCase();
   const name = (productName || "").toLowerCase();
 
+  // The category decides first: brand words such as "acc" also appear inside other names ("accessories")
+  if (cat.includes("electr")) return "/categories/electrical.webp";
+  if (cat.includes("sanitar") || cat.includes("bath")) return "/categories/sanitary.webp";
+  if (cat.includes("hardware")) return "/categories/hardware.webp";
+
   if (cat.includes("paint") || name.includes("paint") || name.includes("asian") || name.includes("berger") || name.includes("nerolac")) {
     return "/categories/paints.png";
   }
@@ -27,6 +32,7 @@ const bundledAssetFor = (categoryName = "", productName = "") => {
   if (cat.includes("cement") || name.includes("cement") || name.includes("birla") || name.includes("acc") || name.includes("ultratech") || name.includes("ambuja") || name.includes("shree") || name.includes("jk super")) {
     return "/categories/cement.png";
   }
+  if (/\b(wire|cable|switch|mcb|havells|anchor|polycab)\b/.test(name)) return "/categories/electrical.webp";
   return "/categories/cement.png";
 };
 

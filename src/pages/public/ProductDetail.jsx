@@ -5,7 +5,7 @@ import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import CatalogRetry from "../../components/CatalogRetry";
-import { ArrowRightIcon, CheckIcon, ChevronRightIcon, MinusIcon, PackageIcon, PlusIcon, TruckIcon } from "../../components/ui/Icons";
+import { ArrowRightIcon, CheckIcon, ChevronRightIcon, PackageIcon, TruckIcon } from "../../components/ui/Icons";
 import ProductCard from "../../components/ProductCard";
 import ProductImageSlider, { getProductImages } from "../../components/ProductImageSlider";
 import { useCart } from "../../context/CartContext";
@@ -1147,7 +1147,7 @@ export default function ProductDetail() {
                   </div>
                   <Link
                     to={product.category && product.category !== "Material" ? `/categories?cat=${encodeURIComponent(product.category)}` : "/categories"}
-                    className="w-full min-h-12 py-3 px-4 bg-navy-950 hover:bg-navy-900 active:scale-[0.98] text-white text-sm font-semibold rounded-xl text-center transition-colors flex items-center justify-center gap-1.5"
+                    className="w-full min-h-12 py-3 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl text-center transition-colors flex items-center justify-center gap-1.5"
                   >
                     <span>Browse {product.category && product.category !== "Material" ? product.category.toLowerCase() : "materials"} in {region?.name || "your area"}</span>
                     <ArrowRightIcon className="h-4 w-4 shrink-0" />
@@ -1173,7 +1173,7 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   onClick={showPacks}
-                  className="w-full h-12 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgba(154,52,18,0.3)] active:scale-[0.98] transition-colors cursor-pointer"
+                  className="w-full h-12 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 active:scale-[0.98] transition-colors cursor-pointer"
                 >
                   Select quantity
                 </button>
@@ -1194,7 +1194,7 @@ export default function ProductDetail() {
                   <button
                     type="button"
                     onClick={handleBuyNow}
-                    className="flex-1 h-12 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgba(154,52,18,0.3)] active:scale-[0.98] transition-colors cursor-pointer"
+                    className="flex-1 h-12 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 active:scale-[0.98] transition-colors cursor-pointer"
                   >
                     Buy Now
                   </button>
@@ -1279,7 +1279,7 @@ export default function ProductDetail() {
               <button
                 type="button"
                 onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}
-                className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
+                className="h-10 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
               >
                 Log in to review
               </button>
@@ -1298,7 +1298,7 @@ export default function ProductDetail() {
                   setReviewError("");
                   setShowForm((v) => !v);
                 }}
-                className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
+                className="h-10 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
               >
                 {showForm ? "Close" : "Write a review"}
               </button>
@@ -1349,10 +1349,10 @@ export default function ProductDetail() {
                       onClick={() => setNewRating(star)}
                       aria-label={`${star} star${star > 1 ? "s" : ""}`}
                       aria-pressed={newRating === star}
-                      className="text-3xl leading-none transition-transform hover:scale-110 cursor-pointer p-1"
+                      className="cursor-pointer p-1"
                     >
                       <span className={(hoverRating || newRating) >= star ? "text-amber-500" : "text-slate-300"}>
-                        ★
+                        <StarIcon className="h-7 w-7" />
                       </span>
                     </button>
                   ))}
@@ -1392,7 +1392,7 @@ export default function ProductDetail() {
                 <button
                   type="submit"
                   disabled={isSubmittingReview}
-                  className="h-10 px-5 text-sm font-semibold text-white bg-navy-950 rounded-xl hover:bg-navy-900 active:scale-[0.98] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="h-10 px-5 text-sm font-semibold text-white bg-brand-600 rounded-xl hover:bg-brand-700 active:scale-[0.98] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmittingReview ? (
                     <>
@@ -1417,7 +1417,7 @@ export default function ProductDetail() {
                   <button
                     type="button"
                     onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}
-                    className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
+                    className="h-10 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
                   >
                     Log in to review
                   </button>
@@ -1432,7 +1432,7 @@ export default function ProductDetail() {
                       setReviewError("");
                       setShowForm(true);
                     }}
-                    className="h-10 bg-navy-950 hover:bg-navy-900 text-white text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
+                    className="h-10 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
                   >
                     Write the first review
                   </button>
@@ -1474,9 +1474,9 @@ export default function ProductDetail() {
   );
 }
 
-function StarIcon() {
+function StarIcon({ className = "h-3 w-3" }) {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+    <svg className={className} aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
       <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z" />
     </svg>
   );

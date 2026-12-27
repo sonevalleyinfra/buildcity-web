@@ -23,7 +23,7 @@ function VendorStatusBadge({ status }) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
         <CheckIcon className="h-3 w-3" strokeWidth={2.5} />
-        APPROVED
+        Approved
       </span>
     );
   }
@@ -31,14 +31,14 @@ function VendorStatusBadge({ status }) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
         <ClockIcon className="h-3 w-3" strokeWidth={2} />
-        PENDING
+        Pending
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
       <CloseIcon className="h-3 w-3" strokeWidth={2.5} />
-      {st}
+      {st.charAt(0) + st.slice(1).toLowerCase()}
     </span>
   );
 }

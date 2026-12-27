@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { AlertIcon } from "./ui/Icons";
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -23,34 +24,35 @@ export default class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-          <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-xl border border-slate-200 text-center space-y-4">
-            <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl">
-              ⚠️
-            </div>
-            <h2 className="text-lg font-extrabold text-navy-950">Something went wrong</h2>
-            <p className="text-xs text-slate-500">
-              A temporary interface issue occurred. Click reload to refresh the page.
-            </p>
-            {this.state.error?.message && (
-              <p className="text-[11px] font-mono bg-rose-50 text-rose-700 p-2.5 rounded-lg border border-rose-200 text-left overflow-x-auto">
+          <div role="alert" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+              <AlertIcon className="h-6 w-6" />
+            </span>
+            <h1 className="mt-4 text-lg font-semibold text-navy-950">Something went wrong</h1>
+            <p className="mt-1 text-sm text-slate-500">This page could not be shown. Reload it to try again.</p>
+            {/* The technical reason helps a developer, never a customer */}
+            {import.meta.env.DEV && this.state.error?.message && (
+              <p className="mt-4 overflow-x-auto rounded-xl bg-slate-100 p-3 text-left font-mono text-xs text-slate-700">
                 {this.state.error.message}
               </p>
             )}
-            <div className="flex gap-2">
+            <div className="mt-6 grid grid-cols-2 gap-3">
               <button
-                onClick={this.handleReload}
-                className="flex-1 bg-[#0A192F] hover:bg-navy-900 text-white font-bold text-xs py-2.5 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
-              >
-                Reload Page
-              </button>
-              <button
+                type="button"
                 onClick={() => {
                   this.setState({ hasError: false, error: null });
                   window.location.href = "/";
                 }}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs px-4 py-2.5 rounded-xl transition-all active:scale-95 cursor-pointer"
+                className="h-11 cursor-pointer rounded-xl border border-slate-200 bg-white text-sm font-semibold text-navy-950 transition-colors hover:bg-slate-50"
               >
-                Home
+                Go to home
+              </button>
+              <button
+                type="button"
+                onClick={this.handleReload}
+                className="h-11 cursor-pointer rounded-xl bg-brand-600 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+              >
+                Reload page
               </button>
             </div>
           </div>

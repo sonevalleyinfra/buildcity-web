@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { cleanProductImage } from "../utils/productImage";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./ui/Icons";
 
 export function getProductImages(product) {
   if (!product) return [cleanProductImage(null)];
@@ -253,7 +254,7 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
             e.stopPropagation();
             setIsZoomOpen(true);
           }}
-          className="absolute bottom-3 left-3 bg-white/95 hover:bg-white active:scale-95 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-full shadow-md border border-slate-200 backdrop-blur-xs flex items-center gap-1.5 transition-all cursor-pointer z-10"
+          className="absolute bottom-3 left-3 bg-white/95 hover:bg-white active:scale-[0.98] text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-full shadow-md border border-slate-200 backdrop-blur-xs flex items-center gap-1.5 transition-all cursor-pointer z-10"
           title="Click to Zoom"
         >
           <svg className="w-3.5 h-3.5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -264,7 +265,7 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
 
         {/* Counter Badge */}
         {imgList.length > 1 && (
-          <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-extrabold px-2.5 py-1 rounded-full border border-white/20 shadow-xs z-10">
+          <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-1 rounded-full border border-white/20 shadow-xs z-10">
             {safeIdx + 1} / {imgList.length}
           </div>
         )}
@@ -278,10 +279,10 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
                 e.stopPropagation();
                 handlePrev();
               }}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white active:scale-95 text-navy-900 shadow-md flex items-center justify-center font-black text-lg backdrop-blur-xs transition-transform cursor-pointer z-10 border border-slate-200"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white active:scale-[0.98] text-navy-900 shadow-md flex items-center justify-center font-semibold text-lg backdrop-blur-xs transition-transform cursor-pointer z-10 border border-slate-200"
               aria-label="Previous Image"
             >
-              ‹
+              <ChevronLeftIcon className="h-5 w-5" />
             </button>
             <button
               type="button"
@@ -289,10 +290,10 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
                 e.stopPropagation();
                 handleNext();
               }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white active:scale-95 text-navy-900 shadow-md flex items-center justify-center font-black text-lg backdrop-blur-xs transition-transform cursor-pointer z-10 border border-slate-200"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white active:scale-[0.98] text-navy-900 shadow-md flex items-center justify-center font-semibold text-lg backdrop-blur-xs transition-transform cursor-pointer z-10 border border-slate-200"
               aria-label="Next Image"
             >
-              ›
+              <ChevronRightIcon className="h-5 w-5" />
             </button>
           </>
         )}
@@ -341,10 +342,10 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
             <button
               type="button"
               onClick={closeZoomModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:bg-white/35 text-white text-xs font-bold transition-all cursor-pointer border border-white/20 shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:bg-white/35 text-white text-xs font-semibold transition-all cursor-pointer border border-white/20 shrink-0"
               aria-label="Close"
             >
-              <span aria-hidden="true" className="text-sm font-semibold leading-none">×</span>
+              <CloseIcon className="h-4 w-4" />
               <span>Close</span>
             </button>
 
@@ -365,7 +366,7 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
               <button
                 type="button"
                 onClick={toggleZoomLevel}
-                className="px-2.5 py-1.5 rounded-full bg-brand-500 hover:bg-brand-600 active:scale-95 text-white text-xs font-bold transition-all cursor-pointer shrink-0 shadow-sm"
+                className="px-2.5 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-semibold transition-all cursor-pointer shrink-0 shadow-sm"
               >
                 {zoomScale > 1 ? "1x Reset" : "2.5x Zoom"}
               </button>
@@ -408,10 +409,10 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
                     e.stopPropagation();
                     handlePrev();
                   }}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/20 hover:bg-white/35 active:scale-95 text-white shadow-xl flex items-center justify-center font-black text-xl backdrop-blur-md transition-all cursor-pointer border border-white/20 z-20"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/20 hover:bg-white/35 active:scale-[0.98] text-white shadow-xl flex items-center justify-center font-semibold text-xl backdrop-blur-md transition-all cursor-pointer border border-white/20 z-20"
                   aria-label="Previous Image"
                 >
-                  ‹
+                  <ChevronLeftIcon className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
@@ -419,10 +420,10 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
                     e.stopPropagation();
                     handleNext();
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/20 hover:bg-white/35 active:scale-95 text-white shadow-xl flex items-center justify-center font-black text-xl backdrop-blur-md transition-all cursor-pointer border border-white/20 z-20"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/20 hover:bg-white/35 active:scale-[0.98] text-white shadow-xl flex items-center justify-center font-semibold text-xl backdrop-blur-md transition-all cursor-pointer border border-white/20 z-20"
                   aria-label="Next Image"
                 >
-                  ›
+                  <ChevronRightIcon className="h-5 w-5" />
                 </button>
               </>
             )}

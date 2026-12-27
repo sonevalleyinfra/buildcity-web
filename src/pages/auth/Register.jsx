@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/Button";
+import { AuthField, AuthHeading, AuthTabs, OtpField, TextButton } from "../../components/ui/AuthForm";
 import { useAuth } from "../../context/AuthContext";
 import { saveToServer } from "../../config/saveToServer";
 
@@ -91,8 +92,8 @@ export default function Register() {
         setError(
           <span>
             {err.message || "This mobile number is already registered."}{" "}
-            <Link to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state} className="underline font-bold text-brand-600">
-              Log in here →
+            <Link to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state} className="font-semibold underline underline-offset-2">
+              Log in
             </Link>
           </span>
         );
@@ -142,166 +143,81 @@ export default function Register() {
 
   return (
     <AuthLayout>
-      <div className="space-y-6 font-sans">
-        <div className="flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/80">
-          <Link
-            to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state}
-            className="flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-navy-900 text-center transition-all"
-          >
-             Customer Login
-          </Link>
-          <button
-            type="button"
-            className="flex-1 py-2 text-xs font-black rounded-lg bg-white text-navy-900 shadow-2xs transition-all"
-          >
-             Create Account
-          </button>
-        </div>
+      <AuthTabs active="register" redirectTo={redirectTo} state={location.state} />
 
-        <div>
-          <h1 className="text-2xl font-black text-navy-900 tracking-tight">Create Customer Account</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Sign up in seconds to purchase construction materials at verified wholesale prices.
-          </p>
-        </div>
+      <AuthHeading title="Create your account">
+        {step === "form" ? "Order building material from shops in your district." : `Enter the OTP sent to +91 ${phone.replace(/\D/g, "").slice(-10)}.`}
+      </AuthHeading>
 
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-700 flex items-start gap-2">
-            <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-            <div className="flex-1">{error}</div>
+      {error && (
+        <div role="alert" className="bc-fade-in mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm leading-relaxed text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {step === "form" ? (
+        <form onSubmit={handleSendOtp} className="space-y-4">
+          <AuthField
+            label="Full name"
+            type="text"
+            autoComplete="name"
+            required
+            placeholder="e.g. Ramesh Kumar"
+            value={name}
+            onChange={(e) => setName(e.target.value.replace(/[^\p{L}\p{M}\s.'-]/gu, ""))}
+          />
+          <AuthField
+            label="Mobile number"
+            prefix="+91"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            required
+            maxLength={10}
+            placeholder="10-digit mobile number"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+          />
+          <AuthField
+            label="Referral code"
+            optional
+            type="text"
+            className="uppercase placeholder:normal-case"
+            placeholder="e.g. BC7842"
+            maxLength={10}
+            value={referralCode}
+            onChange={(e) => setReferralCode(e.target.value.toUpperCase().trim())}
+            hint="Have an invite code from a contractor or friend? Add it to get your wallet reward."
+          />
+          <Button type="submit" loading={loading} disabled={!name.trim() || phone.replace(/\D/g, "").length !== 10}>
+            {loading ? "Sending OTP…" : "Send Verification OTP"}
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyAndRegister} className="space-y-4">
+          <OtpField
+            label="6-digit OTP"
+            required
+            placeholder="Enter 6-digit SMS OTP"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          />
+          <Button type="submit" loading={loading} disabled={otp.length < 4}>
+            {loading ? "Creating account…" : "Verify OTP & Create Account"}
+          </Button>
+
+          <div className="flex items-center justify-between gap-3">
+            <TextButton onClick={() => { setStep("form"); setError(""); }}>Change details</TextButton>
+            {cooldown > 0 ? (
+              <span className="py-1 text-sm text-slate-500 tabular-nums">Resend OTP in {formatCooldown(cooldown)}</span>
+            ) : (
+              <TextButton accent onClick={handleSendOtp} disabled={loading}>
+                Resend OTP
+              </TextButton>
+            )}
           </div>
-        )}
-
-        {step === "form" ? (
-          <form onSubmit={handleSendOtp} className="space-y-4">
-            <div>
-              <label className="block text-xs font-extrabold text-navy-900 mb-1.5">
-                Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Ramesh Kumar"
-                value={name}
-                onChange={(e) => setName(e.target.value.replace(/[^\p{L}\p{M}\s.'-]/gu, ""))}
-                className="w-full bg-slate-50 border border-slate-200 text-xs font-bold rounded-xl px-3.5 py-3 outline-none focus:border-brand-500 focus:bg-white transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-navy-900 mb-1.5">
-                Mobile Number *
-              </label>
-              <div className="flex items-center">
-                <span className="bg-slate-100 border border-r-0 border-slate-200 rounded-l-xl px-3 py-3 text-xs font-bold text-slate-600">
-                  +91
-                </span>
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  placeholder="10-digit mobile number"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-r-xl text-xs font-bold px-3.5 py-3 outline-none focus:border-brand-500 focus:bg-white transition-all"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="flex items-center justify-between text-xs font-extrabold text-navy-900 mb-1.5">
-                <span>Referral Code</span>
-                <span className="text-[10px] text-slate-400 font-semibold">(Optional)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. BC7842"
-                maxLength={10}
-                value={referralCode}
-                onChange={(e) => setReferralCode(e.target.value.toUpperCase().trim())}
-                className="w-full bg-slate-50 border border-slate-200 text-xs font-mono font-bold rounded-xl px-3.5 py-3 uppercase tracking-wider outline-none focus:border-brand-500 focus:bg-white transition-all"
-              />
-              <p className="text-[10.5px] text-slate-400 mt-1">
-                Enter your contractor's or friend's invite code to receive welcome wallet rewards.
-              </p>
-            </div>
-
-            <Button
-              type="submit"
-              disabled={loading || !name.trim() || phone.replace(/\D/g, "").length !== 10}
-              className="w-full py-3.5 text-xs font-black rounded-xl bg-brand-500 hover:bg-brand-600 text-white shadow-md active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-            >
-              {loading ? "Sending Verification OTP..." : "Send Verification OTP →"}
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyAndRegister} className="space-y-4">
-            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-navy-950">{name}</p>
-                <p className="text-xs text-slate-500 tabular-nums">+91 {phone.replace(/\D/g, "").slice(-10)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setStep("form"); setError(""); }}
-                className="text-[11px] font-extrabold text-brand-600 hover:underline cursor-pointer"
-              >
-                Change
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-navy-900 mb-1.5">
-                Enter 6-Digit OTP *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                placeholder="Enter 6-digit SMS OTP"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="w-full bg-slate-50 border border-slate-200 text-center tracking-[0.3em] text-lg font-black rounded-xl px-3.5 py-3 outline-none focus:border-brand-500 focus:bg-white transition-all"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={loading || otp.length < 4}
-              className="w-full py-3.5 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-            >
-              {loading ? "Creating Account..." : "Verify OTP & Create Account"}
-            </Button>
-
-            <div className="flex items-center justify-between text-xs pt-1">
-              {cooldown > 0 ? (
-                <span className="text-slate-400 font-bold">Resend OTP in {formatCooldown(cooldown)}</span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSendOtp}
-                  disabled={loading}
-                  className="font-extrabold text-brand-600 hover:underline cursor-pointer"
-                >
-                  Resend SMS OTP
-                </button>
-              )}
-            </div>
-          </form>
-        )}
-
-        <div className="text-center border-t border-slate-100 pt-4">
-          <p className="text-xs text-slate-500">
-            Already have an account?{" "}
-            <Link
-              to={`/login?redirect=${encodeURIComponent(redirectTo)}`} state={location.state}
-              className="font-extrabold text-brand-600 hover:underline"
-            >
-              Log in directly →
-            </Link>
-          </p>
-        </div>
-      </div>
+        </form>
+      )}
     </AuthLayout>
   );
 }

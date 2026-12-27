@@ -9,8 +9,9 @@ import { useAlert } from "../../context/AlertContext";
 import {
   ArrowRightIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  CloseIcon,
   FileTextIcon,
-  HardHatIcon,
   PackageIcon,
   PinIcon,
   PlusIcon,
@@ -36,36 +37,9 @@ import { cleanProductImage } from "../../utils/productImage";
 
 const FLOOR_OPTIONS = ["Ground (G)", "G + 1", "G + 2", "G + 3"];
 
-const TIER_VISUALS = {
-  basic: {
-    subtitle: "IS-grade standard brands",
-    accentBg: "bg-slate-100",
-    accentText: "text-slate-700",
-    badgeClass: "bg-slate-100 text-slate-700",
-    selectedCard: "border-brand-500 bg-gradient-to-br from-orange-50/70 to-white ring-2 ring-brand-500/20 shadow-md",
-  },
-  premium: {
-    subtitle: "Most chosen national brands",
-    accentBg: "bg-orange-100",
-    accentText: "text-brand-700",
-    badgeClass: "bg-brand-600 text-white",
-    selectedCard: "border-brand-500 bg-gradient-to-br from-orange-50/80 to-white ring-2 ring-brand-500/25 shadow-md",
-  },
-  luxury: {
-    subtitle: "Architect-grade finishes",
-    accentBg: "bg-indigo-100",
-    accentText: "text-indigo-700",
-    badgeClass: "bg-indigo-600 text-white",
-    selectedCard: "border-indigo-500 bg-gradient-to-br from-indigo-50/70 to-white ring-2 ring-indigo-500/20 shadow-md",
-  },
-  super_luxury: {
-    subtitle: "Designer flagship specs",
-    accentBg: "bg-amber-100",
-    accentText: "text-amber-800",
-    badgeClass: "bg-navy-950 text-amber-300",
-    selectedCard: "border-amber-500 bg-gradient-to-br from-amber-50/70 to-white ring-2 ring-amber-500/25 shadow-md",
-  },
-};
+const SELECTED_CARD = "border-brand-500 bg-brand-50/50";
+
+const TIER_ACCENT = "bg-slate-100 text-slate-600";
 
 function renderTierIcon(tierId, className = "w-4 h-4") {
   if (tierId === "super_luxury") {
@@ -106,29 +80,22 @@ function renderMaterialCategoryVisual(categoryName = "", size = "md") {
   const svgSize = size === "sm" ? "w-3.5 h-3.5" : "w-5 h-5";
 
   let imgSrc = null;
-  let bg = "bg-orange-50 border-orange-200/70 text-brand-700";
+  const bg = "bg-slate-100 border-slate-200/80 text-slate-600";
   let svg = null;
 
   if (key.includes("cement")) {
     imgSrc = "/categories/cement.png";
-    bg = "bg-slate-100 border-slate-200/80";
   } else if (key.includes("steel") || key.includes("tmt")) {
     imgSrc = "/categories/rebars.png";
-    bg = "bg-zinc-100 border-zinc-200/80";
   } else if (key.includes("sand") || key.includes("gitti") || key.includes("aggregate")) {
     imgSrc = "/categories/crushed_stone.png";
-    bg = "bg-amber-50 border-amber-200/80";
   } else if (key.includes("paint") || key.includes("putty")) {
     imgSrc = "/categories/paints.png";
-    bg = "bg-rose-50 border-rose-200/80";
   } else if (key.includes("plumb") || key.includes("pipe")) {
     imgSrc = "/categories/plumbing.png";
-    bg = "bg-sky-50 border-sky-200/80";
   } else if (key.includes("tile") || key.includes("floor")) {
     imgSrc = "/categories/tiles.png";
-    bg = "bg-teal-50 border-teal-200/80";
   } else if (key.includes("brick") || key.includes("block")) {
-    bg = "bg-orange-50 border-orange-200/80 text-orange-700";
     svg = (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={svgSize}>
         <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -136,7 +103,6 @@ function renderMaterialCategoryVisual(categoryName = "", size = "md") {
       </svg>
     );
   } else if (key.includes("electr") || key.includes("wire")) {
-    bg = "bg-amber-50 border-amber-200/80 text-amber-600";
     svg = (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={svgSize}>
         <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
@@ -612,9 +578,9 @@ export default function ServiceBooking() {
       <div className="hidden lg:block">
         <Navbar />
       </div>
-      <MobileHeader title={service.name} subtitle="Varanasi · Free site visit" />
+      <MobileHeader title={service.name} subtitle="Available in Varanasi" />
 
-      <main className="bc-fade-in flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 lg:pb-12 space-y-5">
+      <main className="bc-fade-in flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-10 lg:pb-12 space-y-5">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
@@ -626,14 +592,14 @@ export default function ServiceBooking() {
             </Link>
             <span className="text-slate-300">/</span>
             <Link to="/services" className="hover:text-navy-950 transition-colors">
-              Varanasi Services
+              Services
             </Link>
             <span className="text-slate-300">/</span>
             <span className="text-navy-950 font-medium">{service.name}</span>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-brand-700 text-xs font-semibold">
-            <PinIcon className="h-3.5 w-3.5" />
-            Currently serving Varanasi
+          <span className="inline-flex items-center gap-1.5 text-sm text-slate-500">
+            <PinIcon className="h-4 w-4" />
+            Available in Varanasi
           </span>
         </nav>
 
@@ -649,7 +615,7 @@ export default function ServiceBooking() {
                   onClick={() => handleServiceSwitch(item.id)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors duration-150 flex items-center gap-2 cursor-pointer shrink-0 border ${
                     active
-                      ? "bg-orange-50 text-brand-700 border-brand-400 shadow-2xs"
+                      ? "bg-brand-50 text-brand-700 border-brand-400"
                       : "bg-white text-slate-700 border-slate-200/80 hover:bg-slate-50"
                   }`}
                 >
@@ -662,7 +628,7 @@ export default function ServiceBooking() {
 
         {bookingSuccess ? (
           /* STAGE 3: Booking is only on this device; BuildCity gets it when the customer sends it on WhatsApp */
-          <div className="bc-pop-in max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 ring-1 ring-slate-200/80 text-center space-y-6">
+          <div className="bc-pop-in max-w-2xl mx-auto bg-white rounded-2xl p-5 sm:p-8 ring-1 ring-slate-200/80 text-center space-y-6">
             <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-800">
                 <FileTextIcon className="h-6 w-6" />
@@ -673,7 +639,7 @@ export default function ServiceBooking() {
               <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-semibold mb-2">
                 Not sent yet
               </span>
-              <h1 className="text-xl sm:text-2xl font-bold text-navy-950 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-semibold text-navy-950 tracking-tight">
                 Send your booking on WhatsApp
               </h1>
               <p className="text-sm text-slate-600 mt-1 max-w-md mx-auto">
@@ -686,7 +652,7 @@ export default function ServiceBooking() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-2 sm:px-6 py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition-all shadow-md active:scale-95 inline-flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-2 sm:px-6 py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition-colors active:scale-[0.98] inline-flex items-center justify-center gap-2"
               >
                 <WhatsAppIcon className="h-5 w-5" />
                 Send Booking on WhatsApp
@@ -694,10 +660,10 @@ export default function ServiceBooking() {
               <p className="text-xs text-slate-500 mt-2">Already pressed send in WhatsApp? No need to send it again.</p>
             </div>
 
-            <div className="bg-slate-50 rounded-2xl p-4 sm:p-6 text-left border border-slate-200/80 space-y-3 text-xs sm:text-sm">
+            <div className="bg-slate-50 rounded-2xl p-4 sm:p-6 text-left border border-slate-200/80 space-y-3 text-sm">
               <div className="flex justify-between items-center pb-3 border-b border-slate-200">
-                <span className="font-semibold text-slate-500">Booking Reference</span>
-                <span className="font-mono font-bold text-navy-950 text-sm sm:text-base">
+                <span className="text-slate-500 font-medium">Booking reference</span>
+                <span className="font-mono font-semibold text-navy-950 text-sm sm:text-base">
                   {bookingSuccess.id}
                 </span>
               </div>
@@ -706,14 +672,14 @@ export default function ServiceBooking() {
                 <span className="font-semibold text-navy-950">{bookingSuccess.serviceName}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">Execution Package</span>
-                <span className="font-semibold text-brand-600">
+                <span className="text-slate-500 font-medium">Package</span>
+                <span className="font-semibold text-navy-950">
                   {bookingSuccess.packageTitle}
                 </span>
               </div>
               {bookingSuccess.subServicesSelected?.length > 0 && (
                 <div className="flex justify-between items-start gap-2">
-                  <span className="text-slate-500 font-medium shrink-0">Scope of Work</span>
+                  <span className="text-slate-500 font-medium shrink-0">Work</span>
                   <div className="flex flex-wrap gap-1 justify-end max-w-xs">
                     {bookingSuccess.subServicesSelected.map((s, idx) => (
                       <span
@@ -728,12 +694,12 @@ export default function ServiceBooking() {
               )}
               {bookingSuccess.selectedMaterials?.length > 0 && (
                 <div className="flex justify-between items-start gap-2">
-                  <span className="text-slate-500 font-medium shrink-0">Chosen Materials</span>
+                  <span className="text-slate-500 font-medium shrink-0">Materials</span>
                   <div className="flex flex-col gap-1 items-end text-right max-w-xs">
                     {bookingSuccess.selectedMaterials.map((m, idx) => (
                       <span
                         key={idx}
-                        className="bg-orange-50 text-navy-950 border border-orange-200/70 font-medium text-[11px] px-2 py-0.5 rounded-md"
+                        className="bg-white text-navy-950 border border-slate-200 font-medium text-[11px] px-2 py-0.5 rounded-md"
                       >
                         <strong className="font-semibold">{m.groupLabel}:</strong> {m.choiceLabel}
                       </span>
@@ -742,46 +708,46 @@ export default function ServiceBooking() {
                 </div>
               )}
               <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">Property &amp; Area</span>
-                <span className="font-bold text-navy-950">
+                <span className="text-slate-500 font-medium">Floors and size</span>
+                <span className="font-semibold text-navy-950">
                   {bookingSuccess.floors} · {bookingSuccess.areaSqFt.toLocaleString("en-IN")} sq.ft
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">Estimated Budget</span>
-                <span className="font-bold text-navy-950 text-base">
+                <span className="text-slate-500 font-medium">Estimate</span>
+                <span className="font-semibold text-navy-950 text-base">
                   ₹{bookingSuccess.estimatedCost.toLocaleString("en-IN")}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">Preferred Visit</span>
+                <span className="text-slate-500 font-medium">Visit</span>
                 <span className="font-semibold text-navy-950">
                   {bookingSuccess.preferredDate} ({bookingSuccess.preferredTime})
                 </span>
               </div>
               <div className="flex justify-between items-start pt-2 border-t border-slate-200 gap-3">
-                <span className="text-slate-500 font-medium shrink-0">Varanasi Site</span>
+                <span className="text-slate-500 font-medium shrink-0">Site</span>
                 <span className="font-semibold text-navy-950 text-right max-w-xs">
                   {bookingSuccess.siteAddress}, {bookingSuccess.varanasiArea}, Varanasi -{" "}
                   {bookingSuccess.sitePincode}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500 font-medium">Road Access &amp; Plot</span>
+                <span className="text-slate-500 font-medium">Road and plot</span>
                 <span className="font-medium text-slate-700 text-right">
                   {bookingSuccess.roadAccess} · {bookingSuccess.plotStatus}
                 </span>
               </div>
               {bookingSuccess.vdaStatus && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">VDA Map Status</span>
+                  <span className="text-slate-500 font-medium">VDA map</span>
                   <span className="font-medium text-slate-700">{bookingSuccess.vdaStatus}</span>
                 </div>
               )}
               <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                <span className="text-emerald-700 font-semibold">Advance Payment Due</span>
-                <span className="font-semibold text-emerald-700 bg-emerald-100/70 px-2.5 py-0.5 rounded-full text-xs">
-                  ₹0 (Free Inspection)
+                <span className="text-slate-500 font-medium">Advance to pay now</span>
+                <span className="font-semibold text-emerald-700">
+                  ₹0
                 </span>
               </div>
             </div>
@@ -789,9 +755,9 @@ export default function ServiceBooking() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Link
                 to="/services"
-                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm transition-all active:scale-95 text-center"
+                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition-colors active:scale-[0.98] text-center"
               >
-                All Varanasi Services
+                All services
               </Link>
               <button
                 type="button"
@@ -799,67 +765,60 @@ export default function ServiceBooking() {
                   setBookingSuccess(null);
                   goToStep("choose_package");
                 }}
-                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
+                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition-colors active:scale-[0.98] cursor-pointer"
               >
-                New Booking
+                New booking
               </button>
             </div>
           </div>
         ) : wizardStep === "choose_package" ? (
           /* STAGE 1: Clean, Minimal & Improved Package Cards */
-          <section className="max-w-5xl mx-auto bg-white rounded-3xl p-4 sm:p-6 ring-1 ring-slate-200/70 shadow-sm space-y-5">
+          <section className="w-full bg-white rounded-2xl p-4 sm:p-6 ring-1 ring-slate-200/80 space-y-5">
             {/* Minimal Header */}
             <div className="flex items-center gap-3 pb-3.5 border-b border-slate-100">
               <div
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-xl border border-slate-200/70 shrink-0"
-                style={{ backgroundColor: service.bg }}
+                className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center shrink-0"
               >
-                {renderServiceLogo(service.id, "w-6 h-6 sm:w-7 sm:h-7") || service.icon}
+                {renderServiceLogo(service.id, "w-7 h-7")}
               </div>
-              <h1 className="text-lg sm:text-xl font-bold text-navy-950 tracking-tight leading-tight">
+              <h1 className="text-lg sm:text-xl font-semibold text-navy-950 tracking-tight leading-tight">
                 {service.name}
               </h1>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* 1. With Material Card */}
               <button
                 type="button"
                 onClick={() => handleChoosePackage("with_material")}
-                className="group text-left p-3 sm:p-3.5 rounded-2xl border border-orange-200/80 hover:border-brand-400 bg-gradient-to-b from-orange-50/30 to-white hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3 cursor-pointer active:scale-[0.99]"
+                className="group text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-md transition-[border-color,box-shadow] flex flex-col justify-between gap-4 cursor-pointer"
               >
                 <div className="flex md:flex-col items-center md:items-stretch gap-3.5 md:gap-3">
-                  <div className="relative w-20 h-20 md:w-full md:h-28 rounded-xl overflow-hidden bg-orange-50 border border-orange-100/80 shrink-0">
+                  <div className="relative w-20 h-20 md:w-full md:h-36 rounded-xl overflow-hidden bg-slate-100 shrink-0">
                     <img
                       src="/images/services/pkg-with-material.jpg"
                       alt="With Material"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover"
                     />
-                    <span className="hidden md:inline-block absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-brand-700 text-[10px] font-bold shadow-xs">
-                      Popular
-                    </span>
                   </div>
                   <div className="min-w-0">
-                    <span className="md:hidden inline-block px-2 py-0.5 rounded-full bg-orange-100 text-brand-700 text-[10px] font-semibold mb-0.5">
-                      Popular
+                    <span className="text-sm sm:text-base font-semibold text-navy-950 block leading-snug">
+                      With material
                     </span>
-                    <span className="text-sm sm:text-base font-bold text-navy-950 block leading-snug">
-                      With Material
-                    </span>
-                    <span className="text-[11px] text-slate-500 block truncate">
-                      Basic · Premium · Luxury
+                    <span className="text-sm text-slate-500 block">
+                      Basic, premium and luxury grades
                     </span>
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Starts at</span>
-                    <span className="text-sm sm:text-base font-bold text-brand-600 tabular-nums">
+                    <span className="text-xs text-slate-500 block">From</span>
+                    <span className="text-sm sm:text-base font-semibold text-navy-950 tabular-nums">
                       ₹{service.withMaterialRate.toLocaleString("en-IN")}/{service.unit}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-600 group-hover:bg-brand-700 text-white text-xs font-semibold transition-colors">
+                  <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors group-hover:bg-brand-700">
                     <span>Select</span>
                     <ArrowRightIcon className="h-3.5 w-3.5" />
                   </span>
@@ -870,40 +829,34 @@ export default function ServiceBooking() {
               <button
                 type="button"
                 onClick={() => handleChoosePackage("without_material")}
-                className="group text-left p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3 cursor-pointer active:scale-[0.99]"
+                className="group text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-md transition-[border-color,box-shadow] flex flex-col justify-between gap-4 cursor-pointer"
               >
                 <div className="flex md:flex-col items-center md:items-stretch gap-3.5 md:gap-3">
-                  <div className="relative w-20 h-20 md:w-full md:h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 shrink-0">
+                  <div className="relative w-20 h-20 md:w-full md:h-36 rounded-xl overflow-hidden bg-slate-100 shrink-0">
                     <img
                       src="/images/services/pkg-without-material.jpg"
                       alt="Without Material"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover"
                     />
-                    <span className="hidden md:inline-block absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-slate-800 text-[10px] font-bold shadow-xs">
-                      Labour Only
-                    </span>
                   </div>
                   <div className="min-w-0">
-                    <span className="md:hidden inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold mb-0.5">
-                      Labour Only
+                    <span className="text-sm sm:text-base font-semibold text-navy-950 block leading-snug">
+                      Without material
                     </span>
-                    <span className="text-sm sm:text-base font-bold text-navy-950 block leading-snug">
-                      Without Material
-                    </span>
-                    <span className="text-[11px] text-slate-500 block truncate">
-                      Skilled Team &amp; Supervision
+                    <span className="text-sm text-slate-500 block">
+                      Labour only: skilled team and supervision
                     </span>
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Labour Rate</span>
-                    <span className="text-sm sm:text-base font-bold text-navy-950 tabular-nums">
+                    <span className="text-xs text-slate-500 block">From</span>
+                    <span className="text-sm sm:text-base font-semibold text-navy-950 tabular-nums">
                       ₹{service.withoutMaterialRate.toLocaleString("en-IN")}/{service.unit}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 group-hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+                  <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors group-hover:bg-brand-700">
                     <span>Select</span>
                     <ArrowRightIcon className="h-3.5 w-3.5" />
                   </span>
@@ -914,40 +867,34 @@ export default function ServiceBooking() {
               <button
                 type="button"
                 onClick={() => handleChoosePackage("customize")}
-                className="group text-left p-3 sm:p-3.5 rounded-2xl border border-emerald-200/80 hover:border-emerald-500 bg-gradient-to-b from-emerald-50/30 to-white hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3 cursor-pointer active:scale-[0.99]"
+                className="group text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-md transition-[border-color,box-shadow] flex flex-col justify-between gap-4 cursor-pointer"
               >
                 <div className="flex md:flex-col items-center md:items-stretch gap-3.5 md:gap-3">
-                  <div className="relative w-20 h-20 md:w-full md:h-28 rounded-xl overflow-hidden bg-emerald-50 border border-emerald-100/80 shrink-0">
+                  <div className="relative w-20 h-20 md:w-full md:h-36 rounded-xl overflow-hidden bg-slate-100 shrink-0">
                     <img
                       src="/images/services/pkg-customize.jpg"
                       alt="Customize Brands"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover"
                     />
-                    <span className="hidden md:inline-block absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-emerald-700 text-[10px] font-bold shadow-xs">
-                      Custom
-                    </span>
                   </div>
                   <div className="min-w-0">
-                    <span className="md:hidden inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold mb-0.5">
-                      Custom
-                    </span>
-                    <span className="text-sm sm:text-base font-bold text-navy-950 block leading-snug">
+                    <span className="text-sm sm:text-base font-semibold text-navy-950 block leading-snug">
                       Customize
                     </span>
-                    <span className="text-[11px] text-slate-500 block truncate">
-                      Choose Your Own Brands
+                    <span className="text-sm text-slate-500 block">
+                      Choose your own brands
                     </span>
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Base Rate</span>
-                    <span className="text-sm sm:text-base font-bold text-emerald-700 tabular-nums">
-                      ₹{service.withMaterialRate.toLocaleString("en-IN")}+/{service.unit}
+                    <span className="text-xs text-slate-500 block">From</span>
+                    <span className="text-sm sm:text-base font-semibold text-navy-950 tabular-nums">
+                      ₹{service.withMaterialRate.toLocaleString("en-IN")}/{service.unit}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 group-hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+                  <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors group-hover:bg-brand-700">
                     <span>Select</span>
                     <ArrowRightIcon className="h-3.5 w-3.5" />
                   </span>
@@ -955,29 +902,28 @@ export default function ServiceBooking() {
               </button>
             </div>
 
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-1">
+            <div className="flex items-center justify-center gap-2 text-sm text-slate-500">
               <ShieldCheckIcon className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>Free site visit · ₹0 advance</span>
+              <span>The site visit is free. No advance payment.</span>
             </div>
           </section>
         ) : wizardStep === "choose_tier" ? (
           /* STAGE 1B: With Material — Basic / Premium / Luxury / Super Luxury + Category Details */
-          <section className="max-w-5xl mx-auto space-y-5">
-            <div className="bg-white rounded-3xl p-5 sm:p-7 ring-1 ring-slate-200/80 shadow-md space-y-6">
+          <section className="w-full space-y-5">
+            <div className="bg-white rounded-2xl p-4 sm:p-6 ring-1 ring-slate-200/80 space-y-5">
               <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => goToStep("choose_package")}
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                    className="inline-flex h-10 items-center gap-1 pl-2.5 pr-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer transition-colors"
                   >
-                    ← Back
+                    <ChevronLeftIcon className="h-4 w-4" />
+                    Back
                   </button>
                   <div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 bg-orange-50 border border-orange-200/70 px-2.5 py-0.5 rounded-full">
-                      Step 2 · With Material Tier
-                    </span>
-                    <h1 className="text-lg sm:text-xl font-bold text-navy-950 mt-1">
+                    <p className="text-sm text-slate-500">Step 2: choose a grade</p>
+                    <h1 className="text-lg sm:text-xl font-semibold text-navy-950 mt-1">
                       {service.name}
                     </h1>
                   </div>
@@ -985,10 +931,10 @@ export default function ServiceBooking() {
                 <button
                   type="button"
                   onClick={() => handleChoosePackage("customize")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 text-emerald-800 text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-navy-950 text-sm font-semibold cursor-pointer transition-colors"
                 >
                   <PlusIcon className="h-3.5 w-3.5" />
-                  <span>Customize Brands</span>
+                  <span>Choose brands</span>
                 </button>
               </div>
 
@@ -996,35 +942,34 @@ export default function ServiceBooking() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {tierPackages.map((tier) => {
                   const isSelected = activeTier?.id === tier.id;
-                  const tv = TIER_VISUALS[tier.id] || TIER_VISUALS.basic;
                   return (
                     <button
                       key={tier.id}
                       type="button"
                       onClick={() => setSelectedTierId(tier.id)}
-                      className={`p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-3 cursor-pointer ${
+                      className={`p-4 rounded-2xl border text-left transition-colors flex flex-col justify-between gap-3 cursor-pointer ${
                         isSelected
-                          ? tv.selectedCard
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                          ? SELECTED_CARD
+                          : "border-slate-200 bg-white hover:border-slate-300"
                       }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className={`w-8 h-8 rounded-xl ${tv.accentBg} ${tv.accentText} inline-flex items-center justify-center shrink-0`}>
+                          <span className={`w-8 h-8 rounded-xl ${TIER_ACCENT} inline-flex items-center justify-center shrink-0`}>
                             {renderTierIcon(tier.id, "w-4 h-4")}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${tv.badgeClass}`}>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
                             {tier.badge}
                           </span>
                         </div>
                         <div>
-                          <span className="text-sm font-bold text-navy-950 block">{tier.name}</span>
+                          <span className="text-sm font-semibold text-navy-950 block">{tier.name}</span>
                         </div>
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 flex items-baseline justify-between">
-                        <span className="text-[11px] text-slate-400">Rate</span>
-                        <span className="text-base font-extrabold text-brand-600 tabular-nums">
+                        <span className="text-xs text-slate-500">Rate</span>
+                        <span className="text-base font-semibold text-navy-950 tabular-nums">
                           ₹{tier.rate.toLocaleString("en-IN")}/{service.unit}
                         </span>
                       </div>
@@ -1038,38 +983,35 @@ export default function ServiceBooking() {
                 <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className={`w-9 h-9 rounded-xl ${(TIER_VISUALS[activeTier.id] || TIER_VISUALS.basic).accentBg} ${(TIER_VISUALS[activeTier.id] || TIER_VISUALS.basic).accentText} inline-flex items-center justify-center shrink-0`}>
+                      <span className={`w-9 h-9 rounded-xl ${TIER_ACCENT} inline-flex items-center justify-center shrink-0`}>
                         {renderTierIcon(activeTier.id, "w-4.5 h-4.5")}
                       </span>
                       <div>
-                        <h2 className="text-sm sm:text-base font-bold text-navy-950">
-                          {activeTier.name} Package — Material Details
+                        <h2 className="text-sm sm:text-base font-semibold text-navy-950">
+                          {activeTier.name} package: what is included
                         </h2>
-                        <p className="text-xs text-slate-500">
-                          All brands &amp; grades included at ₹{activeTier.rate.toLocaleString("en-IN")}/{service.unit}.
+                        <p className="text-sm text-slate-500">
+                          Brands and grades covered at ₹{activeTier.rate.toLocaleString("en-IN")}/{service.unit}.
                         </p>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-semibold text-navy-950 shadow-2xs">
-                      {activeTier.categorySpecs.length} Categories Included
-                    </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {activeTier.categorySpecs.map((spec, idx) => (
                       <div
                         key={idx}
-                        className="bg-white rounded-2xl p-3.5 border border-slate-200/80 hover:border-brand-300 hover:shadow-xs transition-all flex items-start gap-3"
+                        className="bg-white rounded-xl p-3 border border-slate-200/80 flex items-start gap-3"
                       >
                         {renderMaterialCategoryVisual(spec.category, "md")}
                         <div className="min-w-0 space-y-0.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-brand-700 block">
+                          <span className="text-xs text-slate-500 block">
                             {spec.category}
                           </span>
-                          <span className="text-xs font-bold text-navy-950 block leading-snug">
+                          <span className="text-sm font-semibold text-navy-950 block leading-snug">
                             {spec.brand}
                           </span>
-                          <span className="text-[11px] text-slate-500 block leading-snug">{spec.spec}</span>
+                          <span className="text-xs text-slate-500 block leading-snug">{spec.spec}</span>
                         </div>
                       </div>
                     ))}
@@ -1079,7 +1021,7 @@ export default function ServiceBooking() {
                     <button
                       type="button"
                       onClick={() => goToStep("details", "with_material", activeTier.id)}
-                      className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                      className="w-full sm:w-auto px-6 h-12 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                     >
                       <span>Continue with {activeTier.name} (₹{activeTier.rate.toLocaleString("en-IN")}/{service.unit})</span>
                       <ArrowRightIcon className="h-4 w-4" />
@@ -1091,23 +1033,22 @@ export default function ServiceBooking() {
           </section>
         ) : wizardStep === "customize" && currentMaterialGroup ? (
           /* STAGE 1C: Full-Page Customize Material & Brand Picker */
-          <section className="max-w-5xl mx-auto">
-            <div className="bg-white rounded-3xl p-4 sm:p-7 ring-1 ring-slate-200/70 shadow-sm space-y-5">
+          <section className="w-full">
+            <div className="bg-white rounded-2xl p-4 sm:p-6 ring-1 ring-slate-200/80 space-y-5">
               {/* Header */}
               <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => goToStep("choose_package")}
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                    className="inline-flex h-10 items-center gap-1 pl-2.5 pr-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer transition-colors"
                   >
-                    ← Back
+                    <ChevronLeftIcon className="h-4 w-4" />
+                    Back
                   </button>
                   <div>
-                    <span className="inline-flex items-center text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                      Step 2 · Customize Brands
-                    </span>
-                    <h1 className="text-lg sm:text-xl font-bold text-navy-950 mt-0.5">
+                    <p className="text-sm text-slate-500">Step 2: choose brands</p>
+                    <h1 className="text-lg sm:text-xl font-semibold text-navy-950 mt-0.5">
                       {service.name}
                     </h1>
                   </div>
@@ -1116,12 +1057,12 @@ export default function ServiceBooking() {
                 <button
                   type="button"
                   onClick={() => goToStep("details", "customize")}
-                  className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>
                     {selectedMaterialsList.length > 0
                       ? `Continue (${selectedMaterialsList.length})`
-                      : "Skip & Continue"}
+                      : "Skip"}
                   </span>
                   <ArrowRightIcon className="h-3.5 w-3.5" />
                 </button>
@@ -1139,9 +1080,9 @@ export default function ServiceBooking() {
                       onClick={() => setActiveMaterialIdx(idx)}
                       className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 shrink-0 border ${
                         isActive
-                          ? "bg-orange-50 text-brand-700 border-brand-400 shadow-2xs"
+                          ? "bg-brand-50 text-brand-700 border-brand-400"
                           : grpCount > 0
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          ? "bg-white text-navy-950 border-slate-300"
                           : "bg-slate-50 text-slate-600 border-slate-200/70 hover:bg-slate-100"
                       }`}
                     >
@@ -1158,7 +1099,7 @@ export default function ServiceBooking() {
               {/* Current Category Options Grid */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-bold text-navy-950">
+                  <h2 className="text-sm sm:text-base font-semibold text-navy-950">
                     Choose {currentMaterialGroup.label.split(" (")[0]}
                   </h2>
                   <span className="text-[11px] text-slate-500">
@@ -1184,7 +1125,7 @@ export default function ServiceBooking() {
                         }
                         className={`p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
                           isSelected
-                            ? "border-brand-500 bg-orange-50/40 ring-2 ring-brand-500/15 shadow-xs"
+                            ? "border-brand-500 bg-brand-50/50"
                             : "border-slate-200 bg-white hover:border-slate-300"
                         }`}
                       >
@@ -1203,7 +1144,7 @@ export default function ServiceBooking() {
                             renderMaterialCategoryVisual(currentMaterialGroup.label, "md")
                           )}
                           <div className="min-w-0">
-                            <span className="text-xs sm:text-sm font-bold text-navy-950 block truncate">
+                            <span className="text-xs sm:text-sm font-semibold text-navy-950 block truncate">
                               {opt.choiceLabel}
                             </span>
                             {opt.spec && (
@@ -1227,7 +1168,7 @@ export default function ServiceBooking() {
                               <span>Added</span>
                             </>
                           ) : (
-                            "+ Add"
+                            "Add"
                           )}
                         </span>
                       </button>
@@ -1240,10 +1181,10 @@ export default function ServiceBooking() {
               {selectedMaterialsList.length > 0 && (
                 <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-navy-950">
+                    <span className="text-xs font-semibold text-navy-950">
                       Selected Materials ({selectedMaterialsList.length})
                     </span>
-                    <span className="text-[11px] text-slate-500">Tap × to remove</span>
+                    <span className="text-[11px] text-slate-500">Tap the cross to remove</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedMaterialsList.map((m, idx) => (
@@ -1256,10 +1197,10 @@ export default function ServiceBooking() {
                         <button
                           type="button"
                           onClick={() => handleRemoveMaterialItem(m.groupId, m.choiceLabel)}
-                          className="text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer pl-0.5"
+                          className="text-slate-400 hover:text-rose-600 font-semibold leading-none cursor-pointer pl-0.5"
                           aria-label={`Remove ${m.choiceLabel}`}
                         >
-                          ×
+                          <CloseIcon className="h-3.5 w-3.5" />
                         </button>
                       </span>
                     ))}
@@ -1278,16 +1219,17 @@ export default function ServiceBooking() {
                       goToStep("choose_package");
                     }
                   }}
-                  className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                  className="inline-flex h-12 items-center gap-1 pl-3 pr-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
                 >
-                  {activeMaterialIdx > 0 ? "← Previous" : "← Back"}
+                  <ChevronLeftIcon className="h-4 w-4" />
+                  {activeMaterialIdx > 0 ? "Previous" : "Back"}
                 </button>
 
                 {!isLastMaterialStep ? (
                   <button
                     type="button"
                     onClick={() => setActiveMaterialIdx((i) => i + 1)}
-                    className="flex-1 sm:flex-initial sm:min-w-[200px] py-3 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 sm:flex-initial sm:min-w-[200px] h-12 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>Next Category</span>
                     <ArrowRightIcon className="h-4 w-4" />
@@ -1296,7 +1238,7 @@ export default function ServiceBooking() {
                   <button
                     type="button"
                     onClick={() => goToStep("details", "customize")}
-                    className="flex-1 sm:flex-initial sm:min-w-[220px] py-3 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                    className="flex-1 sm:flex-initial sm:min-w-[220px] h-12 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>
                       Continue with {selectedMaterialsList.length} Material{selectedMaterialsList.length === 1 ? "" : "s"}
@@ -1319,11 +1261,12 @@ export default function ServiceBooking() {
                     <button
                       type="button"
                       onClick={() => goToStep("choose_package")}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                      className="inline-flex h-10 items-center gap-1 pl-2.5 pr-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
                     >
-                      ← Change Package
+                      <ChevronLeftIcon className="h-4 w-4" />
+                      Change package
                     </button>
-                    <span className="text-xs font-bold text-navy-950">
+                    <span className="text-xs font-semibold text-navy-950">
                       {packageMode === "with_material"
                         ? `With Material · ${activeTier?.name || "Premium"}`
                         : packageMode === "customize"
@@ -1336,9 +1279,9 @@ export default function ServiceBooking() {
                     <button
                       type="button"
                       onClick={() => goToStep("choose_tier", "with_material", selectedTierId)}
-                      className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-brand-700 text-xs font-semibold cursor-pointer"
+                      className="h-10 px-4 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-sm font-semibold cursor-pointer"
                     >
-                      Change Tier ({activeTier?.name})
+                      Change grade ({activeTier?.name})
                     </button>
                   )}
 
@@ -1349,9 +1292,9 @@ export default function ServiceBooking() {
                         setActiveMaterialIdx(0);
                         goToStep("customize", "customize");
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer"
+                      className="h-10 px-4 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-sm font-semibold cursor-pointer"
                     >
-                      Edit Chosen Materials ({selectedMaterialsList.length})
+                      Edit materials ({selectedMaterialsList.length})
                     </button>
                   )}
                 </div>
@@ -1365,16 +1308,16 @@ export default function ServiceBooking() {
                       >
                         {renderMaterialCategoryVisual(m.groupLabel, "sm")}
                         <span>
-                          <strong className="text-slate-500">{m.groupLabel.split(" ")[0]}:</strong>{" "}
+                          <span className="text-slate-500">{m.groupLabel.split(" ")[0]}:</span>{" "}
                           {m.choiceLabel}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveMaterialItem(m.groupId, m.choiceLabel)}
-                          className="text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer pl-0.5"
+                          className="text-slate-400 hover:text-rose-600 font-semibold leading-none cursor-pointer pl-0.5"
                           aria-label={`Remove ${m.choiceLabel}`}
                         >
-                          ×
+                          <CloseIcon className="h-3.5 w-3.5" />
                         </button>
                       </span>
                     ))}
@@ -1386,11 +1329,11 @@ export default function ServiceBooking() {
                     {activeTier.categorySpecs.map((spec, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-orange-50/60 border border-orange-200/60 text-[11px] font-medium text-navy-950"
+                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-navy-950"
                       >
                         {renderMaterialCategoryVisual(spec.category, "sm")}
                         <span className="truncate">
-                          <strong className="text-brand-700">{spec.category}:</strong> {spec.brand}
+                          <span className="text-slate-500">{spec.category}:</span> {spec.brand}
                         </span>
                       </div>
                     ))}
@@ -1399,13 +1342,10 @@ export default function ServiceBooking() {
               </div>
 
               {/* Scope & Project Estimator */}
-              <section className="bg-white rounded-2xl p-5 sm:p-7 ring-1 ring-slate-200/80 space-y-5">
+              <section className="bg-white rounded-2xl p-4 sm:p-6 ring-1 ring-slate-200/80 space-y-5">
                 <div>
-                  <span className="inline-flex items-center text-[11px] font-semibold text-brand-700 bg-orange-50 px-2 py-0.5 rounded-full mb-1">
-                    Step 2 · Scope &amp; Area Estimator
-                  </span>
-                  <h2 className="text-base sm:text-lg font-bold text-navy-950 tracking-tight">
-                    Project Scope &amp; Built-up Area
+                  <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
+                    Work and area
                   </h2>
                 </div>
 
@@ -1413,11 +1353,11 @@ export default function ServiceBooking() {
                 {service.subServices?.length > 0 && (
                   <div className="space-y-2.5 pb-3 border-b border-slate-100">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs sm:text-sm font-semibold text-slate-800">
-                        Select Work Type(s)
+                      <label className="text-sm font-medium text-slate-700">
+                        Type of work
                       </label>
-                      <span className="text-[11px] font-semibold text-brand-600">
-                        Tap to toggle
+                      <span className="text-[11px] text-slate-500">
+                        Choose one or more
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -1428,10 +1368,10 @@ export default function ServiceBooking() {
                             key={sub}
                             type="button"
                             onClick={() => toggleSubService(sub)}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                            className={`h-10 px-3.5 rounded-xl text-sm font-medium transition-colors border flex items-center gap-1.5 active:scale-[0.98] cursor-pointer ${
                               isSelected
-                                ? "bg-navy-950 text-white border-navy-950 shadow-xs"
-                                : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white"
+                                ? "bg-navy-950 text-white border-navy-950"
+                                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                             }`}
                           >
                             {isSelected ? (
@@ -1449,8 +1389,8 @@ export default function ServiceBooking() {
 
                 {/* Property Type */}
                 <div className="space-y-2">
-                  <label className="text-xs sm:text-sm font-semibold text-slate-800 block">
-                    Property Type
+                  <label className="text-sm font-medium text-slate-700 block">
+                    Property type
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {[
@@ -1465,20 +1405,20 @@ export default function ServiceBooking() {
                           key={t.id}
                           type="button"
                           onClick={() => setPropertyType(t.id)}
-                          className={`p-3 rounded-2xl border-2 text-center transition-all flex flex-col items-center gap-2 active:scale-95 cursor-pointer ${
+                          className={`p-3 rounded-xl border text-center transition-colors flex flex-col items-center gap-2 active:scale-[0.98] cursor-pointer ${
                             active
-                              ? "border-brand-500 bg-orange-50/50 text-navy-950 font-semibold shadow-xs"
+                              ? "border-brand-500 bg-brand-50/50 text-navy-950 font-semibold"
                               : "border-slate-200 hover:border-slate-300 text-slate-600 font-medium bg-white"
                           }`}
                         >
                           <span
                             className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                              active ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500"
+                              active ? "bg-white text-brand-600" : "bg-slate-100 text-slate-500"
                             }`}
                           >
                             <t.icon className="h-5 w-5" />
                           </span>
-                          <span className="text-[11px] leading-tight">{t.label}</span>
+                          <span className="text-xs leading-tight">{t.label}</span>
                         </button>
                       );
                     })}
@@ -1487,19 +1427,19 @@ export default function ServiceBooking() {
 
                 {/* Floors */}
                 <div className="space-y-2">
-                  <label className="text-xs sm:text-sm font-semibold text-slate-800 block">
-                    Number of Floors
+                  <label className="text-sm font-medium text-slate-700 block">
+                    Number of floors
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {FLOOR_OPTIONS.map((fl) => (
                       <button
                         key={fl}
                         type="button"
                         onClick={() => setFloors(fl)}
-                        className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                        className={`h-10 px-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
                           floors === fl
                             ? "bg-navy-950 text-white border-navy-950"
-                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                         }`}
                       >
                         {fl}
@@ -1511,10 +1451,10 @@ export default function ServiceBooking() {
                 {/* Area Input + Slider */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs sm:text-sm font-semibold text-slate-800">
-                      Built-up / Work Area (Sq. Ft.)
+                    <label className="text-sm font-medium text-slate-700">
+                      Built-up or work area
                     </label>
-                    <span className="text-xs font-bold text-brand-600 tabular-nums">
+                    <span className="text-sm text-slate-500 tabular-nums">
                       ₹{ratePerSqFt.toLocaleString("en-IN")} / {service.unit}
                     </span>
                   </div>
@@ -1527,7 +1467,7 @@ export default function ServiceBooking() {
                       step={50}
                       value={areaSqFt}
                       onChange={(e) => setAreaSqFt(Math.max(1, Number(e.target.value)))}
-                      className="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-sm font-bold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white transition-colors tabular-nums"
+                      className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-200 text-sm font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-white transition-colors tabular-nums"
                       placeholder="Enter sq.ft"
                     />
                     <span className="font-semibold text-slate-500 text-sm shrink-0">Sq. Ft.</span>
@@ -1544,15 +1484,15 @@ export default function ServiceBooking() {
                   />
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs text-slate-500">Quick Pick:</span>
+                    <span className="text-xs text-slate-500">Common sizes</span>
                     {presetAreas.map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         onClick={() => setAreaSqFt(preset)}
-                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        className={`h-9 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           Number(areaSqFt) === preset
-                            ? "bg-navy-950 text-white shadow-xs"
+                            ? "bg-navy-950 text-white"
                             : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                         }`}
                       >
@@ -1564,31 +1504,26 @@ export default function ServiceBooking() {
               </section>
 
               {/* Varanasi Site & Contact Details */}
-              <section className="bg-white rounded-2xl p-5 sm:p-7 ring-1 ring-slate-200/80 space-y-5">
+              <section className="bg-white rounded-2xl p-4 sm:p-6 ring-1 ring-slate-200/80 space-y-5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <span className="inline-flex items-center text-[11px] font-semibold text-brand-700 bg-orange-50 px-2 py-0.5 rounded-full mb-1">
-                      Varanasi Site Details
-                    </span>
-                    <h2 className="text-base sm:text-lg font-bold text-navy-950 tracking-tight flex items-center gap-2">
-                      <PinIcon className="h-[18px] w-[18px] text-brand-600" /> Varanasi Location &amp; Inspection
+                    <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
+                      Site and visit
                     </h2>
                   </div>
-                  <span className="px-3 py-1 rounded-xl bg-navy-950 text-white text-xs font-semibold">
-                    City: Varanasi
-                  </span>
+                  <span className="inline-flex items-center gap-1 text-sm text-slate-500"><PinIcon className="h-4 w-4" />Varanasi</span>
                 </div>
 
                 {/* Varanasi Area + Pincode */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="sm:col-span-2 space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Varanasi Area / Locality *
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">
+                      Area *
                     </label>
                     <select
                       value={varanasiAreaId}
                       onChange={(e) => handleVaranasiAreaChange(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white cursor-pointer"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white cursor-pointer"
                     >
                       {varanasiServiceAreas.map((area) => (
                         <option key={area.id} value={area.id}>
@@ -1598,9 +1533,9 @@ export default function ServiceBooking() {
                     </select>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Varanasi Pincode *
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">
+                      Pincode *
                     </label>
                     <input
                       type="text"
@@ -1608,15 +1543,15 @@ export default function ServiceBooking() {
                       value={sitePincode}
                       onChange={(e) => setSitePincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       placeholder="221005"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white tabular-nums"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white tabular-nums"
                     />
                   </div>
                 </div>
 
                 {/* Road / Gali Width */}
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-slate-700 block">
-                    Road / Gali Width at Site
+                  <label className="text-sm font-medium text-slate-700 block">
+                    Road or gali width at the site
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {varanasiRoadAccessOptions.map((opt) => (
@@ -1626,11 +1561,11 @@ export default function ServiceBooking() {
                         onClick={() => setRoadAccess(opt.id)}
                         className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                           roadAccess === opt.id
-                            ? "border-brand-500 bg-orange-50/50 text-navy-950"
+                            ? "border-brand-500 bg-brand-50/50 text-navy-950"
                             : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
                         }`}
                       >
-                        <span className="text-xs font-bold block">{opt.label}</span>
+                        <span className="text-xs font-semibold block">{opt.label}</span>
                         <span className="text-[11px] text-slate-500 block mt-0.5">{opt.note}</span>
                       </button>
                     ))}
@@ -1639,14 +1574,14 @@ export default function ServiceBooking() {
 
                 {/* Plot Status & VDA Map Status */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Current Site Status
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">
+                      Site status
                     </label>
                     <select
                       value={plotStatus}
                       onChange={(e) => setPlotStatus(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white cursor-pointer"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white cursor-pointer"
                     >
                       {varanasiPlotStatusOptions.map((opt) => (
                         <option key={opt.id} value={opt.id}>
@@ -1657,14 +1592,14 @@ export default function ServiceBooking() {
                   </div>
 
                   {showVdaField && (
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700 block">
-                        VDA / Nagar Nigam Map Status
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium text-slate-700 block">
+                        VDA or Nagar Nigam map
                       </label>
                       <select
                         value={vdaStatus}
                         onChange={(e) => setVdaStatus(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white cursor-pointer"
+                        className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white cursor-pointer"
                       >
                         {varanasiAuthorityOptions.map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -1678,21 +1613,21 @@ export default function ServiceBooking() {
 
                 {/* Customer Name & Phone */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">Full Name *</label>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">Full name *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Rahul Sharma"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white"
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Mobile / WhatsApp Number *
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">
+                      Mobile or WhatsApp number *
                     </label>
                     <input
                       type="tel"
@@ -1703,15 +1638,15 @@ export default function ServiceBooking() {
                       onChange={(e) =>
                         setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
                       }
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white tabular-nums"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white tabular-nums"
                     />
                   </div>
                 </div>
 
                 {/* Exact Site Address */}
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 block">
-                    Plot / House Address &amp; Landmark in Varanasi *
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-slate-700 block">
+                    Plot or house address and landmark *
                   </label>
                   <input
                     type="text"
@@ -1719,31 +1654,31 @@ export default function ServiceBooking() {
                     placeholder={`e.g. Plot No. 42, Near Shiv Mandir, ${selectedAreaObj.name}, Varanasi`}
                     value={siteAddress}
                     onChange={(e) => setSiteAddress(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white"
+                    className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white"
                   />
                 </div>
 
                 {/* Visit Date & Slot */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Preferred Site Visit Date
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">
+                      Visit date
                     </label>
                     <input
                       type="date"
                       value={preferredDate}
                       min={new Date().toISOString().split("T")[0]}
                       onChange={(e) => setPreferredDate(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white"
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 block">Time Slot</label>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700 block">Time</label>
                     <select
                       value={preferredTime}
                       onChange={(e) => setPreferredTime(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white cursor-pointer"
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white cursor-pointer"
                     >
                       <option value="10:00 AM - 01:00 PM">Morning (10:00 AM - 01:00 PM)</option>
                       <option value="02:00 PM - 05:00 PM">Afternoon (02:00 PM - 05:00 PM)</option>
@@ -1753,55 +1688,42 @@ export default function ServiceBooking() {
                 </div>
 
                 {/* Special Notes */}
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 block">
-                    Additional Notes (Optional)
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-slate-700 block">
+                    Notes (optional)
                   </label>
                   <textarea
                     rows={2}
                     value={specialNotes}
                     onChange={(e) => setSpecialNotes(e.target.value)}
                     placeholder="e.g. Need VDA map + boundary wall + borewell/septic tank planning..."
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-navy-950 focus:outline-none focus:border-brand-500 bg-slate-50 focus:bg-white"
+                    className="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-navy-950 focus:outline-none focus:border-brand-500 bg-white"
                   />
                 </div>
               </section>
             </div>
 
             {/* Right Column: Sticky Total Estimate & Book CTA (5 cols) */}
-            <aside className="lg:col-span-5 sticky top-24 space-y-4">
-              <div className="bg-white rounded-3xl overflow-hidden shadow-md border border-slate-200/80">
-                <div className="bg-gradient-to-br from-orange-50/80 via-white to-slate-50 p-5 sm:p-6 border-b border-slate-200/70">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-700 block">
-                        Total Varanasi Estimate
-                      </span>
-                      <h3 className="text-lg font-bold text-navy-950 mt-0.5">Project &amp; Budget Summary</h3>
-                    </div>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-navy-950 text-[11px] font-semibold">
-                      <PinIcon className="h-3 w-3 text-brand-600" />
-                      {selectedAreaObj.name}
-                    </span>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-baseline justify-between">
-                    <span className="text-xs font-medium text-slate-500">Estimated Cost</span>
-                    <span className="text-2xl font-extrabold text-navy-950 tracking-tight tabular-nums">
-                      ₹{estimatedCost.toLocaleString("en-IN")}
-                    </span>
-                  </div>
+            <aside className="lg:col-span-5 lg:sticky lg:top-24">
+              <div className="bg-white rounded-2xl overflow-hidden ring-1 ring-slate-200/80">
+                <div className="border-b border-slate-100 p-4 sm:p-6">
+                  <h2 className="text-base font-semibold tracking-tight text-navy-950 sm:text-lg">Estimate</h2>
+                  <p className="mt-1 text-2xl font-semibold tracking-tight text-navy-950 tabular-nums">
+                    ₹{estimatedCost.toLocaleString("en-IN")}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">Final cost is confirmed in writing after the site visit.</p>
                 </div>
 
-                <div className="p-5 sm:p-7 space-y-5">
+                <div className="p-4 sm:p-6 space-y-5">
 
-                <div className="space-y-3 text-xs sm:text-sm">
+                <div className="space-y-3 text-sm">
                   <div className="flex justify-between items-center text-slate-600">
                     <span>Service</span>
-                    <span className="font-bold text-navy-950">{service.name}</span>
+                    <span className="font-semibold text-navy-950">{service.name}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
                     <span>Package</span>
-                    <span className="font-bold text-navy-950">
+                    <span className="font-semibold text-navy-950">
                       {packageMode === "with_material"
                         ? `With material (${activeTier?.name || "Premium"})`
                         : packageMode === "customize"
@@ -1811,18 +1733,18 @@ export default function ServiceBooking() {
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
                     <span>Rate</span>
-                    <span className="font-bold text-navy-950 tabular-nums">
+                    <span className="font-semibold text-navy-950 tabular-nums">
                       ₹{ratePerSqFt.toLocaleString("en-IN")} / {service.unit}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
-                    <span>Floors &amp; Area</span>
-                    <span className="font-bold text-navy-950 tabular-nums">
+                    <span>Floors and size</span>
+                    <span className="font-semibold text-navy-950 tabular-nums">
                       {floors} · {Number(areaSqFt).toLocaleString("en-IN")} {service.unit}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
-                    <span>Varanasi Zone</span>
+                    <span>Area</span>
                     <span className="font-semibold text-navy-950">
                       {selectedAreaObj.name} ({sitePincode || selectedAreaObj.pincode})
                     </span>
@@ -1837,7 +1759,7 @@ export default function ServiceBooking() {
                         {selectedMaterialsList.map((m, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 text-navy-950 border border-orange-200/70 text-[11px] font-medium"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-navy-950 border border-slate-200 text-[11px] font-medium"
                           >
                             {m.choiceLabel}
                           </span>
@@ -1846,55 +1768,23 @@ export default function ServiceBooking() {
                     </div>
                   )}
 
-                  <div className="pt-3 border-t border-slate-200/80 flex justify-between items-baseline">
-                    <div>
-                      <span className="text-xs font-bold text-slate-500 block">
-                        Total Estimated Cost
-                      </span>
-                      <span className="text-[11px] text-slate-400 font-medium">
-                        Final BOQ after Varanasi site survey
-                      </span>
-                    </div>
-                    <span className="text-2xl font-bold text-navy-950 tracking-tight tabular-nums">
-                      ₹{estimatedCost.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-semibold text-emerald-900 block">
-                        Advance Due Today
-                      </span>
-                      <span className="text-[11px] font-semibold text-emerald-700">
-                        Zero token fee · Free Varanasi site visit
-                      </span>
-                    </div>
-                    <span className="text-base font-bold text-emerald-700">₹0</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-slate-100 text-[11px] font-medium text-slate-500">
-                  <div className="flex items-center gap-2">
-                    <HardHatIcon className="h-4 w-4 text-slate-500 shrink-0" />
-                    <span>Verified Varanasi civil engineers &amp; mistries</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <FileTextIcon className="h-4 w-4 text-slate-500 shrink-0" />
-                    <span>Written BOQ &amp; material grade specs after survey</span>
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                    <span className="text-slate-600">Advance to pay now</span>
+                    <span className="font-semibold text-emerald-700">₹0</span>
                   </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-4 px-6 rounded-2xl bg-navy-950 hover:bg-brand-600 text-white font-semibold text-sm tracking-wide shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="w-full h-12 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <span>Preparing your booking...</span>
                   ) : (
                     <>
                       <span>Book Free Varanasi Site Visit</span>
-                      <span className="text-base">→</span>
+                      <ArrowRightIcon className="h-4 w-4" />
                     </>
                   )}
                 </button>

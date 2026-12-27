@@ -36,26 +36,26 @@ import {
   StoreIcon,
   UsersIcon,
 } from "../../components/ui/Icons";
+import { StatusBadge } from "../vendor/ui/primitives";
+
+const statusLabel = (status) => {
+  const text = String(status || "").replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
 const STATUS_STYLE = {
-  APPROVED: "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold",
-  PENDING: "bg-amber-50 text-amber-700 border border-amber-200/80 font-bold",
-  SUSPENDED: "bg-rose-50 text-rose-700 border border-rose-200/80 font-bold",
-  ACTIVE: "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold",
-  INACTIVE: "bg-rose-50 text-rose-700 border border-rose-200/80 font-bold",
-  DELIVERED: "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold",
-  COMPLETED: "bg-teal-50 text-teal-800 border border-teal-300 font-semibold",
-  Delivered: "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold",
-  Shipped: "bg-blue-50 text-blue-700 border border-blue-200/80 font-bold",
-  Pending: "bg-amber-50 text-amber-700 border border-amber-200/80 font-bold",
-  Cancelled: "bg-rose-50 text-rose-700 border border-rose-200/80 font-bold",
+  APPROVED: "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold",
+  PENDING: "bg-amber-50 text-amber-700 border border-amber-200/80 font-semibold",
+  SUSPENDED: "bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold",
+  ACTIVE: "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold",
+  INACTIVE: "bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold",
 };
 
 // Admin yahan se DRs assign karta hai, Vendors approve/suspend karta hai, Master products manage karta hai, aur Categories/Regions configure karta hai.
 const NOTIF_CATEGORIES = [
-  { id: "offer", label: "Offer & Discounts", color: "border-emerald-300 bg-emerald-50 text-emerald-800" },
-  { id: "price", label: "Price Drop / Rates", color: "border-blue-300 bg-blue-50 text-blue-800" },
-  { id: "info", label: "General Announcement", color: "border-slate-300 bg-slate-50 text-slate-800" },
+  { id: "offer", label: "Offers and discounts" },
+  { id: "price", label: "Price change" },
+  { id: "info", label: "General announcement" },
 ];
 
 export default function AdminDashboard() {
@@ -483,7 +483,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={() => setTab("Vendors")}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-navy-950 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-navy-900 cursor-pointer"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 cursor-pointer"
                 >
                   Manage vendors
                 </button>
@@ -499,7 +499,7 @@ export default function AdminDashboard() {
                   value: `₹${Number(liveTotalRevenue || 0).toLocaleString("en-IN")}`,
                   note: `${deliveredOrdersCount} delivered orders`,
                   icon: RupeeIcon,
-                  tone: "text-emerald-600 bg-emerald-50",
+                  tone: "text-slate-600 bg-slate-100",
                   to: "Orders",
                 },
                 {
@@ -507,7 +507,7 @@ export default function AdminDashboard() {
                   value: Number(totalOrdersCount || 0).toLocaleString("en-IN"),
                   note: pendingOrdersCount ? `${pendingOrdersCount} waiting for vendors` : "No pending orders",
                   icon: ReceiptIcon,
-                  tone: "text-sky-600 bg-sky-50",
+                  tone: "text-slate-600 bg-slate-100",
                   to: "Orders",
                 },
                 {
@@ -515,7 +515,7 @@ export default function AdminDashboard() {
                   value: Number(totalCustomersCount || 0).toLocaleString("en-IN"),
                   note: "Registered accounts",
                   icon: UsersIcon,
-                  tone: "text-indigo-600 bg-indigo-50",
+                  tone: "text-slate-600 bg-slate-100",
                   to: "Users",
                 },
                 {
@@ -523,7 +523,7 @@ export default function AdminDashboard() {
                   value: Number(liveListingsCount || 0).toLocaleString("en-IN"),
                   note: pendingListingsCount ? `${pendingListingsCount} waiting for review` : "All reviewed",
                   icon: BadgeCheckIcon,
-                  tone: "text-amber-600 bg-amber-50",
+                  tone: "text-slate-600 bg-slate-100",
                   to: "Listings",
                 },
               ].map((k) => (
@@ -549,15 +549,15 @@ export default function AdminDashboard() {
             <div className="grid gap-4 lg:grid-cols-3">
               {/* Needs attention */}
               <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 sm:p-5">
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Needs attention</h2>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">Needs attention</h2>
                 {pendingListingsCount + pendingOrdersCount + pendingVendorsCount === 0 ? (
                   <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-3 text-sm text-emerald-800">All caught up. Nothing is waiting on you.</p>
                 ) : (
                   <ul className="mt-2 divide-y divide-slate-100">
                     {[
-                      { n: pendingListingsCount, label: "listings to review", to: "Listings" },
+                      { n: pendingListingsCount, label: pendingListingsCount === 1 ? "listing to review" : "listings to review", to: "Listings" },
                       { n: pendingVendorsCount, label: "vendor requests", to: "Vendors" },
-                      { n: pendingOrdersCount, label: "orders not yet accepted", to: "Orders" },
+                      { n: pendingOrdersCount, label: pendingOrdersCount === 1 ? "order not yet accepted" : "orders not yet accepted", to: "Orders" },
                     ]
                       .filter((r) => r.n > 0)
                       .map((r) => (
@@ -598,7 +598,7 @@ export default function AdminDashboard() {
               {/* Recent orders */}
               <section className="rounded-2xl bg-white ring-1 ring-slate-200/80 lg:col-span-2">
                 <div className="flex items-center justify-between px-4 pt-4 sm:px-5">
-                  <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Recent orders</h2>
+                  <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">Recent orders</h2>
                   <button type="button" onClick={() => setTab("Orders")} className="inline-flex items-center gap-0.5 text-sm font-medium text-brand-700 hover:text-brand-600 cursor-pointer">
                     All orders <ChevronRightIcon className="h-4 w-4" />
                   </button>
@@ -681,12 +681,12 @@ export default function AdminDashboard() {
           <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-slate-50/50">
               <div>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">District reps</h2>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">District reps</h2>
                 <p className="text-xs text-slate-500 mt-0.5">Each DR onboards vendors and approves listings in their district.</p>
               </div>
               <button
                 onClick={() => setShowDrForm((v) => !v)}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-navy-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98] cursor-pointer sm:self-auto"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer sm:self-auto"
               >
                 <PlusIcon className="h-4 w-4" /> Assign new DR
               </button>
@@ -694,10 +694,10 @@ export default function AdminDashboard() {
 
             {showDrForm && (
               <form onSubmit={handleCreateDr} className="p-5 border-b border-slate-200 bg-brand-50/30 space-y-4">
-                <h4 className="font-bold text-navy-900 text-xs">Assign District Representative Credentials</h4>
+                <h4 className="font-semibold text-navy-900 text-xs">Assign District Representative Credentials</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">DR Full Name *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">DR Full Name *</label>
                     <input
                       type="text"
                       required
@@ -708,7 +708,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Assigned Mobile Number *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Assigned Mobile Number *</label>
                     <input
                       type="tel"
                       required
@@ -716,27 +716,27 @@ export default function AdminDashboard() {
                       placeholder="10-digit mobile number"
                       value={drForm.phone}
                       onChange={(e) => setDrForm({ ...drForm, phone: e.target.value.replace(/\D/g, "") })}
-                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-bold"
+                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-semibold"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Set DR Login Password *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Set DR Login Password *</label>
                     <input
                       type="password"
                       autoComplete="new-password"
                       placeholder="Password (min 8 characters)"
                       value={drForm.password || ""}
                       onChange={(e) => setDrForm({ ...drForm, password: e.target.value })}
-                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-bold"
+                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-semibold"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Assign District / Region *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Assign District / Region *</label>
                     <select
                       required
                       value={drForm.regionId}
                       onChange={(e) => setDrForm({ ...drForm, regionId: e.target.value })}
-                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-bold"
+                      className="w-full bg-white text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-brand-500 font-semibold"
                     >
                       <option value="">-- Select District --</option>
                       {regions.map((r) => (
@@ -752,7 +752,7 @@ export default function AdminDashboard() {
                   <button
                     type="submit"
                     disabled={isSubmittingDr}
-                    className="px-5 py-2 text-xs font-bold text-white bg-brand-500 rounded-xl shadow-xs hover:bg-brand-600 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2 text-xs font-semibold text-white bg-brand-500 rounded-xl shadow-xs hover:bg-brand-600 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmittingDr ? (
                       <>
@@ -785,16 +785,16 @@ export default function AdminDashboard() {
                   <tbody className="divide-y divide-slate-100">
                     {drs.map((d) => (
                       <tr key={d.id} className="hover:bg-slate-50/80 transition-colors duration-150">
-                        <td className="py-3.5 px-3 font-bold text-navy-900">{d.name}</td>
+                        <td className="py-3.5 px-3 font-semibold text-navy-900">{d.name}</td>
                         <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Mobile">{d.phone}</td>
                         <td className="py-3.5 px-3" data-label="District">
-                          <span className="bg-slate-100 text-slate-800 font-bold px-2.5 py-0.5 rounded text-[11px]">
+                          <span className="bg-slate-100 text-slate-800 font-semibold px-2.5 py-0.5 rounded text-[11px]">
                             {d.regionName}
                           </span>
                         </td>
                         <td className="py-3.5 px-3" data-label="Status">
-                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[d.status]}`}>
-                            {d.status}
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${STATUS_STYLE[d.status]}`}>
+                            {statusLabel(d.status)}
                           </span>
                         </td>
                         <td className="py-3.5 px-3 text-slate-600" data-label="Onboarded">
@@ -804,7 +804,7 @@ export default function AdminDashboard() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => setEditingDr({ ...d })}
-                              className="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                              className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer"
                             >
                               Edit
                             </button>
@@ -816,7 +816,7 @@ export default function AdminDashboard() {
                                   ? "bg-slate-100 text-slate-500 border-slate-300 cursor-wait pointer-events-none"
                                   : d.status === "ACTIVE"
                                   ? "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 cursor-pointer"
-                                  : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-2xs cursor-pointer"
+                                  : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50 cursor-pointer"
                               }`}
                             >
                               {busy === d.id ? (
@@ -833,7 +833,7 @@ export default function AdminDashboard() {
                             <button
                               disabled={busy === `delete ${d.id}`}
                               onClick={() => handleDeleteDr(d)}
-                              className="text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                              className="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 flex items-center gap-1"
                             >
                               {busy === `delete ${d.id}` ? (
                                 <>
@@ -860,13 +860,13 @@ export default function AdminDashboard() {
           <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-slate-50/50">
               <div>
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">Vendors</h2>
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">Vendors</h2>
                 <p className="text-xs text-slate-500 mt-0.5">Approve, edit, suspend or remove vendors. Approved vendors sign in with their mobile number and password.</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   onClick={() => setShowVendorForm(true)}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-navy-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] cursor-pointer"
                 >
                   <PlusIcon className="h-4 w-4" /> Add vendor
                 </button>
@@ -879,7 +879,7 @@ export default function AdminDashboard() {
                 <h3 className="font-semibold text-navy-900 text-xs">Add New Vendor Partner</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Shop / Business Name *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Shop / Business Name *</label>
                     <input
                       type="text"
                       required
@@ -890,7 +890,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Owner Name *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Owner Name *</label>
                     <input
                       type="text"
                       required
@@ -901,7 +901,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Mobile Phone *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Mobile Phone *</label>
                     <input
                       type="tel"
                       required
@@ -913,7 +913,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Assign District *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Assign District *</label>
                     <select
                       required
                       value={vendorForm.regionId}
@@ -929,7 +929,7 @@ export default function AdminDashboard() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-navy-900 mb-1">Set Login Password *</label>
+                    <label className="block text-xs font-semibold text-navy-900 mb-1">Set Login Password *</label>
                     <input
                       type="password"
                       autoComplete="new-password"
@@ -945,7 +945,7 @@ export default function AdminDashboard() {
                   <button
                     type="submit"
                     disabled={isSubmittingVendor}
-                    className="px-5 py-2 text-xs font-bold text-white bg-brand-600 rounded-xl shadow-xs hover:bg-brand-700 active:scale-[0.98] transition-all duration-200 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2 text-xs font-semibold text-white bg-brand-600 rounded-xl shadow-xs hover:bg-brand-700 active:scale-[0.98] transition-all duration-200 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmittingVendor ? (
                       <>
@@ -979,9 +979,9 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => setVendorStatusTabFilter("ALL")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         vendorStatusTabFilter === "ALL"
-                          ? "bg-navy-900 text-white shadow-2xs"
+                          ? "bg-navy-950 text-white"
                           : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                       }`}
                     >
@@ -990,10 +990,10 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => setVendorStatusTabFilter("PENDING")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                         vendorStatusTabFilter === "PENDING"
-                          ? "bg-amber-600 text-white shadow-2xs"
-                          : "bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100"
+                          ? "bg-navy-950 text-white"
+                          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                       }`}
                     >
                       <span>Pending Requests</span>
@@ -1008,9 +1008,9 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => setVendorStatusTabFilter("APPROVED")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         vendorStatusTabFilter === "APPROVED"
-                          ? "bg-emerald-600 text-white shadow-2xs"
+                          ? "bg-navy-950 text-white"
                           : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                       }`}
                     >
@@ -1019,9 +1019,9 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => setVendorStatusTabFilter("SUSPENDED")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         vendorStatusTabFilter === "SUSPENDED"
-                          ? "bg-rose-600 text-white shadow-2xs"
+                          ? "bg-navy-950 text-white"
                           : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                       }`}
                     >
@@ -1063,7 +1063,7 @@ export default function AdminDashboard() {
 
                             return (
                         <tr key={v.id} className="hover:bg-slate-50/80 transition-colors duration-150">
-                          <td className="py-3.5 px-3 font-bold text-navy-900">{v.shopName}</td>
+                          <td className="py-3.5 px-3 font-semibold text-navy-900">{v.shopName}</td>
                           <td className="py-3.5 px-3" data-label="Owner">
                             <p className="font-semibold text-slate-800">{v.ownerName}</p>
                             <p className="text-[11px] text-slate-500">{v.phone}</p>
@@ -1079,16 +1079,16 @@ export default function AdminDashboard() {
                             </span>
                           </td>
                           <td className="py-3.5 px-3" data-label="Status">
-                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[v.status]}`}>
-                              {v.status}
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${STATUS_STYLE[v.status]}`}>
+                              {statusLabel(v.status)}
                             </span>
                           </td>
-                          <td className="py-3.5 px-3 font-bold text-navy-900" data-label="Commission">{v.commissionRate ?? 10}%</td>
+                          <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Commission">{v.commissionRate ?? 10}%</td>
                           <td className="py-3.5 px-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => setEditingVendor({ ...v })}
-                                className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                                className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -1096,7 +1096,7 @@ export default function AdminDashboard() {
                                 <button
                                   disabled={busy !== null}
                                   onClick={() => handleToggleVendorStatus(v, "APPROVED")}
-                                  className="text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-2.5 py-1.5 shadow-2xs active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-1 min-w-[75px] justify-center"
+                                  className="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-2.5 py-1.5 shadow-2xs active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-1 min-w-[75px] justify-center"
                                 >
                                   {busy === `APPROVED ${v.id}` ? (
                                     <>
@@ -1127,7 +1127,7 @@ export default function AdminDashboard() {
                               <button
                                 disabled={deletingVendorId === v.id}
                                 onClick={() => handleDeleteVendor(v)}
-                                className="text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                                className="text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                               >
                                 {deletingVendorId === v.id ? (
                                   <>
@@ -1163,7 +1163,7 @@ export default function AdminDashboard() {
               <div>
                 <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 flex items-center gap-2">
                   Listings & approvals
-                  <span className="bg-brand-50 text-brand-700 text-xs font-bold px-2.5 py-0.5 rounded-full border border-brand-200">
+                  <span className="bg-brand-50 text-brand-700 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-brand-200">
                     {products.length} total
                   </span>
                 </h2>
@@ -1171,7 +1171,7 @@ export default function AdminDashboard() {
               </div>
 
               {/* Filter Pills */}
-              <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl w-fit text-xs font-bold">
+              <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl w-fit text-xs font-semibold">
                 {["ALL", "PENDING_REVIEW", "APPROVED", "REJECTED"].map((st) => (
                   <button
                     key={st}
@@ -1208,14 +1208,14 @@ export default function AdminDashboard() {
                       const st = p.approvalStatus || (p.isActive ? "APPROVED" : "PENDING_REVIEW");
                       const stBadge =
                         st === "APPROVED"
-                          ? "bg-green-50 text-green-700 border-green-200"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                           : st === "REJECTED"
-                          ? "bg-red-50 text-red-600 border-red-200"
+                          ? "bg-rose-50 text-rose-600 border-rose-200"
                           : "bg-amber-50 text-amber-700 border-amber-200";
 
                       return (
                         <tr key={p.id} className="hover:bg-slate-50">
-                          <td className="py-3.5 px-3 font-bold text-navy-900" data-label="Shop">
+                          <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Shop">
                             {p.vendorName || "Shree Cement Traders"}
                           </td>
                           <td className="py-3.5 px-3 font-semibold text-slate-800">
@@ -1238,10 +1238,10 @@ export default function AdminDashboard() {
                           <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Price">
                             {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : `₹${rupees(p.price)}`}
                           </td>
-                          <td className="py-3.5 px-3 font-bold text-slate-700" data-label="Stock">{p.stockQty} {p.unit || "units"}</td>
+                          <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Stock">{p.stockQty} {p.unit || "units"}</td>
                           <td className="py-3.5 px-3" data-label="Status">
-                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${stBadge}`}>
-                              {st === "APPROVED" ? "APPROVED" : st === "REJECTED" ? "REJECTED" : "PENDING REVIEW"}
+                            <span className={`inline-block whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-semibold border ${stBadge}`}>
+                              {statusLabel(st)}
                             </span>
                           </td>
                           <td className="py-3.5 px-3 text-right">
@@ -1369,7 +1369,6 @@ export default function AdminDashboard() {
                       }
 
                       const dateStr = formatDateTimeIST(o.createdAt || o.date);
-                      const statusStyle = STATUS_STYLE[o.status] || "bg-amber-50 text-amber-700 border-amber-200";
 
                       return (
                         <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
@@ -1378,12 +1377,12 @@ export default function AdminDashboard() {
                             <span className="text-[11px] text-slate-500">{dateStr}</span>
                           </td>
                           <td className="py-3.5 px-3" data-label="Customer">
-                            <span className="font-bold text-navy-900 block">{custName}</span>
+                            <span className="font-semibold text-navy-900 block">{custName}</span>
                             <span className="text-[11px] text-slate-500 font-semibold">{custPhone || "No phone"}</span>
                           </td>
                           <td className="py-3.5 px-3" data-label="Address">
                             <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
-                              <p className="font-bold text-navy-900 leading-snug whitespace-normal break-words">{streetAddr}</p>
+                              <p className="font-semibold text-navy-900 leading-snug whitespace-normal break-words">{streetAddr}</p>
                               <p className="text-[11px] text-slate-600 font-medium mt-0.5">{cityAddr} {pincodeAddr ? `- ${pincodeAddr}` : ""}</p>
                             </div>
                           </td>
@@ -1404,11 +1403,11 @@ export default function AdminDashboard() {
                                   return (
                                     <div key={idx} className="text-[11px] pb-1.5 border-b border-slate-100 last:border-0 last:pb-0">
                                       <div className="flex items-baseline gap-1">
-                                        <span className="font-bold text-slate-800">• {it.productName || it.name}</span>
+                                        <span className="font-semibold text-slate-800">• {it.productName || it.name}</span>
                                         <span className="text-slate-500 font-medium whitespace-nowrap">{orderQtyText(it, `x${it.quantity || it.qty || 1}`)} (₹{rupees(it.priceAtPurchase || it.price || 0)})</span>
                                       </div>
                                       <div className="mt-1 ml-2.5 flex items-center gap-1.5">
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
                                           {vendorShopName}
                                         </span>
                                       </div>
@@ -1424,7 +1423,7 @@ export default function AdminDashboard() {
                             <span className="font-semibold text-navy-900 text-sm">₹{displayAmt.toLocaleString("en-IN")}</span>
                             <span className="block text-[11px] font-medium text-slate-500">COD</span>
                             {o.couponCode && (
-                              <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                              <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-50 text-slate-700 border border-slate-200">
                                 {o.couponCode} {Number(o.discountAmount) > 0 ? `(-₹${Number(o.discountAmount).toLocaleString("en-IN")})` : ""}
                               </span>
                             )}
@@ -1437,11 +1436,9 @@ export default function AdminDashboard() {
 
                               return (
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${statusStyle}`}>
-                                    {isLocked ? "COMPLETED" : (o.status || "PENDING")}
-                                  </span>
+                                  <StatusBadge status={stUpper} />
                                   {isUpdatingThis ? (
-                                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-[11px] font-bold text-amber-800">
+                                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-800">
                                       <svg className="animate-spin h-3 w-3 text-amber-600" viewBox="0 0 24 24" fill="none">
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
@@ -1454,14 +1451,14 @@ export default function AdminDashboard() {
                                         value={stUpper}
                                         disabled={updatingOrderStatusId !== null}
                                         onChange={(e) => handleAdminOrderStatusChange(o.id, e.target.value)}
-                                        className="text-[11px] font-bold bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 outline-none text-navy-900 cursor-pointer disabled:opacity-50"
+                                        className="text-[11px] font-semibold bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 outline-none text-navy-900 cursor-pointer disabled:opacity-50"
                                       >
-                                        <option value="PENDING">PENDING</option>
-                                        <option value="PROCESSING">PROCESSING</option>
-                                        <option value="OUT_FOR_DELIVERY">OUT FOR DELIVERY</option>
-                                        <option value="DELIVERED">DELIVERED</option>
-                                        <option value="COMPLETED">COMPLETED</option>
-                                        <option value="CANCELLED">CANCELLED</option>
+                                        <option value="PENDING">Pending</option>
+                                        <option value="PROCESSING">Processing</option>
+                                        <option value="OUT_FOR_DELIVERY">Out for delivery</option>
+                                        <option value="DELIVERED">Delivered</option>
+                                        <option value="COMPLETED">Completed</option>
+                                        <option value="CANCELLED">Cancelled</option>
                                       </select>
                                     )
                                   )}
@@ -1507,7 +1504,7 @@ export default function AdminDashboard() {
                   <MegaphoneIcon className="h-[1em] w-[1em]" />
                 </span>
                 <div>
-                  <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950 ">
+                  <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">
                     Send a notification
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -1518,7 +1515,7 @@ export default function AdminDashboard() {
 
               <form onSubmit={handleSendBroadcast} className="space-y-4 max-w-2xl">
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1.5">
+                  <label className="block text-xs font-semibold text-navy-900 mb-1.5">
                     Notification Category / Section *
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -1527,9 +1524,9 @@ export default function AdminDashboard() {
                         key={cat.id}
                         type="button"
                         onClick={() => setNotifCategory(cat.id)}
-                        className={`text-xs font-bold px-3.5 py-2 rounded-xl border transition-all cursor-pointer ${
+                        className={`text-xs font-semibold px-3.5 py-2 rounded-xl border transition-all cursor-pointer ${
                           notifCategory === cat.id
-                            ? `${cat.color} ring-2 ring-brand-500 font-semibold shadow-xs`
+                            ? "border-navy-950 bg-navy-950 text-white"
                             : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                         }`}
                       >
@@ -1540,7 +1537,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1.5">
+                  <label className="block text-xs font-semibold text-navy-900 mb-1.5">
                     Notification Title *
                   </label>
                   <input
@@ -1549,12 +1546,12 @@ export default function AdminDashboard() {
                     placeholder="e.g. Special cement rates live today"
                     value={notifTitle}
                     onChange={(e) => setNotifTitle(e.target.value)}
-                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3.5 py-3 outline-none font-bold focus:border-brand-500 focus:bg-white transition-all"
+                    className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3.5 py-3 outline-none font-semibold focus:border-brand-500 focus:bg-white transition-all"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-navy-900 mb-1.5">
+                  <label className="block text-xs font-semibold text-navy-900 mb-1.5">
                     Notification Message / Body *
                   </label>
                   <textarea
@@ -1571,7 +1568,7 @@ export default function AdminDashboard() {
                   <button
                     type="submit"
                     disabled={isSendingNotif}
-                    className="bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-semibold px-6 py-3 rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center gap-2"
+                    className="bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-semibold px-6 py-3 rounded-xl transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-2"
                   >
                     {isSendingNotif ? (
                       <>
@@ -1600,7 +1597,7 @@ export default function AdminDashboard() {
                     type="button"
                     onClick={() => fetchDbNotifications(true)}
                     disabled={isLoadingNotifs}
-                    className="text-[11px] font-bold text-slate-500 hover:text-brand-600 bg-slate-50 hover:bg-brand-50 border border-slate-200 px-2 py-0.5 rounded-md transition-all cursor-pointer inline-flex items-center gap-1"
+                    className="text-[11px] font-semibold text-slate-500 hover:text-brand-600 bg-slate-50 hover:bg-brand-50 border border-slate-200 px-2 py-0.5 rounded-md transition-all cursor-pointer inline-flex items-center gap-1"
                   >
                     <RefreshIcon className={`h-4 w-4 ${isLoadingNotifs ? "animate-spin" : ""}`} /><span>{isLoadingNotifs ? "Refreshing…" : "Refresh"}</span>
                   </button>
@@ -1619,7 +1616,7 @@ export default function AdminDashboard() {
                         }
                       }
                     }}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
                   >
                     {isClearingAllNotifs ? (
                       <>
@@ -1668,7 +1665,7 @@ export default function AdminDashboard() {
                             setDeletingNotifId(null);
                           }
                         }}
-                        className="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200/80 px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.98]"
+                        className="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200/80 px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 inline-flex items-center gap-1.5 shadow-2xs active:scale-[0.98]"
                       >
                         {deletingNotifId === n.id ? (
                           <>
@@ -1698,48 +1695,48 @@ export default function AdminDashboard() {
         <div className="bc-fade-in fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bc-pop-in bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-bold text-navy-900 text-base">Edit District Representative (DR)</h3>
+              <h3 className="font-semibold text-navy-900 text-base">Edit District Representative (DR)</h3>
               <button onClick={() => { if (!isSubmittingEditDr) setEditingDr(null); }} disabled={isSubmittingEditDr} className="text-slate-400 hover:text-navy-900 text-lg leading-none disabled:opacity-60 disabled:cursor-not-allowed"><CloseIcon className="h-4 w-4" /></button>
             </div>
             <form onSubmit={handleUpdateDrSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">DR Full Name *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">DR Full Name *</label>
                 <input
                   type="text"
                   required
                   value={editingDr.name}
                   onChange={(e) => setEditingDr({ ...editingDr, name: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Assigned Mobile Number *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Assigned Mobile Number *</label>
                 <input
                   type="tel"
                   required
                   maxLength={10}
                   value={editingDr.phone}
                   onChange={(e) => setEditingDr({ ...editingDr, phone: e.target.value.replace(/\D/g, "") })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">DR Login Password</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">DR Login Password</label>
                 <input
                   type="password"
                   autoComplete="new-password"
                   placeholder="New password (min 8 characters)"
                   value={editingDr.password || ""}
                   onChange={(e) => setEditingDr({ ...editingDr, password: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Assigned District Region *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Assigned District Region *</label>
                 <select
                   value={editingDr.regionId}
                   onChange={(e) => setEditingDr({ ...editingDr, regionId: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 >
                   {regions.map((r) => (
                     <option key={r.id} value={r.id}>{r.name} ({r.state})</option>
@@ -1751,7 +1748,7 @@ export default function AdminDashboard() {
                 <button
                   type="submit"
                   disabled={isSubmittingEditDr}
-                  className="px-5 py-2 text-xs font-bold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="px-5 py-2 text-xs font-semibold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmittingEditDr ? (
                     <>
@@ -1773,59 +1770,59 @@ export default function AdminDashboard() {
         <div className="bc-fade-in fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bc-pop-in bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-bold text-navy-900 text-base">Edit Vendor Details</h3>
+              <h3 className="font-semibold text-navy-900 text-base">Edit Vendor Details</h3>
               <button onClick={() => { if (!isSubmittingEditVendor) setEditingVendor(null); }} disabled={isSubmittingEditVendor} className="text-slate-400 hover:text-navy-900 text-lg leading-none disabled:opacity-60 disabled:cursor-not-allowed"><CloseIcon className="h-4 w-4" /></button>
             </div>
             <form onSubmit={handleUpdateVendorSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Shop / Business Name *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Shop / Business Name *</label>
                 <input
                   type="text"
                   required
                   value={editingVendor.shopName}
                   onChange={(e) => setEditingVendor({ ...editingVendor, shopName: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Owner Name *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Owner Name *</label>
                 <input
                   type="text"
                   required
                   value={editingVendor.ownerName}
                   onChange={(e) => setEditingVendor({ ...editingVendor, ownerName: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Mobile Phone Number *</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Mobile Phone Number *</label>
                 <input
                   type="tel"
                   required
                   maxLength={10}
                   value={editingVendor.phone}
                   onChange={(e) => setEditingVendor({ ...editingVendor, phone: e.target.value.replace(/\D/g, "") })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Commission Rate (%)</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Commission Rate (%)</label>
                 <input
                   type="number"
                   value={editingVendor.commissionRate}
                   onChange={(e) => setEditingVendor({ ...editingVendor, commissionRate: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-navy-900 mb-1">Vendor Login Password</label>
+                <label className="block text-xs font-semibold text-navy-900 mb-1">Vendor Login Password</label>
                 <input
                   type="password"
                   autoComplete="new-password"
                   placeholder="New password (min 8 characters)"
                   value={editingVendor.password || ""}
                   onChange={(e) => setEditingVendor({ ...editingVendor, password: e.target.value })}
-                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-bold"
+                  className="w-full bg-slate-50 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none font-semibold"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1833,7 +1830,7 @@ export default function AdminDashboard() {
                 <button
                   type="submit"
                   disabled={isSubmittingEditVendor}
-                  className="px-5 py-2 text-xs font-bold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="px-5 py-2 text-xs font-semibold text-white bg-brand-500 rounded-xl hover:bg-brand-600 shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmittingEditVendor ? (
                     <>

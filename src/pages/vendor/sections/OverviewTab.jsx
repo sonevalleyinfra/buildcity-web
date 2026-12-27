@@ -6,30 +6,21 @@ import { RupeeIcon, OrdersIcon, CheckIcon, PackageIcon, ChevronRightIcon, PhoneI
 import { Card, SectionTitle, StatusBadge, Button, EmptyState, CountUp } from "../ui/primitives";
 import { inr, inrCompact, avatarTone, cx } from "../ui/format";
 
-// Each figure keeps one colour across its icon chip and top edge
-const STAT_TONES = {
-  emerald: { chip: "bg-emerald-50 text-emerald-600 ring-emerald-600/15", edge: "bg-emerald-500", hover: "hover:border-emerald-200" },
-  amber: { chip: "bg-amber-50 text-amber-600 ring-amber-600/15", edge: "bg-amber-400", hover: "hover:border-amber-200" },
-  sky: { chip: "bg-sky-50 text-sky-600 ring-sky-600/15", edge: "bg-sky-500", hover: "hover:border-sky-200" },
-  indigo: { chip: "bg-indigo-50 text-indigo-600 ring-indigo-600/15", edge: "bg-indigo-500", hover: "hover:border-indigo-200" },
-};
 import { SUPPORT_PHONES, SUPPORT_PHONES_TEXT, whatsAppLink } from "../../../config/support";
 
-function Stat({ icon: IconCmp, label, value, format, note, noteClass = "text-slate-500", onClick, index, tone = "sky" }) {
+function Stat({ icon: IconCmp, label, value, format, note, noteClass = "text-slate-500", onClick, index }) {
   const Tag = onClick ? "button" : "div";
-  const t = STAT_TONES[tone];
   return (
     <Tag
       {...(onClick ? { type: "button", onClick } : {})}
       style={{ "--i": index }}
       className={cx(
         "group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left",
-        onClick && `transition-[border-color,box-shadow,transform] duration-200 ${t.hover} hover:shadow-[0_12px_28px_-18px_rgba(15,23,42,0.25)] active:scale-[0.98] cursor-pointer`
+        onClick && `transition-[border-color,transform] duration-200 hover:border-slate-300 active:scale-[0.98] cursor-pointer`
       )}
     >
-      <span className={cx("absolute inset-x-0 top-0 h-0.5", t.edge)} aria-hidden="true" />
       <div className="flex items-center gap-2 text-slate-500">
-        <span className={cx("flex h-7 w-7 items-center justify-center rounded-lg ring-1 ring-inset", t.chip)}>
+        <span className={cx("flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600")}>
           <IconCmp className="h-4 w-4" />
         </span>
         <span className="flex-1 text-xs font-medium">{label}</span>
@@ -47,7 +38,7 @@ const greetingFor = (hour) => (hour < 12 ? "Good morning" : hour < 17 ? "Good af
 
 function LinkButton({ onClick, children }) {
   return (
-    <button type="button" onClick={onClick} className="group inline-flex h-8 items-center gap-0.5 rounded-lg px-2 -mr-2 text-sm font-medium text-sky-700 hover:bg-sky-50 hover:text-sky-800 cursor-pointer">
+    <button type="button" onClick={onClick} className="group inline-flex h-8 items-center gap-0.5 rounded-lg px-2 -mr-2 text-sm font-medium text-brand-700 hover:bg-brand-50 cursor-pointer">
       {children}
       <ChevronRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
     </button>
@@ -80,11 +71,10 @@ export default function OverviewTab({
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <header className="vd-hero relative overflow-hidden rounded-2xl p-5 text-white shadow-[0_18px_40px_-24px_rgba(7,19,43,0.6)] md:rounded-3xl md:p-7">
-        <span className="vd-blueprint absolute inset-0" aria-hidden="true" />
+      <header className="vd-hero relative overflow-hidden rounded-2xl p-5 text-white md:p-7">
         <div className="relative">
           <p className="text-sm text-slate-300">
-            {greetingFor(now.getHours())}, <span className="font-medium text-amber-300">{firstName}</span>
+            {greetingFor(now.getHours())}, <span className="font-medium text-white">{firstName}</span>
           </p>
           <h1 className="mt-1 line-clamp-2 text-2xl font-semibold leading-tight tracking-[-0.02em] text-white [text-wrap:balance] md:text-[32px]">{shopName}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-slate-400">
@@ -113,14 +103,12 @@ export default function OverviewTab({
             </button>
           )}
         </div>
-        <span className="vd-hairline absolute inset-x-0 bottom-0 h-[3px]" aria-hidden="true" />
       </header>
 
       <div className="vd-stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat index={0} tone="emerald" icon={RupeeIcon} label="Delivered revenue" value={totalRevenue} format={(n) => (n >= 1000000 ? inrCompact(n) : inr(n))} />
+        <Stat index={0} icon={RupeeIcon} label="Delivered revenue" value={totalRevenue} format={(n) => (n >= 1000000 ? inrCompact(n) : inr(n))} />
         <Stat
           index={1}
-          tone="amber"
           icon={OrdersIcon}
           label="Active orders"
           value={activeOrdersCount}
@@ -128,10 +116,9 @@ export default function OverviewTab({
           noteClass={pendingOrdersCount > 0 ? "font-medium text-brand-700" : "text-emerald-600"}
           onClick={onOpenOrders}
         />
-        <Stat index={2} tone="sky" icon={CheckIcon} label="Completed" value={completedOrdersCount} />
+        <Stat index={2} icon={CheckIcon} label="Completed" value={completedOrdersCount} />
         <Stat
           index={3}
-          tone="indigo"
           icon={PackageIcon}
           label="Products"
           value={vendorProducts.length}
@@ -143,8 +130,7 @@ export default function OverviewTab({
 
       <Card className="p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <span className="h-3.5 w-1 rounded-full bg-sky-500" aria-hidden="true" />
+          <h2 className="text-base font-semibold tracking-tight text-slate-900">
             Order activity
           </h2>
           <span className="text-xs text-slate-400">This week</span>
@@ -154,7 +140,7 @@ export default function OverviewTab({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <SectionTitle accent="bg-amber-400" action={vendorOrders.length > 0 && <LinkButton onClick={onOpenOrders}>All orders</LinkButton>}>Recent orders</SectionTitle>
+          <SectionTitle action={vendorOrders.length > 0 && <LinkButton onClick={onOpenOrders}>All orders</LinkButton>}>Recent orders</SectionTitle>
           {vendorOrders.length === 0 ? (
             <EmptyState title="No orders yet" />
           ) : (
@@ -190,7 +176,7 @@ export default function OverviewTab({
         </Card>
 
         <Card>
-          <SectionTitle accent="bg-indigo-500" action={vendorProducts.length > 0 && <LinkButton onClick={onOpenProducts}>All products</LinkButton>}>Your products</SectionTitle>
+          <SectionTitle action={vendorProducts.length > 0 && <LinkButton onClick={onOpenProducts}>All products</LinkButton>}>Your products</SectionTitle>
           {productsLoading && vendorProducts.length === 0 ? (
             <div className="divide-y divide-slate-100">
               <ProductRowSkeleton />
@@ -228,19 +214,19 @@ export default function OverviewTab({
         </Card>
       </div>
 
-      <Card className="flex flex-col gap-3 border-emerald-200/70 bg-gradient-to-br from-emerald-50/70 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
-          <p className="text-sm font-semibold text-emerald-950">Need help?</p>
+          <p className="text-sm font-semibold text-slate-900">Need help?</p>
           <p className="mt-0.5 text-sm text-slate-500">Talk to your district team · {SUPPORT_PHONES_TEXT}</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           {SUPPORT_PHONES.map((phone) => (
-            <Button key={phone.href} as="a" href={phone.href} aria-label={`Call ${phone.display}`} variant="success" size="sm">
+            <Button key={phone.href} as="a" href={phone.href} aria-label={`Call ${phone.display}`} variant="secondary" size="sm">
               <PhoneIcon className="h-4 w-4" />
               {phone.display}
             </Button>
           ))}
-          <Button as="a" className="col-span-2" href={whatsAppLink("Hello BuildCity Team, I am a Vendor Partner and need assistance")} target="_blank" rel="noopener noreferrer" variant="success" size="sm">
+          <Button as="a" className="col-span-2" href={whatsAppLink("Hello BuildCity Team, I am a Vendor Partner and need assistance")} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm">
             <ChatIcon className="h-4 w-4" />
             WhatsApp
           </Button>

@@ -211,7 +211,7 @@ export default function ProductsTab({
         ) : products.length === 0 ? (
           <EmptyState
             icon={PackageIcon}
-            tone="bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100"
+            tone="bg-slate-100 text-slate-600"
             title="No products yet"
             description="Pick products from the BuildCity catalogue and set your price."
             action={

@@ -808,7 +808,7 @@ export default function Cart() {
               <button
                 disabled={hasUnavailableItems || hasRegionMismatch}
                 onClick={tmtToAdd > 0 ? () => navigate(TMT_SHOP_PATH) : looseToAdd > 0 ? fixLooseMinimums : handleProceedToCheckout}
-                className={`w-full h-12 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 ${
+                className={`hidden w-full h-12 text-sm font-semibold rounded-xl transition-colors md:flex items-center justify-center gap-2 ${
                   hasUnavailableItems
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                     : hasRegionMismatch

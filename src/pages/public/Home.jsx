@@ -323,7 +323,13 @@ export default function Home() {
                 }}
               >
                 {/* Banner image aur category ka link */}
-                <Link to={b.targetUrl || b.link || "/categories"} className="block w-full h-full relative group">
+                <Link to={b.targetUrl || b.link || "/categories"} className="block w-full h-full relative group bg-navy-950">
+                  <div aria-hidden="true" className="absolute inset-0 flex flex-col justify-center gap-1 px-5 sm:gap-3 sm:px-12">
+                    <span className="max-w-[16rem] text-lg font-semibold leading-tight tracking-tight text-white sm:max-w-md sm:text-4xl">
+                      Building material, delivered to your site
+                    </span>
+                    <span className="text-xs text-slate-300 sm:text-base">Cement, steel, paint and more. Cash on delivery.</span>
+                  </div>
                   <img
                     src={cldImage(b.imageUrl || b.img, 1280)}
                     srcSet={cldSrcSet(b.imageUrl || b.img, BANNER_WIDTHS)}
@@ -331,11 +337,17 @@ export default function Home() {
                     alt={b.tag || b.title || "Hero Banner"}
                     fetchPriority={i === 0 ? "high" : "low"}
                     decoding="async"
-                    className="w-full h-full object-cover object-center group-hover:scale-[1.015] transition-transform duration-700 ease-out"
+                    className="relative w-full h-full object-cover object-center group-hover:scale-[1.015] transition-transform duration-700 ease-out"
                     onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.removeAttribute("srcset");
-                      e.currentTarget.src = cldImage(FALLBACK_BANNER, 1280);
+                      const img = e.currentTarget;
+                      if (img.dataset.fallback) {
+                        // Neither picture loads: show the plain text banner behind it
+                        img.style.visibility = "hidden";
+                        return;
+                      }
+                      img.dataset.fallback = "1";
+                      img.removeAttribute("srcset");
+                      img.src = cldImage(FALLBACK_BANNER, 1280);
                     }}
                   />
                   {/* Hover karne par halka sa brightness effect */}
@@ -421,7 +433,7 @@ export default function Home() {
           <SectionHeader title="Top brands" linkTo="/categories" />
 
           {/* Always one line. On a wide desktop 14 brands fit; more than that scroll sideways. */}
-          <div className="flex gap-3 sm:gap-4 lg:gap-2 overflow-x-auto pt-1 pb-2 no-scrollbar scroll-smooth px-px">
+          <div className="flex gap-3 sm:gap-4 lg:gap-2 overflow-x-auto pt-1 no-scrollbar scroll-smooth px-px">
             {topBrands.map((b) => (
               <Link
                 key={b.name}
@@ -439,7 +451,7 @@ export default function Home() {
                     <span className="text-lg font-semibold text-navy-950">{b.name.slice(0, 2).toUpperCase()}</span>
                   )}
                 </span>
-                <span className={`mt-1.5 line-clamp-2 text-xs font-medium leading-tight ${b.available ? "text-slate-700 group-hover:text-navy-950" : "text-slate-500"}`}>
+                <span className={`mt-2 line-clamp-2 text-xs font-medium leading-tight ${b.available ? "text-slate-700 group-hover:text-navy-950" : "text-slate-500"}`}>
                   {b.name}
                 </span>
                 {!b.available && <span className="mt-0.5 text-[11px] leading-tight text-slate-400">Soon</span>}
@@ -460,8 +472,8 @@ export default function Home() {
                 className="w-[104px] sm:w-28 lg:w-auto shrink-0 lg:shrink rounded-2xl bg-white p-3 flex flex-col items-center justify-between ring-1 ring-slate-200/80 hover:ring-slate-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35)] active:scale-[0.97] transition-[transform,box-shadow] duration-200 group min-h-[118px] sm:min-h-[135px] cursor-pointer select-none text-center"
               >
                 <div className="w-full flex-1 flex items-center justify-center py-1">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-100 flex items-center justify-center p-1.5 overflow-hidden">
-                    {renderServiceLogo(s.id, "w-8 h-8 sm:w-9 sm:h-9 group-hover:scale-105 transition-transform duration-200")}
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
+                    {renderServiceLogo(s.id, "w-7 h-7 sm:w-8 sm:h-8")}
                   </div>
                 </div>
                 <div className="text-center w-full pt-1">

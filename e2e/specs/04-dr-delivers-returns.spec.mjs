@@ -15,7 +15,7 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
 
     // Orders tab: narrow to our order by id, then Processing -> Out for delivery.
   await expect(page.getByRole("heading", { name: /Customer Orders in/ })).toBeVisible();
-  await page.getByPlaceholder("Search order ID, customer, phone...").fill(orderId);
+  await page.getByPlaceholder("Search order, name or phone").fill(orderId);
   const select = page.getByLabel("Update Order Status");
   await expect(select).toHaveCount(1);
   await expect(select).toHaveValue("PROCESSING");

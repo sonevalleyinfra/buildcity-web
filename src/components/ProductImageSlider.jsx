@@ -233,7 +233,7 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
     <div className="space-y-3 select-none">
       {/* Main Feature Image Slider with Touch Swipe & Zoom Pill */}
       <div
-        className="relative w-full aspect-4/3 sm:aspect-square bg-slate-50/90 rounded-2xl overflow-hidden border border-slate-200 group shadow-xs flex items-center justify-center p-3 sm:p-4 cursor-grab active:cursor-grabbing touch-pan-y"
+        className="relative w-full aspect-4/3 sm:aspect-square bg-white rounded-2xl overflow-hidden border border-slate-200 group shadow-xs flex items-center justify-center p-3 sm:p-4 cursor-grab active:cursor-grabbing touch-pan-y"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onMouseDown={handleMouseDown}
@@ -260,7 +260,7 @@ export default function ProductImageSlider({ images = [], name = "Product Image"
           <svg className="w-3.5 h-3.5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" />
           </svg>
-          <span className="text-xs">Tap to zoom</span>
+          <span className="text-xs">Zoom</span>
         </button>
 
         {/* Counter Badge */}

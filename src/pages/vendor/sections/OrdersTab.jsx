@@ -77,7 +77,7 @@ export default function OrdersTab({
           </Chip>
         </ChipRow>
 
-        <SearchField value={search} onChange={onSearchChange} placeholder="Search customer, phone, area or material" />
+        <SearchField value={search} onChange={onSearchChange} placeholder="Search name, phone or area" />
       </div>
 
       <div className="mt-4">

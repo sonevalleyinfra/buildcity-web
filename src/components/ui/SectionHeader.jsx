@@ -4,7 +4,7 @@ import { ChevronRightIcon } from "./Icons";
 // Section title row used across storefront pages: title (+ optional count/badge) and a quiet "See all".
 export default function SectionHeader({ title, badge, linkTo, linkLabel = "See all", as: Tag = "h2" }) {
   return (
-    <div className="flex items-end justify-between gap-3">
+    <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
         <Tag className="truncate text-base font-semibold tracking-tight text-navy-950 sm:text-lg">{title}</Tag>
         {badge}

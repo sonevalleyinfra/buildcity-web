@@ -109,7 +109,7 @@ export default function DrOrdersTab({
             <SearchField
               value={searchTerm}
               onChange={setSearchTerm}
-              placeholder="Search order ID, customer, phone..."
+              placeholder="Search order, name or phone"
             />
           </div>
         </div>

@@ -79,7 +79,7 @@ export default function DrVendorsTab({
               <SearchField
                 value={searchTerm}
                 onChange={setSearchTerm}
-                placeholder="Search shop, owner, phone..."
+                placeholder="Search shop, owner or phone"
               />
             </div>
             <Button size="sm" onClick={onAddVendor} className="shrink-0">

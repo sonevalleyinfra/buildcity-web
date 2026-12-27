@@ -958,7 +958,7 @@ export default function ProductDetail() {
 
         <div className="grid md:grid-cols-2 gap-5 md:gap-10">
           {/* Product images ka slider */}
-          <div>
+          <div className="md:sticky md:top-24 md:self-start">
             <ProductImageSlider key={product.id || id} images={product.images} name={product.name} categoryName={product.category} />
           </div>
 
@@ -968,7 +968,7 @@ export default function ProductDetail() {
               <span className="text-sm font-medium text-brand-700">{product.brand}</span>
               <span className="text-slate-300" aria-hidden="true">·</span>
               <span className="text-sm text-slate-500">{product.category}</span>
-              {product.grade && (
+              {product.grade && !/^standard( grade)?$/i.test(product.grade) && (
                 <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
                   {product.catSpec?.gradeLabel ? `${product.catSpec.gradeLabel.split("/")[0].trim()}: ${product.grade}` : product.grade}
                 </span>
@@ -1233,7 +1233,7 @@ export default function ProductDetail() {
         {/* You May Also Like / Complementary Products */}
         {similarProducts.length > 0 && (
           <section className="mt-10 sm:mt-14">
-            <div className="flex items-end justify-between gap-2 mb-3">
+            <div className="flex items-center justify-between gap-2 mb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-base sm:text-lg font-semibold text-navy-950 tracking-tight">
@@ -1413,15 +1413,7 @@ export default function ProductDetail() {
               <h4 className="text-sm font-semibold text-navy-950 mb-1">No reviews yet</h4>
               <p className="text-sm text-slate-500 max-w-sm mb-3">Bought this product? Share how it worked on your site.</p>
               {!showForm && (
-                !user ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}
-                    className="h-10 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl transition-colors cursor-pointer"
-                  >
-                    Log in to review
-                  </button>
-                ) : isPartner ? null : hasAlreadyReviewed ? (
+                !user || isPartner ? null : hasAlreadyReviewed ? (
                   <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg">
                     You have already reviewed this product
                   </span>

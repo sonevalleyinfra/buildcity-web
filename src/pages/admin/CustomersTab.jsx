@@ -78,7 +78,7 @@ export default function CustomersTab() {
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"><SearchIcon className="h-[1em] w-[1em]" /></span>
           <input
             type="text"
-            placeholder="Search customer by name, mobile phone, address, city, or pincode..."
+            placeholder="Search name, phone or address"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-slate-50 text-xs font-medium border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 outline-none focus:border-brand-500 focus:bg-white transition-all"

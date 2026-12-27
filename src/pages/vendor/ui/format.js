@@ -69,20 +69,8 @@ export const ORDER_STATUS = {
   },
 };
 
-// Stable tinted avatar for a customer name (same person, same colour)
-const AVATAR_TONES = [
-  "bg-sky-100 text-sky-700",
-  "bg-amber-100 text-amber-800",
-  "bg-emerald-100 text-emerald-700",
-  "bg-indigo-100 text-indigo-700",
-  "bg-rose-100 text-rose-700",
-  "bg-brand-100 text-brand-700",
-];
-export const avatarTone = (name = "") => {
-  let h = 0;
-  for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return AVATAR_TONES[h % AVATAR_TONES.length];
-};
+// Avatars are neutral, so colour on a row always means its status
+export const avatarTone = () => "bg-slate-100 text-slate-700";
 
 // Compact Indian notation for tight spaces: 1,67,500 -> 1.68 L
 export const inrCompact = (value) => {

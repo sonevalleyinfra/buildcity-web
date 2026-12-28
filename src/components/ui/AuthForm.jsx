@@ -37,7 +37,7 @@ export function AuthField({ id, label, hint, error, optional, prefix, action, la
       </div>
       <div className="flex gap-2">
         {children ? (
-          <select className={`${box} ${INPUT_TEXT} h-12 px-3`} {...wired}>
+          <select className={`${box} ${INPUT_TEXT} select-arrow h-12 cursor-pointer truncate pl-3.5`} {...wired}>
             {children}
           </select>
         ) : rows ? (

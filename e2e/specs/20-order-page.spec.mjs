@@ -62,6 +62,7 @@ test.describe("customer", () => {
     await autoPickRegion(page, REGION_NAME);
     const street = `Plot 77 Re-added Lane ${Date.now()}`;
     const answer = (method) => page.waitForResponse((r) => r.request().method() === method && r.url().includes("/api/v1/addresses"));
+    const row = page.getByRole("listitem").filter({ hasText: street });
     const add = async () => {
       await page.getByRole("button", { name: "Add new address" }).click();
       await page.locator('[name="line"]').fill(street);
@@ -69,19 +70,18 @@ test.describe("customer", () => {
       const saved = answer("POST");
       await page.getByRole("button", { name: "Save address" }).click();
       expect((await saved).ok()).toBe(true);
-      await expect(page.getByText(street)).toBeVisible();
+      await expect(row).toBeVisible();
     };
     await page.goto("/addresses");
     await add();
-    await page.locator("main div").filter({ hasText: street }).filter({ has: page.getByRole("button", { name: "Delete address" }) }).last()
-      .getByRole("button", { name: "Delete address" }).click();
+    await row.getByRole("button", { name: "Delete address" }).click();
     const deleted = answer("DELETE");
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     expect((await deleted).ok()).toBe(true);
-    await expect(page.getByText(street)).toHaveCount(0);
+    await expect(row).toHaveCount(0);
     await add();
     await page.reload();
-    await expect(page.getByText(street)).toBeVisible();
+    await expect(row).toBeVisible();
   });
 
   test("an order link opens that order, also after a refresh and when it is not in the loaded list", async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe("customer", () => {
     await expect(page.getByText(PRODUCT_NAME)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/orders/${order.id}$`));
     await expect(page.getByText(shownNumber(order)).first()).toBeVisible();
-    await expect(page.getByText(/^Sold by/)).toContainText("E2E Test Store");
+    await expect(page.getByRole("region", { name: "What you ordered" })).toContainText("From E2E Test Store");
     for (const phone of ["+919956886527", "+916291782061"]) await expect(page.locator(`a[href="tel:${phone}"]`)).toBeVisible();
     await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/91\d{10}\?text=/);
     await noSideScroll(page);
@@ -143,7 +143,7 @@ test.describe("customer", () => {
     expect(sent.status).toBe(200);
     await expect(page.getByText("Order update")).toBeVisible({ timeout: 30_000 });
     await expect(cancel).toHaveCount(0);
-    await expect(page.locator("[aria-current=step]")).toHaveText(/Out for Delivery/);
+    await expect(page.locator("[aria-current=step]")).toHaveText(/Out for delivery/);
   });
 
   test("the answer to a checkout gets lost: ordering again shows the order already placed", async ({ page }) => {

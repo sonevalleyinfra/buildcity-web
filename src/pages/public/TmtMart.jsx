@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import Navbar from "../../components/Navbar";
@@ -79,8 +79,10 @@ export default function TmtMart() {
     syncPrices(products);
   }, [products, items, syncPrices]);
 
-  // Kept in the address, so the choice survives a visit to a product page
+  // Also kept in the address, so the choice survives a visit to a product page. The address follows a moment later.
+  const [picked, setPicked] = useState(() => ({ grade: params.get("grade"), mm: Number(params.get("mm")) }));
   const choose = (key, value) => {
+    setPicked((p) => ({ ...p, [key]: value }));
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
@@ -88,11 +90,10 @@ export default function TmtMart() {
   };
 
   const grades = useMemo(() => gradesOf(listings), [listings]);
-  const grade = grades.includes(params.get("grade")) ? params.get("grade") : null;
+  const grade = grades.includes(picked.grade) ? picked.grade : null;
   const shown = useMemo(() => (grade ? listings.filter((p) => gradeName(p.grade) === grade) : listings), [listings, grade]);
   const sizes = useMemo(() => sizesOf(shown), [shown]);
-  const wanted = Number(params.get("mm"));
-  const mm = sizes.includes(wanted) ? wanted : sizes.includes(12) ? 12 : sizes[0];
+  const mm = sizes.includes(picked.mm) ? picked.mm : sizes.includes(12) ? 12 : sizes[0];
 
   const isOpen = Boolean(mart?.isActive);
   const hasBoard = isOpen && listings.length > 0;

@@ -47,7 +47,7 @@ test("nothing points to the mart while it is off", async ({ page }) => {
   await autoPickRegion(page, REGION_NAME);
   await page.goto("/categories?cat=Steel");
   await expect(page.locator('a[href*="/product/"]').filter({ hasText: ALPHA }).first()).toBeVisible();
-  await expect(page.getByTestId("mart-card")).toHaveCount(0);
+  await expect(page.getByTestId("compare-tmt")).toHaveCount(0);
   await page.locator('a[href*="/product/"]').filter({ hasText: ALPHA }).first().click();
   await expect(page.getByRole("heading", { name: ALPHA })).toBeVisible();
   await expect(page.getByRole("link", { name: "Compare all TMT brands" })).toHaveCount(0);
@@ -60,7 +60,6 @@ test("on a phone: two brands fill one load and become one order", async ({ page 
   await page.setViewportSize({ width: 360, height: 780 });
   await autoPickRegion(page, REGION_NAME);
   await page.goto("/");
-  await expect(page.getByTestId("mart-card")).toHaveCount(0);
   await page.getByTestId("shop-by-category").getByRole("link", { name: /^Steel & TMT/ }).click();
   await expect(page).toHaveURL(/\/mart\/steel$/);
   await page.getByTestId("compare-tmt").click();
@@ -78,14 +77,14 @@ test("on a phone: two brands fill one load and become one order", async ({ page 
   // Beta has no 8 mm and isn't Fe 550D
   const thickness = page.getByRole("group", { name: "Thickness" });
   const grade = page.getByRole("group", { name: "Grade" });
-  await thickness.getByText("8 mm", { exact: true }).click();
+  await thickness.getByRole("radio", { name: /^8 mm/ }).check();
   await expect(row(ALPHA)).toContainText("₹66");
   await expect(row(BETA)).toHaveCount(0);
-  await thickness.getByText("12 mm", { exact: true }).click();
-  await grade.getByText("Fe 500", { exact: true }).click();
+  await thickness.getByRole("radio", { name: /^12 mm/ }).check();
+  await grade.getByRole("radio", { name: "Fe 500", exact: true }).check();
   await expect(row(BETA)).toBeVisible();
   await expect(row(ALPHA)).toHaveCount(0);
-  await grade.getByText("All", { exact: true }).click();
+  await grade.getByRole("radio", { name: "All", exact: true }).check();
 
   await row(ALPHA).getByRole("button", { name: /^Add 100 kg/ }).click();
   await row(ALPHA).getByLabel(`${ALPHA} (12 mm) quantity`, { exact: true }).fill("200");

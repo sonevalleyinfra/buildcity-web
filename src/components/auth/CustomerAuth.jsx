@@ -173,8 +173,8 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
     <div key={step} className={back ? "step-back" : "step-next"}>
       {heading && (
         <div className="mb-5 pr-12">
-          <h1 id={headingId} className="text-[22px] font-semibold leading-tight tracking-tight text-navy-950">{heading.title}</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{heading.text}</p>
+          <h1 id={headingId} className="display text-[30px] text-navy-950">{heading.title}</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{heading.text}</p>
         </div>
       )}
 
@@ -197,7 +197,7 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
           <FormError>{error}</FormError>
           <Button type="submit" loading={busy}>{busy ? "Sending OTP…" : "Continue with OTP"}</Button>
           {!Capacitor.isNativePlatform() && (
-            <p className="pt-1 text-center text-sm text-slate-500">
+            <p className="pt-1 text-center text-sm text-slate-600">
               Selling on BuildCity?{" "}
               <Link to={PARTNER_LOGIN} className="font-semibold text-brand-700 hover:text-brand-600">Partner sign in</Link>
             </p>
@@ -228,7 +228,7 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
               Change number
             </TextButton>
             {wait > 0 ? (
-              <span className="py-1 text-sm text-slate-500 tabular-nums">Resend OTP in {clock(wait)}</span>
+              <span className="py-1 text-sm text-slate-600 tabular-nums">Resend OTP in {clock(wait)}</span>
             ) : (
               <TextButton accent disabled={busy} onClick={sendOtp}>Resend OTP</TextButton>
             )}
@@ -250,8 +250,8 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
       {step === "done" && (
         <div role="status" className="py-6 text-center">
           <DoneTick />
-          <h1 id={headingId} className="mt-5 text-xl font-semibold tracking-tight text-navy-950">{greeting}</h1>
-          <p className="mt-1 text-sm text-slate-500">You're logged in.</p>
+          <h1 id={headingId} className="display mt-5 text-[28px] text-navy-950">{greeting}</h1>
+          <p className="mt-1.5 text-[15px] text-slate-600">You're logged in.</p>
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ import { useHelp } from "./help/useHelp";
 import NotificationPanel from "./NotificationPanel";
 import useSearchText from "./ui/useSearchText";
 import { LoginLink, useLoginFirst } from "./auth/LoginLink";
+import { realName } from "../utils/customerName";
 import { loginPathFor } from "../utils/loginPath";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -163,7 +164,7 @@ export default function Navbar() {
 }
 
 function AccountMenu({ user, onLogout }) {
-  const name = user.name || "Customer";
+  const name = realName(user.name) || "My account";
   return (
     <div className="ml-1 hidden items-center gap-0.5 lg:flex">
       <Link

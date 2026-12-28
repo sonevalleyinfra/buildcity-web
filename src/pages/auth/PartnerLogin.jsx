@@ -308,7 +308,7 @@ export default function PartnerLogin({ admin = false }) {
     : { title: "Partner sign in", text: "Use your registered mobile number and password." };
 
   return (
-    <AuthLayout>
+    <AuthLayout partner>
       <AuthHeading title={heading.title}>{heading.text}</AuthHeading>
 
       {successMsg && (
@@ -321,7 +321,7 @@ export default function PartnerLogin({ admin = false }) {
 
       {partnerSubView === "register" ? (
         <form onSubmit={handlePartnerRegisterSubmit} noValidate className="space-y-4">
-          <AuthField label="Shop name" required value={regForm.shopName} onChange={setReg("shopName")} placeholder="e.g. Shree Ram Hardware & Building Materials" />
+          <AuthField label="Shop name" required value={regForm.shopName} onChange={setReg("shopName")} placeholder="e.g. Shree Ram Hardware" />
           <AuthField label="Owner name" required value={regForm.ownerName} onChange={setReg("ownerName")} placeholder="e.g. Ramesh Kumar" />
           <AuthField
             label="Mobile number"

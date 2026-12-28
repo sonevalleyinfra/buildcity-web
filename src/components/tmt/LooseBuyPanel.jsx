@@ -73,7 +73,7 @@ export default function LooseBuyPanel({ product, onBuyNow }) {
 
       {sized && (
         <Choices
-          row legend="Size" value={size.mm} onChange={setChosenMm}
+          layout="row" legend="Size" value={size.mm} onChange={setChosenMm}
           options={sizes.map((s) => ({ value: s.mm, label: `${s.mm} mm`, note: `₹${rupees(s.rate)} / CFT` }))}
         />
       )}

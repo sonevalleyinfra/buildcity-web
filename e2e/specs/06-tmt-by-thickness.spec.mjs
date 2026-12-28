@@ -19,9 +19,7 @@ async function signIn(page, account, home) {
 
 async function addToCart(page, productId, mm, kg) {
   await page.goto(`/product/${productId}`);
-  const size = page.getByLabel("Thickness");
-  const value = await size.locator("option").filter({ hasText: `${mm} mm` }).getAttribute("value");
-  await size.selectOption(value);
+  await page.getByRole("group", { name: "Thickness" }).getByRole("radio", { name: new RegExp(`^${mm} mm`) }).check();
   await page.getByLabel("quantity in kg", { exact: true }).fill(String(kg));
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added/ }).first()).toBeVisible();
@@ -130,7 +128,7 @@ test.describe("customer", () => {
     await expect(card).toBeVisible();
     const productId = (await card.getAttribute("href")).split("/product/")[1].split(/[?#]/)[0];
     await page.goto(`/product/${productId}`);
-    await expect(page.getByLabel("Thickness").locator("option")).toHaveCount(2); // 16 mm is switched off
+    await expect(page.getByRole("group", { name: "Thickness" }).getByRole("radio")).toHaveCount(2); // 16 mm is switched off
 
     await addToCart(page, productId, 12, 400);
     await addToCart(page, productId, 8, 300);

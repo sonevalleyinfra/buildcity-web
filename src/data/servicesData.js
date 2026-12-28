@@ -1,666 +1,228 @@
 export const constructionServices = [
   {
     id: "construction",
-    name: "Construction Services",
+    name: "Construction services",
     shortName: "Construction",
-    subtitle: "House & Building",
-    tag: "With & Without Product",
-    bgColor: "#034EA2",
-    subServices: ["House Construction", "Building Construction", "Renovation", "Home Extension"],
+    subtitle: "House and building",
+    subServices: ["House construction", "Building construction", "Renovation", "Home extension"],
     withMaterialRate: 1550, // per sq.ft
     withoutMaterialRate: 240, // per sq.ft
-    unit: "sq.ft",
     minArea: 500,
     defaultArea: 1000,
-    withMaterialTitle: "With Material (Turnkey Package)",
-    withMaterialDesc: "All foundation-to-finish raw materials (UltraTech/Ambuja Cement, TMT Steel, Bricks, Sand, Gitti) + verified contractor & site supervision.",
-    withoutMaterialTitle: "Without Product (Labour Rate Only)",
-    withoutMaterialDesc: "You buy products on BuildCity store; verified civil contractors & mistries work on fixed per-sq.ft labour rates.",
-    highlightsWith: [
-      "Branded Cement (UltraTech/Ambuja) & TMT Steel (Tata/Jindal)",
-      "Dedicated Site Supervisor & Milestone Quality Testing",
-      "Full Architectural & Structural Drawing Support",
-      "10-Year Structural Strength Warranty"
-    ],
-    highlightsWithout: [
-      "Experienced Civil Contractors & Mistries",
-      "Daily Workmanship Log & Supervision",
-      "Fixed sq.ft Labour Rates with No Hidden Charges",
-      "Laser Level & Modern Compaction Machinery"
-    ]
   },
   {
     id: "architect",
-    name: "Engineer & Architect Services",
+    name: "Engineer and architect services",
     shortName: "Architect",
-    subtitle: "Map, Design & 3D",
-    tag: "With & Without Product",
-    bgColor: "#9333EA",
-    subServices: ["Civil Engineer", "Architect", "Structural Engineer", "Site Supervisor", "Building Map Design"],
+    subtitle: "Map, design and 3D",
+    subServices: ["Building map", "Architect", "Structural engineer", "Civil engineer", "Site supervisor"],
     withMaterialRate: 45, // Full plan + 3D + visits
     withoutMaterialRate: 18, // 2D map design only
-    unit: "sq.ft",
     minArea: 500,
     defaultArea: 1200,
-    withMaterialTitle: "Full Engineering Package (Map + 3D + Site Visits)",
-    withMaterialDesc: "2D Floor Plan, 3D Elevation, Structural Drawing, Soil Test Report & Certified Engineer Site Visits during key milestones.",
-    withoutMaterialTitle: "Architectural Design Only (Map & 2D/3D)",
-    withoutMaterialDesc: "Custom vastu-compliant 2D House Map, municipal sanction drawings & 3D exterior front elevation rendering.",
-    highlightsWith: [
-      "Vastu-Compliant 2D Floor Plan & Furniture Layout",
-      "Photo-realistic 3D Front Elevation",
-      "Column, Beam & Footing Structural Drawings",
-      "Civil Engineer Physical Visits During Slab Casting"
-    ],
-    highlightsWithout: [
-      "AutoCAD Detailed 2D Architecture Map",
-      "Municipal / Development Authority Sanction Layout",
-      "Unlimited Revisions Until Floor Plan Approval",
-      "Delivered in High-Resolution PDF & DWG Format"
-    ]
   },
   {
     id: "painting",
-    name: "Painting Services",
+    name: "Painting services",
     shortName: "Painting",
-    subtitle: "Interior & Exterior",
-    tag: "With & Without Product",
-    bgColor: "#059669",
-    subServices: ["Interior Painting", "Exterior Painting", "Texture Painting", "Wall Putty"],
+    subtitle: "Inside and outside",
+    subServices: ["Inside walls", "Outside walls", "Texture", "Putty"],
     withMaterialRate: 35,
     withoutMaterialRate: 12,
-    unit: "sq.ft",
     minArea: 500,
     defaultArea: 1500,
-    withMaterialTitle: "With Material (Paint + Putty Included)",
-    withMaterialDesc: "Asian Paints / Berger Royale, Birla White Putty, Primer, roller tools & 3-coat finish with machine sanding.",
-    withoutMaterialTitle: "Without Material (Painter Labour Only)",
-    withoutMaterialDesc: "Customer provides paint; experienced painter team works on fixed per-sq.ft labour rate with complete surface prep.",
-    highlightsWith: [
-      "Birla White Wall Care Putty (2 Coats)",
-      "Asian Paints Royale (Interior) / Apex Ultima (Exterior)",
-      "Dust-Free Mechanical Sanding Machine Polish",
-      "Floor Masking & Clean Site Handover"
-    ],
-    highlightsWithout: [
-      "Skilled Painters with Complete Tools & Rollers",
-      "Surface Cracking & Seepage Repair Labour",
-      "Smooth Putty Sanding & Prime Base",
-      "Uniform Finish with Zero Lap Marks"
-    ]
   },
   {
     id: "electrical",
-    name: "Electrical Services",
+    name: "Electrical services",
     shortName: "Electrical",
-    subtitle: "Wiring & Fitting",
-    tag: "With & Without Product",
-    bgColor: "#F59E0B",
-    subServices: ["Wiring", "Lighting", "Switchboard", "Inverter", "Solar Installation"],
+    subtitle: "Wiring and fitting",
+    subServices: ["Wiring", "Lights", "Switchboard", "Inverter", "Solar"],
     withMaterialRate: 195,
     withoutMaterialRate: 40,
-    unit: "sq.ft",
     minArea: 300,
     defaultArea: 800,
-    withMaterialTitle: "With Material (Wires, Switches & Conduit)",
-    withMaterialDesc: "Havells / Polycab FR copper wires, Anchor modular switches, distribution board, conduit pipes & earthing kit.",
-    withoutMaterialTitle: "Without Material (Electrician Labour Only)",
-    withoutMaterialDesc: "Certified technicians for wall grooving, pipe laying, wire pulling & switchboard installation on labour rate.",
-    highlightsWith: [
-      "Havells / Polycab Flame Retardant (FR) Copper Wires",
-      "Legrand / Anchor Modular Switch Plates & MCB Box",
-      "Dedicated Earthing & Load Balancing Setup",
-      "Conduit Pipe Concealed Wall Fitting"
-    ],
-    highlightsWithout: [
-      "Certified Electricians with Safety Tools",
-      "Chipping, Wall Grooving & Pipe Laying",
-      "Switchboard Wiring & Inverter Connection",
-      "Fixed Transparent Per-Point / Per-Sq.ft Rates"
-    ]
   },
   {
     id: "plumbing",
-    name: "Plumbing Services",
+    name: "Plumbing services",
     shortName: "Plumbing",
-    subtitle: "Pipes & Sanitary",
-    tag: "With & Without Product",
-    bgColor: "#0284C7",
-    subServices: ["Pipe Fitting", "Bathroom Fitting", "Water Tank", "Drainage", "Leakage Repair"],
+    subtitle: "Pipes and sanitary",
+    subServices: ["Pipes", "Bathroom fittings", "Water tank", "Drainage", "Leak repair"],
     withMaterialRate: 180,
     withoutMaterialRate: 45,
-    unit: "sq.ft",
     minArea: 300,
     defaultArea: 800,
-    withMaterialTitle: "With Material (Pipes & Fittings Included)",
-    withMaterialDesc: "Astral / Supreme CPVC & UPVC pipes, brass valves, Sintex overhead tank connection & sanitary fixtures.",
-    withoutMaterialTitle: "Without Material (Plumber Labour Only)",
-    withoutMaterialDesc: "Master plumbers for concealed wall piping, tank installation, drainage lines & bathroom fittings on labour rate.",
-    highlightsWith: [
-      "Astral / Supreme Heavy Gauge CPVC & UPVC Pipes",
-      "Pressure-Tested Leak-Proof Concealed Lines",
-      "Overhead Water Tank & Booster Pump Connection",
-      "Sanitary Fixture & Diverter Fitting"
-    ],
-    highlightsWithout: [
-      "Certified Master Plumbers",
-      "Concealed Grooving & Core Cutting Labour",
-      "Sewer & Drainage Line Fitting",
-      "Zero Leakage Guarantee"
-    ]
   },
   {
     id: "concrete",
-    name: "Cement & Concrete Services",
+    name: "Cement and concrete services",
     shortName: "Concrete",
-    subtitle: "RCC & Slab Casting",
-    tag: "With & Without Product",
-    bgColor: "#DC2626",
-    subServices: ["RCC Work", "Slab Casting", "Concrete Work", "Plastering"],
+    subtitle: "RCC and slab casting",
+    subServices: ["RCC work", "Slab casting", "Concrete", "Plaster"],
     withMaterialRate: 480,
     withoutMaterialRate: 65,
-    unit: "sq.ft",
     minArea: 400,
     defaultArea: 1000,
-    withMaterialTitle: "With Material (Cement, Sand, Gitti & Shuttering)",
-    withMaterialDesc: "UltraTech Cement, coarse river sand, graded blue metal aggregates, modern vibrator machine & steel shuttering included.",
-    withoutMaterialTitle: "Without Material (Slab & Mistry Labour Only)",
-    withoutMaterialDesc: "Experienced slab casting team and plaster mistries with mixer machine and leveling tools on per-sq.ft labour rate.",
-    highlightsWith: [
-      "UltraTech / Ambuja 53 Grade High-Strength Cement",
-      "Double Washed Coarse Sand & 20mm Blue Metal Gitti",
-      "Steel Plate Shuttering & Mechanical Vibrator Compaction",
-      "Smooth 12mm / 15mm Interior & Exterior Wall Plaster"
-    ],
-    highlightsWithout: [
-      "Certified RCC Mistry Gang with Concrete Mixer",
-      "Laser Level Shuttering & Beam Prop Alignment",
-      "Slab Casting Finishing & Curing Water Ponding",
-      "Smooth Sponge & Sand-Face Plaster Workmanship"
-    ]
   },
   {
     id: "flooring",
-    name: "Flooring Services",
+    name: "Flooring services",
     shortName: "Flooring",
-    subtitle: "Tiles & Granite",
-    tag: "With & Without Product",
-    bgColor: "#EA580C",
-    subServices: ["Tiles", "Marble", "Granite", "Kota Stone", "Floor Polishing"],
+    subtitle: "Tiles and granite",
+    subServices: ["Tiles", "Marble", "Granite", "Kota stone", "Floor polishing"],
     withMaterialRate: 145,
     withoutMaterialRate: 35,
-    unit: "sq.ft",
     minArea: 300,
     defaultArea: 800,
-    withMaterialTitle: "With Material (Tiles/Granite + Adhesive)",
-    withMaterialDesc: "Kajaria/Somany vitrified tiles, Black Galaxy granite, chemical adhesive, spacer joints & epoxy grouting.",
-    withoutMaterialTitle: "Without Material (Tile Mistry Labour Only)",
-    withoutMaterialDesc: "Expert tile & marble mistries for laser-level floor laying, 45-degree chamfering & diamond mirror polishing.",
-    highlightsWith: [
-      "Kajaria / Somany GVT Vitrified Tiles (4x2 or 2x2)",
-      "Roff / Laticrete Polymer Tile Adhesive & Epoxy Grout",
-      "Black Galaxy Granite Countertops with Moulding",
-      "Laser Level Precision & Flawless Alignment"
-    ],
-    highlightsWithout: [
-      "Master Tile Mistries with Water Level & Laser Tools",
-      "Diagonal, Spacer & Paper-Joint Laying Expert",
-      "Granite Chamfering & Edge Polishing Labour",
-      "Diamond Floor Polishing & Wax Finishing"
-    ]
   },
   {
     id: "waterproofing",
-    name: "Waterproofing Services",
+    name: "Waterproofing services",
     shortName: "Waterproofing",
-    subtitle: "Roof & Basement",
-    tag: "With & Without Product",
-    bgColor: "#0369A1",
-    subServices: ["Roof", "Terrace", "Bathroom", "Basement Waterproofing"],
+    subtitle: "Roof and basement",
+    subServices: ["Roof", "Terrace", "Bathroom", "Basement"],
     withMaterialRate: 65,
     withoutMaterialRate: 20,
-    unit: "sq.ft",
     minArea: 300,
     defaultArea: 1000,
-    withMaterialTitle: "With Material (Chemicals & Membrane Included)",
-    withMaterialDesc: "Dr. Fixit / Fosroc polymer coatings, fiberglass mesh reinforcement, crystalline basement barrier & 5-year leak-proof warranty.",
-    withoutMaterialTitle: "Without Material (Waterproofing Labour Only)",
-    withoutMaterialDesc: "Trained chemical application specialists for crack filling, surface grinding & 3-layer elastomeric coating application.",
-    highlightsWith: [
-      "Dr. Fixit Newcoat / Raincoat Heavy Elastomeric Coating",
-      "Fiberglass Non-Woven Mesh Crack Reinforcement",
-      "Crystalline Injection Grouting for Basement & Sunken Area",
-      "5-Year Leakage Free Performance Guarantee"
-    ],
-    highlightsWithout: [
-      "Specialized Waterproofing Applicator Team",
-      "High-Pressure Surface Washing & Chemical Grinding",
-      "Corner Coving & Pipe Collar Sealing Labour",
-      "Multi-Coat Primer, Base & Top Layer Application"
-    ]
-  }
+  },
 ];
 
-export const getServiceById = (id) => {
-  return constructionServices.find((s) => s.id === id) || constructionServices[0];
+/** The two ways to book a service: [{ mode, label, rate }] */
+export const serviceRates = (service) => {
+  const design = service.id === "architect";
+  return [
+    { mode: "with_material", label: design ? "Full package" : "With material", rate: service.withMaterialRate },
+    { mode: "without_material", label: design ? "Design only" : "Labour only", rate: service.withoutMaterialRate },
+  ];
 };
 
+/** Where the engineers go. The pincode goes into the booking. */
 export const varanasiServiceAreas = [
-  { id: "lanka", name: "Lanka / BHU", pincode: "221005", zone: "South Varanasi" },
-  { id: "sigra", name: "Sigra / Rathyatra", pincode: "221010", zone: "Central Varanasi" },
-  { id: "shivpur", name: "Shivpur / Gilat Bazar", pincode: "221003", zone: "North-West" },
-  { id: "pandeypur", name: "Pandeypur / Paharia", pincode: "221002", zone: "North Varanasi" },
-  { id: "sarnath", name: "Sarnath / Ashapur", pincode: "221007", zone: "North-East" },
-  { id: "manduadih", name: "Manduadih / BLW", pincode: "221103", zone: "West Varanasi" },
-  { id: "chitaipur", name: "Chitaipur / Sundarpur", pincode: "221005", zone: "South-West" },
-  { id: "rohania", name: "Rohania / Mohan Sarai", pincode: "221108", zone: "Outer West" },
-  { id: "cantt", name: "Cantt / Orderly Bazar", pincode: "221002", zone: "Central-North" },
-  { id: "godowlia", name: "Godowlia / Old City", pincode: "221001", zone: "Heritage Zone" },
-  { id: "ramnagar", name: "Ramnagar", pincode: "221008", zone: "Across Ganga" },
-  { id: "babatpur", name: "Babatpur / Harhua", pincode: "221006", zone: "Airport Road" },
+  { id: "lanka", name: "Lanka / BHU", pincode: "221005" },
+  { id: "sigra", name: "Sigra / Rathyatra", pincode: "221010" },
+  { id: "shivpur", name: "Shivpur / Gilat Bazar", pincode: "221003" },
+  { id: "pandeypur", name: "Pandeypur / Paharia", pincode: "221002" },
+  { id: "sarnath", name: "Sarnath / Ashapur", pincode: "221007" },
+  { id: "manduadih", name: "Manduadih / BLW", pincode: "221103" },
+  { id: "chitaipur", name: "Chitaipur / Sundarpur", pincode: "221005" },
+  { id: "rohania", name: "Rohania / Mohan Sarai", pincode: "221108" },
+  { id: "cantt", name: "Cantt / Orderly Bazar", pincode: "221002" },
+  { id: "godowlia", name: "Godowlia / Old City", pincode: "221001" },
+  { id: "ramnagar", name: "Ramnagar", pincode: "221008" },
+  { id: "babatpur", name: "Babatpur / Harhua", pincode: "221006" },
 ];
 
-export const varanasiRoadAccessOptions = [
-  { id: "main_road", label: "Main Road (20+ ft)", note: "Truck & RMC mixer access" },
-  { id: "colony_road", label: "Colony Road (12-20 ft)", note: "Mini-tipper & tractor access" },
-  { id: "narrow_lane", label: "Gali / Narrow Lane (< 10 ft)", note: "Manual / e-cart unloading" },
+/** What an engineer likes to know before the visit. All of it may be left out. only: the services it is asked for. */
+export const SITE_QUESTIONS = [
+  { id: "building", label: "Building", options: ["House", "Flat", "Shop or office", "Empty plot"] },
+  { id: "floors", label: "Floors", options: ["Ground floor", "G + 1", "G + 2", "G + 3 or more"] },
+  { id: "road", label: "Road to the site", options: ["Main road, 20 ft or wider", "Colony road, 12 to 20 ft", "Gali, under 12 ft"] },
+  { id: "site", label: "The site now", options: ["Empty", "Old house to rebuild", "Being built", "Ready, needs renovation"], only: ["construction", "architect"] },
+  { id: "map", label: "Map from VDA or Nagar Nigam", options: ["Approved", "I need help with it", "Not needed"], only: ["construction", "architect"] },
 ];
 
-export const varanasiPlotStatusOptions = [
-  { id: "empty_plot", label: "Empty Plot" },
-  { id: "demolition_rebuild", label: "Old House / Rebuild" },
-  { id: "under_construction", label: "Under Construction" },
-  { id: "renovation", label: "Ready Home Renovation" },
+/** Grades of the work with material. A grade costs the service's rate times `times`. */
+export const GRADES = [
+  { id: "basic", name: "Basic", times: 1 },
+  { id: "premium", name: "Premium", times: 1.15 },
+  { id: "luxury", name: "Luxury", times: 1.35 },
+  { id: "super_luxury", name: "Super luxury", times: 1.6 },
 ];
 
-export const varanasiAuthorityOptions = [
-  { id: "vda_approved", label: "VDA / Nagar Nigam Approved" },
-  { id: "need_vda_map", label: "Need VDA Map Approval" },
-  { id: "not_applicable", label: "Not Applicable / Interior" },
-];
-
-export const serviceMaterialSpecs = {
+/** The materials of each service, with the brands a customer can ask for */
+const SERVICE_MATERIALS = {
   construction: [
-    {
-      id: "cement",
-      label: "Cement (PPC / OPC 53)",
-      keywords: ["cement", "prism", "ultratech", "ambuja", "acc cement", "mp birla", "birla shakti"],
-      excludeKeywords: ["paint", "opus", "putty", "primer", "emulsion", "distemper", "adhesive", "waterproof"],
-      bestProducts: [
-        { name: "UltraTech Cement", spec: "PPC / OPC 53 Grade" },
-        { name: "Ambuja Cement", spec: "Plus / Kawach" },
-        { name: "Prism Champion Cement", spec: "Duratech / All Weather" },
-        { name: "ACC Cement", spec: "Gold / F2R" },
-        { name: "MP Birla Cement", spec: "Perfect Plus" },
-      ],
-    },
-    {
-      id: "tmt_steel",
-      label: "TMT Steel Bars (Saria)",
-      keywords: ["tmt", "steel", "saria", "rebar", "tata", "jindal", "kamdhenu"],
-      bestProducts: [
-        { name: "Tata Tiscon 550D", spec: "Super Ductile" },
-        { name: "Jindal Panther Fe-550D", spec: "Earthquake Resistant" },
-        { name: "Kamdhenu Nxt", spec: "High Strength TMT" },
-        { name: "Shyam Steel FlexiStrong", spec: "Fe-550D" },
-        { name: "SAIL SeQR TMT", spec: "PSU Grade Steel" },
-      ],
-    },
-    {
-      id: "sand_aggregates",
-      label: "Sand (Balu) & Aggregates (Gitti)",
-      keywords: ["sand", "balu", "gitti", "aggregate", "stone", "morrum", "son"],
-      bestProducts: [
-        { name: "Son River Coarse Sand", spec: "Double-Washed RCC" },
-        { name: "Fine Plaster Sand", spec: "Sieved Smooth Grade" },
-        { name: "20mm Blue Metal Gitti", spec: "Crushed Hard Stone" },
-        { name: "10mm Chip Aggregate", spec: "Slab & Beam Mix" },
-      ],
-    },
-    {
-      id: "bricks_blocks",
-      label: "Bricks / AAC Blocks",
-      keywords: ["brick", "bricks", "aac", "block", "fly ash", "red brick"],
-      bestProducts: [
-        { name: "1st Class Red Bricks", spec: "Avval Kiln Fired" },
-        { name: "AAC Lightweight Blocks", spec: "Thermal & Sound Proof" },
-        { name: "Fly Ash Bricks", spec: "High Compressive Strength" },
-      ],
-    },
-    {
-      id: "putty_paint",
-      label: "Wall Putty & Paints",
-      keywords: ["paint", "putty", "primer", "emulsion", "asian paints", "berger", "nerolac", "birla opus", "birla white"],
-      bestProducts: [
-        { name: "Birla White Wall Care Putty", spec: "2-Coat Smooth Base" },
-        { name: "Asian Paints Royale / Apex", spec: "Interior & Exterior" },
-        { name: "Birla Opus One / Style", spec: "True Look Finish" },
-        { name: "Berger Silk / WeatherCoat", spec: "Washable & Dust Guard" },
-        { name: "Nerolac Impressions / Excel", spec: "Low VOC Emulsion" },
-      ],
-    },
-    {
-      id: "electrical_wiring",
-      label: "Electrical Wires & Switches",
-      keywords: ["wire", "cable", "switch", "mcb", "polycab", "havells", "anchor", "legrand"],
-      bestProducts: [
-        { name: "Polycab FR / FRLSH Wires", spec: "99.97% Pure Copper" },
-        { name: "Havells Lifeline & MCB Box", spec: "Flame Retardant Safety" },
-        { name: "Anchor Roma / Legrand Mylinc", spec: "Modular Switches" },
-      ],
-    },
-    {
-      id: "plumbing_pipes",
-      label: "Plumbing Pipes & Sanitary",
-      keywords: ["pipe", "cpvc", "upvc", "astral", "supreme", "sintex", "jaquar", "hindware"],
-      bestProducts: [
-        { name: "Astral CPVC / UPVC Pipes", spec: "Leak-Proof Concealed" },
-        { name: "Supreme AquaGold / Finolex", spec: "SWR & Water Supply" },
-        { name: "Jaquar / Hindware + Sintex Tank", spec: "CP Fittings & Tank" },
-      ],
-    },
-    {
-      id: "flooring_tiles",
-      label: "Flooring, Tiles & Granite",
-      keywords: ["tile", "tiles", "kajaria", "somany", "granite", "marble", "roff"],
-      bestProducts: [
-        { name: "Kajaria / Somany GVT Tiles", spec: "4x2 / 2x2 Vitrified" },
-        { name: "Black Galaxy Granite", spec: "Kitchen & Staircase" },
-        { name: "Roff / MYK Laticrete Adhesive", spec: "Polymer Tile Fixing" },
-      ],
-    },
-  ],
-  architect: [
-    {
-      id: "soil_survey",
-      label: "Soil Testing & Site Survey",
-      keywords: ["soil", "survey", "testing", "level"],
-      bestProducts: [
-        { name: "Geotechnical Soil Test", spec: "Bearing Capacity Report" },
-        { name: "Digital Total Station Survey", spec: "Exact Plot Marking" },
-      ],
-    },
-    {
-      id: "drawing_deliverables",
-      label: "Drawings & 3D Package",
-      keywords: ["drawing", "3d", "elevation", "map", "plan"],
-      bestProducts: [
-        { name: "Vastu 2D + VDA Sanction Set", spec: "CAD + Submission PDF" },
-        { name: "Structural + 3D Front Elevation", spec: "Column, Beam & Render" },
-        { name: "3D Interior & Walkthrough", spec: "Room-by-Room Visualization" },
-      ],
-    },
+    { id: "cement", name: "Cement", options: ["UltraTech", "Ambuja", "Prism Champion", "ACC", "MP Birla"] },
+    { id: "steel", name: "TMT steel", options: ["Tata Tiscon 550D", "Jindal Panther Fe 550D", "Kamdhenu Nxt", "Shyam Steel FlexiStrong", "SAIL SeQR"] },
+    { id: "sand", name: "Sand and gitti", options: ["Son river sand and 20 mm gitti", "Ready mix concrete"] },
+    { id: "bricks", name: "Bricks or blocks", options: ["First class red bricks", "AAC blocks", "Fly ash bricks"] },
+    { id: "paint", name: "Putty and paint", options: ["Asian Paints", "Birla Opus", "Berger", "Nerolac"] },
+    { id: "electrical", name: "Wires and switches", options: ["Polycab", "Havells", "Finolex", "Anchor", "Legrand"] },
+    { id: "plumbing", name: "Pipes and fittings", options: ["Astral", "Supreme", "Finolex", "Jaquar", "Hindware"] },
+    { id: "flooring", name: "Tiles and granite", options: ["Kajaria", "Somany", "Johnson", "Granite", "Marble"] },
   ],
   painting: [
-    {
-      id: "putty_primer",
-      label: "Wall Putty & Primer",
-      keywords: ["putty", "primer", "birla white", "jk wall", "basecoat"],
-      bestProducts: [
-        { name: "Birla White Wall Care Putty", spec: "2-Coat Smooth Finish" },
-        { name: "JK WallMaxX Putty", spec: "Xtra Long Life" },
-        { name: "Asian Paints TruCare Primer", spec: "Interior / Exterior Base" },
-        { name: "Berger Seal-O-Primer", spec: "Alkali Resistant" },
-      ],
-    },
-    {
-      id: "interior_exterior_paint",
-      label: "Interior & Exterior Paints",
-      keywords: ["paint", "emulsion", "asian paints", "berger", "nerolac", "birla opus", "opus", "apex", "royale"],
-      bestProducts: [
-        { name: "Asian Paints Royale", spec: "Luxury Washable Interior" },
-        { name: "Asian Paints Apex Ultima", spec: "Weatherproof Exterior" },
-        { name: "Birla Opus One / Style", spec: "True Look & Anti-Algal" },
-        { name: "Berger Silk Glamor / WeatherCoat", spec: "Rich Sheen & Dust Guard" },
-        { name: "Nerolac Impressions / Excel", spec: "Low VOC Finish" },
-      ],
-    },
+    { id: "putty", name: "Putty and primer", options: ["Birla White Wall Care", "JK WallMaxX", "Asian Paints TruCare", "Berger Seal-O-Primer"] },
+    { id: "paint", name: "Paint", options: ["Asian Paints Royale", "Asian Paints Apex Ultima", "Birla Opus", "Berger Silk or WeatherCoat", "Nerolac Impressions or Excel"] },
   ],
   electrical: [
-    {
-      id: "wires_cables",
-      label: "FR Copper Wires & Cables",
-      keywords: ["wire", "cable", "havells", "polycab", "finolex", "kei", "copper"],
-      bestProducts: [
-        { name: "Polycab FR / FRLSH", spec: "99.97% Pure Copper" },
-        { name: "Havells Lifeline Plus", spec: "Heat & Flame Retardant" },
-        { name: "Finolex FlameGuard", spec: "Heavy Duty House Wire" },
-        { name: "KEI HomeCab FR", spec: "High Conductivity" },
-      ],
-    },
-    {
-      id: "switches_mcb",
-      label: "Modular Switches & MCB Box",
-      keywords: ["switch", "socket", "mcb", "legrand", "anchor", "schneider", "distribution"],
-      bestProducts: [
-        { name: "Anchor by Panasonic (Roma)", spec: "Classic Modular Range" },
-        { name: "Legrand Mylinc / Arteor", spec: "Premium Designer Switches" },
-        { name: "Schneider Electric Livia", spec: "Modern Matte Finish" },
-        { name: "Havells MCB & Distribution Box", spec: "Short-Circuit & RCCB" },
-      ],
-    },
-    {
-      id: "conduit_pipes",
-      label: "Conduit Pipes & Earthing",
-      keywords: ["conduit", "pvc pipe", "earthing", "fan box"],
-      bestProducts: [
-        { name: "AKG / Precision Heavy Conduit", spec: "FRLS PVC Wall Pipes" },
-        { name: "Copper Plate Earthing Kit", spec: "Full Surge Protection" },
-      ],
-    },
+    { id: "wires", name: "Wires and cables", options: ["Polycab FR or FRLSH", "Havells Lifeline Plus", "Finolex FlameGuard", "KEI HomeCab FR"] },
+    { id: "switches", name: "Switches and MCB box", options: ["Anchor Roma", "Legrand Mylinc or Arteor", "Schneider Livia", "Havells"] },
+    { id: "conduit", name: "Conduit pipes and earthing", options: ["AKG or Precision conduit", "Copper plate earthing"] },
   ],
   plumbing: [
-    {
-      id: "pipes_fittings",
-      label: "CPVC / UPVC & SWR Pipes",
-      keywords: ["pipe", "cpvc", "upvc", "swr", "astral", "supreme", "ashirvad", "finolex"],
-      bestProducts: [
-        { name: "Astral CPVC Pro & UPVC", spec: "Hot & Cold Water" },
-        { name: "Supreme AquaGold", spec: "Heavy Gauge Pipes" },
-        { name: "Ashirvad FlowGuard Plus", spec: "Lead-Free CPVC" },
-        { name: "Finolex SWR Drainage", spec: "Leak-Proof Ringfit" },
-      ],
-    },
-    {
-      id: "tanks_sanitary",
-      label: "Water Tank & Sanitary Fittings",
-      keywords: ["tank", "sintex", "sanitary", "tap", "faucet", "jaquar", "hindware", "cera", "valve"],
-      bestProducts: [
-        { name: "Sintex Triple-Layer Tank", spec: "UV & Anti-Bacterial" },
-        { name: "Jaquar Bath & Diverter", spec: "Premium Chrome Brass" },
-        { name: "Hindware Italian Collection", spec: "Sanitary & Faucets" },
-        { name: "Cera Sanitaryware", spec: "Complete Bathroom Set" },
-      ],
-    },
+    { id: "pipes", name: "Water and drain pipes", options: ["Astral CPVC and UPVC", "Supreme AquaGold", "Ashirvad FlowGuard Plus", "Finolex SWR"] },
+    { id: "sanitary", name: "Tank and bathroom fittings", options: ["Sintex tank", "Jaquar", "Hindware", "Cera"] },
   ],
   concrete: [
-    {
-      id: "rcc_cement",
-      label: "High-Strength RCC Cement",
-      keywords: ["cement", "ultratech", "ambuja", "prism", "acc cement", "opc"],
-      excludeKeywords: ["paint", "opus", "putty", "primer", "emulsion", "distemper", "adhesive", "waterproof"],
-      bestProducts: [
-        { name: "UltraTech OPC 53 Grade", spec: "Fast Setting Slab Mix" },
-        { name: "Ambuja Plus / Compocem", spec: "Dense Crack-Free RCC" },
-        { name: "Prism Duratech", spec: "High Early Strength" },
-        { name: "ACC Gold Water Shield", spec: "Moisture Resistant" },
-      ],
-    },
-    {
-      id: "rcc_aggregates",
-      label: "Coarse Sand, Gitti & RMC",
-      keywords: ["sand", "balu", "gitti", "aggregate", "stone", "rmc"],
-      bestProducts: [
-        { name: "Double-Washed Son Sand", spec: "Zero Silt RCC Grade" },
-        { name: "20mm & 10mm Blue Metal Gitti", spec: "Graded Crushed Stone" },
-        { name: "Ready Mix Concrete (M20/M25)", spec: "Transit Mixer + Pump" },
-      ],
-    },
-    {
-      id: "admixture_shuttering",
-      label: "Waterproofing Admixture & Shuttering",
-      keywords: ["admixture", "fixit", "lw+", "shuttering", "chemical"],
-      bestProducts: [
-        { name: "Dr. Fixit Pidiproof LW+", spec: "Integral Slab Waterproofing" },
-        { name: "Fosroc Conplast WL", spec: "Concrete Strength Booster" },
-        { name: "Steel Plate Shuttering + Vibrator", spec: "Zero-Honeycomb Finish" },
-      ],
-    },
+    { id: "cement", name: "Cement", options: ["UltraTech OPC 53", "Ambuja Plus or Compocem", "Prism Duratech", "ACC Gold"] },
+    { id: "aggregate", name: "Sand, gitti or ready mix", options: ["Double washed Son sand", "20 mm and 10 mm gitti", "Ready mix concrete M20 or M25"] },
+    { id: "shuttering", name: "Admixture and shuttering", options: ["Dr. Fixit Pidiproof LW+", "Fosroc Conplast WL", "Steel plate shuttering with vibrator"] },
   ],
   flooring: [
-    {
-      id: "tiles_stone",
-      label: "Vitrified Tiles / Marble / Granite",
-      keywords: ["tile", "tiles", "kajaria", "somany", "granite", "marble", "kota", "johnson"],
-      bestProducts: [
-        { name: "Kajaria GVT / PGVT Tiles", spec: "4x2 / 2x2 Vitrified" },
-        { name: "Somany Durastone", spec: "Scratch & Stain Resistant" },
-        { name: "Johnson Marbonite", spec: "High Gloss & Matte" },
-        { name: "Black Galaxy / South Granite", spec: "Kitchen & Staircase" },
-        { name: "Makrana / Wonder White Marble", spec: "Mirror Diamond Polish" },
-      ],
-    },
-    {
-      id: "adhesive_grout",
-      label: "Tile Adhesive & Epoxy Grout",
-      keywords: ["adhesive", "grout", "epoxy", "roff", "laticrete", "mypox"],
-      bestProducts: [
-        { name: "Roff New Construction Adhesive", spec: "NSA / T02 Polymer" },
-        { name: "MYK Laticrete + Epoxy Grout", spec: "Stain-Free Joint Seal" },
-        { name: "WeberSet Tile Adhesive", spec: "Heavy Wall & Floor" },
-      ],
-    },
+    { id: "tiles", name: "Tiles or stone", options: ["Kajaria GVT or PGVT", "Somany Durastone", "Johnson Marbonite", "Granite", "Marble"] },
+    { id: "adhesive", name: "Adhesive and grout", options: ["Roff", "MYK Laticrete", "Weber"] },
   ],
   waterproofing: [
-    {
-      id: "waterproof_chemicals",
-      label: "Elastomeric Coating & Chemicals",
-      keywords: ["waterproof", "fixit", "fosroc", "sika", "damp proof", "smartcare", "chemical"],
-      bestProducts: [
-        { name: "Dr. Fixit Newcoat / Raincoat", spec: "7-Year Roof & Wall Shield" },
-        { name: "Asian Paints SmartCare Damp Proof", spec: "Fiber Reinforced Coat" },
-        { name: "Fosroc Brushbond RFX", spec: "Terrace & Tank Membrane" },
-        { name: "SikaTop Seal 107", spec: "Bathroom & Basement Seal" },
-      ],
-    },
-    {
-      id: "reinforcement_mesh",
-      label: "Fiber Mesh & Crack Filler",
-      keywords: ["mesh", "fiber", "crack", "sealant", "grouting"],
-      bestProducts: [
-        { name: "Fiberglass Non-Woven Mesh", spec: "Corner & Joint Reinforcement" },
-        { name: "Dr. Fixit Crack-X Paste", spec: "Elastomeric Crack Filler" },
-        { name: "PU / Crystalline Injection Grout", spec: "Basement Seepage Stop" },
-      ],
-    },
+    { id: "coating", name: "Coating and chemicals", options: ["Dr. Fixit Newcoat or Raincoat", "Asian Paints SmartCare", "Fosroc Brushbond", "SikaTop Seal 107"] },
+    { id: "mesh", name: "Mesh and crack filler", options: ["Fibre mesh", "Dr. Fixit Crack-X", "Injection grout"] },
   ],
 };
 
-export const PACKAGE_TIER_META = [
-  {
-    id: "basic",
-    name: "Basic",
-    tagline: "Reliable standard-grade materials for budget builds",
-    multiplier: 1,
-    badge: "Value",
+/** What goes into a house in each grade: [brand, note] */
+const HOUSE_IN_GRADE = {
+  basic: {
+    cement: ["Prism Champion or MP Birla PPC", "To IS 1489"],
+    steel: ["Kamdhenu Nxt or SAIL, Fe 500D", ""],
+    sand: ["Son river sand and 20 mm gitti", "Mixed at the site"],
+    bricks: ["First class red bricks or fly ash bricks", ""],
+    paint: ["Birla White putty and Tractor Emulsion", ""],
+    electrical: ["Finolex FR wires, Anchor Roma switches", ""],
+    plumbing: ["Supreme or Finolex pipes", "Cera fittings"],
+    flooring: ["Vitrified tiles 2 x 2 ft", "Tiles up to ₹55 / sq ft"],
   },
-  {
-    id: "premium",
-    name: "Premium",
-    tagline: "Balanced top-selling brands with upgraded finishes",
-    multiplier: 1.15,
-    badge: "Most Popular",
+  premium: {
+    cement: ["Ambuja Plus or UltraTech PPC", ""],
+    steel: ["Jindal Panther Fe 550D", "For earthquake zones"],
+    sand: ["Double washed Son sand and 20 mm gitti", "No silt"],
+    bricks: ["Avval red bricks or AAC blocks", ""],
+    paint: ["Birla White putty, Asian Paints Apcolite and Ace", "Two coats of putty"],
+    electrical: ["Polycab FR wires, Anchor Penta or Legrand Mylinc switches", "MCB and surge protection"],
+    plumbing: ["Astral pipes, Jaquar or Hindware fittings", "Sintex triple layer tank"],
+    flooring: ["Kajaria or Somany tiles 2 x 4 ft, granite", "Tiles up to ₹85 / sq ft"],
   },
-  {
-    id: "luxury",
-    name: "Luxury",
-    tagline: "High-end architectural brands & seismic-grade specs",
-    multiplier: 1.35,
-    badge: "High-End",
+  luxury: {
+    cement: ["UltraTech Super or OPC 53", ""],
+    steel: ["Tata Tiscon 550D", "For earthquake zones"],
+    sand: ["Double washed coarse sand and graded gitti", "Tested in a lab"],
+    bricks: ["AAC blocks or Avval bricks", "Keep out heat and sound"],
+    paint: ["JK WallMaxX putty, Asian Paints Royale and Apex", "Washable inside, against algae outside"],
+    electrical: ["Polycab FRLSH wires, Legrand Arteor switches, Havells MCB", "Fire retardant"],
+    plumbing: ["Astral CPVC Pro pipes, Jaquar fittings", "Concealed cistern, pressure pump"],
+    flooring: ["Kajaria or Johnson tiles 4 x 2 ft, Black Galaxy granite", "Epoxy grout"],
   },
-  {
-    id: "super_luxury",
-    name: "Super Luxury",
-    tagline: "Flagship designer brands, RMC & signature finishes",
-    multiplier: 1.6,
-    badge: "Flagship",
+  super_luxury: {
+    cement: ["UltraTech Weather Plus or OPC 53", "With a waterproofing admixture"],
+    steel: ["Tata Tiscon 550D SD", "Resists rust"],
+    sand: ["Washed sand and ready mix concrete M25", "Transit mixer and vibrator"],
+    bricks: ["AAC blocks and acoustic walls", ""],
+    paint: ["Birla Opus One or Royale Aspira, Apex Ultima Protek", "Designer finish"],
+    electrical: ["Havells FRLSH wires, Schneider or Legrand automation", "Touch switches, full earthing"],
+    plumbing: ["Astral Pro pipes, Jaquar Artize or Hindware Italian fittings", "Thermostat"],
+    flooring: ["Italian marble or large Kajaria slabs", "Mirror polish"],
   },
-];
-
-const CONSTRUCTION_TIER_SPECS = {
-  basic: [
-    { category: "Cement", brand: "Prism Champion / MP Birla PPC", spec: "IS-1489 Standard Grade" },
-    { category: "TMT Steel", brand: "Kamdhenu Nxt / SAIL Fe-500D", spec: "Standard Seismic Bar" },
-    { category: "Sand & Gitti", brand: "Son River Sand + 20mm Gitti", spec: "Cleaned Site Mix" },
-    { category: "Bricks / Blocks", brand: "1st Class Red Bricks / Fly Ash", spec: "Standard Kiln Fired" },
-    { category: "Wall Putty & Paints", brand: "Birla White Putty + Tractor Emulsion", spec: "Interior & Exterior Base" },
-    { category: "Electrical", brand: "Finolex FR Wires + Anchor Roma", spec: "Standard Modular Setup" },
-    { category: "Plumbing", brand: "Supreme / Finolex CPVC & SWR", spec: "Standard Cera Fittings" },
-    { category: "Flooring & Tiles", brand: "Standard Vitrified 2x2 + Roff", spec: "Upto ₹55/sq.ft Tile Allowance" },
-  ],
-  premium: [
-    { category: "Cement", brand: "Ambuja Plus / UltraTech PPC", spec: "High Density PPC" },
-    { category: "TMT Steel", brand: "Jindal Panther Fe-550D", spec: "Earthquake Resistant" },
-    { category: "Sand & Gitti", brand: "Double-Washed Son Sand + 20mm Gitti", spec: "Zero-Silt RCC Mix" },
-    { category: "Bricks / Blocks", brand: "Avval Red Bricks / AAC Blocks", spec: "Precision Masonry" },
-    { category: "Wall Putty & Paints", brand: "Birla White Putty + Asian Paints Apcolite / Ace", spec: "2-Coat Putty + Weather Guard" },
-    { category: "Electrical", brand: "Polycab FR + Anchor Penta / Legrand Mylinc", spec: "MCB + Surge Protection" },
-    { category: "Plumbing", brand: "Astral CPVC + Jaquar / Hindware Basic", spec: "Sintex Triple-Layer Tank" },
-    { category: "Flooring & Tiles", brand: "Kajaria / Somany 2x4 GVT + Granite", spec: "Upto ₹85/sq.ft Tile Allowance" },
-  ],
-  luxury: [
-    { category: "Cement", brand: "UltraTech Super / OPC 53", spec: "High Early Strength RCC" },
-    { category: "TMT Steel", brand: "Tata Tiscon 550D", spec: "Super Ductile Seismic Grade" },
-    { category: "Sand & Gitti", brand: "Double-Washed Coarse Sand + Graded Gitti", spec: "Lab-Tested Aggregate" },
-    { category: "Bricks / Blocks", brand: "AAC Thermal Blocks / Avval Kiln", spec: "Heat & Sound Insulated" },
-    { category: "Wall Putty & Paints", brand: "JK WallMaxX + Asian Paints Royale / Apex", spec: "Luxury Washable + Anti-Algal" },
-    { category: "Electrical", brand: "Polycab FRLSH + Legrand Arteor + Havells MCB", spec: "Fire-Retardant Concealed" },
-    { category: "Plumbing", brand: "Astral CPVC Pro + Jaquar Diverter", spec: "Concealed Cistern + Pressure Pump" },
-    { category: "Flooring & Tiles", brand: "Kajaria / Johnson PGVT 4x2 + Black Galaxy Granite", spec: "MYK Laticrete + Epoxy Grout" },
-  ],
-  super_luxury: [
-    { category: "Cement", brand: "UltraTech Weather Plus / OPC 53", spec: "Moisture Shield + Integral LW+" },
-    { category: "TMT Steel", brand: "Tata Tiscon 550D SD", spec: "CRS Corrosion-Resistant Steel" },
-    { category: "Sand & Gitti", brand: "Washed Coarse Sand + Ready Mix Concrete (M25)", spec: "Transit Mixer + Vibrator" },
-    { category: "Bricks / Blocks", brand: "Precision AAC Blocks + Acoustic Wall", spec: "Ultra-Light & Crack-Free" },
-    { category: "Wall Putty & Paints", brand: "Birla Opus One / Royale Aspira + Apex Ultima Protek", spec: "7-Year Warranty Designer Finish" },
-    { category: "Electrical", brand: "Havells FRLSH + Schneider / Legrand Automation", spec: "Smart Touch & Full Earthing" },
-    { category: "Plumbing", brand: "Astral Pro + Jaquar Artize / Hindware Italian", spec: "Premium Thermostat & Tank" },
-    { category: "Flooring & Tiles", brand: "Italian Marble / Kajaria Large Slab", spec: "Diamond Mirror Polish + Epoxy" },
-  ],
 };
 
-export function getServiceTierPackages(service) {
-  if (!service) return [];
-  const specs = serviceMaterialSpecs[service.id] || [];
-
-  return PACKAGE_TIER_META.map((tier, tierIdx) => {
-    const rate = Math.round((service.withMaterialRate || 0) * tier.multiplier);
-    let categorySpecs = [];
-
-    if (service.id === "construction" && CONSTRUCTION_TIER_SPECS[tier.id]) {
-      categorySpecs = CONSTRUCTION_TIER_SPECS[tier.id];
-    } else {
-      categorySpecs = specs.map((grp) => {
-        const opts = grp.bestProducts || [];
-        // Pick progressively higher-tier brand from bestProducts or cycle cleanly
-        const pickIdx = Math.min(opts.length - 1, Math.max(0, Math.round((tierIdx / 3) * (opts.length - 1))));
-        const chosen = opts[pickIdx] || opts[0];
-        return {
-          category: grp.label.split(" (")[0],
-          brand: chosen?.name || "Top Brand",
-          spec: chosen?.spec ? `${chosen.spec} (${tier.name})` : `${tier.name} Grade`,
-        };
-      });
-    }
-
-    return {
-      ...tier,
-      rate,
-      categorySpecs,
-    };
+/**
+ * The materials in the price: [{ id, name, brands, note, options }]. Only a house has a list for each grade;
+ * for other work it is the brands to choose from, and the engineer shows what fits the grade.
+ */
+export function materialsOf(service, gradeId) {
+  const inGrade = service.id === "construction" ? HOUSE_IN_GRADE[gradeId] : null;
+  return (SERVICE_MATERIALS[service.id] || []).map((material) => {
+    const [brands, note] = inGrade ? inGrade[material.id] : [material.options.join(", "), ""];
+    return { ...material, brands, note };
   });
 }
-
-
-

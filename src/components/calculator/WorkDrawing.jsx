@@ -105,13 +105,16 @@ const SCENES = {
   },
   plaster({ length, height }, said) {
     if (said.place === "ceiling") {
-      const drop = Math.max(length, height) * 0.16;
+      // The room with its near walls left out, and the ceiling over it as if one could see through
+      const tall = Math.max(length, height) * 0.42;
       return {
         faces: [
-          quad(RIGHT, [0, 0, -drop], [length, 0, -drop], [length, 0, 0], [0, 0, 0]),
-          quad(LEFT, [0, 0, -drop], [0, height, -drop], [0, height, 0], [0, 0, 0]),
           quad("#fff", [0, 0, 0], [length, 0, 0], [length, height, 0], [0, height, 0]),
+          quad(LEFT, [0, 0, 0], [0, height, 0], [0, height, tall], [0, 0, tall]),
+          quad(TOP, [0, 0, 0], [length, 0, 0], [length, 0, tall], [0, 0, tall]),
+          quad("rgb(253 186 116 / 0.78)", [0, 0, tall], [length, 0, tall], [length, height, tall], [0, height, tall]),
         ],
+        lines: [[[length, height, 0], [length, height, tall]]],
         marks: [
           [[0, height, 0], [length, height, 0], "left", feetText(said.length)],
           [[length, height, 0], [length, 0, 0], "down", feetText(said.height)],

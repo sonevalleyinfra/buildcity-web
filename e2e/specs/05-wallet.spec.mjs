@@ -48,13 +48,13 @@ test("wallet balance matches the ledger, cashback is credited and the order show
 
   // Profile: the wallet card shows the API balance and the passbook lists the same entries.
   await page.goto("/profile");
-    const card = page.getByRole("button", { name: /Wallet/ }).filter({ hasText: "Passbook" });
+  const card = page.getByRole("button", { name: /Wallet/ }).filter({ hasText: "Passbook" });
   await expect(card).toContainText(inr(wallet.json.balance));
   await card.click();
-  const passbook = page.locator("div.fixed").filter({ has: page.getByRole("heading", { name: "Wallet Passbook" }) });
+  const passbook = page.getByRole("dialog", { name: "Wallet passbook" });
   await expect(passbook).toContainText(inr(wallet.json.balance));
   if (expectCashback) await expect(passbook).toContainText("Cashback on order");
-  await page.getByTitle("Close").click();
+  await passbook.getByRole("button", { name: "Close" }).click();
 
   // Order page: delivered, with the return.
   await page.goto(`/orders/${encodeURIComponent(orderId)}`);

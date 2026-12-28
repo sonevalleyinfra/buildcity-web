@@ -83,7 +83,7 @@ export default function TmtBuyPanel({ product, onBuyNow }) {
       </div>
 
       <Choices
-        row legend="Thickness" hint={`A ${tmt.barLengthM} m bar weighs ${size.kgPerBar} kg`} value={size.mm} onChange={setChosenMm}
+        layout="row" legend="Thickness" hint={`A ${tmt.barLengthM} m bar weighs ${size.kgPerBar} kg`} value={size.mm} onChange={setChosenMm}
         options={sizes.map((s) => ({ value: s.mm, label: `${s.mm} mm`, note: `₹${rupees(s.rate)}`, art: (on) => <BarEnd mm={s.mm} active={on} /> }))}
       />
 

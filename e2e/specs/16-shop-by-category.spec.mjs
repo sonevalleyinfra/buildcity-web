@@ -25,14 +25,17 @@ test("a category opens its mart, which lists its products and remembers the sub-
   await page.goto("/");
   const section = page.getByTestId("shop-by-category");
   const tiles = section.locator('a[href^="/mart/"]');
-  await expect(tiles).toHaveCount(8);
   await expect(section.getByRole("link", { name: /^Steel & TMT \d+ products/ })).toBeVisible();
-  // Nothing on sale: last, and marked
-  await expect(tiles.last()).toContainText("Soon");
+  // Only what is on sale is a tile; the rest is named in one line
+  await expect(tiles.filter({ hasText: "Hardware" })).toHaveCount(0);
+  await expect(section.getByText(/^Coming soon: .*hardware/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("home-phone.png"), animations: "disabled" });
-  // Nothing is wider than a small phone
+  // Every name fits its tile on a small phone
   await page.setViewportSize({ width: 320, height: 640 });
-  expect(await tiles.evaluateAll((all) => all.some((a) => a.scrollWidth > a.clientWidth))).toBe(false);
+  const cutOff = await tiles.evaluateAll((all) =>
+    all.flatMap((a) => [...a.querySelectorAll("span")].filter((text) => text.scrollWidth > text.clientWidth + 1 || text.getBoundingClientRect().right > a.getBoundingClientRect().right)).map((text) => text.innerText)
+  );
+  expect(cutOff).toEqual([]);
   await page.screenshot({ path: info.outputPath("home-small.png"), animations: "disabled" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: info.outputPath("home-computer.png"), animations: "disabled", fullPage: true });

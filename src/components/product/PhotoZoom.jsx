@@ -23,6 +23,12 @@ export default function PhotoZoom({ photos, name, start, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A photo that is left goes back to its normal size, so the row has to move again too
+  const onScroll = () => {
+    const now = Math.round(row.current.scrollLeft / row.current.clientWidth);
+    if (now !== at) setZoomed(false);
+    setAt(now);
+  };
   const show = (i) => row.current.scrollTo({ left: i * row.current.clientWidth, behavior: "smooth" });
   const onKeyDown = (e) => {
     if (e.key === "ArrowRight" && at < photos.length - 1) show(at + 1);
@@ -40,7 +46,7 @@ export default function PhotoZoom({ photos, name, start, onClose }) {
     >
       <div
         ref={row}
-        onScroll={() => setAt(Math.round(row.current.scrollLeft / row.current.clientWidth))}
+        onScroll={onScroll}
         className={`no-scrollbar flex h-full w-full snap-x snap-mandatory ${zoomed ? "overflow-x-hidden" : "overflow-x-auto"}`}
       >
         {photos.map((url, i) => (

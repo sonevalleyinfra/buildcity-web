@@ -1,13 +1,10 @@
 import { useId, useState } from "react";
 import { joinFeet, splitFeet } from "../../utils/feet";
 import { WORK_FIELDS, fieldProblem } from "../../utils/materialEstimate";
+import AreaField from "../ui/AreaField";
+import { BOX, INPUT, cleanNumber } from "../ui/numberBox";
 
 const OPTION_NAMES = { inside: "Inside", outside: "Outside", ceiling: "Ceiling" };
-const BOX = "flex h-12 items-center rounded-xl bg-white ring-1 ring-slate-300 transition-shadow focus-within:ring-2 focus-within:ring-brand-600";
-const INPUT = "h-full w-full min-w-0 bg-transparent text-[17px] font-semibold text-navy-950 tabular-nums outline-none placeholder:font-normal placeholder:text-slate-400";
-
-const cleanNumber = (text, whole = false) => text.replace(whole ? /\D/g : /[^\d.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 7);
-
 // The same size has another name for some choices: a ceiling has a width, a house is not a room
 function labelOf(work, field, values) {
   if (work === "plaster" && values.place === "ceiling" && field.key === "height") return "Width";
@@ -55,29 +52,6 @@ function FeetField({ label, value, problem, onChange }) {
       </div>
       {problem && <p id={id} className="mt-1 text-xs text-rose-700">{problem}</p>}
     </fieldset>
-  );
-}
-
-function AreaField({ label, value, problem, hint, onChange }) {
-  const id = useId();
-  const [text, setText] = useState(value === "" || value === undefined ? "" : String(value));
-  return (
-    <div className="min-w-0">
-      <label htmlFor={`${id}-input`} className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
-      <span className={`${BOX} max-w-[15rem] pl-3 pr-3 ${problem ? "ring-rose-500" : ""}`}>
-        <input
-          id={`${id}-input`} type="text" inputMode="numeric" autoComplete="off" value={text} placeholder="0" onFocus={(e) => e.target.select()}
-          onChange={(e) => {
-            const next = cleanNumber(e.target.value, true);
-            setText(next);
-            onChange(next === "" ? "" : Number(next));
-          }}
-          aria-invalid={Boolean(problem)} aria-describedby={problem || hint ? id : undefined} className={INPUT}
-        />
-        <span aria-hidden="true" className="whitespace-nowrap pl-1 text-sm text-slate-500">sq ft</span>
-      </span>
-      {(problem || hint) && <p id={id} className={`mt-1 text-xs ${problem ? "text-rose-700" : "text-slate-500"}`}>{problem || hint}</p>}
-    </div>
   );
 }
 

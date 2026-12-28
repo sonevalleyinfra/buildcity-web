@@ -14,19 +14,19 @@ test.describe("customer", () => {
   test("an edited street is saved, and a failed save says so", async ({ page }) => {
     const [saved] = await myAddresses();
     const street = `Edited House ${Date.now()}, Lane 4`;
-    const dialog = page.getByRole("dialog");
+    const sheet = page.getByRole("dialog", { name: "Edit address" });
+    const line = sheet.getByLabel("Site address");
 
     await page.goto("/addresses");
     await page.getByRole("button", { name: "Edit address" }).first().click();
-    await page.getByPlaceholder("House / Plot no, street, landmark, area").fill(street);
+    await line.fill(street);
     await block(page, "**/api/v1/addresses/**", "PUT");
-    await page.getByRole("button", { name: /Update address|Save address|Save changes/ }).click();
-    await expect(page.getByText("Address not saved")).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
-    await expect(dialog.getByPlaceholder("House / Plot no, street, landmark, area")).toHaveValue(street);
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await expect(sheet.getByRole("alert")).toContainText("Address not saved");
+    await expect(line).toHaveValue(street);
 
     await page.unroute("**/api/v1/addresses/**");
-    await page.getByRole("button", { name: /Update address|Save address|Save changes/ }).click();
+    await sheet.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Address updated")).toBeVisible();
     await page.reload();
     await expect(page.getByText(street)).toBeVisible();
@@ -45,17 +45,17 @@ test.describe("customer", () => {
   test("a profile that was not saved keeps the form open", async ({ page }) => {
     await page.goto("/profile");
     await page.getByRole("button", { name: /Edit/ }).first().click();
-    const name = page.getByPlaceholder("Enter your name");
+    const name = page.getByLabel("Full name");
     const before = await name.inputValue();
     await name.fill("");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Please enter your full name.")).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
 
     await block(page, "**/api/v1/users/profile", "PUT");
     await name.fill("Not Saved Name");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Profile not saved")).toBeVisible();
+    await expect(name).toHaveValue("Not Saved Name");
     await expect(page.getByText("Profile saved")).toHaveCount(0);
     const me = (await apiFetch("/api/v1/users/me", { token: customerToken() })).json;
     expect((me.user || me).name).toBe(before);

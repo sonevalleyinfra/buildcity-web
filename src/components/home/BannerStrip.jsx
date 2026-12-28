@@ -13,13 +13,15 @@ export default function BannerStrip() {
     [banners]
   );
   if (shown.length === 0) return null;
+  // Two fit side by side on a computer; of three or more, a clear part of the third shows that there is more
+  const width = ["w-full", "w-[88%] md:w-[calc(50%-0.375rem)]"][shown.length - 1] || "w-[88%] md:w-[44%]";
   return (
     <section aria-label="Offers and news" className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 no-scrollbar sm:-mx-6 sm:scroll-px-6 sm:px-6">
       {shown.map((b) => (
         <Link
           key={b.id}
           to={b.targetUrl || b.link || "/categories"}
-          className={`relative aspect-[5/2] shrink-0 snap-start overflow-hidden rounded-2xl bg-cement-100 ${shown.length > 1 ? "w-[88%] md:w-[calc(50%-0.375rem)]" : "w-full"}`}
+          className={`relative aspect-[5/2] shrink-0 snap-start overflow-hidden rounded-2xl bg-cement-100 ${width}`}
         >
           <img
             src={cldImage(b.imageUrl || b.img, 960)}

@@ -17,7 +17,7 @@ export default function BrandChips({ products }) {
         {brands.map((b) => (
           <li key={b.name}>
             <Link
-              to={`/search?q=${encodeURIComponent(b.search || b.name)}`}
+              to={`/search?q=${encodeURIComponent(b.search)}`}
               className={`flex h-12 items-center gap-2.5 rounded-full bg-white pr-4 text-navy-950 ring-1 ring-inset ring-cement-200 transition-colors hover:bg-cement-50 active:scale-[0.98] ${b.logo ? "pl-1.5" : "pl-4"}`}
             >
               {b.logo && <img src={b.logo} alt="" width="36" height="36" loading="lazy" className="h-9 w-9 rounded-full object-cover ring-1 ring-cement-200" />}

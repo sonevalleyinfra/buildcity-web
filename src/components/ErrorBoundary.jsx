@@ -1,6 +1,7 @@
 import { Component } from "react";
 import { AlertIcon } from "./ui/Icons";
 
+/** fallback(error, retry): what to show instead of the plain error page. retry() shows the children again. */
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -21,6 +22,9 @@ export default class ErrorBoundary extends Component {
   };
 
   render() {
+    if (this.state.hasError && this.props.fallback) {
+      return this.props.fallback(this.state.error, () => this.setState({ hasError: false, error: null }));
+    }
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">

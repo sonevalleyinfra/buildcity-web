@@ -91,16 +91,22 @@ export default function ProductCard({ product, className = "" }) {
     <div data-storefront className={`group relative flex min-w-0 flex-col ${className}`}>
       {/* The link comes first for keyboards and screen readers; the photo is placed above it */}
       <div className="order-2 pt-2.5">
-        <p className="flex h-7 flex-wrap items-baseline gap-x-1.5 overflow-hidden">
+        {/* A long unit goes to a second line; the MRP is left out where the first line has no room for it */}
+        <p className="flex min-h-7 flex-wrap items-baseline gap-x-1.5">
           {facts.from && <span className="text-xs text-slate-600">From</span>}
           <span className="rate text-[26px] text-navy-950">₹{rupees(facts.price)}</span>
-          <span className="whitespace-nowrap text-xs text-slate-600">/ {facts.unit}</span>
-          {facts.mrp > 0 && <s aria-label={`MRP ₹${rupees(facts.mrp)}`} className="text-xs text-slate-500 tabular-nums">₹{rupees(facts.mrp)}</s>}
+          <span className="text-xs text-slate-600">/ {facts.unit}</span>
+          {facts.mrp > 0 && (
+            <span className="flex h-4 min-w-0 flex-1 flex-wrap overflow-hidden text-xs leading-4">
+              <span aria-hidden="true" className="w-px">&#8203;</span>
+              <s aria-label={`MRP ₹${rupees(facts.mrp)}`} className="text-slate-500 tabular-nums">₹{rupees(facts.mrp)}</s>
+            </span>
+          )}
         </p>
-        {(facts.off > 0 || facts.min) && (
+        {(facts.off > 0 || facts.min || facts.holds) && (
           <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs leading-4 tabular-nums">
             {facts.off > 0 && <span className="font-semibold text-emerald-700">{facts.off}% off</span>}
-            {facts.min && <span className="text-slate-600">{facts.min}</span>}
+            {(facts.min || facts.holds) && <span className="text-slate-600">{facts.min || facts.holds}</span>}
           </p>
         )}
         <h3 className="mt-1.5 text-sm font-medium leading-5 text-navy-950">

@@ -26,7 +26,7 @@ function FeetField({ label, value, problem, onChange }) {
     return { feet: String(feet), inches: inches ? String(inches) : "" };
   });
   const type = (part, raw) => {
-    const next = { ...text, [part]: cleanNumber(raw, part === "feet") };
+    const next = { ...text, [part]: cleanNumber(raw) };
     if (part === "inches" && Number(next.inches) >= 12) return; // that is another foot
     setText(next);
     onChange(joinFeet(next.feet, next.inches));
@@ -37,14 +37,14 @@ function FeetField({ label, value, problem, onChange }) {
       <div className="grid grid-cols-[1.15fr_1fr] gap-1.5">
         <label className={`${BOX} pl-3 pr-2.5 ${problem ? "ring-rose-500" : ""}`}>
           <input
-            type="text" inputMode="numeric" autoComplete="off" value={text.feet} onChange={(e) => type("feet", e.target.value)} onFocus={(e) => e.target.select()}
+            type="text" inputMode="decimal" autoComplete="off" value={text.feet} onChange={(e) => type("feet", e.target.value)} onFocus={(e) => e.target.select()}
             aria-label={`${label}, feet`} aria-invalid={Boolean(problem)} aria-describedby={problem ? id : undefined} className={INPUT}
           />
           <span aria-hidden="true" className="pl-1 text-sm text-slate-500">ft</span>
         </label>
         <label className={`${BOX} pl-3 pr-2.5`}>
           <input
-            type="text" inputMode="numeric" autoComplete="off" value={text.inches} placeholder="0" onChange={(e) => type("inches", e.target.value)} onFocus={(e) => e.target.select()}
+            type="text" inputMode="decimal" autoComplete="off" value={text.inches} placeholder="0" onChange={(e) => type("inches", e.target.value)} onFocus={(e) => e.target.select()}
             aria-label={`${label}, inches`} className={INPUT}
           />
           <span aria-hidden="true" className="pl-1 text-sm text-slate-500">in</span>

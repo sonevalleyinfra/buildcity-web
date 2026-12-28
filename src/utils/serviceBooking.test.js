@@ -14,6 +14,7 @@ test("the estimate is the rate of the grade times the size", () => {
   assert.deepEqual(serviceEstimate({ service: house, withMaterial: false, grade: "premium", area: 1000 }), { rate: 240, total: 240000 });
   assert.deepEqual(serviceEstimate({ service: map, withMaterial: true, grade: "super_luxury", area: 1200 }), { rate: 45, total: 54000 });
   assert.equal(serviceEstimate({ service: house, withMaterial: true, grade: "basic", area: "" }).total, 0);
+  assert.equal(serviceEstimate({ service: house, withMaterial: true, grade: "basic", area: 1000.55 }).total, 1550853); // whole rupees
 });
 
 test("any size from the service's smallest one on is fine", () => {

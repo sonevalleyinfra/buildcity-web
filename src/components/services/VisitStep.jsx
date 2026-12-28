@@ -4,6 +4,7 @@ import Choices from "../ui/Choices";
 import { ChevronDownIcon, WhatsAppIcon } from "../ui/Icons";
 import { SITE_QUESTIONS, varanasiServiceAreas } from "../../data/servicesData";
 import { useAddresses } from "../../context/AddressContext";
+import tenDigits from "../../utils/tenDigits";
 import { ANOTHER_AREA, VISIT_TIMES, visitDays } from "../../utils/serviceBooking";
 
 /** Who the engineer meets, where and when. form: from useCheckedForm; onSend(values) once every field is good. */
@@ -12,10 +13,13 @@ export default function VisitStep({ service, form, onSend }) {
   const { addresses } = useAddresses();
   const saved = addresses.find((a) => a.isDefault) || addresses[0];
   const questions = SITE_QUESTIONS.filter((q) => !q.only || q.only.includes(service.id));
+  // A form left open overnight may hold a day that is over
+  const days = visitDays();
+  const { value: day } = days.find((d) => d.value === values.day) || days[0];
   const submit = (e) => {
     e.preventDefault();
     const visit = check();
-    if (visit) onSend({ ...visit, fullName: visit.fullName.trim(), line: visit.line.trim(), note: visit.note.trim() });
+    if (visit) onSend({ ...visit, day, fullName: visit.fullName.trim(), line: visit.line.trim(), note: visit.note.trim() });
   };
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="space-y-5">
@@ -23,7 +27,7 @@ export default function VisitStep({ service, form, onSend }) {
         <AuthField label="Full name" autoComplete="name" autoCapitalize="words" maxLength={60} placeholder="e.g. Ramesh Kumar" {...field("fullName")} />
         <AuthField
           label="Mobile number" prefix="+91" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit mobile number"
-          {...field("phone")} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
+          {...field("phone")} onChange={(e) => set("phone", tenDigits(e.target.value))}
         />
       </div>
       <AuthField
@@ -36,7 +40,7 @@ export default function VisitStep({ service, form, onSend }) {
         {varanasiServiceAreas.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.pincode})</option>)}
         <option value={ANOTHER_AREA}>Another area</option>
       </AuthField>
-      <Choices layout="row" legend="Day of the visit" value={values.day} onChange={(day) => set("day", day)} options={visitDays()} />
+      <Choices layout="row" legend="Day of the visit" value={day} onChange={(next) => set("day", next)} options={days} />
       <Choices layout="row" legend="Time" value={values.time} onChange={(time) => set("time", time)} options={VISIT_TIMES} />
 
       <details className="group border-y border-cement-200">

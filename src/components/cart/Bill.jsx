@@ -19,7 +19,7 @@ function Row({ label, note, value, good }) {
 export default function Bill({ mrpTotal, goods, coupon, wallet = 0, delivery, fee, total }) {
   const offMrp = Math.round((mrpTotal - goods) * 100) / 100;
   const waived = delivery.isFree && delivery.hasOtherVendors ? fee * delivery.otherShops : 0;
-  const saved = Math.max(0, offMrp) + (coupon?.amount || 0) + wallet + waived;
+  const saved = Math.max(0, offMrp) + (coupon?.amount || 0) + waived;
   return (
     <div>
       <dl className="space-y-2.5 text-[15px] leading-snug tabular-nums">

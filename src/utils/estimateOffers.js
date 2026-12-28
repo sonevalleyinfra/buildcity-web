@@ -9,7 +9,7 @@ import { tinLabel } from "./paintPricing.js";
 import { rupees } from "./priceDisplay.js";
 import { generateProductPacks, isPackOnly, unitCount } from "./productPacks.js";
 import { perKgRate } from "./rates.js";
-import { MAX_LOOSE_QTY, findSize, isLoose, round2, sellableSizes } from "./steelPricing.js";
+import { MAX_LOOSE_QTY, discountedRate, findSize, isLoose, round2, sellableSizes, slabPct } from "./steelPricing.js";
 import { makeTmtCartItem, priceCartItems } from "./tmtCart.js";
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -47,18 +47,21 @@ const isOnePack = (cover) => cover.length === 1 && cover[0].count === 1;
 
 const total = (cover) => round2(cover.reduce((sum, { option, count }) => sum + option.price * count, 0));
 
+// The shop has less than the job needs. What it all costs is still worth knowing, but it can't go into the cart in one go.
+const stockOf = (product) => Number(product.stockQty ?? Infinity);
+const tooLittle = (has) => ({ short: true, note: `Only ${has} in stock.` });
+
 function cementOffer(product, need) {
   if (!isCementBag(product.unit)) return null;
   const packs = generateProductPacks(product).filter((p) => p.isBulk || !isPackOnly(product));
   const cover = cheapestCover(need.qty, packs.map((pack) => ({ size: pack.qty, price: pack.price, pack })));
   if (!cover) return null;
   const bags = cover.reduce((sum, { option, count }) => sum + option.size * count, 0);
-  if (bags > Number(product.stockQty)) return null;
   const inPacks = cover.some(({ option }) => option.size > 1) && !isOnePack(cover);
   return {
     cost: total(cover),
     buy: `${unitCount(bags, "Bag")}${inPacks ? `: ${makeUp(cover, String)}` : ""}`,
-    lines: cover.map(({ option, count }) => ({ item: makePackCartItem(product, option.pack), qty: count })),
+    ...(bags > stockOf(product) ? tooLittle(unitCount(stockOf(product), "Bag")) : { lines: cover.map(({ option, count }) => ({ item: makePackCartItem(product, option.pack), qty: count })) }),
   };
 }
 
@@ -68,13 +71,13 @@ function looseOffer(product, need) {
   const size = findSize(tmt, 20) || sellableSizes(tmt)[0];
   if (!size) return null;
   const qty = Math.max(tmt.minQty, Math.ceil(need.qty / 10) * 10);
-  if (qty > MAX_LOOSE_QTY) return null;
   const { items: [priced] } = priceCartItems([makeTmtCartItem(product, size.mm, qty)]);
   return {
     cost: round2(priced.price * qty),
     buy: `${rupees(qty)} CFT`,
-    note: need.qty < tmt.minQty ? `The smallest order is ${rupees(tmt.minQty)} CFT.` : "",
-    tmt: { product, mm: size.mm, qty },
+    ...(qty > MAX_LOOSE_QTY
+      ? { short: true, note: `One order can have up to ${rupees(MAX_LOOSE_QTY)} CFT.` }
+      : { note: need.qty < tmt.minQty ? `The smallest order is ${rupees(tmt.minQty)} CFT.` : "", tmt: { product, mm: size.mm, qty } }),
   };
 }
 
@@ -83,12 +86,13 @@ function paintOffer(product, need) {
   const cover = cheapestCover(need.qty * 1000, tins.map((tin) => ({ size: tin.ml, price: tin.price, tin })));
   if (!cover) return null;
   const litres = cover.reduce((sum, { option, count }) => sum + option.size * count, 0) / 1000;
-  const inStock = tins.some((t) => t.single) ? cover[0].count <= Number(product.stockQty) : litres <= Number(product.stockQty);
-  if (!inStock) return null;
+  // A paint with one tin size counts its stock in tins, the others in litres
+  const inTins = tins.some((t) => t.single);
+  const isShort = (inTins ? cover[0].count : litres) > stockOf(product);
   return {
     cost: total(cover),
     buy: `${rupees(litres)} L${isOnePack(cover) ? "" : `: ${makeUp(cover, tinLabel)}`}`,
-    lines: cover.map(({ option, count }) => ({ item: makePaintCartItem(product, option.tin), qty: count })),
+    ...(isShort ? tooLittle(unitCount(stockOf(product), inTins ? "Tin" : "Litre")) : { lines: cover.map(({ option, count }) => ({ item: makePaintCartItem(product, option.tin), qty: count })) }),
   };
 }
 
@@ -98,7 +102,12 @@ function tmtOffer(product, need, { tmtMinKg }) {
   const rate = perKgRate(tmt, 12) || Math.min(...sellableSizes(tmt).map((s) => perKgRate(tmt, s.mm)));
   if (!Number.isFinite(rate)) return null;
   const kg = Math.max(need.qty, tmtMinKg);
-  return { cost: round2(kg * rate), buy: `${rupees(kg)} kg`, note: need.qty < tmtMinKg ? `TMT orders start at ${rupees(tmtMinKg)} kg.` : "" };
+  return {
+    cost: round2(kg * discountedRate(rate, slabPct(tmt.slabs, kg))),
+    buy: `${rupees(kg)} kg`,
+    note: need.qty < tmtMinKg ? `TMT orders start at ${rupees(tmtMinKg)} kg.` : "",
+    ...(tmt.sellBy === "KG" && kg > stockOf(product) ? tooLittle(`${rupees(stockOf(product))} kg`) : {}),
+  };
 }
 
 const sandFits = (need) => (product) => looseKind(product) === "sand" && [need.kind, null].includes(sandGrade(product));
@@ -112,7 +121,8 @@ const SHELVES = {
 };
 
 /**
- * Every product on sale here that covers this need, cheapest first: [{ product, cost, buy, note, lines, tmt }].
+ * Every product on sale here for this need, cheapest first: [{ product, cost, buy, note, short, lines, tmt }].
+ * short: the shop can't send all of it in one order; the note says why. These come last and have neither lines nor tmt.
  * buy: what to order, such as "45 bags: 2 × 20 + 5".
  * lines: ready for addItem(item, qty). tmt: for addTmt(product, mm, qty). TMT bars have neither: the thickness is still to be chosen.
  */
@@ -124,7 +134,7 @@ export function needOffers(need, products, region, tmtMart = null) {
     .filter((p) => isAvailable(p) && shelf.fits(need)(p))
     .map((product) => ({ product, ...shelf.offer(product, need, options) }))
     .filter((o) => o.cost > 0)
-    .sort((a, b) => a.cost - b.cost || a.product.name.localeCompare(b.product.name));
+    .sort((a, b) => Boolean(a.short) - Boolean(b.short) || a.cost - b.cost || a.product.name.localeCompare(b.product.name));
 }
 
 const MATERIAL_NAMES = { cement: "Cement", tmt: "TMT bars", gitti: "Gitti", bricks: "Bricks" };

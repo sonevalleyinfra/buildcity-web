@@ -89,7 +89,7 @@ BuildCity is an on-demand, hyperlocal marketplace designed to modernize the frag
 - **KPI Summary:** Active district orders count, total delivered revenue, active vendor count, and returned orders count.
 - **Vendor Onboarding & Approval:** Add/edit district vendors, set passwords, and approve/reject newly submitted vendor products.
 - **DR Return & Refund Desk:**
-  - Search delivered orders by Order ID or last 4 digits.
+  - Search delivered orders by order number (`261228-4827`) or its last 4 digits.
   - Step 1: Select returned quantities with `[-]` `[+]` controls.
   - Step 2: Select return reason and auto-detect order cashback.
   - Step 3: Transparent 3-box settlement calculating Net Cash Refund, Customer Wallet Credit, and Total Value Settled.

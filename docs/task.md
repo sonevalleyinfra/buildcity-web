@@ -16,7 +16,7 @@
 - [x] **Live SMS Gateway Integration:** Direct HTTP/HTTPS transport to Aradhya SMS API with DLT template matching, timeout safety, and direct mobile delivery.
 
 ### DR Return & Refund Desk (`DrReturnsTab.jsx`)
-- [x] **Customer Phone Number & Order ID Search:** Search delivered orders by customer 10-digit mobile number, partial number, or Order ID (`#ORD-*83F2` / `83F2`).
+- [x] **Customer Phone Number & Order ID Search:** Search delivered orders by customer 10-digit mobile number, partial number, or order number (`261228-4827` / `4827`).
 - [x] **Delivered Orders Selectable Card Grid:** Displays all matching delivered orders with Order ID, status badge, customer name, phone, item summary, and total amount, enabling one-click selection for returns.
 - [x] **Automated Stock Restoration:** Returned item quantities atomically credited back into `vendorProduct.stockQty` on return completion.
 - [x] **Whole Rupee Standard:** Converted all return calculations and display fields from fractional paise (`.4`, `.18`, `.22`) into clean whole rupees (`Math.round`).

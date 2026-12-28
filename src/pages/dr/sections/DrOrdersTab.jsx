@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatShortId, formatDateTimeIST } from "../../../utils/formatId";
+import { formatOrderNumber, formatDateTimeIST } from "../../../utils/formatId";
 import LoadMoreButton from "../../../components/LoadMoreButton";
 import {
   OrdersIcon,
@@ -199,7 +199,7 @@ export default function DrOrdersTab({
                   <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
                     <div>
                       <span className="font-mono text-sm font-semibold text-slate-900">
-                        {formatShortId(ord.id || ord.orderNumber, "ORD")}
+                        {formatOrderNumber(ord)}
                       </span>
                       <p className="mt-0.5 text-xs text-slate-500">{dateStr}</p>
                     </div>

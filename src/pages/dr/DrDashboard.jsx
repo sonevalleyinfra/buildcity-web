@@ -17,6 +17,7 @@ import DrModals from "./sections/DrModals";
 import { checkTmtDraft, draftForMaster } from "../../components/tmt/tmtDraft";
 import { checkPaintDraft, paintDraftForMaster } from "../../components/paint/paintDraft";
 import { cheapestTin, readPaintRates } from "../../utils/paintPricing";
+import { matchesOrderNumber } from "../../utils/formatId";
 import { priceAboveMrp } from "../../utils/listingChanges";
 import { resolveTmt } from "../../utils/steelPricing";
 
@@ -501,7 +502,7 @@ export default function DrDashboard() {
     if (!q) {
       setReturnSearchResults([]);
       setSelectedReturnOrder(null);
-      setReturnSearchMessage("Please enter a Customer Mobile Number or Order ID.");
+      setReturnSearchMessage("Please enter a customer mobile number or order number.");
       return;
     }
 
@@ -521,7 +522,7 @@ export default function DrDashboard() {
       if (matchedOrders.length === 0) {
         setReturnSearchResults([]);
         setSelectedReturnOrder(null);
-        setReturnSearchMessage("No orders found matching this Mobile Number or Order ID.");
+        setReturnSearchMessage("No orders found matching this mobile number or order number.");
         return;
       }
 
@@ -876,7 +877,7 @@ export default function DrDashboard() {
       const matchesSearch =
         !searchTerm ||
         (ord.id && String(ord.id).toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (ord.orderNumber && String(ord.orderNumber).toLowerCase().includes(searchTerm.toLowerCase())) ||
+        matchesOrderNumber(ord, searchTerm) ||
         (ord.customer?.name && String(ord.customer.name).toLowerCase().includes(searchTerm.toLowerCase())) ||
         (ord.customer?.phone && String(ord.customer.phone).includes(searchTerm)) ||
         (Array.isArray(ord.items) &&

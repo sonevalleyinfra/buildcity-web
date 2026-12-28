@@ -5,7 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const appEnv = require("./appEnv");
 const outbox = require("./outbox");
-const { orderCode, shortOrderId } = require("./orderNumber");
+const { orderCode, orderLabel } = require("./orderNumber");
 
 let firebaseInitialized = false;
 
@@ -458,15 +458,16 @@ async function dispatchFcm(kind, message, label) {
   }
 }
 
-async function sendVendorOrderPushNotification({ vendorId, phone, amount, itemCount, orderId }) {
+async function sendVendorOrderPushNotification({ vendorId, phone, amount, itemCount, orderId, orderNumber }) {
   const amtNum = Number(amount || 0);
   return sendVendorPush({
     vendorId,
     phone,
     orderId,
+    orderNumber,
     type: "NEW_ORDER",
     title: amtNum > 0 ? `New Order Received • ₹${amtNum.toLocaleString("en-IN")}` : `New Order Received`,
-    body: `Order ${shortOrderId(orderId)} (${itemCount || 1} items) • Tap to review`,
+    body: `Order ${orderLabel({ id: orderId, orderNumber })} (${itemCount || 1} items) • Tap to review`,
   });
 }
 
@@ -474,7 +475,7 @@ async function sendVendorOrderPushNotification({ vendorId, phone, amount, itemCo
  * Sends a high-priority background push notification to every phone of a vendor.
  * Wakes up the device even if the app is killed or swiped away.
  */
-async function sendVendorPush({ vendorId, phone, orderId, type, title, body }) {
+async function sendVendorPush({ vendorId, phone, orderId, orderNumber, type, title, body }) {
   const tokens = await getTokensForVendor(vendorId, phone);
   if (tokens.length === 0) {
     console.log(`ℹ️ No FCM push token registered for vendor: ${vendorId}. Skipping push.`);
@@ -487,7 +488,7 @@ async function sendVendorPush({ vendorId, phone, orderId, type, title, body }) {
       notification: { title, body },
       data: {
         orderId: String(orderId || ""),
-        orderNumber: orderCode(orderId),
+        orderNumber: orderCode({ id: orderId, orderNumber }),
         type,
         title,
         body,

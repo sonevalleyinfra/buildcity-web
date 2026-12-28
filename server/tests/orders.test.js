@@ -30,8 +30,8 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const stock = async (id) => (await prisma.vendorProduct.findUnique({ where: { id } })).stockQty;
   const balance = async (id) => Number((await prisma.user.findUnique({ where: { id } })).walletBalance);
   const ledger = (orderId, type) => prisma.walletTransaction.findMany({ where: { orderId, ...(type ? { type } : {}) } });
-  const notices = (userId, text) => prisma.notification.findMany({ where: { userId, message: { contains: text } }, orderBy: { createdAt: "asc" } });
-  const short = (id) => `#ORD-*${id.slice(-4).toUpperCase()}`;
+  const notices = async (userId, text) => prisma.notification.findMany({ where: { userId, message: { contains: await text } }, orderBy: { createdAt: "asc" } });
+  const short = async (id) => require("../src/orderNumber").orderLabel(await prisma.order.findUnique({ where: { id } }));
   const wallet = { useWallet: true, walletDiscount: 20 };
 
   await prisma.walletTransaction.deleteMany({});
@@ -203,6 +203,24 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
     ok(allowed ? r.status === 200 && (await statusOf(id)) === "CANCELLED" : r.status === 400 && (await statusOf(id)) === status, `${status}: ${allowed ? "can" : "can't"} be cancelled by the customer`, r);
   }
 
+  // ---- 4b. Order numbers
+  const { ORDER_NUMBER, mixDigits, makeOrderNumber, ensureOrderNumbers } = require("../src/orderNumber");
+  ok(new Set(Array.from({ length: 10000 }, (_, i) => mixDigits(i + 9995))).size === 10000, "10,000 orders in a row get 10,000 different numbers");
+  ok(makeOrderNumber(1, "2026-12-28T18:29:00Z").startsWith("261228-") && makeOrderNumber(1, "2026-12-28T18:31:00Z").startsWith("261229-"), "the date turns at midnight in India");
+  const numbered = await Promise.all(Array.from({ length: 6 }, () => buy(c1, [a(1), b(1)])));
+  const given = numbered.flatMap((r) => r.body.orders.map((o) => o.orderNumber));
+  ok(given.length === 12 && new Set(given).size === 12 && given.every((n) => ORDER_NUMBER.test(n)), "orders placed together each get their own number, one per shop", given);
+  const oldId = numbered[0].body.orders[0].id;
+  await prisma.order.update({ where: { id: oldId }, data: { orderNumber: "cmoldnumber0001", createdAt: new Date("2026-11-05T20:00:00Z") } });
+  await Promise.all([ensureOrderNumbers(prisma, { log: { log() {}, error() {} } }), ensureOrderNumbers(prisma, { log: { log() {}, error() {} } })]);
+  const renewed = (await prisma.order.findUnique({ where: { id: oldId } })).orderNumber;
+  ok(/^261106-\d{4}$/.test(renewed), "an older order gets a number from its own date", renewed);
+  ok((await prisma.order.findUnique({ where: { id: numbered[1].body.orders[0].id } })).orderNumber === given[2], "a number never changes once given");
+  for (const q of [renewed, `#${renewed}`, renewed.replace(/-/g, " ").toLowerCase(), renewed.replace(/\D/g, ""), renewed.slice(-4), oldId.slice(-4)]) {
+    const hit = await req("GET", `/returns/search?q=${encodeURIComponent(q)}`, admin);
+    ok(hit.body.some?.((o) => o.id === oldId), `the return desk finds it by "${q === oldId.slice(-4) ? "its old code" : q.replace(/\d{4}$/, "NNNN")}"`, hit.body?.error);
+  }
+
   // ---- 5. Several phones per shop
   const ring = async () => {
     const { id } = (await buy(c1, [a(1)])).body.order;
@@ -220,7 +238,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   await register("phone-1");
   let rang = await ring();
   ok(rang.tokens === "phone-1,phone-2", "a new order rings on both phones, once each", rang);
-  ok(rang.body?.includes(short(rang.id)), "with the order number the app shows", rang.body);
+  ok(rang.body?.includes(await short(rang.id)), "with the order number the app shows", rang.body);
   await logout(null);
   await logout();
   ok((await ring()).tokens === "phone-1,phone-2", "logging out in a browser leaves both ringing");

@@ -7,7 +7,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useOrders } from "../../context/OrderContext";
 import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
 import { canCustomerCancel, returnedItemText } from "../../utils/orderActions";
-import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
+import { formatOrderNumber, formatDateTimeIST } from "../../utils/formatId";
 import { orderQtyText } from "../../utils/tmtCart";
 import { cleanProductImage } from "../../utils/productImage";
 import { rupees } from "../../utils/priceDisplay";
@@ -93,13 +93,13 @@ function OrderPageFrame({ title, children }) {
   );
 }
 
-function OrderHelp({ orderId }) {
-  const text = `Hello BuildCity Team, I need help with my order ${formatShortId(orderId, "ORD")}`;
+function OrderHelp({ order }) {
+  const text = `Hello BuildCity Team, I need help with my order ${formatOrderNumber(order)}`;
   return (
     <section className={card} aria-label="Help with this order">
       <h2 className="text-sm font-semibold text-navy-950">Need help with this order?</h2>
       <p className="mt-0.5 text-sm text-slate-500">
-        Tell us the order number <span className="font-mono text-navy-950">{formatShortId(orderId, "ORD")}</span>.
+        Tell us the order number <span className="font-mono text-navy-950">{formatOrderNumber(order)}</span>.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {SUPPORT_PHONES.map((phone) => (
@@ -212,7 +212,7 @@ export default function OrderDetail() {
     });
 
   return (
-    <OrderPageFrame title={`Order ${formatShortId(order.id, "ORD")}`}>
+    <OrderPageFrame title={`Order ${formatOrderNumber(order)}`}>
       <main className="bc-fade-in max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
         <Link to="/orders" className="hidden lg:inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy-950">
           <ChevronLeftIcon className="h-4 w-4" />
@@ -223,7 +223,7 @@ export default function OrderDetail() {
         <section className={card}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-lg font-semibold text-navy-950">
-              Order <span className="font-mono">{formatShortId(order.id, "ORD")}</span>
+              Order <span className="font-mono">{formatOrderNumber(order)}</span>
             </h1>
             <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${statusInfo.color}`}>
               {statusInfo.label}
@@ -405,7 +405,7 @@ export default function OrderDetail() {
           </dl>
         </section>
 
-        <OrderHelp orderId={order.id} />
+        <OrderHelp order={order} />
 
         {canCustomerCancel(rawStatus) && (
           <button

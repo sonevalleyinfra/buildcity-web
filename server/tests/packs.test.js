@@ -19,7 +19,7 @@ const req = async (method, p, { token, body } = {}) => {
   const admin = await login("9999999999", "admin123");
   const va = await login("9000000001", "vendorA123");
   const customer = jwt.sign({ sub: ids.c1, role: "CUSTOMER", phone: "8000000001", tv: 1 }, process.env.JWT_SECRET.trim(), { expiresIn: "1h" });
-  const buy = (items) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg } });
+  const buy = (items) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" } } });
   const stock = async (id = ids.la) => (await prisma.vendorProduct.findUnique({ where: { id } })).stockQty;
   const money = (r) => ({ s: r.status, total: Number(r.body.order?.totalAmount), fee: Number(r.body.order?.deliveryFee), error: r.body.error });
   const line = (r, i = 0) => { const it = r.body.order?.items?.[i] || {}; return [it.productName, it.quantity, Number(it.totalPrice)]; };

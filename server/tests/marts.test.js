@@ -65,7 +65,7 @@ async function schemaTests() {
   const beta = await brand("Beta", "KG", 65, ids.va);
   const bars = await brand("Bars", "PIECE", 700, ids.va);
   const elsewhere = await brand("Elsewhere", "KG", 60, ids.vb);
-  const buy = (items) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg } });
+  const buy = (items) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" } } });
   const setMart = (body, token = admin, slug = "tmt") => req("PATCH", `/marts/${slug}`, { token, body });
   const published = async () => (await req("GET", "/public-catalog")).body.marts?.find((m) => m.slug === "tmt");
 

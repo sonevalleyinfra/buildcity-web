@@ -115,6 +115,8 @@ const apiEnv = {
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${assistantPort}`,
   NODE_ENV: "test",
   APP_ENV: "test",
+  CHECKOUT_HOURLY_MAX: "1000",
+  MAX_WAITING_ORDERS: "200",
 };
 
 // 2. Schema + seed

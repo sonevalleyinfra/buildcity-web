@@ -25,7 +25,7 @@ async function placeOrder() {
   const res = await apiFetch("/api/v1/orders/checkout", {
     method: "POST",
     token: customerToken(),
-    body: { items: [{ id: product.id, name: PRODUCT_NAME, quantity: 1 }], regionId: region.id },
+    body: { items: [{ id: product.id, name: PRODUCT_NAME, quantity: 1 }], regionId: region.id, address: { fullName: "Playwright Customer", street: "20 Test Road", pincode: "221005" } },
   });
   expect(res.status, JSON.stringify(res.json)).toBe(201);
   return res.json.order;

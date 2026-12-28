@@ -47,12 +47,16 @@ async function ensureAddressSchema(prisma, opts = {}) {
 
 // What the shop reads on an order
 const DELIVERY_FIELDS = ["fullName", "phone", "street", "city", "state", "pincode"];
+const MAX_LETTERS = { fullName: 80, street: 300, city: 60, state: 60 };
 
 // A new or changed phone, street or pincode must be one a driver can use. A value that is already saved is left alone,
 // so an old address can still be made the default or have its name corrected. Returns the text for the customer, or "".
 // Sandbox customer numbers start with 1, so any 10 digits count, with or without 0 or +91 in front.
 function addressError(data, saved = {}) {
   const isNew = (field) => data[field] !== undefined && data[field] !== saved[field];
+  if (Object.entries(MAX_LETTERS).some(([field, most]) => isNew(field) && String(data[field] ?? "").length > most)) {
+    return "Please write a shorter name and address.";
+  }
   if (isNew("phone") && !isValidPhoneInput(data.phone)) return "Please enter a 10-digit mobile number.";
   if (isNew("street") && String(data.street ?? "").trim().length < 5) {
     return "Please enter the full address: house or plot number, street and area.";

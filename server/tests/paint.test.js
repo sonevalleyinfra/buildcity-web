@@ -42,7 +42,7 @@ const req = async (method, p, { token, body } = {}) => {
   ok((await saved()).customPacks.paintRates.sizes.length === 3 && Number((await saved()).price) === 220, "an admin edit never changes the shop's tin prices");
 
   // ---- Ordering
-  const buy = (items) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg } });
+  const buy = (items) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" } } });
   const line = (sizeMl, quantity, price) => ({ id, productId: id, name: "Style Emulsion", quantity, price, sizeMl });
   const none = await buy([line(undefined, 1, 220)]);
   ok(none.status === 400 && /choose a tin size/.test(none.body.error), "an order without a tin size is refused", none);

@@ -7,6 +7,7 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_GENERIC_ERROR = "Invalid or expired OTP. Please enter the exact OTP code sent to your mobile.";
 const ALLOWED_OTP_TYPES = ["login", "register", "forgot_password"];
 const STAFF_ROLES = ["ADMIN", "DR", "VENDOR"];
+const STAFF_NUMBER_ERROR = "This number belongs to a partner account. Please use the partner sign in with your password.";
 const HASH_PREFIX = "h1$";
 
 const BOOT_MS = Date.now();
@@ -117,7 +118,7 @@ function planOtpRequest({ phone10, type, existingRole, isSpecial, canReset = fal
       issue: false,
       status: 403,
       body: {
-        error: "Special Admin and DR accounts cannot log in using Mobile OTP. Please click 'Partner Login (Password)' at the bottom.",
+        error: STAFF_NUMBER_ERROR,
         isStaffBlocked: true,
       },
     };
@@ -127,7 +128,7 @@ function planOtpRequest({ phone10, type, existingRole, isSpecial, canReset = fal
       issue: false,
       status: 403,
       body: {
-        error: "Vendor, DR, and Admin accounts cannot log in using Mobile OTP. Please click 'Partner Login (Password)' at the bottom.",
+        error: STAFF_NUMBER_ERROR,
         isStaffBlocked: true,
       },
     };
@@ -205,6 +206,7 @@ module.exports = {
   OTP_MAX_ATTEMPTS,
   OTP_TTL_MS,
   OTP_GENERIC_ERROR,
+  STAFF_NUMBER_ERROR,
   ALLOWED_OTP_TYPES,
   normalizePhone,
   isValidPhoneInput,

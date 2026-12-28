@@ -44,7 +44,7 @@ const userOf = (phone) => prisma.user.findUnique({ where: { phone } });
   }
 
   const item = [{ id: ids.lb, quantity: 1 }];
-  const address = { street: "9 Ghat Road, Assi", phone: "8000000011" };
+  const address = { street: "9 Ghat Road, Assi", phone: "8000000011", pincode: "221005" };
   const buy = (token, extra = {}, addr = address) => req("POST", "/orders/checkout", { token, body: { items: item, regionId: ids.reg, address: addr, ...extra } });
   const orders = async (phone) => prisma.order.findMany({ where: { customer: { phone } }, include: { address: true }, orderBy: { createdAt: "asc" } });
   for (const addr of [address, { ...address, fullName: "Customer 0011" }, { ...address, fullName: "Customer" }]) {
@@ -72,7 +72,7 @@ const userOf = (phone) => prisma.user.findUnique({ where: { phone } });
   const [order] = await orders("8000000011");
   ok(placed.status === 201 && order?.address?.fullName === "Asha Devi", "the order now goes through, and the shop sees the name", { s: placed.status, b: placed.body?.error, n: order?.address?.fullName });
 
-  const named = await buy(b.token, {}, { street: "12 Lanka Road, BHU", phone: "8000000012", fullName: "Site Manager" });
+  const named = await buy(b.token, {}, { street: "12 Lanka Road, BHU", phone: "8000000012", fullName: "Site Manager", pincode: "221005" });
   ok(named.status === 201 && (await orders("8000000012"))[0]?.address?.fullName === "Site Manager", "a name on the delivery address is enough (app versions already installed)", named.body?.error);
   const ordered = await fill(b.token, { name: "Bina", referralCode: code });
   ok(ordered.status === 400 && ordered.body.field === "referralCode" && (await fill(b.token, { name: "Bina" })).status === 200, "after an order a code is refused, a name is not", ordered);

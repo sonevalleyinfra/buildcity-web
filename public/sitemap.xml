@@ -8,6 +8,14 @@
   <url><loc>https://www.buildcity.in/categories?cat=Sand+%26+Aggregate</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.buildcity.in/calculator</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.buildcity.in/services</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.buildcity.in/services/construction</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/architect</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/painting</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/electrical</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/plumbing</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/concrete</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/flooring</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.buildcity.in/services/waterproofing</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://www.buildcity.in/terms</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://www.buildcity.in/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://www.buildcity.in/refund</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>

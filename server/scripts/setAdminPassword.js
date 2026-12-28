@@ -2,18 +2,17 @@ const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 const bcrypt = require("bcryptjs");
 const { PrismaClient } = require("@prisma/client");
+const { ADMIN_PHONE, checkNewPassword } = require("../src/staff");
 
 const prisma = new PrismaClient();
 
 async function main() {
-  const password = process.argv[2];
-  if (!password || password.trim().length === 0) {
-    console.error("❌ Usage: node scripts/setAdminPassword.js <NewPassword>");
+  const checked = checkNewPassword(process.argv[2], { phone: ADMIN_PHONE });
+  if (!checked.ok) {
+    console.error(`❌ ${checked.error}\nUsage: node scripts/setAdminPassword.js <NewPassword>`);
     process.exit(1);
   }
-
-  const cleanPassword = password.trim();
-  const hashedPassword = await bcrypt.hash(cleanPassword, 10);
+  const hashedPassword = await bcrypt.hash(checked.value, 10);
 
   const admin = await prisma.user.upsert({
     where: { phone: "9999999999" },

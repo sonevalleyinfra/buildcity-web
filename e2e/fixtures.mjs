@@ -19,7 +19,11 @@ export const test = base.extend({
         if (!/ERR_ABORTED/.test(err.message)) throw err;
         return goto(url, options);
       });
+    // The preview sends the content rules of vercel.json: nothing the site does may run into them
+    const blocked = [];
+    page.on("console", (message) => /Content Security Policy/i.test(message.text()) && blocked.push(message.text()));
     await provide(page);
+    expect(blocked).toEqual([]);
   },
 });
 export { expect };

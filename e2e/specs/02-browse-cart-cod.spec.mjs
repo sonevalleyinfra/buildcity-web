@@ -20,7 +20,7 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
 
   await page.getByRole("link").filter({ hasText: PRODUCT_NAME }).first().click();
   await expect(page).toHaveURL(/\/product\//);
-  await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: PRODUCT_NAME, exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();

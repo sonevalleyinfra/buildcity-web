@@ -76,6 +76,14 @@ const reviewLimiter = limiter({
   message: { error: "Too many reviews in a short time. Please try again after an hour." },
 });
 
+// "Something is wrong with this answer". A visitor's address is shared by many people.
+const assistantReportLimiter = limiter({
+  windowMs: HOUR_MS,
+  max: 20,
+  keyGenerator: (req) => `report:${req.auth?.userId || req.ip}`,
+  message: { error: "Too many reports in a short time. Please call or WhatsApp us." },
+});
+
 // Counts every SMS this server sends in an hour. take() is false once the cap is reached.
 function createSmsCap({ max, now = Date.now, log = console }) {
   let startedAt = now();
@@ -111,6 +119,7 @@ module.exports = {
   partnerOtpIpLimiter,
   partnerLoginLimiter,
   reviewLimiter,
+  assistantReportLimiter,
   createSmsCap,
   smsCap,
 };

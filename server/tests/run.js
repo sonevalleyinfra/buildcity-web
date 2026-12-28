@@ -21,6 +21,9 @@ const env = {
   SMS_RELAY_SECRET: "",
   NODE_ENV: "test",
   APP_ENV: "test",
+  // assistant.test.js answers in place of the AI service on the next port
+  ANTHROPIC_API_KEY: "test",
+  ANTHROPIC_BASE_URL: `http://127.0.0.1:${Number(port) + 1}`,
 };
 const root = path.join(__dirname, "..");
 
@@ -43,7 +46,7 @@ async function waitForHealth() {
   let failed = false;
   try {
     await waitForHealth();
-    for (const suite of ["drscope.test.js", "security.test.js", "smoke.test.js", "pagination.test.js", "tmt.test.js", "loose.test.js", "marts.test.js", "packs.test.js", "paint.test.js", "stock.test.js", "orders.test.js", "admin.test.js", "appenv.test.js", "sandbox.test.js", "otpschema.test.js", "staffschema.test.js", "notificationschema.test.js", "addressschema.test.js", "launch-units.test.js", "launch.test.js", "onboarding.test.js"]) {
+    for (const suite of ["drscope.test.js", "security.test.js", "smoke.test.js", "pagination.test.js", "tmt.test.js", "loose.test.js", "marts.test.js", "packs.test.js", "paint.test.js", "stock.test.js", "orders.test.js", "admin.test.js", "appenv.test.js", "sandbox.test.js", "otpschema.test.js", "staffschema.test.js", "notificationschema.test.js", "addressschema.test.js", "launch-units.test.js", "launch.test.js", "onboarding.test.js", "assistant-units.test.js", "assistant.test.js"]) {
       console.log(`\n=== ${suite} ===`);
       try {
         execFileSync("node", [path.join(__dirname, suite)], { env, stdio: "inherit" });

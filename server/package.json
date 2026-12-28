@@ -19,6 +19,7 @@
     "test:staging": "node --test scripts/staging/test/seed-decide.test.js scripts/staging/test/marker-static.test.js && bash scripts/staging/test/run.sh && bash scripts/staging/test/refresh-shim.sh && bash scripts/staging/test/refresh-dryrun.sh"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@prisma/client": "^5.22.0",
     "prisma": "^5.22.0",
     "bcryptjs": "^2.4.3",

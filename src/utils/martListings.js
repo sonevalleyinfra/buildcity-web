@@ -32,9 +32,6 @@ export const sizesOf = (listings) =>
 const brandKey = (p) => p.masterProductId || p.name;
 export const brandCount = (listings) => new Set(listings.map(brandKey)).size;
 
-// One offer per brand, keeping the first: after compareBrands that is the brand's cheapest shop
-export const onePerBrand = (offers) => [...new Map([...offers].reverse().map((o) => [brandKey(o.product), o])).values()].reverse();
-
 // What one tap on "Add" puts in the load, in the unit the brand is sold by
 export const addStep = (tmt) => (tmt.sellBy === "PIECE" ? 10 : 100);
 

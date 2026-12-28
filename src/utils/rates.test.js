@@ -58,7 +58,7 @@ test("a material nobody can order here is left off the board", () => {
 test("only like is compared with like", () => {
   // A pouch of white cement is cheap because it holds 1 kg, not 50
   const [row] = todaysRates([cement("White", 225, { unit: "1kg Pouch" }), cement("Forty", 200, { unit: "40 kg Bag" }), cement("Plain bag", 380, { unit: "Bag" }), cement("Grey", 390)], varanasi, mart);
-  assert.deepEqual([row.rate, row.count, row.product.name], [380, 2, "Plain bag"]);
+  assert.deepEqual([row.rate, row.count, row.product.name], [380, 4, "Plain bag"]); // a tap opens all four
   // Bars are weighed before they are compared with kilograms
   const bars = tmt("By the bar", {}, { tmt: { sellBy: "PIECE", ready: true, sizes: [{ mm: 12, kgPerBar: 10.66, rate: 650, mrp: 650, active: true }] } });
   assert.equal(todaysRates([tmt("By the kg", { 12: 62 }), bars], varanasi, mart)[0].rate, 60.98);

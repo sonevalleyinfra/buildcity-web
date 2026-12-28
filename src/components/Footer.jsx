@@ -1,7 +1,11 @@
-import { SUPPORT_PHONES, whatsAppLink } from "../config/support";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
+import { SUPPORT_PHONES, whatsAppLink } from "../config/support";
+import { useStorefront } from "../context/AdminContext";
+import { useRegion } from "../context/RegionContext";
 import Logo from "./Logo";
 import { COMPANY_CONTACT } from "../data/legalPolicies";
+import { categoryGroups } from "../utils/browse";
 import { PhoneIcon, PinIcon, RupeeIcon, ShieldCheckIcon, TruckIcon, WhatsAppIcon } from "./ui/Icons";
 
 const TRUST_POINTS = [
@@ -9,15 +13,6 @@ const TRUST_POINTS = [
   { icon: TruckIcon, title: "District delivery", text: "Free on eligible orders" },
   { icon: RupeeIcon, title: "Cash on delivery", text: "Pay when material reaches site" },
   { icon: PinIcon, title: "Order tracking", text: "Status updates till delivery" },
-];
-
-const MATERIAL_LINKS = [
-  { name: "Cement & binding", path: "/search?q=cement" },
-  { name: "Steel & TMT bars", path: "/search?q=steel" },
-  { name: "Sand & aggregates", path: "/search?q=sand" },
-  { name: "Bricks & blocks", path: "/search?q=brick" },
-  { name: "Paint & putty", path: "/search?q=paint" },
-  { name: "Pipes & plumbing", path: "/search?q=plumbing" },
 ];
 
 const COMPANY_LINKS = [
@@ -32,7 +27,7 @@ const COMPANY_LINKS = [
 function LinkColumn({ title, links, className = "" }) {
   return (
     <nav className={className} aria-label={title}>
-      <h3 className="mb-1.5 text-sm font-semibold text-white">{title}</h3>
+      <h3 className="display mb-1.5 text-[19px] text-white">{title}</h3>
       <ul className="text-sm">
         {links.map((item) => (
           <li key={item.path}>
@@ -53,6 +48,17 @@ const contactLink = "font-medium text-slate-200 transition-colors hover:text-whi
 
 export default function Footer() {
   const { grievanceOfficer: officer, email, address, city } = COMPANY_CONTACT;
+  const { products } = useStorefront();
+  const { region } = useRegion();
+  // Only what is on sale here: no link leads to an empty page
+  const materials = useMemo(
+    () => [
+      ...categoryGroups(products, region).map((g) => ({ name: g.name, path: g.to })),
+      { name: "All materials", path: "/categories" },
+      { name: "Material calculator", path: "/calculator" },
+    ],
+    [products, region]
+  );
 
   return (
     <footer data-storefront className="relative z-20 bg-navy-950 pb-24 pt-8 text-slate-300 lg:pb-8 lg:pt-10">
@@ -74,9 +80,7 @@ export default function Footer() {
             <Link to="/" aria-label="BuildCity home" className="inline-block rounded-lg">
               <Logo variant="light" size="md" />
             </Link>
-            <p className="max-w-sm text-sm leading-relaxed text-slate-400">
-              Building material from local shops, delivered to homes and construction sites in eastern Uttar Pradesh.
-            </p>
+            <p className="display max-w-[19ch] text-[26px] leading-[1.1] text-white">Building material from local shops, delivered to your site</p>
             <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
               <a href={SUPPORT_PHONES[0].href} className={actionClass}>
                 <PhoneIcon className="h-4 w-4" />
@@ -89,11 +93,11 @@ export default function Footer() {
             </div>
           </div>
 
-          <LinkColumn title="Materials" links={MATERIAL_LINKS} className="lg:col-span-2" />
+          <LinkColumn title="Materials" links={materials} className="lg:col-span-2" />
           <LinkColumn title="Company" links={COMPANY_LINKS} className="lg:col-span-3" />
 
           <div className="col-span-2 border-t border-white/10 pt-6 lg:col-span-3 lg:border-0 lg:pt-0">
-            <h3 className="mb-3 text-sm font-semibold text-white">Contact & grievance</h3>
+            <h3 className="display mb-3 text-[19px] text-white">Contact & grievance</h3>
             <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-slate-400">Help & support</dt>

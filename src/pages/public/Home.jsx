@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import CatalogRetry from "../../components/CatalogRetry";
-import ContactFab from "../../components/ContactFab";
 import Footer from "../../components/Footer";
 import Navbar from "../../components/Navbar";
 import ShopByCategory from "../../components/ShopByCategory";
@@ -76,7 +75,6 @@ export default function Home() {
 
       {/* The phone apps have no footer: Profile leads to the same pages */}
       {!Capacitor.isNativePlatform() && <Footer />}
-      <ContactFab />
     </div>
   );
 }

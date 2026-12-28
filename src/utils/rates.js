@@ -41,12 +41,13 @@ function paintOffer(product) {
 }
 
 // mart: the category it is listed in (utils/categoryMarts.js). to: where a tap on it leads.
+// alone: that page shows nothing else, so the number of products on the board is the page's own.
 const MATERIALS = [
-  { key: "cement", name: "Cement", hindi: HINDI.cement, mart: "cement", unit: "bag", unitName: "50 kg bag", to: "/mart/cement", offer: cementOffer },
+  { key: "cement", name: "Cement", hindi: HINDI.cement, mart: "cement", unit: "bag", unitName: "50 kg bag", to: "/mart/cement", alone: true, offer: cementOffer },
   { key: "tmt", name: "TMT bars", hindi: HINDI.tmt, mart: "steel", unit: "kg", unitName: "kg", to: "/mart/steel", offer: tmtOffer },
   { key: "sand", name: "Sand", hindi: HINDI.sand, mart: "sand", unit: "CFT", unitName: "CFT", to: "/mart/sand", offer: looseOffer("sand") },
   { key: "gitti", name: "Gitti", hindi: HINDI.gitti, mart: "sand", unit: "CFT", unitName: "CFT", to: "/mart/sand", offer: looseOffer("gitti") },
-  { key: "paint", name: "Paint", hindi: HINDI.paint, mart: "paints", unit: "litre", unitName: "litre", to: "/mart/paints", offer: paintOffer },
+  { key: "paint", name: "Paint", hindi: HINDI.paint, mart: "paints", unit: "litre", unitName: "litre", to: "/mart/paints", alone: true, offer: paintOffer },
 ];
 
 /**
@@ -55,8 +56,9 @@ const MATERIALS = [
  */
 export function todaysRates(products, region, tmtMart = null) {
   const options = { tmtMinKg: tmtMart?.isActive ? tmtMart.minQty : 0 };
-  return MATERIALS.flatMap(({ offer, mart, ...material }) => {
-    const offers = martProducts(products, region, mart)
+  return MATERIALS.flatMap(({ offer, mart, alone, ...material }) => {
+    const listed = martProducts(products, region, mart);
+    const offers = listed
       .filter(isAvailable)
       .map((product) => ({ product, ...offer(product, options) }))
       .filter((o) => o.rate > 0);
@@ -64,7 +66,7 @@ export function todaysRates(products, region, tmtMart = null) {
     const best = offers.reduce((low, o) => (o.rate < low.rate ? o : low));
     // TMT Mart shows every brand side by side, so it is the better place to land while it is open
     const to = material.key === "tmt" && options.tmtMinKg > 0 ? "/mart/tmt" : withSub(material, best.product, offers);
-    return [{ ...material, to, count: offers.length, ...best }];
+    return [{ ...material, to, count: alone ? listed.length : offers.length, ...best }];
   });
 }
 

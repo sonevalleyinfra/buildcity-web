@@ -29,7 +29,7 @@ export default function MobileHeader({
   return (
     <header
       data-storefront
-      className={`sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md ${className}`}
+      className={`sticky top-0 z-30 border-b border-cement-200 bg-white/95 backdrop-blur-md ${className}`}
     >
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4">
         <button

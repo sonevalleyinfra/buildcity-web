@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import CatalogRetry from "../../components/CatalogRetry";
 import Navbar from "../../components/Navbar";
-import ProductCard from "../../components/ProductCard";
 import { useOpenLogin } from "../../components/auth/openLogin";
 import TinPicker from "../../components/paint/TinPicker";
 import BuyBar, { MainButton } from "../../components/product/BuyBar";
@@ -15,7 +14,8 @@ import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
 import EmptyState from "../../components/ui/EmptyState";
 import { ChevronRightIcon, PackageIcon, RefreshIcon, RupeeIcon, StarIcon, TruckIcon, WhatsAppIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";
-import SectionHeader from "../../components/ui/SectionHeader";
+import ProductShelf from "../../components/ui/ProductShelf";
+import RowLink from "../../components/ui/RowLink";
 import { shareUrl, whatsAppShare } from "../../config/site";
 import { useStorefront } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
@@ -114,14 +114,9 @@ function Product({ product, inDistrict }) {
             </div>
 
             {canBuy && work && (
-              <Link to={`/calculator?work=${work}`} className="flex min-h-16 items-center gap-3.5 rounded-2xl bg-cement-100 px-4 py-3 transition-colors hover:bg-cement-200">
-                <WorkIcon work={work} className="h-9 w-9 shrink-0 text-navy-950" />
-                <span className="min-w-0 flex-1 text-sm leading-snug text-slate-600">
-                  <span className="block text-[15px] font-semibold text-navy-950">Not sure how much you need?</span>
-                  {work === "paint" ? "Work it out from the size of your room" : "Work it out from the size of your slab or wall"}
-                </span>
-                <ChevronRightIcon className="h-5 w-5 shrink-0 text-slate-500" />
-              </Link>
+              <RowLink to={`/calculator?work=${work}`} title="Not sure how much you need?" icon={<WorkIcon work={work} className="h-9 w-9" />}>
+                {work === "paint" ? "Give the size of your room" : "Give the size of your slab or wall"}
+              </RowLink>
             )}
 
             <Promises district={district} loose={isLoose(product.tmt)} />
@@ -143,8 +138,8 @@ function Product({ product, inDistrict }) {
           </div>
         </div>
 
-        <ProductShelf title="Similar products" products={similar} linkTo={allOfIt} />
-        <ProductShelf title="Goes well with it" products={alongside} linkTo="/categories" />
+        <ProductShelf title="Similar products" products={similar} linkTo={allOfIt} className="mt-12 lg:mt-20" />
+        <ProductShelf title="Goes well with it" products={alongside} linkTo="/categories" className="mt-12 lg:mt-20" />
       </main>
     </>
   );
@@ -230,19 +225,6 @@ function Promises({ district, loose }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A row of products that scrolls sideways on phones and is a grid on larger screens */
-function ProductShelf({ title, products, linkTo }) {
-  if (products.length === 0) return null;
-  return (
-    <section className="mt-12 lg:mt-20">
-      <SectionHeader title={title} linkTo={linkTo} />
-      <ul className="no-scrollbar -mx-4 mt-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 sm:px-0 lg:mt-6 lg:grid-cols-5">
-        {products.map((p) => <li key={p.id} className="w-[43vw] shrink-0 snap-start sm:w-auto"><ProductCard product={p} /></li>)}
-      </ul>
-    </section>
   );
 }
 

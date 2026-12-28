@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
@@ -11,29 +11,33 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 
-import Login from "./pages/auth/Login";
-import PartnerLogin from "./pages/auth/PartnerLogin";
 import Home from "./pages/public/Home";
-import Calculator from "./pages/public/Calculator";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
 import SearchResults from "./pages/public/SearchResults";
 import Mart from "./pages/public/Mart";
 import Cart from "./pages/customer/Cart";
-import Checkout from "./pages/customer/Checkout";
-import Orders from "./pages/customer/Orders";
-import OrderDetail from "./pages/customer/OrderDetail";
-import Profile from "./pages/customer/Profile";
-import Addresses from "./pages/customer/Addresses";
-import VendorDashboard from "./pages/vendor/VendorDashboard";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import DrDashboard from "./pages/dr/DrDashboard";
-import LegalPolicyPage from "./pages/public/LegalPolicyPage";
-import ServiceBooking from "./pages/public/ServiceBooking";
-import ServicesHub from "./pages/public/ServicesHub";
+import {
+  Addresses,
+  AdminDashboard,
+  Calculator,
+  Checkout,
+  DrDashboard,
+  LegalPolicyPage,
+  loadShopPagesAhead,
+  Login,
+  OrderDetail,
+  Orders,
+  PartnerLogin,
+  Profile,
+  ServiceBooking,
+  ServicesHub,
+  VendorDashboard,
+} from "./pages/lazyPages";
 
 import BottomNav from "./components/BottomNav";
 import LoginSheet from "./components/auth/LoginSheet";
+import HelpProvider from "./components/help/HelpProvider";
 import { isVendorApp } from "./config/appMode";
 
 function NativeBackButtonHandler() {
@@ -184,6 +188,15 @@ function StorefrontMobileNav() {
   return <BottomNav />;
 }
 
+// While a page's own file is on its way: seen only on a first visit with a slow connection
+function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading" className="flex min-h-[70vh] items-center justify-center">
+      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-cement-200 border-t-brand-600 motion-reduce:animate-pulse" />
+    </div>
+  );
+}
+
 import { AlertProvider } from "./context/AlertContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 
@@ -195,7 +208,11 @@ export default function App() {
   useEffect(() => {
     if (isVendorApp) {
       preRegisterDeviceTokenOnBoot().catch(() => {});
+      return undefined;
     }
+    if (/^\/(vendor|admin|dr)(\/|$)/.test(window.location.pathname)) return undefined;
+    const timer = setTimeout(loadShopPagesAhead, 4000);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
@@ -210,12 +227,14 @@ export default function App() {
                   <NotificationProvider>
                     <AdminProvider>
                       <BrowserRouter>
+                        <HelpProvider>
                         <ScrollToTop />
                         <NativeBackButtonHandler />
                         {!isVendorApp && <StorefrontLocationModal />}
                         <StorefrontMobileNav />
                         {!isVendorApp && <FloatingCartBar />}
                         {!isVendorApp && <LoginSheet />}
+                        <Suspense fallback={<PageLoading />}>
                         <Routes>
                   <Route path="/login" element={<Login />} />
                   {/* Vendor (partner) password login on the web */}
@@ -319,6 +338,8 @@ export default function App() {
 
                   <Route path="*" element={<CatchAll />} />
                 </Routes>
+                        </Suspense>
+                        </HelpProvider>
               </BrowserRouter>
               </AdminProvider>
               </NotificationProvider>

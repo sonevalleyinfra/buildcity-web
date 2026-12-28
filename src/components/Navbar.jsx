@@ -4,6 +4,7 @@ import Logo from "./Logo";
 import RegionPicker from "./RegionPicker";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useHelp } from "./help/useHelp";
 import NotificationPanel from "./NotificationPanel";
 import useSearchText from "./ui/useSearchText";
 import { LoginLink, useLoginFirst } from "./auth/LoginLink";
@@ -12,17 +13,21 @@ import { Capacitor } from "@capacitor/core";
 import {
   CartIcon,
   ChevronDownIcon,
+  HeadsetIcon,
   LogOutIcon,
   PinIcon,
   SearchIcon,
   CloseIcon,
 } from "./ui/Icons";
 
+const ICON_BUTTON = "relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-navy-900 transition-colors hover:bg-cement-100";
+
 // Desktop storefront header. Phones/tablets use the page's own header (MobileHeader or the Home header).
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { count } = useCart();
   const loginFirst = useLoginFirst();
+  const openHelp = useHelp();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // On the Search page the results follow what is typed; elsewhere the box searches when submitted
@@ -79,15 +84,15 @@ export default function Navbar() {
         />
 
         <form onSubmit={handleSearch} className="min-w-0 flex-1" role="search">
-          <label className="group flex h-10 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-brand-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(234,88,12,0.10)] hover:border-slate-300">
-            <SearchIcon className="h-[18px] w-[18px] shrink-0 text-slate-400 group-focus-within:text-brand-600" />
+          <label className="group flex h-10 items-center gap-2.5 rounded-xl border border-transparent bg-cement-100 px-3.5 transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-brand-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(234,88,12,0.10)] hover:bg-cement-200/70">
+            <SearchIcon className="h-[18px] w-[18px] shrink-0 text-slate-500 group-focus-within:text-brand-600" />
             <span className="sr-only">Search</span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               type="search"
               placeholder="Search cement, TMT, brands…"
-              className="h-full w-full min-w-0 bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden"
+              className="h-full w-full min-w-0 bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-600 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button
@@ -106,6 +111,9 @@ export default function Navbar() {
           <NavLink to="/categories" className={navLinkClass}>
             Categories
           </NavLink>
+          <NavLink to="/calculator" className={navLinkClass}>
+            Calculator
+          </NavLink>
           {user && (
             <NavLink to="/orders" onClick={loginFirst("/orders")} className={navLinkClass}>
               Orders
@@ -114,11 +122,14 @@ export default function Navbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
-          <NotificationPanel className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-navy-950" />
+          <button type="button" onClick={openHelp} aria-label="Help" title="Help" className={ICON_BUTTON}>
+            <HeadsetIcon className="h-[22px] w-[22px]" />
+          </button>
+          <NotificationPanel className={ICON_BUTTON} />
           <Link
             to="/cart"
             aria-label={count > 0 ? `Cart, ${count} items` : "Cart"}
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-navy-950"
+            className={ICON_BUTTON}
           >
             <CartIcon className="h-[22px] w-[22px]" />
             {count > 0 && (

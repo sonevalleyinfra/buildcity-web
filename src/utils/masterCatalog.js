@@ -175,7 +175,8 @@ export function checkMasterDraft(draft, { category, subCategories = [], hadImage
 
   let customPacks = draft.customPacks;
   let unit = tidy(draft.unit);
-  let suggestedPrice = Number(draft.suggestedPrice);
+  // Optional: null when the admin leaves it empty
+  let suggestedPrice = Number(draft.suggestedPrice) || null;
   const sizes = readSizeRates(customPacks);
   if (sizes) {
     const checked = validateMasterSizeRates(sizes);
@@ -185,7 +186,7 @@ export function checkMasterDraft(draft, { category, subCategories = [], hadImage
     suggestedPrice = Math.min(...checked.value.sizes.map((s) => s.rate));
   }
   if (!unit) return { error: "Enter the unit, for example 50kg Bag." };
-  if (!(suggestedPrice > 0)) return { error: "Enter the suggested price." };
+  if (suggestedPrice !== null && !(suggestedPrice > 0)) return { error: "The suggested price can't be below 0. Leave it empty if there is none." };
 
   const images = (draft.images || []).map((s) => String(s || "").trim()).filter(Boolean);
   if (images.some((url) => !/^(https?:\/\/|\/)\S+$/i.test(url))) return { error: "A picture address must start with https://" };

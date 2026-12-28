@@ -1,6 +1,6 @@
 // What the customer and the shop are told about an order: a row in the app's bell plus a push to their phone.
 // A notice that fails is logged and never undoes or blocks the order change it is about.
-const { orderCode, shortOrderId } = require("./orderNumber");
+const { orderCode, orderLabel } = require("./orderNumber");
 const { formatQty } = require("./steelPricing");
 const push = require("./pushService");
 
@@ -27,7 +27,7 @@ async function tellCustomer(prisma, order, { status, title, message }) {
     userId: order.customerId,
     phone: order.customer?.phone,
     orderId: order.id,
-    orderNumber: orderCode(order.id),
+    orderNumber: orderCode(order),
     status,
     title: `📦 ${title}`,
     body: message,
@@ -44,14 +44,14 @@ async function tellVendors(prisma, order, { type, title, messageFor }) {
     const message = messageFor(vendor.id);
     if (!message) continue;
     await saveNotice(prisma, vendor.userId, title, message);
-    push.sendVendorPush({ vendorId: vendor.id, phone: vendor.phone, orderId: order.id, type, title, body: message })
+    push.sendVendorPush({ vendorId: vendor.id, phone: vendor.phone, orderId: order.id, orderNumber: order.orderNumber, type, title, body: message })
       .catch((e) => console.warn("Vendor push send notice:", e.message));
   }
 }
 
 async function noticeStatusChange(prisma, order, { walletReturned = 0, byCustomer = false } = {}) {
   try {
-    const number = shortOrderId(order.id);
+    const number = orderLabel(order);
     const [title, text] = STATUS_TEXT[order.status] || [`Order Status: ${order.status}`, `is now ${order.status}.`];
     const refund = walletReturned > 0 ? ` ${rupees(walletReturned)} is back in your BuildCity wallet.` : "";
     await tellCustomer(prisma, order, { status: order.status, title, message: `Your order ${number} ${text}${refund}` });
@@ -69,7 +69,7 @@ async function noticeStatusChange(prisma, order, { walletReturned = 0, byCustome
 
 async function noticeReturn(prisma, order, { returnItems, netRefundCash, walletToCredit }) {
   try {
-    const number = shortOrderId(order.id);
+    const number = orderLabel(order);
     const list = (items) => items.map(itemText).join(", ");
     const money = [
       netRefundCash > 0 && `Cash refund: ${rupees(netRefundCash)}.`,

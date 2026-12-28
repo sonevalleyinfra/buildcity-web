@@ -149,8 +149,8 @@
 
 6. **`Order`, `OrderItem`, & `OrderReturn`**
    - `Order`:
-     - `id`: UUID (`ORD-*XXXX` in display)
-     - `orderNumber`: Human-friendly numeric ID
+     - `id`: UUID, internal only
+     - `orderNumber`: what people see: `YYMMDD-NNNN`, order date in IST + 4 digits (`server/src/orderNumber.js`)
      - `customerId`: UUID
      - `totalAmount`: Float (Net cash paid on delivery)
      - `deliveryFee`: Float (Non-refundable transport fee)

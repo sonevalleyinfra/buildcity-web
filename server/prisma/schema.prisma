@@ -196,6 +196,7 @@ model ProductMaster {
   type            String       @default("Standard")
   grade           String       @default("Standard Grade")
   unit            String       @default("Unit")
+  // 0: the admin suggests no price
   suggestedPrice  Decimal      @default(100.00)
   imageUrl        String       @default("")
   description     String?
@@ -354,6 +355,8 @@ model OrderItem {
   sizeMm          Float?        @map("size_mm")
   sellUnit        String?       @map("sell_unit")
   weightKg        Float?        @map("weight_kg")
+  // Paint only: the tin size in millilitres; quantity counts tins
+  sizeMl          Int?          @map("size_ml")
 
   @@index([orderId])
   @@index([vendorId])

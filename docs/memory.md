@@ -121,7 +121,7 @@ buildcity-web(Part 2 )/
 - `POST /api/v1/orders/checkout` — Multi-vendor atomic checkout, stock decrement, wallet deduction
 
 ### DR & Returns Desk
-- `GET /api/v1/returns/search?q={query}` — Search delivered orders by ID or last 4 characters
+- `GET /api/v1/returns/search?q={query}` — Search delivered orders by order number or its last 4 digits
 - `POST /api/v1/returns` — Process return, restore vendor inventory, credit customer wallet, calculate net cash
 - `GET /api/v1/returns` — List historical returns processed in district
 

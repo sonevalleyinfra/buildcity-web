@@ -24,7 +24,7 @@ async function schemaTests() {
     async $transaction() { this.txs++; if (this.txs <= failures) throw lockErr; },
   });
   const quiet = { sleep: async () => {}, log: { log() {}, error() {} } };
-  let p = fake(3, 0); await ensureOrderItemSchema(p, quiet);
+  let p = fake(4, 0); await ensureOrderItemSchema(p, quiet);
   ok(p.txs === 0, "schema: all columns present -> no ALTER");
   p = fake(1, 2); await ensureOrderItemSchema(p, quiet);
   ok(p.txs === 3, "schema: retries after lock timeouts", p.txs);
@@ -32,12 +32,12 @@ async function schemaTests() {
   ok(await ensureOrderItemSchema(p, quiet).then(() => false, () => true) && p.txs === 5, "schema: throws after 5 attempts so the server won't boot", p.txs);
 
   // Real database, two boots racing on missing columns
-  await prisma.$executeRawUnsafe("ALTER TABLE order_items DROP COLUMN size_mm, DROP COLUMN sell_unit, DROP COLUMN weight_kg");
+  await prisma.$executeRawUnsafe("ALTER TABLE order_items DROP COLUMN size_mm, DROP COLUMN sell_unit, DROP COLUMN weight_kg, DROP COLUMN size_ml");
   const other = new PrismaClient();
   await Promise.all([ensureOrderItemSchema(prisma, quiet), ensureOrderItemSchema(other, quiet)]);
   await other.$disconnect();
-  const cols = await prisma.$queryRawUnsafe("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'order_items' AND column_name IN ('size_mm', 'sell_unit', 'weight_kg')");
-  ok(cols.length === 3 && cols.every((c) => c.is_nullable === "YES"), "schema: racing boots add three nullable columns", cols);
+  const cols = await prisma.$queryRawUnsafe("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'order_items' AND column_name IN ('size_mm', 'sell_unit', 'weight_kg', 'size_ml')");
+  ok(cols.length === 4 && cols.every((c) => c.is_nullable === "YES"), "schema: racing boots add four nullable columns", cols);
 }
 
 (async () => {

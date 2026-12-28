@@ -201,7 +201,7 @@ export default function OverviewTab({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{p.name}</p>
                         <p className={`mt-0.5 text-xs ${off ? "text-slate-500" : out ? "font-medium text-brand-700" : "text-emerald-600"}`}>
-                          {off ? "Disabled" : out ? "Out of stock" : `${Number(p.stockQty).toLocaleString("en-IN")} in stock`}
+                          {off ? "Disabled" : out ? "Out of stock" : `${Number(p.stockQty).toLocaleString("en-IN")}${p.paint ? " litres" : ""} in stock`}
                         </p>
                       </div>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{inr(p.price)}</span>

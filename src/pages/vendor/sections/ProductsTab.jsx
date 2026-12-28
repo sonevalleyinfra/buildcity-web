@@ -1,3 +1,4 @@
+import { sellableTins, tinLabel } from "../../../utils/paintPricing";
 import { PackageIcon, SearchIcon, PlusIcon, ChevronRightIcon } from "../ui/icons";
 import { PageHeader, Chip, ChipRow, SearchField, Card, EmptyState, Button, ApprovalBadge } from "../ui/primitives";
 import { cx, inr } from "../ui/format";
@@ -33,12 +34,12 @@ export function ProductRowSkeleton() {
   );
 }
 
-function stockLabel({ stockQty, tmt }) {
+function stockLabel({ stockQty, tmt, paint }) {
   const n = Number(stockQty) || 0;
   if (tmt && !tmt.ready) return { text: isLoose(tmt) ? "Set your rates" : "Set your TMT rates", cls: "text-amber-700 font-medium" };
   // Sand and gitti are supplied to order: no stock count (docs/rules.md 7.6)
   if (isLoose(tmt)) return { text: `Minimum ${formatQty("CFT", tmt.minQty)}`, cls: "text-slate-600" };
-  return n > 0 ? { text: `${tmt ? formatQty(tmt.sellBy, n) : n.toLocaleString("en-IN")} in stock`, cls: "text-emerald-700" } : { text: "Out of stock", cls: "text-brand-700 font-medium" };
+  return n > 0 ? { text: `${tmt ? formatQty(tmt.sellBy, n) : `${n.toLocaleString("en-IN")}${paint ? " litres" : ""}`} in stock`, cls: "text-emerald-700" } : { text: "Out of stock", cls: "text-brand-700 font-medium" };
 }
 
 /** Disable / Enable, for approved products only: one in review or rejected is not on sale anyway */
@@ -72,7 +73,7 @@ function ProductRow({ product, index = 0, imageFor, onEdit, busy, onSwitch }) {
   const gradeLabel = spec.gradeLabel ? spec.gradeLabel.split("/")[0].trim() : "Grade";
   const gradeMeta = product.grade ? `${gradeLabel}: ${product.grade}` : null;
   const sizes = product.tmt ? sellableSizes(product.tmt).map((s) => sizeText(product.tmt.sellBy, s.mm).replace(" mm", "")).filter(Boolean).join(", ") : "";
-  const meta = [product.brand, gradeMeta, product.tmt ? sizes && `${sizes} mm` : product.unit].filter(Boolean).join(" · ");
+  const meta = [product.brand, gradeMeta, product.tmt ? sizes && `${sizes} mm` : product.paint ? sellableTins(product.paint).map((s) => tinLabel(s.ml)).join(", ") : product.unit].filter(Boolean).join(" · ");
 
   return (
     // The whole row opens the listing through a button behind the content, so the Disable button can sit on top
@@ -104,7 +105,7 @@ function ProductRow({ product, index = 0, imageFor, onEdit, busy, onSwitch }) {
       {/* Phone: price on the right */}
       <div className="pointer-events-none relative text-right md:hidden">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
-          {product.tmt && sellableSizes(product.tmt).length > 1 && <span className="text-xs font-normal text-slate-500">From </span>}
+          {((product.tmt && sellableSizes(product.tmt).length > 1) || sellableTins(product.paint).length > 1) && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
           {product.tmt && <span className="text-xs font-normal text-slate-500">/{product.unit}</span>}
         </p>
@@ -120,7 +121,7 @@ function ProductRow({ product, index = 0, imageFor, onEdit, busy, onSwitch }) {
       {/* Desktop columns */}
       <div className="pointer-events-none relative hidden md:block">
         <p className="text-sm font-semibold tabular-nums text-slate-900">
-          {product.tmt && sellableSizes(product.tmt).length > 1 && <span className="text-xs font-normal text-slate-500">From </span>}
+          {((product.tmt && sellableSizes(product.tmt).length > 1) || sellableTins(product.paint).length > 1) && <span className="text-xs font-normal text-slate-500">From </span>}
           {inr(price)}
           <span className="font-normal text-slate-400"> / {product.unit || "unit"}</span>
         </p>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAlert } from "../../../context/AlertContext";
-import { formatShortId, formatDateTimeIST } from "../../../utils/formatId";
+import { formatOrderNumber, formatDateTimeIST } from "../../../utils/formatId";
 import { CheckIcon, SearchIcon } from "../../vendor/ui/icons";
 import { RotateCcwIcon } from "../DrShell";
 import { Card, StatusBadge, EmptyState, Spinner } from "../../vendor/ui/primitives";
@@ -178,12 +178,12 @@ export default function DrReturnsTab({
               </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Find a delivered order by the customer's mobile number or order ID, pick the returned items, and settle the refund.
+              Find a delivered order by the customer's mobile number or order number, pick the returned items, and settle the refund.
             </p>
           </div>
         </div>
 
-        {/* Search Bar (Phone Number or Order ID) */}
+        {/* Search Bar (phone or order number) */}
         <form onSubmit={handleSearchReturnOrder} className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -194,7 +194,7 @@ export default function DrReturnsTab({
                 setReturnSearchQuery(e.target.value);
                 if (returnSearchMessage) setReturnSearchMessage("");
               }}
-              placeholder="Enter Customer Mobile No. (e.g. 9876543210) or Order ID (#ORD-*83F2)"
+              placeholder="Enter Customer Mobile No. (e.g. 9876543210) or Order No. (261228-4827)"
               className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition-[border-color,background-color,box-shadow] focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
             />
           </div>
@@ -230,7 +230,7 @@ export default function DrReturnsTab({
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-900 truncate">
-                  Order <span className="font-mono text-emerald-800">{formatShortId(selectedReturnOrder.id || selectedReturnOrder.orderNumber, "ORD")}</span> Selected for Return
+                  Order <span className="font-mono text-emerald-800">{formatOrderNumber(selectedReturnOrder)}</span> Selected for Return
                 </p>
                 <p className="text-[11px] text-slate-600 truncate">
                   {selectedReturnOrder.customer?.name || selectedReturnOrder.address?.fullName || "Customer"} · Total {inr(selectedReturnOrder.totalAmount || 0)} · ({returnSearchResults.length} delivered orders found)
@@ -302,7 +302,7 @@ export default function DrReturnsTab({
                             isSel ? "text-emerald-700" : "text-slate-900"
                           )}
                         >
-                          {formatShortId(ro.id || ro.orderNumber, "ORD")}
+                          {formatOrderNumber(ro)}
                         </span>
                         <span
                           className={cx(
@@ -363,9 +363,9 @@ export default function DrReturnsTab({
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="text-sm font-semibold text-slate-900">
-                    Order ID:{" "}
+                    Order number:{" "}
                     <span className="font-mono text-slate-900">
-                      {formatShortId(selectedReturnOrder.id || selectedReturnOrder.orderNumber, "ORD")}
+                      {formatOrderNumber(selectedReturnOrder)}
                     </span>
                   </span>
                   <StatusBadge status={(selectedReturnOrder.status || "DELIVERED").toUpperCase()} />
@@ -800,7 +800,7 @@ export default function DrReturnsTab({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="font-mono text-xs font-semibold text-slate-900">
-                          {formatShortId(ret.orderId || ret.order?.orderNumber, "ORD")}
+                          {formatOrderNumber(ret.order || { id: ret.orderId })}
                         </span>
                         <p className="text-[11px] text-slate-400">{formatDateTimeIST(ret.createdAt)}</p>
                       </div>
@@ -846,7 +846,7 @@ export default function DrReturnsTab({
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 shadow-xs">
                   <tr>
-                    <th className="py-3 px-4">Return Date & Order ID</th>
+                    <th className="py-3 px-4">Return date & order number</th>
                     <th className="py-3 px-4">Customer</th>
                     <th className="py-3 px-4">Returned Items</th>
                     <th className="py-3 px-4">Return Value</th>
@@ -861,7 +861,7 @@ export default function DrReturnsTab({
                       <tr key={ret.id} className="hover:bg-slate-50/80">
                         <td className="py-3.5 px-4">
                           <span className="block font-mono font-semibold text-slate-900">
-                            {formatShortId(ret.orderId || ret.order?.orderNumber, "ORD")}
+                            {formatOrderNumber(ret.order || { id: ret.orderId })}
                           </span>
                           <span className="text-[11px] text-slate-400">{formatDateTimeIST(ret.createdAt)}</span>
                         </td>

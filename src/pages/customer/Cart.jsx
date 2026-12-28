@@ -19,6 +19,8 @@ import { cleanProductImage } from "../../utils/productImage";
 import { formatQty, isLoose, unitWord } from "../../utils/steelPricing";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { cartDelivery, isTmtItem, maxTmtQty } from "../../utils/tmtCart";
+import { isPaintItem, litresInCart } from "../../utils/paintCart";
+import { maxTins } from "../../utils/paintPricing";
 import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
 import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
@@ -109,8 +111,8 @@ export default function Cart() {
         return;
       }
 
-      // TMT thickness the vendor no longer sells
-      if (isTmtItem(item) && item.sizeUnavailable) {
+      // TMT thickness or paint tin the vendor no longer sells
+      if (item.sizeUnavailable) {
         set.add(item.id);
         return;
       }
@@ -140,6 +142,8 @@ export default function Cart() {
           matchedProd.isActive === false ||
           // Added before this product was priced by thickness: checkout needs a thickness
           (matchedProd.tmt && !isTmtItem(item)) ||
+          // Added before this paint had a price for each tin
+          (matchedProd.paint && !isPaintItem(item)) ||
           // A single bag, added before the vendor turned bulk rates on
           (!isPackLine(item) && isPackOnly(matchedProd)) ||
           (matchedProd.stockQty !== undefined && Number(matchedProd.stockQty) <= 0)
@@ -155,6 +159,7 @@ export default function Cart() {
   const stockLimit = (item) => {
     const live = products.find((p) => p.id === item.id || p.id === item.productId);
     const stock = Number(live?.stockQty);
+    if (live && isPaintItem(item)) return maxTins(item.sizeMl, stock - litresInCart(items, item.productId, item.id));
     return live && Number.isFinite(stock) ? Math.floor(stock / (isPackLine(item) ? Number(item.packQty) || 1 : 1)) : undefined;
   };
 
@@ -453,7 +458,7 @@ export default function Cart() {
               const itemTotal = rupeesAndPaise(itemPrice * item.qty);
               const itemMrpTotal = rupeesAndPaise(unitMrp * item.qty);
               const itemSavings = rupeesAndPaise(itemMrpTotal - itemTotal);
-              const productLink = `/product/${isTmt ? item.productId : item.id.replace(/(-\d+mm)?(-pack-\d+)?$/, "")}`;
+              const productLink = `/product/${isTmt || isPaintItem(item) ? item.productId : item.id.replace(/(-\d+mm)?(-pack-\d+)?$/, "")}`;
               const stockLeft = isTmt && matchedProd
                 ? maxTmtQty(item.tmt, matchedProd.stockQty) -
                   items.reduce((sum, i) => sum + (i.productId === item.productId && i.id !== item.id ? Number(i.qty) || 0 : 0), 0)
@@ -526,7 +531,7 @@ export default function Cart() {
                       )}
                       {!isTmt && !isItemUnavailable && item.qty > stockLimit(item) && (
                         <p className="mt-0.5 text-xs font-medium text-amber-700 tabular-nums">
-                          Only {stockLimit(item)} left in stock
+                          {stockLimit(item) > 0 ? `Only ${stockLimit(item)} left in stock` : "Not enough stock for this size too"}
                         </p>
                       )}
                       {isItemUnavailable && (
@@ -535,6 +540,10 @@ export default function Cart() {
                             <AlertIcon className="h-3.5 w-3.5" />{" "}
                             {!isPackLine(item) && isPackOnly(matchedProd)
                               ? "Sold only in packs now. Remove this and choose a pack."
+                              : item.sizeUnavailable && isPaintItem(item)
+                              ? "This tin size is not sold now. Remove this and choose another."
+                              : matchedProd?.paint && !isPaintItem(item)
+                              ? "Now sold by tin size. Remove this and choose a size."
                               : "Unavailable — remove to continue"}
                           </span>
                         </div>

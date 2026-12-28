@@ -1,7 +1,7 @@
 import { getOrderView } from "../orderView";
 import { Spinner } from "../ui/primitives";
 import { ORDER_STATUS, cx, inr } from "../ui/format";
-import { formatShortId } from "../../../utils/formatId";
+import { formatOrderNumber } from "../../../utils/formatId";
 import { returnedItemText } from "../../../utils/orderActions";
 import { ordinal } from "../ui/time";
 import OrderAddress from "./order/OrderAddress";
@@ -57,7 +57,7 @@ export default function OrderCard({ order, index = 0, now, districtName, custome
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
               {/* Status is shown by the status control at the bottom of the card */}
-              <span className="font-mono text-slate-700">{formatShortId(order.id, "ORD")}</span>
+              <span className="font-mono text-slate-700">{formatOrderNumber(order)}</span>
               <span aria-hidden="true">·</span>
               <span title={view.time.full}>{view.time.short}</span>
               {view.status === "PENDING" && view.ageMinutes >= 60 && <span className="text-coral-700">(waiting {view.age})</span>}

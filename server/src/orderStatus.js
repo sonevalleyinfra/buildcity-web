@@ -1,7 +1,8 @@
 // One order status change = one transaction. The order row is locked first, so two people acting at the same moment
 // queue up and the second one sees what the first one did. Stock, wallet money and cashback therefore move once or not at all.
 const { isLoose } = require("./steelPricing");
-const { shortOrderId } = require("./orderNumber");
+const { tinLitres } = require("./paintPricing");
+const { orderLabel } = require("./orderNumber");
 
 const ORDER_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED"];
 
@@ -72,7 +73,7 @@ async function restoreStock(tx, items) {
       });
       listingId = listing?.id;
     }
-    if (listingId) perListing.set(listingId, (perListing.get(listingId) || 0) + Number(item.quantity || 1));
+    if (listingId) perListing.set(listingId, (perListing.get(listingId) || 0) + (item.sizeMl ? tinLitres(item.sizeMl, item.quantity) : Number(item.quantity || 1)));
   }
   // Same listing order as checkout, so the two can't block each other
   for (const [id, qty] of [...perListing].sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -95,7 +96,7 @@ async function refundWallet(tx, order) {
     amount,
     type: ORDER_REFUND,
     orderId: order.id,
-    description: `Wallet money returned: order ${shortOrderId(order.id)} cancelled`,
+    description: `Wallet money returned: order ${orderLabel(order)} cancelled`,
   });
   return amount;
 }
@@ -131,7 +132,7 @@ async function creditDeliveryRewards(tx, order, settings) {
         amount: cashback,
         type: "ORDER_CASHBACK",
         orderId: order.id,
-        description: `Order ${shortOrderId(order.id)} par ${settings.cashbackValue}% Cashback (Net Materials: ₹${eligible.toLocaleString("en-IN")})`,
+        description: `Order ${orderLabel(order)} par ${settings.cashbackValue}% Cashback (Net Materials: ₹${eligible.toLocaleString("en-IN")})`,
       });
       await tx.order.update({ where: { id: order.id }, data: { cashbackEarned: cashback } });
     }

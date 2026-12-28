@@ -14,13 +14,14 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { indiaDay } from "../../utils/indiaDay";
-import { formatShortId } from "../../utils/formatId";
+import { formatOrderNumber } from "../../utils/formatId";
 import { checkAddress } from "../../utils/addressCheck";
 import { realName } from "../../utils/customerName";
 import SlideSheet from "../../components/ui/SlideSheet";
 import DetailsForm from "../../components/auth/DetailsForm";
 import { cleanProductImage } from "../../utils/productImage";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
+import { isPaintItem } from "../../utils/paintCart";
 import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
@@ -446,8 +447,8 @@ export default function Checkout() {
     setPlacing(true);
 
     const orderItems = checkoutItems.map((i) => {
-      // A TMT line's id carries the thickness; the listing's real id is productId
-      const pId = isTmtItem(i) ? i.productId : i.id || i.productId;
+      // The id of a TMT or paint line carries its size; the listing's real id is productId
+      const pId = isTmtItem(i) || isPaintItem(i) ? i.productId : i.id || i.productId;
       const cleanName = (i.name || i.productName || "").trim().toLowerCase();
 
       // Agar vendorId missing hai toh product catalog me dhundo
@@ -480,6 +481,7 @@ export default function Checkout() {
         quantity: i.qty || i.quantity || 1,
         price: i.price || 100,
         ...(isTmtItem(i) ? { sizeMm: i.sizeMm } : {}),
+        ...(isPaintItem(i) ? { sizeMl: i.sizeMl } : {}),
         img: i.img || i.imageUrl,
         vendorId: resolvedVendorId,
         vendorName: resolvedVendorName,
@@ -492,7 +494,7 @@ export default function Checkout() {
     // Only what is bought and where it goes: a first try that did reach the server also changes the wallet, coupon,
     // rates and address id shown here, and the second try must still count as the same order
     const idempotencyKey = getOrderKey(JSON.stringify({
-      items: orderItems.map((i) => [i.id, i.sizeMm || "", Number(i.quantity)].join("|")).sort(),
+      items: orderItems.map((i) => [i.id, i.sizeMm || i.sizeMl || "", Number(i.quantity)].join("|")).sort(),
       street: (targetAddr.street || targetAddr.line || "").trim().toLowerCase(),
       region: activeRegionId,
     }));
@@ -533,7 +535,7 @@ export default function Checkout() {
       if (directItem) navigate("/checkout", { replace: true, state: null });
 
       const customerName = targetAddr?.fullName || user?.name || "Customer";
-      const displayId = formatShortId(realOrder.id, "ORD");
+      const displayId = formatOrderNumber(realOrder);
       const orderConfirmedTotal = Number(realOrder.totalAmount || realOrder.total || total);
       addNotification({
         id: `order_confirmed_${Date.now()}`,
@@ -1182,7 +1184,7 @@ export default function Checkout() {
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2 py-0.5 rounded-md">
-                          {formatShortId(subOrd.id, "ORD")}
+                          {formatOrderNumber(subOrd)}
                         </span>
                         <span className="text-xs font-semibold text-navy-900">
                           {subOrd.items?.length || 1} {(subOrd.items?.length === 1 ? "item" : "items")}
@@ -1196,9 +1198,9 @@ export default function Checkout() {
                 </div>
               ) : (
                 <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
-                  <span className="text-xs font-semibold text-slate-500">Order ID:</span>
+                  <span className="text-xs font-semibold text-slate-500">Order number:</span>
                   <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2.5 py-0.5 rounded-md">
-                    {formatShortId(successOrder.id, "ORD")}
+                    {formatOrderNumber(successOrder)}
                   </span>
                 </div>
               )}

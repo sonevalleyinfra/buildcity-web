@@ -5,6 +5,8 @@ import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
+import { findTin, readPaintRates } from "../utils/paintPricing";
+import { isPaintItem, makePaintCartItem } from "../utils/paintCart";
 import { finishCartLoad, keepUnsaved, mergeCarts } from "../utils/cartMerge";
 import { generateProductPacks, isPackOnly } from "../utils/productPacks";
 import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId, withLivePrice } from "../utils/tmtCart";
@@ -357,6 +359,21 @@ export function CartProvider({ children }) {
             tmt,
             vendorId: l.vendorId || i.vendorId,
             vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
+            addedRegionId: activeRegion.id,
+            addedRegionName: activeRegion.name,
+          });
+        } else {
+          removedItems.push(i.name);
+        }
+      } else if (matchingListing && (isPaintItem(i) || readPaintRates(matchingListing.customPacks) || matchingListing.paint)) {
+        // The same tin from the new district's vendor, at that vendor's price
+        const l = matchingListing;
+        const tin = isPaintItem(i) ? findTin(l.paint || readPaintRates(l.customPacks), i.sizeMl) : null;
+        if (tin) {
+          updatedItems.push({
+            ...i,
+            ...makePaintCartItem({ ...l, vendorName: l.vendor?.shopName || l.vendorName || i.vendorName }, tin),
+            img: i.img,
             addedRegionId: activeRegion.id,
             addedRegionName: activeRegion.name,
           });

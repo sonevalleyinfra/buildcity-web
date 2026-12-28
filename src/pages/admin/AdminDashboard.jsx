@@ -4,11 +4,12 @@ import { useAdmin } from "../../context/AdminContext";
 import { useOrders } from "../../context/OrderContext";
 import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
-import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
+import { formatOrderNumber, formatDateTimeIST } from "../../utils/formatId";
 import { cleanProductImage } from "../../utils/productImage";
 import { orderQtyText } from "../../utils/tmtCart";
 import { rupees } from "../../utils/priceDisplay";
 import TmtRateSummary from "../../components/tmt/TmtRateSummary";
+import PaintRateSummary from "../../components/paint/PaintRateSummary";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import WalletSettingsTab from "./WalletSettingsTab";
 import MasterProducts from "./MasterProducts";
@@ -622,7 +623,7 @@ export default function AdminDashboard() {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-navy-950">{o.customer?.name || o.customerName || "Customer"}</p>
                             <p className="truncate text-xs text-slate-500">
-                              <span className="font-mono">{formatShortId(o.id, "ORD")}</span> · {formatDateTimeIST(o.createdAt || o.date)}
+                              <span className="font-mono">{formatOrderNumber(o)}</span> · {formatDateTimeIST(o.createdAt || o.date)}
                             </p>
                           </div>
                           <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset sm:inline-flex ${tone}`}>
@@ -1236,9 +1237,9 @@ export default function AdminDashboard() {
                             {p.categoryName || "Category"} · {p.brand} ({p.grade})
                           </td>
                           <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Price">
-                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : `₹${rupees(p.price)}`}
+                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : p.paint ? <PaintRateSummary paint={p.paint} /> : `₹${rupees(p.price)}`}
                           </td>
-                          <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Stock">{p.stockQty} {p.unit || "units"}</td>
+                          <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Stock">{p.stockQty} {p.paint ? "litres" : p.unit || "units"}</td>
                           <td className="py-3.5 px-3" data-label="Status">
                             <span className={`inline-block whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-semibold border ${stBadge}`}>
                               {statusLabel(st)}
@@ -1333,7 +1334,7 @@ export default function AdminDashboard() {
                 <table className="admin-table w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
                     <tr>
-                      <th className="whitespace-nowrap py-3 px-3">Order ID & Date</th>
+                      <th className="whitespace-nowrap py-3 px-3">Order number & date</th>
                       <th className="whitespace-nowrap py-3 px-3">Customer Info</th>
                       <th className="whitespace-nowrap py-3 px-3">Delivery Address</th>
                       <th className="whitespace-nowrap py-3 px-3">Ordered Items & Vendor</th>
@@ -1373,7 +1374,7 @@ export default function AdminDashboard() {
                       return (
                         <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-3.5 px-3 whitespace-nowrap">
-                            <span className="font-mono font-medium text-navy-950 block text-xs">{formatShortId(o.id || o.orderNumber, "ORD")}</span>
+                            <span className="font-mono font-medium text-navy-950 block text-xs">{formatOrderNumber(o)}</span>
                             <span className="text-[11px] text-slate-500">{dateStr}</span>
                           </td>
                           <td className="py-3.5 px-3" data-label="Customer">

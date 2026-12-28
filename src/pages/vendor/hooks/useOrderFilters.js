@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { formatShortId } from "../../../utils/formatId";
+import { matchesOrderNumber } from "../../../utils/formatId";
 import { customerKey, getOrderParty } from "../orderView";
 
 const ACTIVE = ["PENDING", "PROCESSING", "OUT_FOR_DELIVERY"];
@@ -7,15 +7,14 @@ const COMPLETED = ["DELIVERED", "COMPLETED", "CANCELLED"];
 const ACTIVE_PRIORITY = { PENDING: 1, PROCESSING: 2, OUT_FOR_DELIVERY: 3 };
 const statusOf = (o) => (o.status || "PENDING").toUpperCase();
 
-// Customer, phone, street, city, material — and the order ID, though it's no longer shown
+// Customer, phone, street, city, material — and the order number
 const matchesSearch = (ord, q) => {
   const { name, phone, street, city } = getOrderParty(ord);
   const idRaw = String(ord.id || ord.orderNumber || "").toLowerCase();
-  const idShort = formatShortId(ord.id || ord.orderNumber, "ORD").toLowerCase();
   const itemsMatch = Array.isArray(ord.items)
     ? ord.items.some((i) => (i.productName || i.name || "").toLowerCase().includes(q))
     : String(ord.items || "").toLowerCase().includes(q);
-  return [name, phone, street, city].some((f) => f.toLowerCase().includes(q)) || idRaw.includes(q) || idShort.includes(q) || itemsMatch;
+  return [name, phone, street, city].some((f) => f.toLowerCase().includes(q)) || idRaw.includes(q) || matchesOrderNumber(ord, q) || itemsMatch;
 };
 
 // Minute tick so relative times ("12m ago") stay fresh between syncs

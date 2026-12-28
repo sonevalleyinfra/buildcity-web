@@ -177,7 +177,7 @@ test("admin: status and actions are on screen at 360 and 1280 px, and the passbo
   await page.getByRole("button", { name: "Open menu" }).click();
   await menu.getByRole("button", { name: /^Orders/ }).click();
   const order = page.locator(".admin-table tbody tr").first();
-  const id = await fits(order.getByText(/#ORD/), 360);
+  const id = await fits(order.getByText(/#\d{6}-/), 360);
   const status = await fits(order.locator(".admin-table-top"), 360);
   expect(status.y - id.y).toBeLessThan(80);
 

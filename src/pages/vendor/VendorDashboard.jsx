@@ -8,6 +8,7 @@ import ProfileTab from "./sections/ProfileTab";
 import CatalogSheet from "./sections/CatalogSheet";
 import EditListingSheet from "./sections/EditListingSheet";
 import TmtListingSheet from "./sections/TmtListingSheet";
+import PaintRateForm from "../../components/paint/PaintRateForm";
 import NewOrderToast from "./sections/NewOrderToast";
 import useVendorIdentity from "./hooks/useVendorIdentity";
 import useVendorOrders from "./hooks/useVendorOrders";
@@ -231,6 +232,7 @@ export default function VendorDashboard() {
               key={editor.editingProduct.id}
               product={editor.editingProduct}
               draft={editor.editingProduct.tmtDraft}
+              notice={editor.editingProduct.tmt.ready ? null : "Customers can't order this until you save your rates."}
               image={imageFor(editor.editingProduct)}
               onChange={editor.onTmtChange}
               onClose={editor.close}
@@ -239,7 +241,23 @@ export default function VendorDashboard() {
             />
           )}
 
-          {editor.editingProduct && !editor.editingProduct.tmtDraft && (
+          {editor.editingProduct?.paintDraft && (
+            <TmtListingSheet
+              key={editor.editingProduct.id}
+              product={editor.editingProduct}
+              draft={editor.editingProduct.paintDraft}
+              form={PaintRateForm}
+              saveLabel="Save prices"
+              notice={editor.editingProduct.paint ? null : "Add your price for each tin you sell. Until then customers see one tin only."}
+              image={imageFor(editor.editingProduct)}
+              onChange={editor.onPaintChange}
+              onClose={editor.close}
+              onSubmit={editor.savePaint}
+              isSaving={editor.isSaving}
+            />
+          )}
+
+          {editor.editingProduct && !editor.editingProduct.tmtDraft && !editor.editingProduct.paintDraft && (
             <EditListingSheet
               key={editor.editingProduct.id}
               product={editor.editingProduct}

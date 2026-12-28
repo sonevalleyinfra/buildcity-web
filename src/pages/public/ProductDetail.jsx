@@ -21,6 +21,9 @@ import { generateProductPacks, isPackOnly, lowestPackRate, packRateOf, unitCount
 import PackPicker from "../../components/PackPicker";
 import { getCategorySpec } from "../../utils/categoryAttributes";
 import { formatQty, isLoose, resolveTmt, sellableSizes, sizeText, unitWord } from "../../utils/steelPricing";
+import { cheapestTin, offeredTins, readPaintRates, sellableTins, tinLabel } from "../../utils/paintPricing";
+import { usesTinPicker } from "../../utils/paintCart";
+import TinPicker from "../../components/paint/TinPicker";
 import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
 import LooseBuyPanel from "../../components/tmt/LooseBuyPanel";
 import useTmtMart from "../../components/mart/useTmtMart";
@@ -205,6 +208,8 @@ export default function ProductDetail() {
 
       const extractedImages = getProductImages(realProd);
       const tmt = realProd.tmt || resolveTmt(realProd.masterProduct?.customPacks, realProd.customPacks);
+      const savedPaint = realProd.paint || readPaintRates(realProd.customPacks);
+      const paint = cheapestTin(savedPaint) ? savedPaint : null;
       const isSuspended =
         realProd.isVendorSuspended === true ||
         realProd.vendor?.status === "SUSPENDED" ||
@@ -228,6 +233,8 @@ export default function ProductDetail() {
         id: realProd.id,
         masterProductId: realProd.masterProductId,
         tmt,
+        paint,
+        tins: realProd.tins || offeredTins({ customPacks: realProd.masterProduct?.customPacks || realProd.customPacks, unit: realProd.unit }),
         name: realProd.name,
         brand: realProd.brand || "Generic",
         category: resolvedCategory || "Material",
@@ -246,9 +253,9 @@ export default function ProductDetail() {
         reviews: 0,
         inStock: resolvedStockQty > 0 && !isSuspended && isDeliverable,
         stockQty: resolvedStockQty,
-        unit: tmt ? unitWord(tmt.sellBy) : realProd.unit || "Unit",
+        unit: tmt ? unitWord(tmt.sellBy) : paint ? tinLabel(cheapestTin(paint).ml) : realProd.unit || "Unit",
         customPacks: (() => {
-          if (tmt) return null;
+          if (tmt || paint) return null;
           let cp = realProd.customPacks || realProd.custom_packs;
           if (typeof cp === "string") {
             try { cp = JSON.parse(cp); } catch {}
@@ -260,7 +267,7 @@ export default function ProductDetail() {
           return null;
         })(),
         bulkEnabled: (() => {
-          if (tmt) return false;
+          if (tmt || paint) return false;
           if (realProd.bulkEnabled !== undefined) return Boolean(realProd.bulkEnabled);
           if (realProd.bulk_enabled !== undefined) return Boolean(realProd.bulk_enabled);
           let cp = realProd.customPacks || realProd.custom_packs;
@@ -273,7 +280,7 @@ export default function ProductDetail() {
           return false;
         })(),
         mmPricingEnabled: (() => {
-          if (tmt) return false;
+          if (tmt || paint) return false;
           if (realProd.mmPricingEnabled !== undefined) return Boolean(realProd.mmPricingEnabled);
           if (realProd.diameterPricingEnabled !== undefined) return Boolean(realProd.diameterPricingEnabled);
           let cp = realProd.customPacks || realProd.custom_packs;
@@ -321,15 +328,17 @@ export default function ProductDetail() {
                 { label: "Thicknesses", value: sellableSizes(tmt).map((s) => `${s.mm} mm`).join(", ") || "Not available" },
                 { label: "Bar length", value: `${tmt.barLengthM} m` },
               ]
+            : paint
+            ? [{ label: "Tin sizes", value: sellableTins(paint).map((s) => tinLabel(s.ml)).join(", ") }]
             : [{ label: catSpec.unitLabel || "Packaging Unit", value: realProd.unit || "Unit" }]),
           ...(realProd.customPacks?.diameter ? [{ label: "Rebar Diameter", value: realProd.customPacks.diameter }] : []),
           ...(realProd.customPacks?.tileSize ? [{ label: "Tile Dimensions", value: realProd.customPacks.tileSize }] : []),
           ...(realProd.customPacks?.pipeSize ? [{ label: "Pipe Bore / Size", value: realProd.customPacks.pipeSize }] : []),
-          ...(realProd.customPacks?.availablePackSizes && Array.isArray(realProd.customPacks.availablePackSizes)
+          ...(!paint && realProd.customPacks?.availablePackSizes && Array.isArray(realProd.customPacks.availablePackSizes)
             ? [{ label: "Available Pack Sizes", value: realProd.customPacks.availablePackSizes.join(", ") }]
             : []),
           // Sand and gitti are supplied to order: no stock count (docs/rules.md 7.6)
-          ...(isLoose(tmt) ? [] : [{ label: "Available Stock", value: tmt ? formatQty(tmt.sellBy, resolvedStockQty) : `${resolvedStockQty} units` }]),
+          ...(isLoose(tmt) ? [] : [{ label: "Available Stock", value: tmt ? formatQty(tmt.sellBy, resolvedStockQty) : `${resolvedStockQty} ${paint ? "litres" : "units"}` }]),
         ],
         reviewsList: [],
       };
@@ -774,6 +783,14 @@ export default function ProductDetail() {
   const { isOpen: isMartOpen } = useTmtMart();
   const canBuyTmt = Boolean(product?.tmt && product.isDeliverable && !isVendorSuspended);
   const loose = isLoose(product?.tmt);
+  // Paint: tin size and number of tins, the same picker as on the card
+  const canPickTin = Boolean(usesTinPicker(product) && product.isDeliverable && !isVendorSuspended && !soldOut);
+  const hasOwnPanel = canBuyTmt || canPickTin;
+  const handleBuyTinNow = (line) => {
+    const directItem = { ...line, addedRegionId: region?.id || null, addedRegionName: region?.name || null };
+    if (!user) openLogin({ redirect: "/checkout", state: { directItem } });
+    else navigate("/checkout", { state: { directItem } });
+  };
   const handleBuyTmtNow = (line) => {
     navigate("/checkout", { state: { directItem: { ...line, addedRegionId: region?.id || null, addedRegionName: region?.name || null } } });
   };
@@ -994,9 +1011,9 @@ export default function ProductDetail() {
               </span>
             </a>
 
-            {!canBuyTmt && (
+            {!hasOwnPanel && (
             <div className="flex items-baseline gap-2.5 mb-1">
-              {(product.tmt || mustPickPack) && <span className="text-sm text-slate-500">From</span>}
+              {(product.tmt || mustPickPack || sellableTins(product.paint).length > 1) && <span className="text-sm text-slate-500">From</span>}
               <span className="text-3xl font-semibold text-navy-950 tracking-tight tabular-nums">
                 ₹{rupees(currentPrice)}
               </span>
@@ -1049,6 +1066,12 @@ export default function ProductDetail() {
             {canBuyTmt && (loose
               ? <LooseBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />
               : <TmtBuyPanel key={product.id} product={product} onBuyNow={handleBuyTmtNow} />)}
+
+            {canPickTin && (
+              <div className="mb-8">
+                <TinPicker key={product.id} product={product} onBuyNow={handleBuyTinNow} />
+              </div>
+            )}
 
             {/* Steel Rebar MM-Wise Diameter Selector (ONLY if vendor turned mm pricing ON) */}
             {isSteelProduct && isMmPricingOn && (
@@ -1111,7 +1134,7 @@ export default function ProductDetail() {
             )}
 
             {/* Quantity select karne ka counter */}
-            {!canBuyTmt && (
+            {!hasOwnPanel && (
             <>
             {!mustPickPack && maxQty >= 1 && (
             <div className={`mb-5 flex justify-between gap-4 ${selectedPack?.isBulk ? "items-end" : "items-center"}`}>
@@ -1223,7 +1246,7 @@ export default function ProductDetail() {
                   <div key={s.label} data-row={i} className="flex gap-3 text-sm px-4 py-2.5">
                     <dt className="w-2/5 sm:w-1/3 shrink-0 text-slate-500">{s.label}</dt>
                     <dd className="flex-1 min-w-0 break-words text-navy-950 font-medium">
-                      {s.label === "Available Stock" && !product.tmt && selectedPack?.stock !== undefined ? `${selectedPack.stock} units` : s.value}
+                      {s.label === "Available Stock" && !product.tmt && !product.paint && selectedPack?.stock !== undefined ? `${selectedPack.stock} units` : s.value}
                     </dd>
                   </div>
                 ))}

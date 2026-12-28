@@ -9,11 +9,33 @@ import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
 import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
 import { masterFieldsForListing } from "../utils/masterEdit";
 import { resolveTmt, lowestSize, unitWord, readSizeRates } from "../utils/steelPricing";
+import { cheapestTin, offeredTins, readPaintRates, tinLabel } from "../utils/paintPricing";
+
+// Paint listing: the tins it comes in and, once the shop has set them, its price for each (docs/rules.md section 8)
+const withPaint = (item, masterCustomPacks, listingCustomPacks) => {
+  const offered = offeredTins({ customPacks: masterCustomPacks || listingCustomPacks, unit: item.unit });
+  const tins = offered.length > 0 ? offered : item.tins;
+  const paint = readPaintRates(listingCustomPacks) || item.paint;
+  const cheapest = cheapestTin(paint);
+  if (!cheapest) return tins ? { ...item, tins } : item;
+  return {
+    ...item,
+    tins,
+    paint,
+    unit: tinLabel(cheapest.ml),
+    price: cheapest.price,
+    mrp: cheapest.mrp,
+    customPacks: null,
+    bulkEnabled: false,
+    mmPricingEnabled: false,
+    mmRates: null,
+  };
+};
 
 // TMT listing: attach the resolved sizes and rates, and let unit and headline price follow them (docs/rules.md section 6)
 const withTmt = (item, listingId, masterCustomPacks, listingCustomPacks) => {
   const tmt = resolveTmt(masterCustomPacks, listingCustomPacks);
-  if (!tmt) return item;
+  if (!tmt) return withPaint(item, masterCustomPacks, listingCustomPacks);
   const lowest = lowestSize(tmt);
   return {
     ...item,
@@ -662,7 +684,7 @@ export function AdminProvider({ children }) {
         } catch {}
         setOrders((prev) => {
           if (prev && prev.length === formattedOrders.length) {
-            const hasChanged = prev.some((p, i) => p.id !== formattedOrders[i]?.id || p.status !== formattedOrders[i]?.status);
+            const hasChanged = prev.some((p, i) => p.id !== formattedOrders[i]?.id || p.orderNumber !== formattedOrders[i]?.orderNumber || p.status !== formattedOrders[i]?.status);
             if (!hasChanged) return prev;
           }
           return formattedOrders;
@@ -779,7 +801,7 @@ export function AdminProvider({ children }) {
             grade: m.grade || "Standard Grade",
             unit: m.unit || "Unit",
             customPacks: m.customPacks || null,
-            suggestedPrice: Number(m.suggestedPrice) || 100,
+            suggestedPrice: Number(m.suggestedPrice) || 0, // 0: the admin suggests none
             imageUrl: (m.imageUrl && !m.imageUrl.includes("photo-1589939705384-5185137a7f0f")) ? m.imageUrl : "",
             description: m.description || null,
             addedBy: m.addedBy || "Admin",
@@ -1209,7 +1231,7 @@ export function AdminProvider({ children }) {
       grade: created.grade || "Standard Grade",
       unit: created.unit || "Unit",
       customPacks: created.customPacks || null,
-      suggestedPrice: Number(created.suggestedPrice) || 100,
+      suggestedPrice: Number(created.suggestedPrice) || 0,
       imageUrl: created.imageUrl && !created.imageUrl.includes("photo-1589939705384-5185137a7f0f") ? created.imageUrl : "",
       description: created.description || null,
       addedBy: created.addedBy || "Admin",
@@ -1225,7 +1247,7 @@ export function AdminProvider({ children }) {
 
     const priced = targetPrice > 0 ? { suggestedPrice: targetPrice } : {};
     markRecentEdit(id, { ...updates, ...priced });
-    changeMasterProducts((prev) => prev.map((mp) => (mp.id === id ? { ...mp, ...updates, suggestedPrice: targetPrice > 0 ? targetPrice : mp.suggestedPrice } : mp)));
+    changeMasterProducts((prev) => prev.map((mp) => (mp.id === id ? { ...mp, ...updates, suggestedPrice: isNaN(targetPrice) ? mp.suggestedPrice : targetPrice } : mp)));
     changeProducts((prev) => prev.map((p) => {
       if (p.masterProductId !== id) return p;
       // Packs on screen are the vendor's own; the refresh below brings what the master changed in them.
@@ -1307,9 +1329,9 @@ export function AdminProvider({ children }) {
     return saved;
   };
 
-  // TMT: the headline price follows the size rates, so the listing is resolved again from what was saved
-  const saveTmtListing = async (id, { sizeRates, stockQty, isActive }) => {
-    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { customPacks: { sizeRates }, stockQty, isActive });
+  // TMT and paint: the headline price follows the size rates, so the listing is resolved again from what was saved
+  const saveTmtListing = async (id, { sizeRates, paintRates, stockQty, isActive }) => {
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { customPacks: paintRates ? { paintRates } : { sizeRates }, stockQty, isActive });
     const { stockQty: stock, approvalStatus, isActive: active } = savedListingFields(saved);
     changeProducts((prev) => prev.map((p) => (p.id === id ? withTmt({ ...p, stockQty: stock, approvalStatus, isActive: active }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
     refreshAfterSave();

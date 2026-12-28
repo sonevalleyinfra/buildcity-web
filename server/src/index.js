@@ -82,12 +82,13 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
+const { cheapestTin, findTin, offeredTins, readPaintRates, tinLabel, tinLitres, tinName, validatePaintRates } = require("./paintPricing");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
 const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
 const { noticeStatusChange, noticeReturn } = require("./orderNotices");
-const { shortOrderId } = require("./orderNumber");
+const { orderLabel, nextOrderNumbers, ensureOrderNumbers } = require("./orderNumber");
 const { indiaToday, readCoupon } = require("./coupons");
 const { createRepeatGuard } = require("./repeatGuard");
 const { inUse, plural } = require("./inUse");
@@ -2668,6 +2669,12 @@ const tmtListingFields = (masterCustomPacks, listingCustomPacks) => {
 
 const plainObject = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
+// A paint listing's price and MRP follow its cheapest tin (docs/rules.md 8.2)
+const paintListingFields = (paintRates) => {
+  const { price, mrp } = cheapestTin(readPaintRates({ paintRates }));
+  return { price, mrp };
+};
+
 app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, imageUrl, addedBy, description } = req.body;
@@ -2704,7 +2711,7 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
         type: type || "Standard",
         grade: grade || "Standard Grade",
         unit: unit || "Unit",
-        suggestedPrice: Number(suggestedPrice) || 100,
+        suggestedPrice: Math.max(0, Number(suggestedPrice) || 0), // optional: 0 means none
         imageUrl: imageUrl || "",
         description: description || null,
         addedBy: addedBy || "Admin",
@@ -2787,7 +2794,7 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
 
       const targetPrice = suggestedPrice !== undefined ? Number(suggestedPrice) : (price !== undefined ? Number(price) : undefined);
       if (targetPrice !== undefined && !isNaN(targetPrice)) {
-        updateData.suggestedPrice = targetPrice;
+        updateData.suggestedPrice = Math.max(0, targetPrice);
       }
       if (imageUrl) updateData.imageUrl = imageUrl;
       if (sizeRates) Object.assign(updateData, tmtMasterFields(sizeRates));
@@ -2836,7 +2843,7 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
 
           for (const listing of existingListings) {
             // Sizes, unit and bar weights are read from the master; the vendor's own rates are never overwritten
-            const { sizeRates: _masterSizes, ...sharedCp } = plainObject(customPacks);
+            const { sizeRates: _masterSizes, paintRates: _paintRates, ...sharedCp } = plainObject(customPacks);
             let nextCp = sizeRates ? sharedCp : customPacks;
             if (listing.customPacks && typeof listing.customPacks === "object" && !Array.isArray(listing.customPacks)) {
               // Preserve vendor's custom bulk packs, toggles, and mmRates if present
@@ -2947,6 +2954,15 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
       tmtListing = { sizeRates: checked.value };
     }
 
+    // Paint with a price for each tin. Without them (older app versions) it is listed at one price, as before.
+    let paintListing = null;
+    const sentPaintRates = plainObject(req.body.customPacks).paintRates;
+    if (sentPaintRates) {
+      const checked = validatePaintRates(sentPaintRates, offeredTins(masterProd));
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      paintListing = { ...plainObject(masterProd.customPacks), paintRates: checked.value };
+    }
+
     let vendor = null;
     if (isVendorRole) {
       // Vendors can only list products for their own shop
@@ -3036,14 +3052,17 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
 
     // Only staff can publish directly; vendor submissions always go through review
     const isAutoApproved = req.auth.role === "ADMIN" || req.auth.role === "DR";
-    const listingPrice = Number(price) || Number(masterProd.suggestedPrice) || 100;
+    // Never a made-up price: without the shop's own or a suggested one the listing is refused
+    const sizedPrice = (tmtListing && tmtListingFields(masterProd.customPacks, tmtListing).price) || (paintListing && paintListingFields(paintListing.paintRates).price);
+    const listingPrice = Number(price) || sizedPrice || Number(masterProd.suggestedPrice);
+    if (!listingPrice) return res.status(400).json({ error: "Enter your selling price." });
     // Loose material: stock is not counted (docs/rules.md 7.6), so the listing never runs out
     const listingStock = isLoose(masterSizes) ? MAX_LOOSE_QTY : stockQty !== undefined && stockQty !== "" ? Number(stockQty) : 100;
     if (!(listingPrice > 0) || !Number.isInteger(listingStock) || listingStock < 0) {
       return res.status(400).json({ error: "Invalid price or stock quantity" });
     }
     const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || Math.max(listingPrice, Math.round(listingPrice * 1.2));
-    if (!tmtListing) {
+    if (!tmtListing && !paintListing) {
       const sentPacks = req.body.customPacks ?? req.body.custom_packs;
       const customPacks = Array.isArray(sentPacks) ? { packs: sentPacks, mmRates: req.body.mmRates } : sentPacks;
       const tooHigh = priceAboveMrp({ price: listingPrice, mrp: listingMrp, customPacks });
@@ -3070,7 +3089,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
         stockQty: listingStock,
         imageUrl: masterProd.imageUrl,
         description: masterProd.description || null,
-        customPacks: tmtListing || (() => {
+        customPacks: tmtListing || paintListing || (() => {
           let cp = req.body.customPacks !== undefined ? req.body.customPacks : req.body.custom_packs;
           if (cp && typeof cp === "object" && !Array.isArray(cp)) return cp;
           if (Array.isArray(cp)) {
@@ -3092,6 +3111,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
           return masterProd.customPacks || null;
         })(),
         ...(tmtListing ? tmtListingFields(masterProd.customPacks, tmtListing) : {}),
+        ...(paintListing ? paintListingFields(paintListing.paintRates) : {}),
         approvalStatus: isAutoApproved ? "APPROVED" : "PENDING_REVIEW",
         isActive: isAutoApproved ? true : false,
         addedBy: isAutoApproved ? (req.auth.role === "ADMIN" ? "Admin" : "DR") : "Vendor",
@@ -3119,7 +3139,7 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
     const rawId = req.params.id;
     const { price, stockQty, approvalStatus, isActive } = req.body;
 
-    let listing = await prisma.vendorProduct.findUnique({ where: { id: rawId }, include: { masterProduct: { select: { customPacks: true } } } }).catch(() => null);
+    let listing = await prisma.vendorProduct.findUnique({ where: { id: rawId }, include: { masterProduct: { select: { customPacks: true, unit: true } } } }).catch(() => null);
 
     if (listing && req.auth.role === "DR" && !(await drCanManageVendor(req.auth, listing.vendorId))) {
       return res.status(403).json({ error: "You can only manage listings for vendors in your own district." });
@@ -3194,6 +3214,24 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
           updateData.customPacks = { ...plainObject(listing.customPacks), sizeRates: checked.value };
           Object.assign(updateData, tmtListingFields(listing.masterProduct.customPacks, updateData.customPacks));
         }
+      }
+
+      // Paint with a price for each tin: only those prices count. An older app's single price is refused, not lost.
+      const savedPaint = readPaintRates(listing.customPacks);
+      const sentPaint = plainObject(req.body.customPacks).paintRates;
+      if (sentPaint) {
+        const allowed = [...offeredTins(listing.masterProduct), ...(savedPaint?.sizes || []).map((s) => s.ml)];
+        const checked = validatePaintRates(sentPaint, allowed);
+        if (checked.error) return res.status(400).json({ error: checked.error });
+        updateData.customPacks = { ...plainObject(listing.customPacks), bulkEnabled: false, packs: [], paintRates: checked.value };
+        Object.assign(updateData, paintListingFields(checked.value));
+      } else if (savedPaint) {
+        if (["price", "mrp"].some((key) => updateData[key] !== undefined && updateData[key] !== Number(listing[key]))) {
+          return res.status(400).json({ error: "This paint has a price for each tin size. Please refresh the app and change the price of the tin." });
+        }
+        delete updateData.price;
+        delete updateData.mrp;
+        delete updateData.customPacks;
       }
 
       const tooHigh = priceAboveMrp({ ...listing, ...updateData }, listing);
@@ -4007,21 +4045,23 @@ app.patch("/api/v1/orders/:id/status", requireAuth, requireRole("VENDOR", "DR", 
 // 7b. DR / ADMIN ORDER RETURNS & REFUND DESK ENDPOINTS (Staff Only)
 // ---------------------------------------------------------------------------
 
-// Search order by Order ID, last 4 characters, or Customer Phone Number for filing a return
+// Search by order number (whole or last 4 digits), or Customer Phone Number for filing a return
 app.get("/api/v1/returns/search", requireAuth, requireRole("DR", "ADMIN"), async (req, res) => {
   try {
     const rawQ = String(req.query.q || "").trim();
     const cleanShort = rawQ
       .replace(/^#/g, "")
-      .replace(/^(ord)[-_]?/i, "")
+      .replace(/^(ord)[-_\s]*/i, "")
       .replace(/\*/g, "")
-      .replace(/-/g, "")
+      .replace(/[-\s]/g, "")
       .trim();
+    // The whole number, typed with or without the dash or spaces
+    const fullNumber = /^\d{10}$/.test(cleanShort) ? `${cleanShort.slice(0, 6)}-${cleanShort.slice(6)}` : null;
 
     const cleanDigits = rawQ.replace(/\D/g, "");
 
     if ((!cleanShort || cleanShort.length < 2) && cleanDigits.length < 3) {
-      return res.status(400).json({ error: "Please enter an Order ID, last 4 characters, or Customer Phone Number." });
+      return res.status(400).json({ error: "Please enter an order number, its last 4 digits, or the customer's phone number." });
     }
 
     let scopeWhere = {};
@@ -4033,6 +4073,7 @@ app.get("/api/v1/returns/search", requireAuth, requireRole("DR", "ADMIN"), async
     }
 
     const searchOr = [];
+    if (fullNumber) searchOr.push({ orderNumber: fullNumber });
 
     if (cleanShort.length >= 2) {
       searchOr.push(
@@ -4307,15 +4348,18 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
           vendorId: orderItem.vendorId,
           vendorName: orderItem.vendor?.shopName || "District Vendor",
           ...(orderItem.sellUnit ? { sellUnit: orderItem.sellUnit, sizeMm: orderItem.sizeMm } : {}),
+          ...(orderItem.sizeMl ? { sizeMl: orderItem.sizeMl } : {}),
         });
 
         // Restore stock to VendorProduct
+        const outAfterwards = maxReturnable - returnQty;
+        const stockBack = orderItem.sizeMl ? tinLitres(orderItem.sizeMl, maxReturnable) - tinLitres(orderItem.sizeMl, outAfterwards) : returnQty;
         if (orderItem.vendorProductId) {
-          stockRestores.push({ where: { id: orderItem.vendorProductId }, qty: returnQty });
+          stockRestores.push({ where: { id: orderItem.vendorProductId }, qty: stockBack });
         } else if (orderItem.vendorId && orderItem.productName) {
           stockRestores.push({
             where: { vendorId: orderItem.vendorId, name: { equals: orderItem.productName, mode: "insensitive" } },
-            qty: returnQty,
+            qty: stockBack,
           });
         }
       }
@@ -4441,7 +4485,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
             amount: walletToCredit,
             type: "ADMIN_ADJUST",
             orderId: order.id,
-            description: `Return Wallet Refund for Order ${shortOrderId(order.id)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
+            description: `Return Wallet Refund for Order ${orderLabel(order)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
           },
         });
       }
@@ -4872,6 +4916,34 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         continue;
       }
 
+      const paint = readPaintRates(liveVp.customPacks);
+      if (paint) {
+        if (!item.sizeMl) throw new ClientError(`Please open ${liveVp.name} and choose a tin size before ordering.`);
+        const tin = findTin(paint, item.sizeMl);
+        if (!tin) {
+          throw new ClientError(`${liveVp.name}: that tin size is not available right now. Please remove it from your cart and choose another size.`);
+        }
+        const name = tinName(liveVp.name, tin.ml);
+        if (item.price !== undefined && Math.abs(Number(item.price) - tin.price) > 0.005) {
+          throw new ClientError(`${name} now costs ₹${tin.price.toLocaleString("en-IN")}. Please check the new price in your cart and order again.`, 409);
+        }
+        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + tinLitres(tin.ml, itemQty));
+        validatedItems.push({
+          vendorProductId: liveVp.id,
+          productName: name,
+          priceAtPurchase: tin.price,
+          quantity: itemQty,
+          totalPrice: round2(itemQty * tin.price),
+          sizeMl: tin.ml,
+          vendorId: liveVp.vendorId,
+          vendor: liveVp.vendor,
+        });
+        continue;
+      }
+      if (item.sizeMl) {
+        throw new ClientError(`${liveVp.name} is no longer sold by tin size. Please remove it from your cart and add it again.`);
+      }
+
       const verifiedPrice = Number(liveVp.price);
       if (isNaN(verifiedPrice) || verifiedPrice <= 0) {
         throw new ClientError(`Invalid product price for ${liveVp.name}`);
@@ -4946,7 +5018,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       const { name } = liveProducts.find((p) => p.id === vpId);
       if (!(stockQty > 0)) return new ClientError(`${name}: none left in stock. Please remove it from your cart.`);
       const vi = validatedItems.find((t) => t.vendorProductId === vpId);
-      const left = vi.tmt ? formatQty(vi.tmt.sellBy, stockQty) : `${stockQty} (${vi.unit || "units"})`;
+      const left = vi.tmt ? formatQty(vi.tmt.sellBy, stockQty) : vi.sizeMl ? tinLabel(stockQty * 1000) : `${stockQty} (${vi.unit || "units"})`;
       return new ClientError(`Only ${left} of ${name} left in stock. Please reduce the quantity.`);
     };
     for (const [vpId, qty] of stockRequested) {
@@ -5147,6 +5219,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
               totalPrice: vi.totalPrice,
               vendorId: vi.vendorId,
               ...(vi.tmt ? { sizeMm: vi.sizeMm, sellUnit: vi.sellUnit, weightKg: vi.weightKg } : {}),
+              ...(vi.sizeMl ? { sizeMl: vi.sizeMl } : {}),
             })),
           },
         },
@@ -5173,7 +5246,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     const createdOrders = await prisma.$transaction(async (tx) => {
       const created = [];
-      for (const input of orderInputs) created.push(await tx.order.create(input));
+      const numbers = await nextOrderNumbers(tx, orderInputs.map(() => new Date()));
+      for (const [i, input] of orderInputs.entries()) created.push(await tx.order.create({ ...input, data: { ...input.data, orderNumber: numbers[i] } }));
 
       // Another order may have taken the stock since the check above: then everything here rolls back.
       // Listings are always updated in the same order, so two checkouts can't block each other.
@@ -5262,6 +5336,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
             amount: Number(fullOrder.totalAmount) || 0,
             itemCount: fullOrder.items.reduce((sum, it) => sum + (it.quantity || 1), 0),
             orderId: fullOrder.id,
+            orderNumber: fullOrder.orderNumber,
           }).catch((e) => console.warn("FCM push send error:", e.message));
         }
       } catch (pushErr) {
@@ -5593,6 +5668,8 @@ enforceBoot(prisma).then(async () => {
   await ensureNotificationSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureOrderItemSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureOrderNumbers(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureAddressSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;

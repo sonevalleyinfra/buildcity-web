@@ -7,7 +7,10 @@ import { PRODUCT_NAME, STATE_DIR } from "../state.mjs";
 
 const PHONE = { width: 360, height: 740 };
 const customerSession = path.join(STATE_DIR, "customer.json");
-const shortId = (id) => `#ORD-*${id.slice(-4).toUpperCase()}`;
+const shownNumber = (order) => {
+  expect(order.orderNumber).toMatch(/^\d{6}-\d{4}$/);
+  return `#${order.orderNumber}`;
+};
 let product;
 let region;
 
@@ -95,7 +98,7 @@ test.describe("customer", () => {
     await expect(page.getByRole("status", { name: "Loading order" })).toBeVisible();
     await expect(page.getByText(PRODUCT_NAME)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/orders/${order.id}$`));
-    await expect(page.getByText(shortId(order.id)).first()).toBeVisible();
+    await expect(page.getByText(shownNumber(order)).first()).toBeVisible();
     await expect(page.getByText(/^Sold by/)).toContainText("E2E Test Store");
     for (const phone of ["+919956886527", "+916291782061"]) await expect(page.locator(`a[href="tel:${phone}"]`)).toBeVisible();
     await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/91\d{10}\?text=/);
@@ -191,12 +194,38 @@ test.describe("shop", () => {
     });
     await expect(page).not.toHaveTitle(/New order/);
     const card = page.locator(`#vendor-order-${order.id}`);
-    await expect(card).toContainText(shortId(order.id));
+    await expect(card).toContainText(shownNumber(order));
     await noSideScroll(page);
 
     expect((await apiFetch(`/api/v1/orders/${order.id}/cancel`, { method: "POST", token: customerToken() })).status).toBe(200);
     await page.clock.runFor(61_000);
-    await expect(page.getByRole("alertdialog")).toContainText(`Please don't deliver ${shortId(order.id)}`);
+    await expect(page.getByRole("alertdialog")).toContainText(`Please don't deliver ${shownNumber(order)}`);
+  });
+});
+
+test.describe("orders the app saved before they had a number", () => {
+  test.use({ storageState: path.join(STATE_DIR, "customer.json") });
+
+  test("show the number after the next load", async ({ page }) => {
+    await autoPickRegion(page, REGION_NAME);
+    const order = await placeOrder();
+    await page.goto("/orders");
+    await expect(page.getByText(shownNumber(order))).toBeVisible();
+    const changed = await page.evaluate((id) => {
+      let count = 0;
+      for (const key of Object.keys(localStorage)) {
+        if (!localStorage[key].includes(id)) continue;
+        const list = JSON.parse(localStorage[key]);
+        if (!Array.isArray(list)) continue;
+        localStorage[key] = JSON.stringify(list.map((o) => ({ ...o, orderNumber: "cmoldnumber" })));
+        count++;
+      }
+      return count;
+    }, order.id);
+    expect(changed).toBeGreaterThan(0);
+    await page.reload();
+    await expect(page.getByText(shownNumber(order))).toBeVisible();
+    await expect(page.getByText(/#ORD-/)).toHaveCount(0);
   });
 });
 
@@ -216,7 +245,7 @@ for (const [who, account, home] of [["DR", DR, /\/dr\/dashboard/], ["admin", ADM
       await page.goto("/admin");
     }
     await expect(page).toHaveURL(home);
-    await expect(page.getByText(shortId(order.id)).or(page.getByRole("heading", { name: /Good/ })).first()).toBeVisible();
+    await expect(page.getByText(shownNumber(order)).or(page.getByRole("heading", { name: /Good/ })).first()).toBeVisible();
     await expect(page.getByText(/waiting more than 30 minutes/)).toHaveCount(0);
     await page.clock.runFor(32 * 60_000);
     await expect(page.getByText(/been waiting more than 30 minutes/)).toBeVisible();

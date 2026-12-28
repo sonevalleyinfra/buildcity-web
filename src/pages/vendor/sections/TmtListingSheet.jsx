@@ -3,8 +3,8 @@ import { Sheet, Button, ApprovalBadge, Spinner } from "../ui/primitives";
 import { listingStatus } from "../utils/listingState";
 import TmtRateForm from "../../../components/tmt/TmtRateForm";
 
-/** Edit sheet for a TMT listing: rates by thickness instead of one price */
-export default function TmtListingSheet({ product, draft, image, onChange, onClose, onSubmit, isSaving }) {
+/** Edit sheet for a listing priced by size: TMT, sand and gitti by rate, paint by the tin (`form` is its form) */
+export default function TmtListingSheet({ product, draft, form: Form = TmtRateForm, saveLabel = "Save rates", notice, image, onChange, onClose, onSubmit, isSaving }) {
   return (
     <Sheet
       open
@@ -25,7 +25,7 @@ export default function TmtListingSheet({ product, draft, image, onChange, onClo
                 Saving
               </>
             ) : (
-              "Save rates"
+              saveLabel
             )}
           </Button>
         </div>
@@ -34,9 +34,9 @@ export default function TmtListingSheet({ product, draft, image, onChange, onClo
       <form id="tmt-listing-form" onSubmit={onSubmit} className="space-y-4 px-4 py-4 sm:px-5">
         <div className="flex items-center gap-2">
           <ApprovalBadge status={listingStatus(product)} />
-          {!product.tmt.ready && <p className="text-xs font-medium text-amber-700">Customers can't order this until you save your rates.</p>}
+          {notice && <p className="text-xs font-medium text-amber-700">{notice}</p>}
         </div>
-        <TmtRateForm value={draft} onChange={onChange} />
+        <Form value={draft} onChange={onChange} />
       </form>
     </Sheet>
   );

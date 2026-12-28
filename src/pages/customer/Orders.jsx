@@ -6,7 +6,7 @@ import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import { AlertIcon, ChevronRightIcon, PackageIcon, ReceiptIcon } from "../../components/ui/Icons";
-import { formatShortId, formatDateTimeIST } from "../../utils/formatId";
+import { formatOrderNumber, formatDateTimeIST } from "../../utils/formatId";
 import { cleanProductImage } from "../../utils/productImage";
 import LoadMoreButton from "../../components/LoadMoreButton";
 
@@ -190,7 +190,7 @@ export default function Orders() {
                         {itemCount > 1 && <span className="font-normal text-slate-500"> +{itemCount - 1} more</span>}
                       </h3>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                        <span className="font-mono">{formatShortId(order.id || order.orderNumber, "ORD")}</span>
+                        <span className="font-mono">{formatOrderNumber(order)}</span>
                         {order.couponCode && <span>· Coupon {order.couponCode}</span>}
                         {Number(order.walletDiscount) > 0 && <span className="tabular-nums">· Wallet −₹{Number(order.walletDiscount).toLocaleString("en-IN")}</span>}
                       </p>

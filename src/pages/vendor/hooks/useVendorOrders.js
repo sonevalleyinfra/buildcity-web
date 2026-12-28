@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { mergeOrderLists } from "../../../utils/orderPagination";
 import { Capacitor } from "@capacitor/core";
 import { notifyVendorNewOrder, playOrderAlertChime } from "../../../utils/orderAlertSound";
-import { formatShortId } from "../../../utils/formatId";
+import { formatOrderNumber } from "../../../utils/formatId";
 import { pricedLine } from "../orderView";
 
 const ACTIVE_STATUSES = ["PENDING", "PROCESSING", "OUT_FOR_DELIVERY"];
@@ -215,7 +215,7 @@ export default function useVendorOrders({
             playOrderAlertChime();
             showAlert({
               title: cancelled.length === 1 ? "An order was cancelled" : `${cancelled.length} orders were cancelled`,
-              message: `Please don't deliver ${cancelled.map((o) => formatShortId(o.id, "ORD")).join(", ")}. The stock is back in your shop.`,
+              message: `Please don't deliver ${cancelled.map((o) => formatOrderNumber(o)).join(", ")}. The stock is back in your shop.`,
               type: "warning",
             });
           }

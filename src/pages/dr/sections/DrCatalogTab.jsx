@@ -18,6 +18,7 @@ import {
 } from "../../vendor/ui/primitives";
 import { inr, cx } from "../../vendor/ui/format";
 import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
+import PaintRateSummary from "../../../components/paint/PaintRateSummary";
 import { formatQty, isLoose } from "../../../utils/steelPricing";
 
 const CATALOG_FILTERS = [
@@ -181,7 +182,7 @@ export default function DrCatalogTab({
                       </div>
 
                       <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
-                        {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : (
+                        {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : p.paint ? <PaintRateSummary paint={p.paint} /> : (
                         <div>
                           <span className="font-semibold text-slate-900 text-sm">{inr(p.price)}</span>
                           <span className="text-slate-500"> / {p.unit || "Unit"}</span>
@@ -193,7 +194,7 @@ export default function DrCatalogTab({
                             Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                           )}
                         >
-                          {isLoose(p.tmt) ? "Supplied to order" : `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock`}
+                          {isLoose(p.tmt) ? "Supplied to order" : `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.paint ? `${p.stockQty} litres` : p.stockQty} in stock`}
                         </span>
                       </div>
 
@@ -307,7 +308,7 @@ export default function DrCatalogTab({
                             </td>
                             <td className="py-3.5 px-4 font-medium text-slate-900 whitespace-nowrap">{p.vendorName}</td>
                             <td className="py-3.5 px-4 tabular-nums">
-                              {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : (
+                              {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : p.paint ? <PaintRateSummary paint={p.paint} /> : (
                                 <>
                                   <p className="text-sm font-semibold text-slate-900">{inr(p.price)}</p>
                                   <p className="text-[11px] text-slate-500">per {p.unit || "Unit"}</p>
@@ -321,7 +322,7 @@ export default function DrCatalogTab({
                                   Number(p.stockQty) > 0 ? "text-emerald-700" : "text-rose-600"
                                 )}
                               >
-                                {isLoose(p.tmt) ? "Supplied to order" : Number(p.stockQty) > 0 ? `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : Number(p.stockQty).toLocaleString("en-IN")} in stock` : "Out of stock"}
+                                {isLoose(p.tmt) ? "Supplied to order" : Number(p.stockQty) > 0 ? `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${Number(p.stockQty).toLocaleString("en-IN")}${p.paint ? " litres" : ""}`} in stock` : "Out of stock"}
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-right">
@@ -429,11 +430,15 @@ export default function DrCatalogTab({
 
                     <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
                       <div className="text-xs">
-                        <span className="text-slate-500">Suggested: </span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {inr(p.suggestedPrice || p.price || 0)}
-                        </span>
-                        <span className="text-slate-400"> / {p.unit}</span>
+                        {Number(p.suggestedPrice) > 0 ? (
+                          <>
+                            <span className="text-slate-500">Suggested: </span>
+                            <span className="text-sm font-semibold text-slate-900">{inr(p.suggestedPrice)}</span>
+                            <span className="text-slate-400"> / {p.unit}</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-500">No suggested price · {p.unit}</span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -496,10 +501,14 @@ export default function DrCatalogTab({
                             </span>
                           </td>
                           <td className="py-3.5 px-4 tabular-nums">
-                            <span className="text-sm font-semibold text-slate-900">
-                              {inr(p.suggestedPrice || p.price || 0)}
-                            </span>
-                            <span className="text-[11px] text-slate-500"> / {p.unit}</span>
+                            {Number(p.suggestedPrice) > 0 ? (
+                              <>
+                                <span className="text-sm font-semibold text-slate-900">{inr(p.suggestedPrice)}</span>
+                                <span className="text-[11px] text-slate-500"> / {p.unit}</span>
+                              </>
+                            ) : (
+                              <span className="text-xs text-slate-500">None · {p.unit}</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <button

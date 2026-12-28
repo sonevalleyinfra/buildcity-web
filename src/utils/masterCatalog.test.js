@@ -69,7 +69,8 @@ test("the form says what is missing", () => {
   assert.equal(ask({ subCategoryName: "" }), "Choose the cement type.");
   assert.equal(ask({ name: " " }), "Enter the product name.");
   assert.equal(ask({ brand: "" }), "Enter the brand.");
-  assert.equal(ask({ suggestedPrice: "0" }), "Enter the suggested price.");
+  assert.match(ask({ suggestedPrice: "-5" }), /Leave it empty/);
+  assert.equal(ask({ suggestedPrice: "" }), undefined, "the suggested price is optional");
   assert.match(ask({ images: ["photo.png"] }), /https/);
   assert.equal(ask({ images: [] }), "Add at least one picture.");
   // An old product that never had a picture can still be corrected

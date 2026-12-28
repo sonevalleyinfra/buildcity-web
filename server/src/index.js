@@ -2307,7 +2307,7 @@ app.post("/api/v1/vendors", requireAuth, requireRole("ADMIN", "DR"), async (req,
     if (!pw.ok) return res.status(400).json({ error: pw.error, code: "WEAK_PASSWORD" });
     const st = parseStaffStatus(status, VENDOR_STATUSES);
     if (st.error) return res.status(400).json(st.error);
-    const reqRegName = regionName || districtName || "Mirzapur";
+    const reqRegName = regionName || districtName || "Varanasi";
 
     // 1. Try finding region by regionId UUID if valid
     let validRegion = null;
@@ -3044,7 +3044,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
       else if (regionId === "r1" || regionId.toLowerCase().includes("varanasi")) targetRegName = "Varanasi";
     }
 
-    if (!targetRegName) targetRegName = "Mirzapur";
+    if (!targetRegName) targetRegName = "Varanasi";
 
     // Find matching region in DB (by UUID or name); vendor and DR listings always live in the shop's own district
     let matchedRegion = req.auth.role === "ADMIN" ? null : vendor.region;

@@ -302,6 +302,26 @@ export const UsersIcon = (p) => (
   </Svg>
 );
 
+export const CameraIcon = (p) => (
+  <Svg {...p}>
+    <path d="M4 8h3l1.6-2.5h6.8L17 8h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 8Z" />
+    <circle cx="12" cy="13" r="3.4" />
+  </Svg>
+);
+
+export const ArrowUpIcon = (p) => (
+  <Svg {...p}>
+    <path d="M12 19V5" />
+    <path d="m6 11 6-6 6 6" />
+  </Svg>
+);
+
+export const StopIcon = (p) => (
+  <Svg {...p}>
+    <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
+  </Svg>
+);
+
 export const ImageIcon = (p) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="16" rx="2" />

@@ -6,6 +6,7 @@ import Navbar from "../../components/Navbar";
 import ShopByCategory from "../../components/ShopByCategory";
 import BrandChips from "../../components/home/BrandChips";
 import CategoryRow from "../../components/mart/CategoryRow";
+import { ChatIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";
 import ProductGrid from "../../components/ui/ProductGrid";
 import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
@@ -42,7 +43,7 @@ function Suggestions({ names }) {
 export default function SearchResults() {
   const [params] = useSearchParams();
   const { region } = useRegion();
-  const { products, productsLoading, catalogFailed } = useStorefront();
+  const { products, productsLoading, catalogFailed, assistantOpen } = useStorefront();
   const [query, setQuery, searchNow] = useSearchText();
   const asked = (params.get("q") || "").trim();
   const district = region?.name || "your district";
@@ -84,7 +85,14 @@ export default function SearchResults() {
           Nothing on sale in {district} matches. {suggestions.length > 0 ? "Check the spelling, or try one of these." : "Check the spelling."}
         </p>
         <Suggestions names={suggestions} />
-        <AskForIt what={`“${asked}”`} className="mt-6" />
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          {assistantOpen && (
+            <Link to={`/ask?q=${encodeURIComponent(asked)}`} className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-navy-950 px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98]">
+              <ChatIcon className="h-5 w-5" /> Ask BuildCity
+            </Link>
+          )}
+          <AskForIt what={`“${asked}”`} />
+        </div>
       </>
     );
   } else {

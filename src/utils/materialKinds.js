@@ -7,6 +7,9 @@ export function isCementBag(unit) {
   return weight ? Number(weight[1]) === 50 && /kg/i.test(weight[2]) : /\bbag\b/i.test(unit || "");
 }
 
+/** A 50 kg bag of the cement a building is made of. White cement is for joints and finishing, whatever its bag holds. */
+export const isBuildingCement = (product) => isCementBag(product.unit) && !/\bwhite\b/i.test(`${product.name} ${product.type || ""} ${product.subCategoryName || ""}`);
+
 /** "sand", "gitti" or null. They share a category: the sub-category decides, else the product's name. */
 export function looseKind(product) {
   if (!isLoose(product.tmt)) return null;

@@ -1,65 +1,37 @@
 # BuildCity — Design System & UI/UX Guidelines
 
-**Design Philosophy:** Clean, Industrial-Modern, High-Contrast Mobile-First Architecture.  
-Built for construction site contractors, district suppliers, and homeowners using low-cost smartphones under direct sunlight.
+**Design philosophy:** a rate board and a slip of paper. BuildCity shows the day's price first, big enough to read in the sun, and everything around it stays quiet.
+Built for home owners, masons and contractors on low-cost phones, half of them reading Hindi.
 
 ---
 
-## Mobile Viewport Layout Hierarchy
+## 1. Colour (`src/index.css`)
 
-```
-┌────────────────────────────────────────────────────────┐
-│ [Logo]       📍 Mirzapur [▼]               🛒 Cart (2) │  ◀── Sticky Top Navigation
-├────────────────────────────────────────────────────────┤
-│ 🔍 Search cement, TMT, bricks, sand...                │  ◀── Live Catalog Search
-├────────────────────────────────────────────────────────┤
-│ (🧱 Bricks)  (🏗️ TMT)  (📦 Cement)  (🪨 Sand)  (💧 Pipes)│  ◀── Category Carousel
-├────────────────────────────────────────────────────────┤
-│ ┌────────────────────────────────────────────────────┐ │
-│ │  ⚡ DIRECT DISTRICT WHOLESALE SUPPLY               │ │  ◀── Compact Hero Banner
-│ │  Guaranteed site delivery within 4 hours           │ │
-│ └────────────────────────────────────────────────────┘ │
-├────────────────────────────────────────────────────────┤
-│ ┌──────────────────────┐      ┌──────────────────────┐ │
-│ │ Ultratech Cement     │      │ Tata Tiscon 550D TMT │ │  ◀── Responsive Product Grid
-│ │ ₹380 / bag           │      │ ₹68 / kg             │ │      (2-col mobile, tactile)
-│ │ [+ Add to Cart]      │      │ [+ Add to Cart]      │ │
-│ └──────────────────────┘      └──────────────────────┘ │
-├────────────────────────────────────────────────────────┤
-│   🏠 Home   │   📁 Categories   │   📦 Orders   │  👤 Account │  ◀── Sticky Bottom Bar
-└────────────────────────────────────────────────────────┘
-```
+| Token | Hex | For |
+| :--- | :--- | :--- |
+| `navy-950` | `#0F172A` | Text, the rate board, a chosen chip or tab, the 2 px rule above a list |
+| `brand-600` | `#C2410C` | The one main action of a screen, totals, Hindi names, links (`brand-700`) |
+| `cement-50 / 100 / 200` | `#F5F6F8` `#EDEFF2` `#DDE1E7` | Tiles behind pictures, quiet buttons, hairlines |
+| white | `#FFFFFF` | Every page |
+| emerald, amber, rose | Tailwind 600–700 | Only a state: delivered or saved, waiting, failed or cancelled |
 
----
+No gradients, no coloured shadows, no second accent. Text on white is at least `slate-600`.
 
-## 1. Color Palette & Brand Tokens
+## 2. Type
 
-| Token | Hex / Class | Purpose | Usage Guideline |
-| :--- | :--- | :--- | :--- |
-| **Brand Primary** | `#0f172a` / `bg-navy-950` | Primary action buttons, header navigation | Core brand anchor; high contrast |
-| **Brand Accent** | `#0284c7` / `text-sky-600` | Secondary links, active highlights | Interactive cues, category icons |
-| **Success / Approved**| `#059669` / `bg-emerald-600`| Confirmations, delivered status, cash refund | Positive financial & operational metrics |
-| **Warning / Pending** | `#d97706` / `bg-amber-500` | In-progress orders, stock warnings | Non-blocking alerts requiring attention |
-| **Danger / Rejected** | `#dc2626` / `bg-rose-600` | Stock out, order cancel, delete | Destructive actions, deductions |
-| **Background Neutral**| `#f8fafc` / `bg-slate-50` | Page body background | Neutral canvas preventing eye fatigue |
-| **Surface Card** | `#ffffff` / `bg-white` | Content containers, product tiles | Elevated surface with border-slate-200 |
+- **Anek Latin** for headings (`display`) and prices (`rate`), **Inter** for everything else, **Anek Devanagari** for the Hindi names (`hindi`).
+- The Hindi font file holds only the words in `src/data/hindiWords.js`. After adding one, build the fonts again (`src/assets/fonts/README.md`). Any other Hindi text uses the phone's own font.
+- Prices and quantities use `rate`, which has figures of equal width; other numbers get `tabular-nums`.
+- Sentence case. No capitals for labels, no small line above a heading, no single coloured word in a heading.
 
----
+## 3. Pages
 
-## 2. Typography & Hierarchy
+- The price comes first on a card, then the pack, then the name.
+- A list starts with a 2 px navy rule and has hairlines between its rows. No boxes in boxes.
+- The rate board is the one loud thing on the home page. Below it, the slip (`src/components/ask/ListSlip.jsx`) is the second: a list written by hand, with today's prices typed next to it.
+- Phones: one main button at the bottom of the screen where a decision is due (product, cart, checkout, assistant), and the bottom bar gives way to it.
 
-- **Font Family:** Inter / System UI Font Stack (`font-sans`)
-- **Number & Currency Rendering:** All currency amounts (`₹`) and IDs must use tabular figures (`tabular-nums`) to ensure vertical alignment across data grids and bills.
-- **Hierarchy Standard:**
-  - **Page Headline:** `text-lg font-bold text-slate-900 tracking-tight sm:text-xl`
-  - **Section Title:** `text-sm font-semibold uppercase tracking-wider text-slate-700`
-  - **Card Header:** `text-sm font-bold text-slate-900`
-  - **Body Text:** `text-xs font-normal text-slate-600 sm:text-sm`
-  - **Micro Label:** `text-[10px] sm:text-[11px] font-semibold uppercase text-slate-400`
-
----
-
-## 3. Tactile Feedback & Micro-Interactions
+## 4. Touch and movement
 
 Every interactive button, pill, and card must obey tactile mobile standards:
 - **Active Scale Feedback:** `active:scale-[0.98] transition-all duration-150` on all primary and secondary buttons.
@@ -69,34 +41,28 @@ Every interactive button, pill, and card must obey tactile mobile standards:
 
 ---
 
-## 4. Reusable Primitives (`src/pages/vendor/ui/`)
+## 5. Shared parts: use these before drawing something new
 
-### 4.1 Card Container
-```jsx
-<div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs transition-shadow hover:shadow-sm">
-  {children}
-</div>
-```
+| For | Part |
+| :--- | :--- |
+| Partner and admin buttons, fields, switches, chips, status badges, empty states | `src/pages/vendor/ui/primitives.jsx` |
+| A form in a sheet, with its save button, error and "leave without saving?" | `src/components/ui/FormSheet.jsx` |
+| One choice of a few, or several | `src/components/ui/Choices.jsx` |
+| A sheet or dialog on the storefront | `src/components/ui/SlideSheet.jsx` |
+| A question or a message that has to be answered | `useAlert()` (`showAlert`, `showConfirm`), never `window.alert` |
+| A short "saved" message | `src/components/ui/useNotice.jsx` |
+| Products | `ProductCard.jsx`, `ProductGrid.jsx` |
+| The top bar on phones | `src/components/ui/MobileHeader.jsx` |
+| Icons | `src/components/ui/Icons.jsx`, no emoji |
 
-### 4.2 Status Badges
-Status pills must use semantic colors with subtle borders and 10% opacity backdrops:
-- `DELIVERED` / `COMPLETED`: `bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20`
-- `PENDING` / `PROCESSING`: `bg-amber-50 text-amber-700 ring-1 ring-amber-600/20`
-- `CANCELLED` / `REJECTED`: `bg-rose-50 text-rose-700 ring-1 ring-rose-600/20`
-
-### 4.3 Modal & Dialog Backdrops
-- All dialog backdrops must use blurred dimming: `fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs`.
-- Modal panels must have rounded-2xl corners, white background, and a dedicated close button.
-
-### 4.4 Quantity Counter Controls (`[-] [ 2 ] [+]`)
-- Clean square touch buttons (`h-8 w-8 sm:h-9 sm:w-9`) flanking an outlined numerical input.
-- Input must use `outline-none focus:border-emerald-500` and `text-center tabular-nums`.
+A field has its label above it, and an error stands under the field it is about. Status words and colours come from `StatusBadge`
+and `utils/orderProgress.js`, so an order is called the same everywhere.
 
 ---
 
-## 5. Anti-Slop Rules (Strict Design Guardrails)
+## 6. Never
 
-1. **No Neon / AI Gimmicks:** Avoid intense neon purple glows, generic AI card borders, and gratuitous 3D floating illustrations.
-2. **No Native `window.alert()`:** All notifications and confirmation dialogues must use the centralized `AlertContext` (`showAlert(...)`) modal.
-3. **Consistent Spacing:** Use strict 4px grid rhythm (`space-y-3`, `gap-2.5`, `p-4`).
-4. **No Horizontal Scroll Glitches:** Every table and data row must have responsive wrappers (`overflow-x-auto`) to prevent mobile viewports from expanding beyond 100vw.
+1. Neon, glows, gradients as decoration, floating 3D pictures, sparkles for AI.
+2. `window.alert()` or `window.confirm()`.
+3. A page that scrolls sideways on a phone, from 320 px.
+4. A price, stock or delivery time that isn't in the data.

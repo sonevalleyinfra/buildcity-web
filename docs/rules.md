@@ -6,7 +6,7 @@
 
 ## 1. DR Return & Refund Desk Mathematical Formulation
 
-When a delivered order undergoes a full or partial return at the DR Return Desk (`DrReturnsTab.jsx` / `POST /api/v1/returns`), the calculations follow a strict 3-step formula.
+When a delivered order undergoes a full or partial return at the DR Return Desk (`src/pages/dr/returns/` / `POST /api/v1/returns`), the calculations follow a strict 3-step formula.
 
 ### Rule 1.1: Non-Refundable Delivery Charge
 - **Delivery Charge (`order.deliveryFee`) is strictly NON-REFUNDABLE.**

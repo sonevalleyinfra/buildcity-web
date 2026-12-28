@@ -3,6 +3,7 @@
 export const HINDI = {
   todaysRate: "आज का भाव",
   howMuch: "कितना माल लगेगा",
+  ask: "पूछिए",
   cement: "सीमेंट",
   tmt: "सरिया",
   sand: "बालू",

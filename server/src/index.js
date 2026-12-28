@@ -23,6 +23,7 @@ const {
   reviewLimiter,
   smsCap,
 } = require("./limits");
+const { ASSISTANT_PATH, createAssistant } = require("./assistant");
 const { createCatalogCache } = require("./catalogCache");
 const { createHealthCheck } = require("./health");
 const { createSessionGuard, isCurrent } = require("./sessions");
@@ -102,6 +103,7 @@ try {
   const { setPrismaClient } = require("./pushService");
   setPrismaClient(prisma);
 } catch {}
+const assistant = createAssistant();
 const sessions = createSessionGuard(prisma);
 setSessionCheck(sessions.check);
 const PORT = process.env.PORT || 5000;
@@ -130,6 +132,8 @@ app.use(
       : {}
   )
 );
+// A photo of a list is larger than anything else that is sent as JSON
+app.use(ASSISTANT_PATH, express.json({ limit: "1mb" }));
 app.use(express.json());
 app.use(createRepeatGuard());
 
@@ -350,14 +354,17 @@ const CACHE_NEUTRAL_PREFIXES = [
   "/api/v1/reviews",
   "/api/v1/users",
   "/api/v1/vendor/fcm-token",
+  ASSISTANT_PATH,
 ];
 app.use((req, res, next) => {
   if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    // Read now: a mounted router shortens req.path while it answers
+    const { path } = req;
     res.on("finish", () => {
       if (res.statusCode >= 400 || !req.auth) return;
       // An admin or DR may just have changed a staff account (password, status, role)
       if (["ADMIN", "DR"].includes(req.auth.role)) sessions.clear();
-      if (!CACHE_NEUTRAL_PREFIXES.some((p) => req.path.startsWith(p))) invalidateCache();
+      if (!CACHE_NEUTRAL_PREFIXES.some((p) => path.startsWith(p))) invalidateCache();
     });
   }
   next();
@@ -529,6 +536,7 @@ async function buildPublicCatalog() {
     masterProducts,
     banners: dbBanners.length > 0 ? dbBanners : bannersList,
     marts,
+    assistant: assistant.isOn,
   };
 }
 const publicCatalog = createCatalogCache({ build: buildPublicCatalog, ttlMs: () => 15 * 60 * 1000 });
@@ -711,6 +719,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal, withAddress, withOrders } : null,
       banners: skipsSyncOrders ? [] : dbBanners && dbBanners.length > 0 ? dbBanners : bannersList,
       marts,
+      assistant: assistant.isOn,
     };
 
     setCached(cacheKey, data, CLOUD_SYNC_CACHE_TTL_MS);
@@ -5660,6 +5669,8 @@ app.delete("/api/v1/notifications/:id", requireAuth, requireRole("ADMIN"), async
     sendServerError(res, err);
   }
 });
+
+app.use(ASSISTANT_PATH, assistant.routes({ prisma, publicCatalog, walletSettings: getActiveWalletSettings }));
 
 // Unknown API routes return JSON instead of Express's HTML page
 app.use("/api", (req, res) => {

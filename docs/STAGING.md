@@ -53,6 +53,16 @@ npm run e2e:guard            # isolation guard unit tests
 
 Chromium, one worker, serial. The DB must be on localhost; `npm run e2e` refuses one marked `production` or `staging`. The guard in `e2e/global-setup.mjs` aborts with 0 tests unless `/api/v1/env` reports `staging` or `test`. Stop the container when done. Details: [`e2e/README.md`](../e2e/README.md).
 
+## Switch the assistant on
+
+"Ask BuildCity" is off, and nothing on the site shows it, until the API has a key. The owner makes the key in the Claude Console (with a monthly spend limit), sets `ANTHROPIC_API_KEY` on the staging API in Coolify and restarts it. Then, from any machine with this repository:
+
+```bash
+node server/scripts/tryAssistant.js
+```
+
+It asks 22 typical questions, prints the answers and says which ones are not as expected. Production has its own key and is switched on the same way.
+
 ## Read the outbox
 
 SMS and push that were not sent are kept in memory (last 200, lost on restart). ADMIN only; the route returns 404 in production:

@@ -7,10 +7,10 @@ import MobileHeader from "../../components/ui/MobileHeader";
 import NeedList from "../../components/calculator/NeedList";
 import SizeForm from "../../components/calculator/SizeForm";
 import WorkDrawing from "../../components/calculator/WorkDrawing";
+import { jobInWords, jobPath } from "../../components/calculator/jobWords";
 import { shareUrl } from "../../config/site";
 import { HINDI } from "../../data/hindiWords";
 import { WORKS, WorkIcon } from "../../data/works";
-import { feetText } from "../../utils/feet";
 import { WORK_FIELDS, estimateMaterials, startValues } from "../../utils/materialEstimate";
 import usePageTitle from "../../utils/usePageTitle";
 
@@ -39,15 +39,6 @@ function valuesFrom(params, work) {
   return values;
 }
 
-/** "Roof slab, 20 ft x 15 ft, 5 in" */
-function jobInWords(work, values) {
-  const { name } = WORKS.find((w) => w.key === work);
-  const place = values.place === "ceiling" ? "ceiling" : values.place;
-  if (work === "house") return `${name}, ${Number(values.area).toLocaleString("en-IN")} sq ft, ${values.floors === 1 ? "1 floor" : `${values.floors} floors`}`;
-  const sides = ["length", "width", "height"].filter((k) => values[k]).map((k) => feetText(values[k])).join(" x ");
-  return [name, place, sides, values.thickness && `${values.thickness} in`].filter(Boolean).join(", ");
-}
-
 export default function Calculator() {
   const [params, setParams] = useSearchParams();
   const work = WORK_FIELDS[params.get("work")] ? params.get("work") : WORKS[0].key;
@@ -70,8 +61,6 @@ export default function Calculator() {
       next.set(key, String(value));
       return next;
     }, { replace: true });
-
-  const query = new URLSearchParams({ work, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v)])) });
 
   return (
     <div data-storefront className="min-h-screen bg-white">
@@ -118,7 +107,7 @@ export default function Calculator() {
               {result && <p className="text-sm text-slate-600 tabular-nums" aria-live="polite">for {result.size.value.toLocaleString("en-IN")} {result.size.unit}</p>}
             </div>
             {result ? (
-              <NeedList key={work} needs={result.needs} title={jobInWords(work, values)} link={shareUrl(`/calculator?${query}`)} />
+              <NeedList key={work} needs={result.needs} title={jobInWords(work, values)} link={shareUrl(jobPath(work, values))} />
             ) : (
               <p className="rounded-2xl bg-cement-50 px-5 py-8 text-center text-[15px] text-slate-600">Enter the missing size to see the list.</p>
             )}

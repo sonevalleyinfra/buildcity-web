@@ -166,7 +166,9 @@ test("admin: a broadcast asks first, keeps the text when it fails, and arrives a
 test("admin: status and actions are on screen at 360 and 1280 px, and a customer's sheet closes with Escape", async ({ page }, info) => {
   await signIn(page, ADMIN, /\/admin/);
   const fits = async (locator, width) => {
-    const box = await locator.boundingBox();
+    // Fresh orders can replace the row at any moment, and an element that has just gone has no box
+    let box = null;
+    await expect.poll(async () => (box = await locator.boundingBox())).not.toBeNull();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     return box;

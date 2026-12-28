@@ -14,6 +14,8 @@ const DEFAULT_DB = "postgresql://postgres:DUMMYPASS@127.0.0.1:5436/buildcity_e2e
 const dbUrl = process.env.DATABASE_URL || DEFAULT_DB;
 const apiPort = process.env.E2E_API_PORT || "5056";
 const webPort = process.env.E2E_WEB_PORT || "4173";
+// Where spec 29 answers in place of the AI service, so the assistant is switched on without a key and without cost
+const assistantPort = process.env.E2E_ASSISTANT_PORT || "5059";
 const apiURL = `http://127.0.0.1:${apiPort}`;
 const baseURL = `http://127.0.0.1:${webPort}`;
 
@@ -109,6 +111,8 @@ const apiEnv = {
   SMS_USERNAME: "test",
   SMS_APIKEY: "test",
   SMS_RELAY_SECRET: "",
+  ANTHROPIC_API_KEY: "e2e",
+  ANTHROPIC_BASE_URL: `http://127.0.0.1:${assistantPort}`,
   NODE_ENV: "test",
   APP_ENV: "test",
 };
@@ -143,7 +147,7 @@ await waitFor(baseURL, "web preview");
 const pw = spawnSync("npx", ["playwright", "test", "-c", "e2e/playwright.config.mjs", ...process.argv.slice(2)], {
   cwd: root,
   stdio: "inherit",
-  env: { ...process.env, ...passwords, E2E_BASE_URL: baseURL, E2E_API_URL: apiURL },
+  env: { ...process.env, ...passwords, E2E_BASE_URL: baseURL, E2E_API_URL: apiURL, E2E_ASSISTANT_PORT: assistantPort },
 });
 stopAll();
 process.exit(pw.status ?? 1);

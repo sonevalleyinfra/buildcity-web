@@ -20,6 +20,7 @@ import Cart from "./pages/customer/Cart";
 import {
   Addresses,
   AdminDashboard,
+  Ask,
   Calculator,
   Checkout,
   DrDashboard,
@@ -181,10 +182,10 @@ function StorefrontMobileNav() {
     pathname === "/login" ||
     pathname === "/register" ||
     pathname === "/checkout";
-  // A product page keeps its price and buttons there instead
-  const hasBuyBar = pathname.startsWith("/product/");
+  // A product page keeps its price and buttons there instead, the assistant its writing box
+  const hasOwnBar = pathname.startsWith("/product/") || pathname === "/ask";
 
-  if (isDashboardOrAuth || hasBuyBar || isVendorApp) return null;
+  if (isDashboardOrAuth || hasOwnBar || isVendorApp) return null;
 
   // On a phone, a cart with something in it keeps its total and checkout button there
   return <BottomNav className={pathname === "/cart" && count > 0 ? "max-md:hidden" : ""} />;
@@ -245,6 +246,7 @@ export default function App() {
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
                   <Route path="/mart/:slug" element={isVendorApp ? <VendorRoot /> : <Mart />} />
                   <Route path="/calculator" element={isVendorApp ? <VendorRoot /> : <Calculator />} />
+                  <Route path="/ask" element={isVendorApp ? <VendorRoot /> : <Ask />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
                   <Route path="/services" element={isVendorApp ? <VendorRoot /> : <ServicesHub />} />
                   <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />

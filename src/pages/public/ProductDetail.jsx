@@ -12,7 +12,7 @@ import ProductReviews, { useReviews } from "../../components/product/ProductRevi
 import LooseBuyPanel from "../../components/tmt/LooseBuyPanel";
 import TmtBuyPanel from "../../components/tmt/TmtBuyPanel";
 import EmptyState from "../../components/ui/EmptyState";
-import { ChevronRightIcon, PackageIcon, RefreshIcon, RupeeIcon, StarIcon, TruckIcon, WhatsAppIcon } from "../../components/ui/Icons";
+import { ChatIcon, ChevronRightIcon, PackageIcon, RefreshIcon, RupeeIcon, StarIcon, TruckIcon, WhatsAppIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";
 import ProductShelf from "../../components/ui/ProductShelf";
 import RowLink from "../../components/ui/RowLink";
@@ -64,7 +64,7 @@ export default function ProductDetail() {
 }
 
 function Product({ product, inDistrict }) {
-  const { products } = useStorefront();
+  const { products, assistantOpen } = useStorefront();
   const { region } = useRegion();
   const [reviews, addReview] = useReviews(product.id);
   const district = region?.name || "your district";
@@ -132,6 +132,11 @@ function Product({ product, inDistrict }) {
                 ))}
               </dl>
               {product.description?.trim() && <p className="selectable-text mt-4 whitespace-pre-line text-[15px] leading-relaxed text-slate-700">{product.description.trim()}</p>}
+              {assistantOpen && (
+                <RowLink to={`/ask?q=${encodeURIComponent(`${product.name}: `)}`} title="A question about it?" icon={<ChatIcon className="h-7 w-7" />} className="mt-5">
+                  Ask BuildCity, in Hindi or English
+                </RowLink>
+              )}
             </section>
 
             <ProductReviews product={product} reviews={reviews} rating={rating} onAdd={addReview} />

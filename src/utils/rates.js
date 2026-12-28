@@ -3,7 +3,7 @@
 import { HINDI } from "../data/hindiWords.js";
 import { isAvailable } from "./availability.js";
 import { martProducts } from "./categoryMarts.js";
-import { isCementBag, looseKind } from "./materialKinds.js";
+import { isBuildingCement, looseKind } from "./materialKinds.js";
 import { countLabel, rupees } from "./priceDisplay.js";
 import { cheapestPack, isPackOnly, packRateOf } from "./productPacks.js";
 import { maxTins, parseTinMl, sellableTins, tinLabel } from "./paintPricing.js";
@@ -11,7 +11,7 @@ import { findSize, isLoose, lowestSize, round2, sellableSizes, sizeText } from "
 
 // The lowest rate for one product and the least one has to buy to get it: { rate, min }, or null when it is sold in another unit
 function cementOffer(product) {
-  if (!isCementBag(product.unit)) return null;
+  if (!isBuildingCement(product)) return null;
   if (!isPackOnly(product)) return { rate: Number(product.price), min: null };
   const best = cheapestPack(product);
   return { rate: packRateOf(best).price, min: countLabel(best.qty, "bag") };

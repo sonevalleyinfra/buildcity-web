@@ -20,9 +20,13 @@ const {
   partnerOtpLimiter,
   partnerOtpIpLimiter,
   partnerLoginLimiter,
+  partnerLoginIpLimiter,
   reviewLimiter,
+  checkoutLimiter,
+  MAX_WAITING_ORDERS,
   smsCap,
 } = require("./limits");
+const { fewAtOnce } = require("./fewAtOnce");
 const { ASSISTANT_PATH, createAssistant } = require("./assistant");
 const { createCatalogCache } = require("./catalogCache");
 const { createHealthCheck } = require("./health");
@@ -33,6 +37,7 @@ const { WalletAdjustError, adjustWallet, readWalletBalance } = require("./wallet
 const {
   OTP_TTL_MS,
   OTP_GENERIC_ERROR,
+  STAFF_NUMBER_ERROR,
   ALLOWED_OTP_TYPES,
   normalizePhone,
   isValidPhoneInput,
@@ -730,8 +735,10 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
   }
 });
 
+const checkPassword = fewAtOnce({ atOnce: 2, waiting: 40 });
+
 // Password Login Endpoint — Phone & Password Login for Admin, DR, and Vendor Partners
-app.post("/api/v1/auth/vendor/login", partnerLoginLimiter, async (req, res) => {
+app.post("/api/v1/auth/vendor/login", partnerLoginIpLimiter, partnerLoginLimiter, async (req, res) => {
   try {
     const { phone, password, fcmToken } = req.body;
     if (!phone || !password) {
@@ -769,7 +776,8 @@ app.post("/api/v1/auth/vendor/login", partnerLoginLimiter, async (req, res) => {
 
     // One generic 401 for every failure: unknown phone, wrong password, disabled/deleted/suspended accounts.
     // Only the right password learns that the shop is waiting for approval.
-    const decision = await decidePartnerLogin({ phone10, password: cleanPassword, user, dr, vendor }, (p, h) => bcrypt.compare(p, h));
+    const { busy, value: decision } = await checkPassword(() => decidePartnerLogin({ phone10, password: cleanPassword, user, dr, vendor }, (p, h) => bcrypt.compare(p, h)));
+    if (busy) return res.status(503).json({ error: "Many people are signing in right now. Please try again in a moment." });
     if (decision.pending) {
       return res.status(403).json({ error: "Your BuildCity Partner application is waiting for approval. You can sign in once our team approves it.", code: "PENDING_APPROVAL" });
     }
@@ -1517,7 +1525,7 @@ app.post("/api/v1/wallet/validate-code", async (req, res) => {
     const clean = String(code).trim().toUpperCase();
     const referrer = await prisma.user.findFirst({
       where: { referralCode: clean },
-      select: { id: true, name: true, phone: true },
+      select: { id: true },
     }).catch(() => null);
 
     if (!referrer) {
@@ -1529,7 +1537,8 @@ app.post("/api/v1/wallet/validate-code", async (req, res) => {
     res.json({
       valid: true,
       code: clean,
-      referrerName: referrer.name || "BuildCity Member",
+      // Never the customer's name: anybody can ask this. Older apps show the text.
+      referrerName: "BuildCity Member",
       rewardAmount: settings.refereeReward,
     });
   } catch (err) {
@@ -1588,7 +1597,7 @@ app.post("/api/v1/auth/otp/request", otpRequestIpLimiter, otpRequestLimiter, asy
       return res.status(plan.status).json(plan.body);
     }
 
-    if (!smsCap.take()) {
+    if (!smsCap.take({ isNew: !existingUser })) {
       return res.status(503).json({ error: "We can't send OTPs right now. Please try again after some time." });
     }
 
@@ -1620,6 +1629,8 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
   const phone10 = normalizePhone(phone);
   if (phone10.length !== 10) return res.status(400).json({ error: "Phone and OTP required" });
   const code = String(otp).trim();
+  // Older apps send the name along. One that can't be used is left out: the customer is asked for it afterwards.
+  const newName = nameError(name) ? "" : realName(name);
 
   try {
     const row = await checkOtp(prisma, phone10, code);
@@ -1640,18 +1651,13 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
 
     // Block Staff accounts if found
     if (user && ["ADMIN", "DR", "VENDOR"].includes(user.role)) {
-      return res.status(403).json({
-        error: "Vendor, DR, and Admin accounts cannot log in using Mobile OTP. Please click 'Partner Login (Password)' at the bottom.",
-        isStaffBlocked: true,
-      });
+      return res.status(403).json({ error: STAFF_NUMBER_ERROR, isStaffBlocked: true });
     }
 
     if (user) {
       // If customer provided a new/updated name during registration, save it
       const updates = {};
-      if (name && name.trim().length >= 2 && user.name !== name.trim()) {
-        updates.name = name.trim();
-      }
+      if (newName && user.name !== newName) updates.name = newName;
       if (req.body.preferredRegionId && !user.preferredRegionId) {
         updates.preferredRegionId = req.body.preferredRegionId;
         updates.preferredRegionName = req.body.preferredRegionName || "Varanasi";
@@ -1667,7 +1673,7 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
       }
     } else {
       // Create new user in DB with exact Name, preferred region, and referral code
-      const customerName = name && name.trim().length >= 2 ? name.trim() : `Customer ${phone10.slice(-4)}`;
+      const customerName = newName || `Customer ${phone10.slice(-4)}`;
       const myRefCode = await generateUniqueReferralCode();
 
       // Check if a valid referral code was passed during signup
@@ -1680,7 +1686,7 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
         }).catch(() => null);
         if (referrerUser && referrerUser.id) {
           referrerId = referrerUser.id;
-          console.log(`🤝 Linked new customer (${phone10}) to referrer ${referrerId}`);
+          console.log(`🤝 Linked a new customer to referrer ${referrerId}`);
         }
       }
 
@@ -1703,7 +1709,7 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
     return res.json({
       success: true,
       token,
-      user,
+      user: stripPasswords(user),
     });
   } catch (err) {
     sendServerError(res, err, "OTP verify");
@@ -1750,7 +1756,7 @@ app.get("/api/v1/users/me", requireAuth, async (req, res) => {
       if (!dr) return res.status(401).json(SESSION_EXPIRED_BODY);
 
       if (dr || user) {
-        const safeDr = dr ? (({ password, ...rest }) => rest)(dr) : null;
+        const safeDr = stripPasswords(dr);
         const baseUser = user || dr?.user || {};
         const { password: _dp, ...safeUser } = baseUser;
         const drPayload = {
@@ -1789,7 +1795,7 @@ app.get("/api/v1/users/me", requireAuth, async (req, res) => {
       if (!vendor) return res.status(401).json(SESSION_EXPIRED_BODY);
 
       if (vendor || user) {
-        const safeVendor = vendor ? (({ password, ...rest }) => rest)(vendor) : null;
+        const safeVendor = stripPasswords(vendor);
         const baseUser = user || vendor?.user || {};
         const { password: _vp, ...safeUser } = baseUser;
         const vendorPayload = {
@@ -2342,7 +2348,7 @@ app.post("/api/v1/vendors", requireAuth, requireRole("ADMIN", "DR"), async (req,
       return res.status(400).json({ error: "Could not locate or create a valid Region in DB" });
     }
 
-    const plan = await planStaffAccount(prisma, { model: "vendor", phone10, confirmConvert: req.body.confirmConvert, label: "vendor" });
+    const plan = await planStaffAccount(prisma, { model: "vendor", phone10, confirmConvert: req.body.confirmConvert, label: "vendor", mayConvert: req.auth.role === "ADMIN" });
     if (plan.error) return res.status(409).json(plan.error);
 
     const cleanShopName = shopName.trim();
@@ -2605,7 +2611,7 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
       return vendor;
     });
 
-    console.log(`✅ New Partner Registration Request: ${newVendor.shopName} (${newVendor.phone}, Region: ${validRegion.name})`);
+    console.log(`✅ New Partner Registration Request: ${newVendor.shopName} (${newVendor.id}, Region: ${validRegion.name})`);
     return res.status(201).json({
       success: true,
       message: "Application submitted successfully! Your account will be activated once approved by BuildCity Admin.",
@@ -2659,7 +2665,7 @@ app.post("/api/v1/auth/vendor/forgot-password", partnerOtpIpLimiter, partnerOtpL
     });
 
     sessions.clear();
-    console.log(`🔐 Password successfully reset via OTP for mobile: ${phone10}`);
+    console.log(`🔐 Password reset with an OTP for user ${user.id}`);
     return res.json({ success: true, message: "Password reset successful! You can now log in with your new password." });
   } catch (err) {
     sendStaffError(res, err, "Reset Password");
@@ -4631,8 +4637,8 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Authenticated user not found", invalidSession: true });
     }
 
-    const regName = city || "Mirzapur";
-    const streetClean = (street || "Main Delivery Address").trim();
+    const regName = String(city || "Varanasi");
+    const streetClean = String(street ?? "").trim();
     const existingAddr = await prisma.address.findFirst({
       where: {
         userId: targetUser.id,
@@ -4643,10 +4649,10 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       include: { region: true },
     }).catch(() => null);
 
-    const badAddress = addressError(
-      { phone: phone || undefined, pincode: pincode || undefined, street: street ? streetClean : undefined },
-      existingAddr ? { ...existingAddr, street: streetClean } : {}
-    );
+    // The same place saved again may leave out what is already known; a new one needs all of it
+    const badAddress = existingAddr
+      ? addressError({ fullName, phone: phone || undefined, pincode: pincode || undefined }, existingAddr)
+      : addressError({ fullName, phone: phone || undefined, pincode: pincode ?? "", street: streetClean, city: regName, state });
     if (badAddress) return res.status(400).json({ error: badAddress });
 
     // Auto-update customer profile name in DB if name was previously default or placeholder
@@ -4717,13 +4723,13 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
         street: streetClean,
         city: regName,
         state: state || "Uttar Pradesh",
-        pincode: pincode || "221001",
+        pincode: String(pincode).trim(),
         isDefault: shouldBeDefault,
       },
       include: { region: true },
     });
 
-    console.log("✓ Address successfully saved into Supabase public.addresses table:", newAddress.id, newAddress.street);
+    console.log("✓ Address saved:", newAddress.id);
     res.status(201).json(newAddress);
   } catch (err) {
     console.error("POST /api/v1/addresses error:", err.message);
@@ -4802,7 +4808,7 @@ async function findOrdersByKey(idempotencyKey) {
   return withVendorNames(orders.sort((a, b) => a.idempotencyKey.length - b.idempotencyKey.length || (a.idempotencyKey < b.idempotencyKey ? -1 : 1)));
 }
 
-app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
+app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checkoutLimiter, async (req, res) => {
   let targetCustomerId = null;
   try {
     // Prices, coupon discount and delivery fee are always computed here; amounts sent by the client are ignored
@@ -4814,6 +4820,10 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (items.length > 100) {
       return res.status(400).json({ error: "Too many items in one order." });
     }
+    // The key is also searched for, so it may hold nothing that means something in a search
+    if (idempotencyKey && !/^[\w-]{1,100}$/.test(String(idempotencyKey))) {
+      return res.status(400).json({ error: "This order could not be read. Please open your cart and order again." });
+    }
 
     // 1. The order always belongs to the authenticated account (never a customerId from the body)
     // No .catch on the reads below: a database error must be a 5xx the customer can retry, never a logout or a changed order
@@ -4821,7 +4831,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (!targetUser && req.auth.phone) {
       targetUser = await prisma.user.findUnique({ where: { phone: req.auth.phone } });
     }
-    if (!targetUser || !isActiveStatus(targetUser.status)) {
+    if (!targetUser || !isActiveStatus(targetUser.status) || targetUser.role !== "CUSTOMER") {
       return res.status(401).json({ error: "Session expired. Please log in again.", invalidSession: true });
     }
     targetCustomerId = targetUser.id;
@@ -4839,6 +4849,11 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     const orderName = realName(sentAddress.fullName) || realName(sentAddress.name) || realName(targetUser.name);
     if (!orderName) {
       return res.status(400).json({ error: "Please add your name to place this order.", code: "DETAILS_REQUIRED" });
+    }
+
+    const waiting = await prisma.order.count({ where: { customerId: targetCustomerId, status: "PENDING" } });
+    if (waiting >= MAX_WAITING_ORDERS) {
+      return res.status(429).json({ error: `The shops haven't accepted ${waiting} of your orders yet. Please wait for them, or call or WhatsApp us to order more.` });
     }
 
     // Region list is near-static; cache briefly (catalog mutations clear it)
@@ -5105,49 +5120,38 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     // Whole paise, as the cart adds them up: 22.65 x 90 is 2038.50, not 2038.4999
     const materialsSubtotal = round2(validatedItems.reduce((sum, vi) => sum + vi.totalPrice, 0));
 
-    // 4. Address Save / Link Logic
+    // 4. Address: one the customer has saved, or a new one. The driver needs all of it, so nothing is filled in here.
     let addressId = null;
-    if (req.body.address || req.body.districtName || req.body.regionId) {
-      const addrObj = req.body.address || {};
-      const streetStr = String(typeof addrObj === "string" ? addrObj : (addrObj.street || addrObj.line || addrObj.address || "Main Site Delivery Address"));
-      const phoneStr = typeof addrObj === "object" ? (addrObj.phone || targetUser.phone || "") : (targetUser.phone || "");
-      const cityStr = targetRegionName;
+    const street = String(sentAddress.street || sentAddress.line || "").trim();
+    if (reg) {
+      const savedAddress = await prisma.address.findFirst({
+        where: {
+          userId: targetCustomerId,
+          archivedAt: null,
+          street: { equals: street, mode: "insensitive" },
+          city: { equals: targetRegionName, mode: "insensitive" },
+        },
+      });
 
-      if (reg && reg.id) {
-        let existingAddress = await prisma.address.findFirst({
-          where: {
-            userId: targetCustomerId,
-            archivedAt: null,
-            street: { equals: streetStr.trim(), mode: "insensitive" },
-            city: { equals: cityStr.trim(), mode: "insensitive" },
-          },
-        });
-
-        if (existingAddress) {
-          addressId = existingAddress.id;
-          // Saved before the customer gave a name; orders already placed keep the old details
-          if (!realName(existingAddress.fullName)) await editAddress(prisma, existingAddress, { fullName: orderName });
-        } else {
-          const badPhone = addressError({ phone: phoneStr || undefined });
-          if (badPhone) throw new ClientError(badPhone);
-          const createdAddress = await prisma.address.create({
-            data: {
-              userId: targetCustomerId,
-              regionId: reg.id,
-              fullName: orderName,
-              phone: String(phoneStr),
-              street: streetStr,
-              city: cityStr,
-              state: typeof addrObj === "object" ? (addrObj.state || "Uttar Pradesh") : "Uttar Pradesh",
-              pincode: typeof addrObj === "object" ? String(addrObj.pincode || "221001") : "221001",
-              isDefault: false,
-            },
-          });
-          addressId = createdAddress.id;
-        }
+      if (savedAddress) {
+        addressId = savedAddress.id;
+        // Saved before the customer gave a name; orders already placed keep the old details
+        if (!realName(savedAddress.fullName)) await editAddress(prisma, savedAddress, { fullName: orderName });
+      } else {
+        const place = {
+          fullName: orderName,
+          phone: String(sentAddress.phone || targetUser.phone || ""),
+          street,
+          city: targetRegionName,
+          state: String(sentAddress.state || "Uttar Pradesh"),
+          pincode: String(sentAddress.pincode ?? "").trim(),
+        };
+        const badAddress = addressError(place);
+        if (badAddress) throw new ClientError(badAddress);
+        addressId = (await prisma.address.create({ data: { ...place, userId: targetCustomerId, regionId: reg.id, isDefault: false } })).id;
       }
-      if (!addressId) throw new ClientError("Your delivery address could not be saved. Please try again.", 503);
     }
+    if (!addressId) throw new ClientError("Your delivery address could not be saved. Please try again.", 503);
 
     // Delivery fee: the district's base charge, same rule as the checkout screen (req.body.deliveryFee is ignored)
     let calculatedDeliveryFee = districtFee(reg);
@@ -5344,7 +5348,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       },
       address: {
         id: addressId,
-        street: req.body.address?.street || "Main Site Delivery Address",
+        street,
         city: targetRegionName,
         region: reg,
       },

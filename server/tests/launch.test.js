@@ -34,6 +34,41 @@ function sign(claims) {
   return require("jsonwebtoken").sign(claims, process.env.JWT_SECRET.trim(), { expiresIn: "15d" });
 }
 
+// Who may order, how much, and what an answer may tell
+async function customersOnly(ids) {
+  const phone = "8000007701";
+  await addOtp(phone);
+  const signUp = await req("POST", "/auth/otp/verify", { body: { phone, otp: "123456", name: "x".repeat(500) } });
+  const token = signUp.body.token;
+  const me = await userOf(phone);
+  ok(signUp.status === 200 && !JSON.stringify(signUp.body).includes('"password"') && me.name === "Customer 7701", "OTP login: no password field, and a name that can't be used is left out", signUp.body);
+  await prisma.user.update({ where: { id: me.id }, data: { name: "Asha Devi", referralCode: "ASHA7701" } });
+  const code = await req("POST", "/wallet/validate-code", { body: { code: "asha7701" } });
+  ok(code.body.valid === true && !/Asha|8000007701/.test(JSON.stringify(code.body)), "referral code: valid, without the customer's name", code.body);
+
+  const place = { fullName: "Asha Devi", street: "12 Limit Road", pincode: "221005" };
+  const order = (address, more = {}, who = token) => req("POST", "/orders/checkout", { token: who, body: { items: [{ id: ids.la, quantity: 1 }], regionId: ids.reg, address, ...more } });
+  const refused = async (name, answer, pattern, status = 400) => {
+    const r = await answer;
+    ok(r.status === status && pattern.test(r.body.error) && (await prisma.order.count({ where: { customerId: me.id } })) === 0, `checkout: ${name}`, r);
+  };
+  await refused("a new address needs a pincode", order({ ...place, pincode: "" }), /pincode/i);
+  await refused("and a street", order({ ...place, street: "" }), /address/i);
+  await refused("a very long address is refused", order({ ...place, street: "x".repeat(301) }), /shorter/);
+  await refused("a key with other signs is refused", order(place, { idempotencyKey: "a%b" }), /could not be read/);
+  const partner = sign({ sub: (await userOf("9000000001")).id, role: "VENDOR", phone: "9000000001", tv: (await userOf("9000000001")).tokenVersion });
+  ok((await order(place, {}, partner)).status === 403, "checkout: only customers order");
+
+  const most = Number(process.env.MAX_WAITING_ORDERS);
+  await prisma.order.createMany({ data: Array.from({ length: most }, () => ({ customerId: me.id, totalAmount: 1, status: "PENDING" })) });
+  const full = await order(place);
+  ok(full.status === 429 && /haven't accepted/.test(full.body.error), "checkout: too many orders without an answer from a shop", full.body);
+  await prisma.order.updateMany({ where: { customerId: me.id }, data: { status: "CANCELLED" } });
+  const placed = await order(place);
+  ok(placed.status === 201, "checkout: open again once they are settled", placed.body);
+  await prisma.order.deleteMany({ where: { customerId: me.id, status: "CANCELLED" } });
+}
+
 async function passwordReset(ids) {
   // ADMIN on the shared number, and an ADMIN / customer / suspended vendor on test numbers
   const hash = (await userOf("9999999999")).password;
@@ -134,7 +169,7 @@ async function sessionsAndHiccups(ids, admin, cust) {
   await prisma.user.update({ where: { id: ids.c1 }, data: { tokenVersion: 7 } });
   ok((await req("GET", "/users/me", { token: cust })).status === 200, "sessions: a customer whose version differs stays logged in");
 
-  const order = { items: [{ id: ids.lb, quantity: 1 }], address: { street: "9 Ghat Road", fullName: "C", phone: "8000000001" }, regionId: ids.reg };
+  const order = { items: [{ id: ids.lb, quantity: 1 }], address: { street: "9 Ghat Road", fullName: "C", phone: "8000000001", pincode: "221001" }, regionId: ids.reg };
   const checkout = () => req("POST", "/orders/checkout", { token: cust, body: order });
   const count = () => prisma.order.count({ where: { customerId: ids.c1 } });
   const before = await count();
@@ -204,6 +239,8 @@ async function walletAndReviews(ids, admin, cust, orderId) {
   await catalogue(ids, admin, cust);
   const orderId = await sessionsAndHiccups(ids, admin, cust);
   await walletAndReviews(ids, admin, cust, orderId);
+
+  await customersOnly(ids);
 
   // The script signs out open admin sessions
   execFileSync("node", [path.join(__dirname, "../scripts/setAdminPassword.js"), NEW_PASSWORD], { stdio: "ignore" });

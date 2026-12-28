@@ -17,6 +17,10 @@ const STAFF_ERRORS = Object.freeze({
   PHONE_IN_USE_STAFF: Object.freeze({ error: "This mobile number belongs to a staff account.", code: "PHONE_IN_USE_STAFF" }),
   ACCOUNT_DISABLED: Object.freeze({ error: "This mobile number belongs to a disabled account.", code: "ACCOUNT_DISABLED" }),
   STAFF_DISABLED: Object.freeze({ error: "This account was deleted.", code: "STAFF_DISABLED" }),
+  CUSTOMER_NUMBER: Object.freeze({
+    error: "This number has a customer account. Ask the owner to register the shop on the partner page, where an OTP confirms the number.",
+    code: "CUSTOMER_NUMBER",
+  }),
   INVALID_STATUS: Object.freeze({ error: "Invalid status.", code: "INVALID_STATUS" }),
 });
 
@@ -123,13 +127,16 @@ function stripPasswords(row) {
 }
 
 // Checks for POST /drs and POST /vendors. Returns { error } (409 body) or { existing } (a CUSTOMER to convert, or null).
-async function planStaffAccount(db, { model, phone10, confirmConvert, label }) {
+// mayConvert: a customer's orders, addresses and wallet go with the account, and whoever converts it sets the password.
+// So only the customer (with an OTP) or an admin may do it, never a DR.
+async function planStaffAccount(db, { model, phone10, confirmConvert, label, mayConvert = true }) {
   const live = await db[model].findFirst({ where: { phone: phone10, disabledAt: null }, select: { id: true } });
   if (live) return { error: STAFF_ERRORS.PHONE_IN_USE };
   const existing = await db.user.findUnique({ where: { phone: phone10 } });
   if (!existing) return { existing: null };
   if (phone10 === ADMIN_PHONE || existing.role !== "CUSTOMER") return { error: STAFF_ERRORS.PHONE_IN_USE_STAFF };
   if (!isActiveStatus(existing.status)) return { error: STAFF_ERRORS.ACCOUNT_DISABLED };
+  if (!mayConvert) return { error: STAFF_ERRORS.CUSTOMER_NUMBER };
   if (confirmConvert !== true) {
     return {
       error: {

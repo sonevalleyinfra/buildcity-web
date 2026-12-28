@@ -21,7 +21,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
     const r = await fetch(BASE + p, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json().catch(() => null) };
   };
-  const buy = (token, items, extra = {}) => req("POST", "/orders/checkout", token, { items, regionId: ids.reg, ...extra });
+  const buy = (token, items, extra = {}) => req("POST", "/orders/checkout", token, { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" }, ...extra });
   const a = (quantity) => ({ id: ids.la, name: "Cement Bag", quantity });
   const b = (quantity) => ({ id: ids.lb, name: "Cement Bag", quantity });
   const setStatus = (id, status, token = admin) => req("PATCH", `/orders/${id}/status`, token, { status });
@@ -144,7 +144,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const spare = (await req("POST", "/addresses", c1, { ...site, street: "9 Unused Lane" })).body;
   const delivery = async (id) => { const { address: d } = await prisma.order.findUnique({ where: { id }, include: { address: true } }); return d && [d.fullName, d.phone, d.street, d.pincode].join("|"); };
   const original = "Site One|8000000001|1 Old Road|221001";
-  const list = async () => (await req("GET", "/addresses/me", c1)).body.map((x) => x.street).filter((x) => !x.startsWith("Main Site")).sort().join(); // checkouts without an address save that one
+  const list = async () => (await req("GET", "/addresses/me", c1)).body.map((x) => x.street).filter((x) => !x.startsWith("12 Test Road")).sort().join(); // where buy() sends its orders
   ok((await delivery(sent)) === original, "the order is sent to the saved address", await delivery(sent));
   const edited = await req("PUT", `/addresses/${saved.id}`, c1, { street: "2 New Road", phone: "8111111111" });
   ok(edited.status === 200 && edited.body.id === saved.id && edited.body.street === "2 New Road" && (await delivery(sent)) === original, "editing the address leaves the order as it was", await delivery(sent));

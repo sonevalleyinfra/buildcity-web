@@ -21,6 +21,9 @@ const env = {
   SMS_RELAY_SECRET: "",
   NODE_ENV: "test",
   APP_ENV: "test",
+  // The suites place many orders for the same customers; launch.test.js checks the second one
+  CHECKOUT_HOURLY_MAX: "1000",
+  MAX_WAITING_ORDERS: "200",
   // assistant.test.js answers in place of the AI service on the next port
   ANTHROPIC_API_KEY: "test",
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${Number(port) + 1}`,

@@ -2,7 +2,7 @@
 // many customers (and mobile networks share addresses too). Forwarded-for headers can be forged by direct callers, so
 // they are not used. Per-IP limits are therefore only a high backstop; the real limits are per phone or per account,
 // plus one cap on all SMS sent per hour.
-const rateLimit = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const { normalizePhone } = require("./otp");
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -15,6 +15,8 @@ function envLimit(name, fallback) {
 
 const limiter = (options) => rateLimit({ standardHeaders: true, legacyHeaders: false, validate: false, ...options });
 const phoneOf = (req) => normalizePhone(req.body?.phone);
+// One IPv6 customer has a whole range of addresses, so the range is counted
+const addressOf = (req) => ipKeyGenerator(String(req.ip));
 // A request without a full phone number is refused by the route itself, so it must not use up a shared limit
 const noPhone = (req) => phoneOf(req).length !== 10;
 
@@ -29,7 +31,7 @@ const otpRequestLimiter = limiter({
 const otpRequestIpLimiter = limiter({
   windowMs: HOUR_MS,
   max: envLimit("OTP_IP_HOURLY_MAX", 1000),
-  keyGenerator: (req) => String(req.ip),
+  keyGenerator: addressOf,
   message: { error: "Too many OTP requests. Please try again after an hour." },
 });
 
@@ -55,7 +57,7 @@ const partnerOtpLimiter = limiter({
 const partnerOtpIpLimiter = limiter({
   windowMs: QUARTER_MS,
   max: 300,
-  keyGenerator: (req) => String(req.ip),
+  keyGenerator: addressOf,
   message: { error: "Too many attempts. Please try again after 15 minutes." },
 });
 
@@ -63,7 +65,15 @@ const partnerOtpIpLimiter = limiter({
 const partnerLoginLimiter = limiter({
   windowMs: QUARTER_MS,
   max: 10,
-  keyGenerator: (req) => `${req.ip}|${phoneOf(req)}`,
+  keyGenerator: (req) => `${addressOf(req)}|${phoneOf(req)}`,
+  skipSuccessfulRequests: true,
+  message: { error: "Too many login attempts. Please try again after 15 minutes." },
+});
+// The same from one address with many numbers. High, because all shops can come from one address (see above).
+const partnerLoginIpLimiter = limiter({
+  windowMs: QUARTER_MS,
+  max: 300,
+  keyGenerator: addressOf,
   skipSuccessfulRequests: true,
   message: { error: "Too many login attempts. Please try again after 15 minutes." },
 });
@@ -76,6 +86,18 @@ const reviewLimiter = limiter({
   message: { error: "Too many reviews in a short time. Please try again after an hour." },
 });
 
+// Orders placed by one customer. A try that is refused, say because a price has changed, doesn't count.
+const createCheckoutLimiter = (max) => limiter({
+  windowMs: HOUR_MS,
+  max,
+  keyGenerator: (req) => `checkout:${req.auth.userId}`,
+  skipFailedRequests: true,
+  message: { error: "That is a lot of orders in one hour. Please call or WhatsApp us, and we will help you with the rest." },
+});
+const checkoutLimiter = createCheckoutLimiter(envLimit("CHECKOUT_HOURLY_MAX", 20));
+// Orders of one customer that no shop has accepted yet
+const MAX_WAITING_ORDERS = envLimit("MAX_WAITING_ORDERS", 25);
+
 // "Something is wrong with this answer". A visitor's address is shared by many people.
 const assistantReportLimiter = limiter({
   windowMs: HOUR_MS,
@@ -85,21 +107,24 @@ const assistantReportLimiter = limiter({
 });
 
 // Counts every SMS this server sends in an hour. take() is false once the cap is reached.
+// Numbers without an account can use only a part of it, so nobody can lock out the customers and shops who have one.
+const SHARE_FOR_NEW_NUMBERS = 0.8;
 function createSmsCap({ max, now = Date.now, log = console }) {
   let startedAt = now();
   let sent = 0;
   let refused = 0;
   return {
-    take() {
+    take({ isNew = false } = {}) {
       if (now() - startedAt >= HOUR_MS) {
         startedAt = now();
         sent = 0;
         refused = 0;
       }
-      if (sent >= max) {
+      const limit = isNew ? Math.floor(max * SHARE_FOR_NEW_NUMBERS) : max;
+      if (sent >= limit) {
         refused++;
         if (refused === 1 || refused % 50 === 0) {
-          log.error(`[SMS ALERT] Hourly cap of ${max} SMS reached: OTPs are NOT being sent (${refused} refused). Raise SMS_HOURLY_CAP if this is real traffic.`);
+          log.error(`[SMS ALERT] Hourly cap of ${limit} SMS reached${isNew ? " for new numbers" : ""}: OTPs are NOT being sent (${refused} refused). Raise SMS_HOURLY_CAP if this is real traffic.`);
         }
         return false;
       }
@@ -118,7 +143,11 @@ module.exports = {
   partnerOtpLimiter,
   partnerOtpIpLimiter,
   partnerLoginLimiter,
+  partnerLoginIpLimiter,
   reviewLimiter,
+  createCheckoutLimiter,
+  checkoutLimiter,
+  MAX_WAITING_ORDERS,
   assistantReportLimiter,
   createSmsCap,
   smsCap,

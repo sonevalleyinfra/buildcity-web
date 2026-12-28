@@ -16,6 +16,7 @@ import { API_BASE_URL } from "../../config/api";
 import { indiaDay } from "../../utils/indiaDay";
 import { formatOrderNumber } from "../../utils/formatId";
 import { checkAddress } from "../../utils/addressCheck";
+import { checkoutAddresses } from "../../utils/checkoutAddresses";
 import { realName } from "../../utils/customerName";
 import SlideSheet from "../../components/ui/SlideSheet";
 import DetailsForm from "../../components/auth/DetailsForm";
@@ -190,38 +191,7 @@ export default function Checkout() {
   // Logged in user ke saved addresses load karne ka hook
   useEffect(() => {
     const activeRegion = region?.name || "Varanasi";
-    const cleanContext = (contextAddresses || []).map((ca) => {
-      let city = ca.city || ca.districtName;
-      if (!city) {
-        if (/mirzapur/i.test(ca.line || ca.street || "")) city = "Mirzapur";
-        else if (/varanasi/i.test(ca.line || ca.street || "")) city = "Varanasi";
-        else city = activeRegion;
-      }
-      return {
-        id: ca.id || "addr_" + Date.now(),
-        fullName: realName(ca.fullName) || realName(user?.name) || ca.fullName || "Customer",
-        phone: ca.phone || user?.phone || "",
-        street: ca.line || ca.street || "",
-        city: city,
-        state: ca.state || "Uttar Pradesh",
-        pincode: ca.pincode || "221001",
-      };
-    }).filter((a) => a.street && a.street.trim().length > 0 && !a.street.includes("Lanka Road") && !a.street.includes("House No. 12"));
-
-    if (user?.address && user.address.trim().length > 0 && !user.address.includes("Lanka Road")) {
-      const detectedCity = user.city || (/mirzapur/i.test(user.address) ? "Mirzapur" : (/varanasi/i.test(user.address) ? "Varanasi" : activeRegion));
-      cleanContext.unshift({
-        id: "addr_profile",
-        fullName: user.name || "Customer",
-        phone: user.phone || "",
-        street: user.address,
-        city: detectedCity,
-        state: "Uttar Pradesh",
-        pincode: "221001",
-      });
-    }
-
-    const uniqueAddrs = Array.from(new Map(cleanContext.map((a) => [a.id || a.street, a])).values());
+    const uniqueAddrs = checkoutAddresses(contextAddresses, user, activeRegion);
 
     setDbAddresses(uniqueAddrs);
     

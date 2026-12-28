@@ -107,9 +107,8 @@ export function AddressProvider({ children }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const clean = (Array.isArray(parsed) ? parsed : []).filter(
-          (a) => a.line && !a.line.includes("House No. 12, Lanka Road") && a.id !== "addr1"
-        );
+        // addr1 was a demo address of early versions
+        const clean = (Array.isArray(parsed) ? parsed : []).filter((a) => a.line && a.id !== "addr1");
         setAddresses(sanitizeAddressList(clean));
       } catch {
         setAddresses([]);

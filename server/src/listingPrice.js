@@ -1,4 +1,4 @@
-// A selling price can't be above its MRP. The forms check the same rule in src/utils/listingChanges.js.
+// A selling price can't be above its MRP. The forms check the same rule in src/components/listing/priceDraft.js.
 const above = (price, mrp) => Number(mrp) > 0 && Number(price) > Number(mrp);
 const same = (a, b) => Number(a?.price) === Number(b?.price) && Number(a?.mrp) === Number(b?.mrp);
 

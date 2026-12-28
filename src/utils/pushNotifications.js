@@ -5,9 +5,6 @@ import { API_BASE_URL } from "../config/api";
 import { getToken } from "../config/authFetch";
 import { playOrderAlertChime, triggerOrderVibration } from "./orderAlertSound";
 
-// A cancelled or returned order also rings, but must not show up as a new order. Older servers send no type.
-const isNewOrder = (data) => !data.type || data.type === "NEW_ORDER";
-
 let isRegistered = false;
 
 // FCM token endpoints are bound to the logged-in vendor's session
@@ -252,17 +249,11 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
           console.warn("Local notification drop note:", localErr.message);
         }
 
-        // Cache instant incoming order payload for 0ms render
+        // The dashboard shows this order as soon as it opens
         if (orderId) {
           try {
             localStorage.setItem("buildcity_pending_highlight_order", String(orderId));
             localStorage.setItem("buildcity_pending_highlight_time", Date.now().toString());
-            if (isNewOrder(data)) localStorage.setItem("buildcity_instant_incoming_order", JSON.stringify({
-              orderId: String(orderId),
-              orderNumber: String(cleanOrderNumber || orderId),
-              amount: data.amount || 0,
-              itemCount: data.itemCount || 1,
-            }));
           } catch {}
           window.dispatchEvent(new CustomEvent("buildcity_order_highlight", { detail: { orderId: String(orderId) } }));
         }
@@ -278,12 +269,6 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
           try {
             localStorage.setItem("buildcity_pending_highlight_order", String(orderId));
             localStorage.setItem("buildcity_pending_highlight_time", Date.now().toString());
-            if (isNewOrder(data)) localStorage.setItem("buildcity_instant_incoming_order", JSON.stringify({
-              orderId: String(orderId),
-              orderNumber: String(cleanOrderNumber || orderId),
-              amount: data.amount || 0,
-              itemCount: data.itemCount || 1,
-            }));
           } catch {}
           window.dispatchEvent(new CustomEvent("buildcity_order_highlight", { detail: { orderId: String(orderId) } }));
         }

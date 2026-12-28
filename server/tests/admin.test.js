@@ -69,6 +69,8 @@ const req = async (method, url, { token, body } = {}) => {
   ok(unpriced.status === 400 && /selling price/.test(unpriced.body.error), "a listing without any price is refused, never sold at ₹100", unpriced);
   const own = await req("POST", "/vendor/listings", { token: admin, body: { masterProductId: noPrice.id, vendorId: ids.va, price: 70, mrp: 80, stockQty: 5 } });
   ok(own.status === 201 && Number(own.body.price) === 70 && Number(own.body.mrp) === 80, "the shop's own price is used", own);
+  const noMrp = await req("POST", "/vendor/listings", { token: admin, body: { masterProductId: noPrice.id, vendorId: ids.va, price: 70, stockQty: 5 } });
+  ok(noMrp.status === 201 && Number(noMrp.body.mrp) === 70, "without an MRP no discount is made up", noMrp);
   await req("PATCH", `/master-products/${noPrice.id}`, { token: admin, body: { suggestedPrice: 90 } });
   const cleared = await req("PATCH", `/master-products/${noPrice.id}`, { token: admin, body: { suggestedPrice: 0 } });
   ok(Number(cleared.body.suggestedPrice) === 0, "a suggested price can be removed again", cleared);

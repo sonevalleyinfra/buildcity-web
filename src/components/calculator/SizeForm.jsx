@@ -65,11 +65,11 @@ function OptionField({ label, field, value, onChange }) {
           return (
             <label
               key={option}
-              className={`flex h-12 min-w-0 flex-1 cursor-pointer select-none items-center justify-center rounded-xl px-2 text-[15px] font-semibold tabular-nums transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 ${
+              className={`relative flex h-12 min-w-0 flex-1 select-none items-center justify-center rounded-xl px-2 text-[15px] font-semibold tabular-nums transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 ${
                 on ? "bg-navy-950 text-white" : "bg-white text-navy-950 ring-1 ring-slate-300 hover:bg-cement-50"
               }`}
             >
-              <input type="radio" name={field.key} checked={on} onChange={() => onChange(option)} className="sr-only" />
+              <input type="radio" name={field.key} checked={on} onChange={() => onChange(option)} className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0" />
               {optionText(field, option)}
             </label>
           );

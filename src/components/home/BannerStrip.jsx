@@ -1,9 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useStorefront } from "../../context/AdminContext";
-import { cldImage, cldSrcSet } from "../../utils/cloudinary";
-
-const BANNER_WIDTHS = [640, 960, 1280, 1920];
+import BannerPicture from "./BannerPicture";
 
 /** The admin's banners, side by side to swipe through. Nothing moves by itself, and with no active banner nothing shows. */
 export default function BannerStrip() {
@@ -23,22 +21,10 @@ export default function BannerStrip() {
           to={b.targetUrl || b.link || "/categories"}
           className={`relative aspect-[5/2] shrink-0 snap-start overflow-hidden rounded-2xl bg-cement-100 ${width}`}
         >
-          <img
-            src={cldImage(b.imageUrl || b.img, 960)}
-            srcSet={cldSrcSet(b.imageUrl || b.img, BANNER_WIDTHS)}
-            sizes={shown.length > 1 ? "(min-width: 1152px) 550px, (min-width: 768px) 48vw, 88vw" : "(min-width: 1152px) 1104px, 100vw"}
-            alt={b.title?.trim() || b.tag?.trim() || "Offer"}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
+          <BannerPicture
+            banner={b} sizes={shown.length > 1 ? "(min-width: 1152px) 550px, (min-width: 768px) 48vw, 88vw" : "(min-width: 1152px) 1104px, 100vw"}
             onError={(e) => { e.currentTarget.closest("a").hidden = true; }}
           />
-          {(b.title?.trim() || b.tag?.trim()) && (
-            <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-8 text-white">
-              {b.tag?.trim() && <span className="shrink-0 rounded-md bg-brand-600 px-2 py-0.5 text-xs font-semibold">{b.tag.trim()}</span>}
-              {b.title?.trim() && <span className="truncate text-[15px] font-semibold leading-tight">{b.title.trim()}</span>}
-            </span>
-          )}
         </Link>
       ))}
     </section>

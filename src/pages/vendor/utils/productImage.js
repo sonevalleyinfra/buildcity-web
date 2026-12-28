@@ -62,22 +62,6 @@ export const resolveProductImage = (imageUrl, categoryName = "", productName = "
   return clean;
 };
 
-// Category bubble image resolver matching circular category tiles
-export const resolveCategoryBubbleImage = (catName = "") => {
-  const lower = (catName || "").toLowerCase().trim();
-  if (lower.includes("cement")) return "/categories/cement.png";
-  if (lower.includes("electr")) return "/categories/electrical.webp";
-  if (lower.includes("sanitar") || lower.includes("bath")) return "/categories/sanitary.webp";
-  if (lower.includes("hardware")) return "/categories/hardware.webp";
-  if (lower.includes("steel")) return "/categories/steel.png";
-  if (lower.includes("rebar") || lower.includes("sariya")) return "/categories/rebars.png";
-  if (lower.includes("stone") || lower.includes("gitti") || lower.includes("crush") || lower.includes("aggregate") || lower.includes("sand") || lower.includes("morang")) return "/categories/crushed_stone.png";
-  if (lower.includes("tile") || lower.includes("marble")) return "/categories/tiles.png";
-  if (lower.includes("plumb") || lower.includes("pipe")) return "/categories/plumbing.png";
-  if (lower.includes("paint")) return "/categories/paints.png";
-  return "/categories/cement.png";
-};
-
 // Listed product image, falling back to its master-catalog image
 export const listingImage = (p, masterProducts = []) => {
   if (!p) return "/categories/cement.png";

@@ -630,6 +630,9 @@ async function staffLifecycle(ids, { admin, mzp }) {
     const list = await req("GET", "/vendors", { token: admin });
     const sync = await req("GET", "/cloud-sync", { token: admin });
     ok(!list.body.some((v) => v.id === vid) && !sync.body.vendors.some((v) => v.id === vid), "d2) deleted vendor not in GET /vendors or cloud-sync");
+    const drSync = await req("GET", "/cloud-sync", { token: drTok });
+    const catalog = await req("GET", "/vendor/listings", { token: admin });
+    ok([sync.body.listings, drSync.body.listings, catalog.body].every((rows) => Array.isArray(rows) && rows.length > 0 && !rows.some((row) => row.vendorId === vid)), "d2) the products of a deleted vendor leave the admin's and the rep's lists");
     const re = await req("POST", "/vendors", { token: admin, body: { shopName: "Again", ownerName: "Again", phone: "9200000020", password: STRONG, regionName: "Varanasi" } });
     ok(re.status === 409 && re.body.code === "PHONE_IN_USE_STAFF", "d2) re-adding a deleted staff-only phone -> 409 PHONE_IN_USE_STAFF", re.body);
     const nf = await req("DELETE", "/vendors/no-such-vendor", { token: admin });

@@ -1,22 +1,15 @@
 import { useMemo, useState } from "react";
-import { resolveCategoryBubbleImage } from "../utils/productImage";
 import { isDisabled, liveFirst } from "../utils/listingState";
+import toFix from "../utils/toFix";
 
 const HIDE_DISABLED_KEY = "buildcity_vendor_hide_disabled";
 
-const STATIC_CATEGORIES = [
-  { id: "Cement", name: "Cement", img: "/categories/cement.png" },
-  { id: "Steel", name: "Steel", img: "/categories/steel.png" },
-  { id: "Rebars", name: "Rebars", img: "/categories/rebars.png" },
-  { id: "Sand & Gitti", name: "Sand & Gitti", img: "/categories/crushed_stone.png" },
-  { id: "Tiles", name: "Tiles", img: "/categories/tiles.png" },
-  { id: "Plumbing", name: "Plumbing", img: "/categories/plumbing.png" },
-  { id: "Paints", name: "Paints", img: "/categories/paints.png" },
-];
-
-/** This vendor's listings (flexible DB match), the category list, and the Products tab filters. */
-export default function useVendorProducts({ products, categories, vendorId, vendor, user }) {
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
+/**
+ * The shop's own listings and what the Products tab shows of them. problems: Map of listing id to what is to be put right
+ * (toFix). filter: "ALL", "FIX" or the name of a category.
+ */
+export default function useVendorProducts({ products, masters, vendorId, vendor, user }) {
+  const [filter, setFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [hideDisabled, setHideDisabledState] = useState(() => {
     try {
@@ -35,32 +28,25 @@ export default function useVendorProducts({ products, categories, vendorId, vend
   const vendorProducts = useMemo(() => {
     // By id only: "Sharma Traders" must not list the products of "New Sharma Traders"
     const ids = [vendorId, vendor.id, user?.id].filter(Boolean);
-    const own = (products || []).filter((p) => p && ids.includes(p.vendorId || p.vendor?.id));
-    return liveFirst(own);
+    return liveFirst(products.filter((p) => ids.includes(p.vendorId || p.vendor?.id)));
   }, [products, vendorId, vendor.id, user?.id]);
 
-  const allCategories = useMemo(() => {
-    const map = new Map();
-    STATIC_CATEGORIES.forEach((c) => map.set(c.name.toLowerCase(), c));
-    (categories || []).forEach((c) => {
-      const key = (c.name || "").toLowerCase();
-      if (!map.has(key)) map.set(key, { id: c.id, name: c.name, img: resolveCategoryBubbleImage(c.name) });
-    });
-    return Array.from(map.values());
-  }, [categories]);
+  const problems = useMemo(() => {
+    const masterOf = new Map(masters.map((m) => [m.id, m]));
+    return new Map(vendorProducts.map((p) => [p.id, toFix(p, masterOf.get(p.masterProductId))]).filter(([, problem]) => problem));
+  }, [vendorProducts, masters]);
 
-  const q = search.toLowerCase();
-  const matchingProducts = vendorProducts.filter((p) => {
-    if (categoryFilter !== "ALL") {
-      const catName = (p.categoryName || "").toLowerCase();
-      const target = categoryFilter.toLowerCase();
-      if (!(p.categoryId === categoryFilter || catName === target || catName.includes(target))) return false;
-    }
-    return !q || [p.name, p.brand, p.categoryName, p.grade].some((f) => (f || "").toLowerCase().includes(q));
+  const counts = new Map();
+  vendorProducts.forEach((p) => counts.set(p.categoryName || "Other", (counts.get(p.categoryName || "Other") || 0) + 1));
+  const categories = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const matching = vendorProducts.filter((p) => {
+    if (filter === "FIX" ? !problems.has(p.id) : filter !== "ALL" && (p.categoryName || "Other") !== filter) return false;
+    const text = [p.name, p.brand, p.categoryName, p.grade].join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
   });
+  const shown = hideDisabled ? matching.filter((p) => !isDisabled(p)) : matching;
 
-  const displayedProducts = hideDisabled ? matchingProducts.filter((p) => !isDisabled(p)) : matchingProducts;
-  const hiddenCount = matchingProducts.length - displayedProducts.length;
-
-  return { vendorProducts, allCategories, displayedProducts, hiddenCount, hideDisabled, setHideDisabled, categoryFilter, setCategoryFilter, search, setSearch };
+  return { vendorProducts, problems, categories, shown, hiddenCount: matching.length - shown.length, hideDisabled, setHideDisabled, filter, setFilter, search, setSearch };
 }

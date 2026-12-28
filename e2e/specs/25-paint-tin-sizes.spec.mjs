@@ -57,18 +57,17 @@ test("vendor: one discount fills the price of every tin", async ({ page }, info)
   await expect(form.getByLabel("1 L your price")).toHaveValue("200");
   await expect(form.getByLabel("4 L your price")).toHaveValue("800");
   await form.getByLabel("20 L your price").fill("3500");
-  await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page.getByText(/total stock in whole litres/)).toBeVisible();
-  await page.getByRole("button", { name: "Understood", exact: true }).click();
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByRole("alert")).toContainText("total stock in whole litres");
   await form.getByLabel("Total stock in litres").fill("39");
   await form.screenshot({ path: info.outputPath("vendor-form.png") });
-  await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page.getByText(`${PAINT} will go live once`)).toBeVisible();
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByText(`${PAINT} is sent for review.`)).toBeVisible();
 });
 
 test("DR sees every tin's price and approves; adding a paint for a shop asks for tins too", async ({ page }, info) => {
   await signIn(page, DR, /\/dr\/dashboard/);
-  await page.getByRole("button", { name: /Approvals/ }).first().click();
+  await page.getByRole("button", { name: /^Listings/ }).locator("visible=true").first().click();
   await page.getByPlaceholder(/Search product, vendor/).fill(PAINT);
   const summary = page.getByTestId("paint-rate-summary").locator("visible=true").first();
   await expect(summary).toContainText("1 L ₹200");
@@ -79,15 +78,16 @@ test("DR sees every tin's price and approves; adding a paint for a shop asks for
   await page.getByRole("button", { name: "Approve", exact: true }).locator("visible=true").first().click();
   expect((await saved).ok()).toBeTruthy();
 
-  await page.getByRole("button", { name: /Add (listing|product)/i }).locator("visible=true").first().click();
-  const product = page.locator("form select").first();
-  await product.selectOption({ label: await product.locator("option", { hasText: DR_PAINT }).innerText() });
+  await page.getByRole("button", { name: "Add listing" }).locator("visible=true").first().click();
+  const { vendor } = await listingOf(PRODUCT_NAME);
+  await page.getByLabel("For which shop?").selectOption({ label: vendor.shopName });
+  await page.locator("[id^=catalog-product-row-]").filter({ hasText: DR_PAINT }).getByRole("button", { name: "Add", exact: true }).click();
   const form = page.getByTestId("paint-rate-form");
   await form.getByLabel("4 L MRP").fill("900");
   await form.getByLabel("Total stock in litres").fill("100");
   await page.screenshot({ path: info.outputPath("dr-form.png") });
   const created = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/vendor/listings"));
-  await page.locator("form").filter({ has: form }).locator("button[type=submit]").click();
+  await page.getByRole("button", { name: "Put on sale" }).click();
   const listing = await (await created).json();
   expect(listing.customPacks.paintRates.sizes.filter((s) => s.active).map((s) => [s.ml, s.price])).toEqual([[1000, 225], [4000, 810]]);
 });
@@ -183,8 +183,8 @@ test("vendor gives an old listing its tin prices, and the customer's old cart li
   await expect(form.getByLabel("Total stock in litres")).toHaveValue("10");
   await form.getByLabel("4 L MRP").fill("960");
   await page.screenshot({ path: info.outputPath("edit.png") });
-  await page.getByRole("button", { name: "Save prices" }).click();
-  await expect(page.getByText("Customers now see your price for each tin.")).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved. Customers now see your changes.")).toBeVisible();
 
   const context = await browser.newContext({ storageState: path.join(STATE_DIR, "customer.json") });
   const customer = await context.newPage();

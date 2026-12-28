@@ -13,10 +13,10 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dr\/dashboard/);
 
-    // Orders tab: narrow to our order by id, then Processing -> Out for delivery.
-  await expect(page.getByRole("heading", { name: /Customer Orders in/ })).toBeVisible();
-  await page.getByPlaceholder("Search order, name or phone").fill(orderId);
-  const select = page.getByLabel("Update Order Status");
+  // Orders tab: narrow to our order by id, then Processing -> Out for delivery.
+  await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+  await page.getByPlaceholder("Search order, name, phone or shop").fill(orderId);
+  const select = page.getByLabel(/^Status of #/);
   await expect(select).toHaveCount(1);
   await expect(select).toHaveValue("PROCESSING");
   await select.selectOption("OUT_FOR_DELIVERY");
@@ -33,20 +33,20 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
   await question.getByRole("button", { name: "Mark delivered" }).click();
   await expect(select).toHaveCount(0);
   await page.getByRole("button", { name: /^Delivered/ }).click();
-  await expect(page.getByLabel("Update Order Status")).toHaveValue("DELIVERED");
+  await expect(select).toHaveValue("DELIVERED");
 
   // Returns desk: find the delivered order by the customer's phone and return 1 unit.
-  await page.getByRole("button", { name: /^Returns/ }).first().click();
-  await page.getByPlaceholder(/Enter Customer Mobile No/).fill(customerPhone());
-  await page.getByRole("button", { name: "Search Order" }).click();
-  const selectOrder = page.getByRole("button", { name: /Select Order/ });
-  if (await selectOrder.isVisible({ timeout: 5000 }).catch(() => false)) await selectOrder.click();
-  await expect(page.getByText("Delivered: 1 Units")).toBeVisible();
-  await page.getByRole("button", { name: "+", exact: true }).click();
+  await page.getByRole("button", { name: /^Returns/ }).locator("visible=true").first().click();
+  await page.getByLabel(/^Customer's mobile number/).fill(customerPhone());
+  await page.getByRole("button", { name: "Find", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What came back?" })).toBeVisible();
+  const qty = page.getByLabel(/^How many of .* came back$/);
+  const file = page.getByRole("main").getByRole("button", { name: "Record return" });
+  await expect(file).toBeDisabled();
+  await page.getByRole("button", { name: "One more" }).click();
+  await expect(qty).toHaveValue("1");
 
   // Part of a unit is refused, not cut down to a whole one
-  const qty = page.getByRole("spinbutton", { name: /to return$/ });
-  const file = page.getByRole("button", { name: /Confirm Return, Settle Wallet/ });
   await qty.fill("0.5");
   await expect(page.getByText("Enter a whole number")).toBeVisible();
   await expect(file).toBeDisabled();
@@ -84,6 +84,8 @@ test("DR sends the order out, marks it delivered and records a 1-item return", a
       { timeout: 15_000, message: "return recorded for the order" }
     )
     .toEqual({ units: 1, status: "COMPLETED" });
+
+  await expect(page.getByTestId("return-record")).toHaveCount(1);
 
   writeState({ returned: true });
 });

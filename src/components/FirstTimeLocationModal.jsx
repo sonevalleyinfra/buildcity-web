@@ -205,7 +205,7 @@ export default function FirstTimeLocationModal() {
                         <span className="block truncate text-sm font-medium text-navy-950">{r.name}</span>
                         <span className="block text-xs text-slate-500">
                           {r.state || "Uttar Pradesh"}
-                          {r.baseDeliveryCharge ? ` · Delivery from ₹${r.baseDeliveryCharge}` : " · Free delivery"}
+                          {r.baseDeliveryCharge ? `, delivery from ₹${r.baseDeliveryCharge}` : ", free delivery"}
                         </span>
                       </span>
                       {isSelected && <CheckIcon className="h-5 w-5 shrink-0 text-brand-600" strokeWidth={2.2} />}

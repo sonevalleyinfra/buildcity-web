@@ -11,14 +11,18 @@ const saveNotice = (prisma, userId, title, message) =>
   prisma.notification.create({ data: { userId, title: `📦 ${title}`, message } })
     .catch((e) => console.warn("Order notice save note:", e.message));
 
+// In the words of the customer's order page (src/utils/orderProgress.js)
+const ACCEPTED = ["Order accepted", "is accepted. The shop is getting it ready."];
+const ON_THE_WAY = ["Out for delivery", "is on its way to your site."];
 const STATUS_TEXT = {
-  CONFIRMED: ["Order Confirmed!", "has been confirmed by vendor."],
-  PROCESSING: ["Order Processing", "is being prepared for dispatch."],
-  SHIPPED: ["Order Dispatched 🚚", "has been dispatched from warehouse."],
-  OUT_FOR_DELIVERY: ["Out for Delivery! 🚚", "is out for delivery to your site."],
-  DELIVERED: ["Order Delivered! ✅", "has been successfully delivered."],
-  COMPLETED: ["Order Completed 🎉", "is successfully completed."],
-  CANCELLED: ["Order Cancelled ⚠️", "has been cancelled."],
+  PENDING: ["Waiting for the shop", "is waiting for the shop to accept it."],
+  CONFIRMED: ACCEPTED,
+  PROCESSING: ACCEPTED,
+  SHIPPED: ON_THE_WAY,
+  OUT_FOR_DELIVERY: ON_THE_WAY,
+  DELIVERED: ["Order delivered", "has been delivered."],
+  COMPLETED: ["Order complete", "is complete. Thank you for buying on BuildCity."],
+  CANCELLED: ["Order cancelled", "was cancelled."],
 };
 
 async function tellCustomer(prisma, order, { status, title, message }) {
@@ -52,9 +56,11 @@ async function tellVendors(prisma, order, { type, title, messageFor }) {
 async function noticeStatusChange(prisma, order, { walletReturned = 0, byCustomer = false } = {}) {
   try {
     const number = orderLabel(order);
-    const [title, text] = STATUS_TEXT[order.status] || [`Order Status: ${order.status}`, `is now ${order.status}.`];
-    const refund = walletReturned > 0 ? ` ${rupees(walletReturned)} is back in your BuildCity wallet.` : "";
-    await tellCustomer(prisma, order, { status: order.status, title, message: `Your order ${number} ${text}${refund}` });
+    const [title, text] = STATUS_TEXT[order.status];
+    const cashback = Number(order.cashbackEarned || 0);
+    const money = walletReturned > 0 ? ` ${rupees(walletReturned)} is back in your BuildCity wallet.`
+      : order.status === "DELIVERED" && cashback > 0 ? ` ${rupees(cashback)} cashback is in your BuildCity wallet.` : "";
+    await tellCustomer(prisma, order, { status: order.status, title, message: `Your order ${number} ${text}${money}` });
     if (byCustomer && order.status === "CANCELLED") {
       await tellVendors(prisma, order, {
         type: "ORDER_CANCELLED",

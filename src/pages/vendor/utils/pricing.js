@@ -19,5 +19,3 @@ export const withMrp = (offer, mrp) =>
 
 export const withDiscount = (offer, discountPct) =>
   Number(offer.mrp) > 0 ? { ...offer, discountPct, price: priceFor(offer.mrp, discountPct) } : { ...offer, discountPct };
-
-export const withPrice = (offer, price) => ({ ...offer, price, discountPct: discountFor(offer.mrp, price) });

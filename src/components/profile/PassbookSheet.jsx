@@ -1,8 +1,7 @@
-import SlideSheet from "../ui/SlideSheet";
-import { formatDateTimeIST } from "../../utils/formatId";
-import { passbookText } from "../../utils/passbookText";
 import { rupees } from "../../utils/priceDisplay";
 import { walletTerms } from "../../utils/walletTerms";
+import SlideSheet from "../ui/SlideSheet";
+import PassbookRows from "./PassbookRows";
 
 /** What is in the wallet, how it is used, and every amount that came in or went out. `wallet` is null while it loads. */
 export default function PassbookSheet({ open, onClose, wallet, balance }) {
@@ -23,24 +22,7 @@ export default function PassbookSheet({ open, onClose, wallet, balance }) {
           {cashback && <p className="mt-1 text-sm leading-relaxed text-slate-600 tabular-nums">{cashback}</p>}
         </div>
       ) : (
-        <ul className="mt-6 divide-y divide-cement-200 border-t-2 border-navy-950">
-          {entries.map((entry) => {
-            const { title, label } = passbookText(entry);
-            const added = Number(entry.amount) > 0;
-            return (
-              <li key={entry.id} className="flex items-start justify-between gap-4 py-3 tabular-nums">
-                <div className="min-w-0">
-                  <p className="break-words text-[15px] font-medium leading-snug text-navy-950">{title}</p>
-                  <p className="mt-0.5 text-[13px] text-slate-600">{[label !== title && label, entry.createdAt && formatDateTimeIST(entry.createdAt)].filter(Boolean).join(", ")}</p>
-                </div>
-                <p className={`shrink-0 text-[15px] font-semibold ${added ? "text-emerald-700" : "text-navy-950"}`}>
-                  <span className="sr-only">{added ? "Added" : "Used"} </span>
-                  <span aria-hidden="true">{added ? "+" : "−"}</span> ₹{rupees(Math.abs(Number(entry.amount)))}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        <PassbookRows entries={entries} className="mt-6 border-t-2 border-navy-950" />
       )}
     </SlideSheet>
   );

@@ -1,4 +1,4 @@
-// Everything the admin saves for DRs, vendors, customers, categories, regions, coupons and banners.
+// Everything the admin saves for reps, shops, customers, categories, districts, coupons and banners.
 // Each function waits for the server and changes the screen only with what was saved. On failure it throws an
 // Error with a message to show, and nothing has changed.
 import { saveToServer } from "../config/saveToServer";
@@ -11,7 +11,6 @@ export const STORAGE_KEYS = {
   vendors: "buildcity_admin_vendors",
   coupons: "buildcity_admin_coupons",
   banners: "buildcity_admin_banners",
-  users: "buildcity_admin_users",
   products: "buildcity_admin_products",
   masterProducts: "buildcity_admin_master_products",
 };
@@ -20,7 +19,6 @@ export const storeList = (key, list) => {
   try { localStorage.setItem(key, JSON.stringify(list)); } catch {}
 };
 
-const day = (date) => (date ? date.split("T")[0] : new Date().toISOString().split("T")[0]);
 const byOrder = (a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
 const idOf = (target) => encodeURIComponent(typeof target === "object" ? target.id : target);
 
@@ -60,7 +58,7 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
   const drRow = (dr) => ({ name: dr.name, phone: dr.phone, regionId: dr.regionId, regionName: dr.region?.name || lists.regions.find((r) => r.id === dr.regionId)?.name || "", status: dr.status || "ACTIVE" });
   const addDr = async (data, { confirmConvert } = {}) => {
     const saved = await createStaff("/api/v1/drs", { name: data.name, phone: data.phone.trim(), password: (data.password || "").trim(), regionId: data.regionId }, confirmConvert);
-    const row = { id: saved.id, ...drRow(saved), vendorCount: 0, productCount: 0, joinedOn: day(saved.joinedOn) };
+    const row = { id: saved.id, ...drRow(saved) };
     change("drs", added(row));
     refresh();
     return row;
@@ -82,7 +80,7 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
   const vendorRow = (v) => ({ shopName: v.shopName, ownerName: v.ownerName, phone: v.phone, status: v.status || "APPROVED", commissionRate: Number(v.commissionRate ?? 10) });
   const addVendor = async (data, { confirmConvert } = {}) => {
     const region = lists.regions.find((r) => r.id === data.regionId || r.name?.toLowerCase() === (data.regionName || "").toLowerCase());
-    const regionName = region?.name || data.regionName || data.districtName || "Mirzapur";
+    const regionName = region?.name || data.regionName;
     const saved = await createStaff("/api/v1/vendors", {
       shopName: data.shopName,
       ownerName: data.ownerName,
@@ -101,8 +99,6 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
       regionId: saved.regionId,
       regionName: saved.region?.name || regionName,
       districtName: saved.region?.name || regionName,
-      productCount: 0,
-      joinedOn: day(saved.joinedOn),
       addedByDr: saved.addedByDr || data.addedByDr || "Admin",
     };
     change("vendors", added(row));
@@ -136,7 +132,6 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
 
   const removeCustomer = async (id) => {
     await saveToServer("DELETE", `/api/v1/users/${idOf(id)}`);
-    change("users", removed(id));
     refresh();
   };
 
@@ -239,8 +234,8 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
   const setBannerPosition = (id, position) => placeBanner(lists.banners, id, position);
   const addBanner = async (data) => {
     const saved = await saveToServer("POST", "/api/v1/banners", {
-      tag: data.tag || "BUILD YOUR DREAM SPACE",
-      title: data.title || "Quality Products. Best Prices.",
+      tag: data.tag || "",
+      title: data.title || "",
       imageUrl: data.imageUrl.trim(),
       targetUrl: data.targetUrl || "/categories",
       isActive: data.isActive !== false,

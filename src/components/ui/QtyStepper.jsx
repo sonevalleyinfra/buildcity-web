@@ -13,10 +13,10 @@ export default function QtyStepper({ value, max = 10000, disabled = false, label
     setText(String(next));
     if (next !== value) onChange(next);
   };
-  const button = `flex ${size === "sm" ? "h-9 w-9" : "h-11 w-11"} items-center justify-center text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`;
+  const button = `flex ${size === "sm" ? "h-10 w-10" : "h-11 w-11"} items-center justify-center text-navy-950 hover:bg-cement-100 transition-colors cursor-pointer disabled:text-slate-400 disabled:hover:bg-transparent disabled:cursor-not-allowed`;
 
   return (
-    <div className="flex items-center rounded-xl bg-white ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500 shrink-0">
+    <div className="flex items-center rounded-xl bg-white ring-1 ring-cement-200 focus-within:ring-2 focus-within:ring-brand-500 shrink-0">
       <button type="button" disabled={value <= 1} onClick={() => commit(value - 1)} aria-label="Decrease quantity" className={`${button} rounded-l-xl`}>
         <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
       </button>
@@ -30,7 +30,7 @@ export default function QtyStepper({ value, max = 10000, disabled = false, label
         onChange={(e) => setText(e.target.value.replace(/\D/g, "").slice(0, 5))}
         onBlur={() => commit(text)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="w-14 bg-transparent text-center text-sm font-semibold text-navy-950 tabular-nums outline-none disabled:opacity-40"
+        className="h-10 w-12 bg-transparent text-center text-base font-semibold text-navy-950 tabular-nums outline-none disabled:opacity-40 sm:text-[15px]"
       />
       <button type="button" disabled={disabled || value >= limit} onClick={() => commit(value + 1)} aria-label="Increase quantity" className={`${button} rounded-r-xl`}>
         <PlusIcon className="h-4 w-4" strokeWidth={2.2} />

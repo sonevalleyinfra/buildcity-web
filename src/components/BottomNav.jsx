@@ -3,7 +3,7 @@ import { useCart } from "../context/CartContext";
 import { useLoginFirst } from "./auth/LoginLink";
 import { CartIcon, GridIcon, HomeIcon, ReceiptIcon, UserIcon } from "./ui/Icons";
 
-export default function BottomNav() {
+export default function BottomNav({ className = "" }) {
   const { pathname } = useLocation();
   const { count } = useCart();
   const loginFirst = useLoginFirst();
@@ -20,7 +20,7 @@ export default function BottomNav() {
     <nav
       data-storefront
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-cement-200 bg-white/95 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+      className={`fixed inset-x-0 bottom-0 z-50 border-t border-cement-200 bg-white/95 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden ${className}`}
     >
       <div className="mx-auto grid h-14 w-full max-w-lg grid-cols-5">
         {tabs.map((tab) => {

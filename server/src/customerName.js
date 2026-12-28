@@ -19,4 +19,11 @@ function nameError(value) {
   return "";
 }
 
-module.exports = { realName, nameError };
+/** What is wrong with an email address, or "". It is optional, so an empty one is fine. */
+function emailError(value) {
+  const email = String(value ?? "").trim();
+  if (!email) return "";
+  return email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "Please check the email address.";
+}
+
+module.exports = { realName, nameError, emailError };

@@ -7,11 +7,11 @@ export default function Button({
   ...props
 }) {
   const base =
-    "flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
+    "flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-colors cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60";
 
   const variants = {
     primary: "bg-brand-600 text-white hover:bg-brand-700",
-    outline: "border border-slate-200 bg-white text-navy-950 hover:bg-slate-50",
+    outline: "bg-cement-100 text-navy-950 hover:bg-cement-200",
   };
 
   return (

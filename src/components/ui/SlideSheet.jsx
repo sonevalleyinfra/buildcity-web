@@ -113,14 +113,17 @@ function Panel({ closing, onClose, backdropCloses, labelledBy, ownsBack, childre
       >
         <span className="h-1 w-10 rounded-full bg-slate-300" />
       </div>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close"
-        className="absolute right-3 top-3 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 sm:right-4 sm:top-4"
-      >
-        <CloseIcon className="h-[18px] w-[18px]" />
-      </button>
+      {/* Stays in reach while a long sheet is scrolled */}
+      <div className="sticky top-8 z-10 h-0 sm:top-0">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute -top-5 right-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 sm:right-4 sm:top-4"
+        >
+          <CloseIcon className="h-[18px] w-[18px]" />
+        </button>
+      </div>
       <SmoothHeight>
         <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-7 sm:pb-7 sm:pt-7">{children}</div>
       </SmoothHeight>

@@ -1,34 +1,23 @@
-import { useState, useEffect, useRef } from "react";
-import { useParams, Link, Navigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
 import Navbar from "../../components/Navbar";
+import Bill from "../../components/cart/Bill";
+import OrderTracker from "../../components/orders/OrderTracker";
+import EmptyState from "../../components/ui/EmptyState";
+import { AlertIcon, ChevronLeftIcon, PhoneIcon, WhatsAppIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";
-import { CheckIcon, ChevronLeftIcon, ClockIcon, CloseIcon, PhoneIcon, PinIcon, StoreIcon, WhatsAppIcon } from "../../components/ui/Icons";
+import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
+import { useStorefront } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
 import { useOrders } from "../../context/OrderContext";
-import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
+import { cldImage } from "../../utils/cloudinary";
+import { formatDateTimeIST, formatOrderNumber } from "../../utils/formatId";
 import { canCustomerCancel, returnedItemText } from "../../utils/orderActions";
-import { formatOrderNumber, formatDateTimeIST } from "../../utils/formatId";
-import { orderQtyText } from "../../utils/tmtCart";
-import { cleanProductImage } from "../../utils/productImage";
+import { orderStage } from "../../utils/orderProgress";
 import { rupees } from "../../utils/priceDisplay";
-
-const STATUS_MAP = {
-  PENDING: { label: "Pending", color: "bg-amber-50 text-amber-800 ring-amber-600/20", accent: "bg-amber-500", text: "text-amber-700" },
-  PROCESSING: { label: "Processing", color: "bg-sky-50 text-sky-800 ring-sky-600/20", accent: "bg-sky-600", text: "text-sky-700" },
-  CONFIRMED: { label: "Confirmed", color: "bg-sky-50 text-sky-800 ring-sky-600/20", accent: "bg-sky-600", text: "text-sky-700" },
-  SHIPPED: { label: "Shipped", color: "bg-indigo-50 text-indigo-800 ring-indigo-600/20", accent: "bg-indigo-600", text: "text-indigo-700" },
-  OUT_FOR_DELIVERY: { label: "Out for Delivery", color: "bg-indigo-50 text-indigo-800 ring-indigo-600/20", accent: "bg-indigo-600", text: "text-indigo-700" },
-  DELIVERED: { label: "Delivered", color: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", accent: "bg-emerald-600", text: "text-emerald-700" },
-  COMPLETED: { label: "Delivered", color: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", accent: "bg-emerald-600", text: "text-emerald-700" },
-  CANCELLED: { label: "Cancelled", color: "bg-slate-100 text-slate-700 ring-slate-500/20", accent: "bg-slate-400", text: "text-slate-600" },
-};
-
-const STEP_FLOW = [
-  { id: "PENDING", label: "Pending" },
-  { id: "PROCESSING", label: "Processing" },
-  { id: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
-  { id: "DELIVERED", label: "Delivered" },
-];
+import { cleanProductImage } from "../../utils/productImage";
+import { orderQtyText } from "../../utils/tmtCart";
+import usePageTitle from "../../utils/usePageTitle";
 
 const REFRESH_EVENTS = ["buildcity_order_notification", "buildcity_orders_updated", "focus"];
 
@@ -77,18 +66,21 @@ function useLiveOrder(id) {
   };
 }
 
-const card = "bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5";
 const helpButton =
-  "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-navy-950 ring-1 ring-slate-200 transition-colors hover:bg-slate-50";
+  "inline-flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-cement-100 px-4 text-sm font-semibold text-navy-950 transition-colors hover:bg-cement-200 tabular-nums";
+const heading = "text-[15px] font-semibold text-navy-950";
 
 function OrderPageFrame({ title, children }) {
   return (
-    <div data-storefront className="min-h-screen bg-surface pb-24 lg:pb-12 font-sans">
-      <div className="hidden lg:block">
-        <Navbar />
-      </div>
-      <MobileHeader title={title} fallback="/orders" />
-      {children}
+    <div data-storefront className="min-h-screen w-full max-w-full overflow-x-clip bg-white pb-28 lg:pb-16">
+      <div className="hidden lg:block"><Navbar /></div>
+      <MobileHeader title={title} titleAs="p" fallback="/orders" />
+      <main className="mx-auto max-w-2xl px-4 pt-6 sm:px-6 lg:pt-8">
+        <Link to="/orders" className="mb-5 hidden h-9 items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy-950 lg:inline-flex">
+          <ChevronLeftIcon className="h-4 w-4" /> My orders
+        </Link>
+        {children}
+      </main>
     </div>
   );
 }
@@ -96,100 +88,93 @@ function OrderPageFrame({ title, children }) {
 function OrderHelp({ order }) {
   const text = `Hello BuildCity Team, I need help with my order ${formatOrderNumber(order)}`;
   return (
-    <section className={card} aria-label="Help with this order">
-      <h2 className="text-sm font-semibold text-navy-950">Need help with this order?</h2>
-      <p className="mt-0.5 text-sm text-slate-500">
-        Tell us the order number <span className="font-mono text-navy-950">{formatOrderNumber(order)}</span>.
-      </p>
+    <section aria-labelledby="order-help">
+      <h2 id="order-help" className={heading}>Need help with this order?</h2>
+      <p className="mt-1 text-sm text-slate-600">Tell us the number {formatOrderNumber(order)}.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {SUPPORT_PHONES.map((phone) => (
-          <a key={phone.href} href={phone.href} aria-label={`Call ${phone.display}`} className={`${helpButton} whitespace-nowrap tabular-nums`}>
-            <PhoneIcon className="h-4 w-4 shrink-0 text-sky-600" />
-            {phone.display}
+          <a key={phone.href} href={phone.href} aria-label={`Call ${phone.display}`} className={helpButton}>
+            <PhoneIcon className="h-4 w-4 shrink-0" /> {phone.display}
           </a>
         ))}
         <a href={whatsAppLink(text)} target="_blank" rel="noopener noreferrer" className={helpButton}>
-          <WhatsAppIcon className="h-4 w-4 text-emerald-600" />
-          WhatsApp
+          <WhatsAppIcon className="h-[18px] w-[18px] text-emerald-600" /> WhatsApp
         </a>
       </div>
     </section>
   );
 }
 
+/** One line of the order; it leads to the product as long as that is on sale, to look at it or order it again */
+function Line({ item, onSale }) {
+  const name = item.productName || item.name || "Material";
+  const qty = Number(item.quantity || item.qty || 1);
+  const rate = Number(item.priceAtPurchase || item.unitPrice || item.price || 0);
+  return (
+    <li className="flex items-center gap-3.5 py-3">
+      <img
+        src={cldImage(cleanProductImage(item), 160)} alt="" loading="lazy" decoding="async"
+        onError={(e) => {
+          e.currentTarget.onerror = null;
+          e.currentTarget.src = cleanProductImage(null, item.categoryName || item.category, name);
+        }}
+        className="h-14 w-14 shrink-0 rounded-lg bg-cement-100 object-cover"
+      />
+      <div className="min-w-0 flex-1 text-[13px] leading-snug text-slate-600 tabular-nums">
+        {onSale ? (
+          <Link to={`/product/${item.vendorProductId}`} className="break-words text-[15px] font-medium text-navy-950 hover:text-brand-700">{name}</Link>
+        ) : (
+          <p className="break-words text-[15px] font-medium text-navy-950">{name}</p>
+        )}
+        <p className="mt-0.5">{orderQtyText(item, qty)} × ₹{rupees(rate)}</p>
+      </div>
+      <p className="shrink-0 text-[15px] font-semibold text-navy-950 tabular-nums">₹{rupees(Number(item.totalPrice) || qty * rate)}</p>
+    </li>
+  );
+}
+
 export default function OrderDetail() {
   const { id } = useParams();
   const { cancelOrder } = useOrders();
+  const { products = [] } = useStorefront();
   const { showConfirm, showAlert } = useAlert();
   const { order, state, retry, show } = useLiveOrder(id);
   const [cancelling, setCancelling] = useState(false);
-
-  const rawStatus = (order?.status || "PENDING").toUpperCase();
-  const statusInfo = STATUS_MAP[rawStatus] || STATUS_MAP.PENDING;
-  const isDelivered = rawStatus === "DELIVERED" || rawStatus === "COMPLETED";
-
-  let currentStepIndex = STEP_FLOW.findIndex((s) => s.id === rawStatus);
-  if (currentStepIndex === -1) {
-    if (rawStatus === "CONFIRMED") currentStepIndex = 1;
-    else if (rawStatus === "SHIPPED") currentStepIndex = 2;
-    else currentStepIndex = 0;
-  }
-  if (isDelivered) {
-    currentStepIndex = STEP_FLOW.length - 1;
-  }
-
-  // Page load hone par progress bar animation smooth chalane ke liye
-  const [progressPercent, setProgressPercent] = useState(0);
-
-  useEffect(() => {
-    setProgressPercent(0);
-    const target = isDelivered ? 100 : Math.min(100, (currentStepIndex / (STEP_FLOW.length - 1)) * 100);
-    const timer = setTimeout(() => {
-      setProgressPercent(target);
-    }, 120);
-    return () => clearTimeout(timer);
-  }, [order?.id, currentStepIndex, isDelivered]);
+  usePageTitle(order ? `Order ${formatOrderNumber(order)}` : "Order");
 
   if (!order && state === "missing") return <Navigate to="/orders" replace />;
   if (!order) {
     return (
       <OrderPageFrame title="Order">
-        <main className="max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
-          {state === "failed" ? (
-            <section className={`${card} text-center`} role="alert">
-              <h1 className="text-base font-semibold text-navy-950">We couldn't load this order</h1>
-              <p className="mt-1 text-sm text-slate-500">Please check your internet connection.</p>
-              <button type="button" onClick={retry} className="mt-4 h-11 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 cursor-pointer">
-                Try again
-              </button>
-            </section>
-          ) : (
-            <div aria-busy="true" role="status" aria-label="Loading order" className="space-y-3 sm:space-y-4">
-              {["h-32", "h-36", "h-56"].map((height) => (
-                <div key={height} className={card}>
-                  <div className="bc-skeleton h-4 w-2/5 rounded" />
-                  <div className={`bc-skeleton mt-4 rounded-xl ${height}`} />
-                </div>
-              ))}
-            </div>
-          )}
-        </main>
+        {state === "failed" ? (
+          <div role="alert">
+            <EmptyState icon={AlertIcon} title="This order couldn't be loaded" description="Please check your internet connection." actionLabel="Try again" onAction={retry} />
+          </div>
+        ) : (
+          <div role="status" aria-label="Loading order" className="space-y-8">
+            <div className="bc-skeleton h-9 w-3/4 rounded" />
+            <div className="bc-skeleton h-16 rounded-xl" />
+            <div className="bc-skeleton h-56 rounded-xl" />
+          </div>
+        )}
       </OrderPageFrame>
     );
   }
 
-  const orderDateStr = order.date || order.createdAt || new Date().toISOString();
-  const matSubtotal = (order.items || []).reduce((sum, it) => sum + (Number(it.totalPrice) || (Number(it.quantity || 1) * Number(it.priceAtPurchase || 100))), 0);
-  const delCharge = Number(order.deliveryFee !== undefined ? order.deliveryFee : 49);
-  const discAmount = Number(order.discountAmount || 0);
-  const displayTotal = Number(order.totalAmount || order.total) || Math.max(0, matSubtotal + delCharge - discAmount);
-
-  const isCancelled = rawStatus === "CANCELLED";
+  const stage = orderStage(order);
   const items = order.items || [];
+  // New orders come from one shop; some of the first ones from several
   const shops = [...new Set(items.map((it) => it.vendorName || it.vendor?.shopName).filter(Boolean))];
+  const goods = items.reduce((sum, it) => sum + (Number(it.totalPrice) || Number(it.quantity || 1) * Number(it.priceAtPurchase || 0)), 0);
+  const deliveryFee = Number(order.deliveryFee || 0);
+  const discount = Number(order.discountAmount || 0);
+  const wallet = Number(order.walletDiscount || 0);
+  const total = Number(order.totalAmount || order.total) || Math.max(0, goods + deliveryFee - discount - wallet);
   const returns = order.returns || [];
   const walletReturned = Number(order.walletReturned || 0);
-  const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+  const inr = (n) => `₹${rupees(n)}`;
+  const address = order.address || {};
+  const cashText = { delivered: "Paid in cash on delivery", cancelled: "" }[stage.key] ?? "To pay in cash when it reaches your site";
 
   const cancel = async () => {
     setCancelling(true);
@@ -204,7 +189,7 @@ export default function OrderDetail() {
   const askCancel = () =>
     showConfirm({
       title: "Cancel this order?",
-      message: `The shop will be told not to deliver it.${Number(order.walletDiscount) > 0 ? ` ${inr(order.walletDiscount)} goes back to your wallet.` : ""} This can't be undone.`,
+      message: `The shop will be told not to deliver it.${wallet > 0 ? ` ${inr(wallet)} goes back to your wallet.` : ""} This can't be undone.`,
       type: "warning",
       confirmText: "Cancel order",
       cancelText: "Keep order",
@@ -213,211 +198,75 @@ export default function OrderDetail() {
 
   return (
     <OrderPageFrame title={`Order ${formatOrderNumber(order)}`}>
-      <main className="bc-fade-in max-w-2xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
-        <Link to="/orders" className="hidden lg:inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy-950">
-          <ChevronLeftIcon className="h-4 w-4" />
-          All orders
-        </Link>
-
-        {/* Summary */}
-        <section className={card}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-lg font-semibold text-navy-950">
-              Order <span className="font-mono">{formatOrderNumber(order)}</span>
-            </h1>
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${statusInfo.color}`}>
-              {statusInfo.label}
-            </span>
-          </div>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-            <ClockIcon className="h-4 w-4 shrink-0" />
-            {formatDateTimeIST(orderDateStr)}
+      <div className="bc-fade-in space-y-9">
+        <section aria-label="Status">
+          <h1 className="display text-[32px] text-navy-950 sm:text-[38px]">{stage.title}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 tabular-nums">
+            <span className="mr-4 inline-block">Order {formatOrderNumber(order)}</span>
+            <span className="inline-block">Placed {formatDateTimeIST(order.date || order.createdAt)}</span>
           </p>
-          <div className="mt-3 flex items-start gap-2.5 border-t border-slate-100 pt-3">
-            <PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-            <div className="min-w-0 text-sm">
-              <p className="text-xs text-slate-500">Delivering to</p>
-              <p className="font-medium text-navy-950 break-words">
-                {order.address?.line || order.address?.street || "Site Address"}, {order.address?.city || "Uttar Pradesh"}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Tracking */}
-        <section className={card} aria-label="Order progress">
-          {isCancelled ? (
-            <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-                <CloseIcon className="h-4 w-4" strokeWidth={2.2} />
-              </span>
-              <div>
-                <h2 className="text-sm font-semibold text-navy-950">This order was cancelled</h2>
-                <p className="mt-0.5 text-sm text-slate-500">Nothing will be delivered or collected for it.</p>
-                {walletReturned > 0 && <p className="mt-1 text-sm font-medium text-emerald-700 tabular-nums">{inr(walletReturned)} is back in your wallet.</p>}
-              </div>
-            </div>
+          {stage.key === "cancelled" ? (
+            <p className="mt-4 text-[15px] leading-snug text-slate-700">
+              Nothing will be delivered or collected for it.
+              {walletReturned > 0 && <span className="font-medium text-emerald-700 tabular-nums"> {inr(walletReturned)} is back in your wallet.</span>}
+            </p>
           ) : (
-            <>
-              <h2 className="mb-5 text-sm font-semibold text-navy-950">Tracking</h2>
-              <div className="relative">
-                <div className="absolute top-4 h-0.5 -translate-y-1/2 rounded-full bg-slate-100" style={{ left: "12.5%", right: "12.5%" }}>
-                  <div
-                    className={`h-full rounded-full ${isDelivered ? "bg-emerald-600" : statusInfo.accent}`}
-                    style={{ width: `${progressPercent}%`, transition: "width 900ms cubic-bezier(0.22, 1, 0.36, 1)" }}
-                  />
-                </div>
-                <ol className="relative z-10 flex items-start justify-between">
-                  {STEP_FLOW.map((step, i) => {
-                    const isPassed = isDelivered || i < currentStepIndex;
-                    const isCurrent = !isDelivered && i === currentStepIndex;
-                    return (
-                      <li key={step.id} className="flex flex-1 flex-col items-center" aria-current={isCurrent ? "step" : undefined}>
-                        <span
-                          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-500 ${
-                            isPassed
-                              ? `${isDelivered ? "bg-emerald-600" : statusInfo.accent} text-white`
-                              : isCurrent
-                              ? `${statusInfo.accent} text-white ring-4 ring-slate-900/5`
-                              : "bg-white text-slate-400 ring-2 ring-inset ring-slate-200"
-                          }`}
-                        >
-                          {isPassed ? <CheckIcon className="h-4 w-4" strokeWidth={2.6} /> : i + 1}
-                        </span>
-                        <span
-                          className={`mt-2 px-1 text-center text-xs leading-tight ${
-                            isCurrent ? `font-semibold ${statusInfo.text}` : isPassed ? "font-medium text-navy-950" : "text-slate-400"
-                          }`}
-                        >
-                          {step.label}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            </>
+            <div className="mt-7"><OrderTracker step={stage.step} /></div>
           )}
         </section>
 
-        {/* Returned goods */}
         {returns.length > 0 && (
-          <section className={card} aria-label="Returned items">
-            <h2 className="text-sm font-semibold text-navy-950">Returned items</h2>
-            <ul className="mt-2 divide-y divide-slate-100">
+          <section aria-label="Returned items" className="rounded-2xl bg-cement-50 p-5">
+            <h2 className={heading}>Returned items</h2>
+            <ul className="mt-1 divide-y divide-cement-200 text-sm leading-snug text-slate-600">
               {returns.map((ret) => (
-                <li key={ret.id} className="py-2 text-sm first:pt-0 last:pb-0">
+                <li key={ret.id} className="py-3 last:pb-0">
                   <p className="break-words font-medium text-navy-950">{(ret.returnItems || []).map(returnedItemText).join(", ")}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{formatDateTimeIST(ret.createdAt)}</p>
-                  <p className="mt-0.5 text-slate-600 tabular-nums">Cash refund: {inr(ret.netRefundCash)}</p>
-                  {Number(ret.cashbackDeducted) > 0 && (
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">{inr(ret.cashbackDeducted)} cashback already in your wallet was taken off the refund.</p>
-                  )}
+                  <p className="mt-0.5">{formatDateTimeIST(ret.createdAt)}</p>
+                  <p className="mt-0.5 font-medium text-navy-950 tabular-nums">Cash refund: {inr(ret.netRefundCash)}</p>
+                  {Number(ret.cashbackDeducted) > 0 && <p className="mt-0.5 tabular-nums">{inr(ret.cashbackDeducted)} cashback already in your wallet was taken off the refund.</p>}
                 </li>
               ))}
             </ul>
-            {!isCancelled && walletReturned > 0 && <p className="mt-2 text-sm font-medium text-emerald-700 tabular-nums">{inr(walletReturned)} is back in your wallet.</p>}
+            {stage.key !== "cancelled" && walletReturned > 0 && <p className="mt-3 text-sm font-medium text-emerald-700 tabular-nums">{inr(walletReturned)} is back in your wallet.</p>}
           </section>
         )}
 
-        {/* Items + bill */}
-        <section className={card}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-navy-950">Items</h2>
-            <span className="text-xs text-slate-500 tabular-nums">
-              {items.length} {items.length === 1 ? "item" : "items"}
-            </span>
-          </div>
-
-          {shops.length > 0 && (
-            <p className="mb-3 flex items-start gap-2 text-sm text-slate-600">
-              <StoreIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-              <span className="min-w-0 break-words">
-                Sold by <span className="font-medium text-navy-950">{shops.join(", ")}</span>
-              </span>
-            </p>
-          )}
-
-          <ul className="divide-y divide-slate-100">
-            {items.map((item, idx) => {
-              const itemName = item.productName || item.name || "Material Item";
-              const itemQty = Number(item.quantity || item.qty || 1);
-              const itemPrice = Number(item.priceAtPurchase || item.unitPrice || item.price || 100);
-              const itemImg = cleanProductImage(item);
-              const itemTotal = item.totalPrice ? Number(item.totalPrice) : itemQty * itemPrice;
-
-              return (
-                <li key={item.id || idx} className="flex items-center gap-3 py-2.5 first:pt-0">
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white p-1 ring-1 ring-slate-100 flex items-center justify-center">
-                    <img
-                      src={itemImg}
-                      alt=""
-                      className="h-full w-full object-contain"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.src = cleanProductImage(null, item.categoryName || item.category, itemName);
-                      }}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-sm font-medium text-navy-950">{itemName}</p>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {orderQtyText(item, itemQty)} × ₹{rupees(itemPrice)}
-                    </p>
-                    {shops.length > 1 && <p className="mt-0.5 truncate text-xs text-slate-500">{item.vendorName || item.vendor?.shopName}</p>}
-                  </div>
-                  <span className="text-sm font-semibold text-navy-950 tabular-nums">₹{itemTotal.toLocaleString("en-IN")}</span>
-                </li>
-              );
-            })}
+        <section aria-label="What you ordered" className="border-t-2 border-navy-950 pt-3">
+          {shops.length > 0 && <h2 className="text-sm text-slate-600">From <span className="font-semibold text-navy-950">{shops.join(", ")}</span></h2>}
+          <ul className="divide-y divide-cement-200">
+            {items.map((item, i) => <Line key={item.id || i} item={item} onSale={products.some((p) => p.id === item.vendorProductId)} />)}
           </ul>
+          <div className="mt-3 rounded-2xl bg-cement-50 p-5">
+            <Bill
+              mrpTotal={goods} goods={goods} coupon={discount > 0 ? { code: order.couponCode || "", amount: discount } : null} wallet={wallet}
+              delivery={{ charge: deliveryFee }} total={total}
+            />
+            {cashText && <p className="mt-2 text-sm text-slate-600">{cashText}</p>}
+          </div>
+        </section>
 
-          <dl className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
-            <div className="flex justify-between text-slate-600">
-              <dt>Materials subtotal</dt>
-              <dd className="tabular-nums text-navy-950">₹{matSubtotal.toLocaleString("en-IN")}</dd>
-            </div>
-            <div className="flex justify-between text-slate-600">
-              <dt>Delivery fee</dt>
-              <dd className="tabular-nums text-navy-950">
-                {delCharge === 0 ? <span className="font-medium text-emerald-700">Free</span> : `₹${delCharge.toLocaleString("en-IN")}`}
-              </dd>
-            </div>
-            {discAmount > 0 && (
-              <div className="flex justify-between text-emerald-700">
-                <dt>Coupon ({order.couponCode || "applied"})</dt>
-                <dd className="tabular-nums">− ₹{discAmount.toLocaleString("en-IN")}</dd>
-              </div>
-            )}
-            {Number(order.walletDiscount) > 0 && (
-              <div className="flex justify-between text-emerald-700">
-                <dt>Paid from wallet</dt>
-                <dd className="tabular-nums">− ₹{Number(order.walletDiscount).toLocaleString("en-IN")}</dd>
-              </div>
-            )}
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-              <dt className="flex items-center gap-2 font-semibold text-navy-950">
-                Total
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Cash on delivery</span>
-              </dt>
-              <dd className="text-lg font-semibold text-navy-950 tabular-nums">₹{displayTotal.toLocaleString("en-IN")}</dd>
-            </div>
-          </dl>
+        <section aria-labelledby="order-address">
+          <h2 id="order-address" className={heading}>Delivery address</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+            {address.fullName && <span className="block font-medium text-navy-950">{address.fullName}</span>}
+            <span className="block break-words">{address.line || address.street || "Your site"}</span>
+            <span className="block tabular-nums">{address.city || order.districtName} {address.pincode}</span>
+            {address.phone && <span className="block tabular-nums">{address.phone}</span>}
+          </p>
         </section>
 
         <OrderHelp order={order} />
 
-        {canCustomerCancel(rawStatus) && (
+        {canCustomerCancel(order.status) && (
           <button
-            type="button"
-            onClick={askCancel}
-            disabled={cancelling}
-            className="h-11 w-full rounded-xl bg-white text-sm font-semibold text-rose-700 ring-1 ring-rose-200 transition-colors hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
+            type="button" onClick={askCancel} disabled={cancelling}
+            className="h-12 w-full cursor-pointer rounded-xl text-sm font-semibold text-rose-700 ring-1 ring-inset ring-rose-200 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {cancelling ? "Cancelling..." : "Cancel order"}
+            {cancelling ? "Cancelling…" : "Cancel order"}
           </button>
         )}
-      </main>
+      </div>
     </OrderPageFrame>
   );
 }

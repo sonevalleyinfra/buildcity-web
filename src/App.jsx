@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { CartProvider } from "./context/CartContext";
+import { CartProvider, useCart } from "./context/CartContext";
 import { OrderProvider } from "./context/OrderContext";
 import { AddressProvider } from "./context/AddressContext";
 import { RegionProvider } from "./context/RegionContext";
@@ -173,6 +173,7 @@ function ScrollToTop() {
 
 function StorefrontMobileNav() {
   const { pathname } = useLocation();
+  const { count } = useCart();
   const isDashboardOrAuth =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/vendor") ||
@@ -185,7 +186,8 @@ function StorefrontMobileNav() {
 
   if (isDashboardOrAuth || hasBuyBar || isVendorApp) return null;
 
-  return <BottomNav />;
+  // On a phone, a cart with something in it keeps its total and checkout button there
+  return <BottomNav className={pathname === "/cart" && count > 0 ? "max-md:hidden" : ""} />;
 }
 
 // While a page's own file is on its way: seen only on a first visit with a slow connection

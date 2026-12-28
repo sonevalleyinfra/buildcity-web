@@ -337,7 +337,7 @@ export function OrderProvider({ children }) {
       }
 
       if (!(response.ok && resData?.success && resData?.order)) {
-        throw Object.assign(new Error(resData?.error || "Order not placed , please try again."), { code: resData?.code });
+        throw Object.assign(new Error(resData?.error || "The order was not placed. Please try again."), { code: resData?.code });
       }
     } catch (err) {
       console.error("Order placement error:", err.message);

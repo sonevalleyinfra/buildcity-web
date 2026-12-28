@@ -1,38 +1,46 @@
-import { authFetch, getToken } from "../../config/authFetch";
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { useNavigate, Navigate, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
-import MobileHeader from "../../components/ui/MobileHeader";
-import { CheckIcon, CloseIcon, TruckIcon } from "../../components/ui/Icons";
-import { useCart } from "../../context/CartContext";
-import { useOrders } from "../../context/OrderContext";
-import { useAuth } from "../../context/AuthContext";
-import { useStorefront } from "../../context/AdminContext";
-import { useRegion } from "../../context/RegionContext";
-import { useAddresses } from "../../context/AddressContext";
-import { useAlert } from "../../context/AlertContext";
-import { useNotifications } from "../../context/NotificationContext";
-import { API_BASE_URL } from "../../config/api";
-import { indiaDay } from "../../utils/indiaDay";
-import { formatOrderNumber } from "../../utils/formatId";
-import { checkAddress } from "../../utils/addressCheck";
-import { checkoutAddresses } from "../../utils/checkoutAddresses";
-import { realName } from "../../utils/customerName";
-import SlideSheet from "../../components/ui/SlideSheet";
+import useAddressForm from "../../components/address/useAddressForm";
 import DetailsForm from "../../components/auth/DetailsForm";
-import { cleanProductImage } from "../../utils/productImage";
+import Bill from "../../components/cart/Bill";
+import CouponBox from "../../components/cart/CouponBox";
+import ShopLoad from "../../components/cart/ShopLoad";
+import DeliverTo from "../../components/checkout/DeliverTo";
+import OrderedItem from "../../components/checkout/OrderedItem";
+import OrderPlaced from "../../components/checkout/OrderPlaced";
+import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
+import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
+import MobileHeader from "../../components/ui/MobileHeader";
+import SlideSheet from "../../components/ui/SlideSheet";
+import { API_BASE_URL } from "../../config/api";
+import { authFetch, getToken } from "../../config/authFetch";
+import { useAddresses } from "../../context/AddressContext";
+import { useStorefront } from "../../context/AdminContext";
+import { useAlert } from "../../context/AlertContext";
+import { useAuth } from "../../context/AuthContext";
+import { useCart } from "../../context/CartContext";
+import { useNotifications } from "../../context/NotificationContext";
+import { useOrders } from "../../context/OrderContext";
+import { useRegion } from "../../context/RegionContext";
+import { checkAddress } from "../../utils/addressCheck";
+import { lineProblem } from "../../utils/cartProblems";
+import { checkoutAddresses, PROFILE_ADDRESS_ID } from "../../utils/checkoutAddresses";
+import { findCoupon, isLiveCoupon } from "../../utils/couponCheck";
+import { realName } from "../../utils/customerName";
+import { formatOrderNumber } from "../../utils/formatId";
+import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
 import { isPaintItem } from "../../utils/paintCart";
-import { cartDelivery, isTmtItem, itemQtyText, priceCartItems, withLivePrice } from "../../utils/tmtCart";
-import { findMart, tmtShortfalls } from "../../utils/martMinimum";
-import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
-import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
-import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import { rupees } from "../../utils/priceDisplay";
+import { loadsText, shopLoads } from "../../utils/shopLoads";
+import { cartDelivery, isTmtItem, priceCartItems, withLivePrice } from "../../utils/tmtCart";
+import usePageTitle from "../../utils/usePageTitle";
 
 const CHECKOUT_KEY_STORAGE = "buildcity_checkout_order_key";
 // After this long the same cart is a new order, not a retry
 const ORDER_KEY_MINUTES = 30;
+const PLACE_ORDER = "Place Order (Cash on Delivery)";
 
 export default function Checkout() {
   const { items, cartReady, tmtVendors: cartTmtVendors, looseShort: cartLooseShort, addTmt, syncPrices, subtotal, mrpTotal = subtotal, clearCart, appliedCoupon, applyCoupon, syncCoupon, removeCoupon } = useCart();
@@ -45,6 +53,9 @@ export default function Checkout() {
 
   const { user, updateProfile } = useAuth();
   const { products = [], vendors = [], coupons = [], marts, walletSettings: adminWalletSettings, fetchWalletSettings, fetchCloudData } = useStorefront() || {};
+  const { region } = useRegion();
+  const district = region?.name || "Varanasi";
+  const { addresses: contextAddresses = [], isAddressLoading, isSavingAddress, addAddress, updateAddress } = useAddresses();
 
   // Prices change: always show the shop's current ones
   useEffect(() => {
@@ -61,30 +72,13 @@ export default function Checkout() {
     return { items, tmtVendors: cartTmtVendors, looseShort: cartLooseShort };
   }, [directItem, items, cartTmtVendors, cartLooseShort, products]);
 
-  const checkoutSubtotal = useMemo(() => {
-    if (directItem) {
-      const [item] = checkoutItems;
-      return Math.round(Number(item.price || 0) * Number(item.qty) * 100) / 100;
-    }
-    return subtotal;
-  }, [directItem, checkoutItems, subtotal]);
-
-  const checkoutMrpTotal = useMemo(() => {
-    if (directItem) {
-      const [item] = checkoutItems;
-      return Math.round(Number(item.mrp || item.price || 0) * Number(item.qty) * 100) / 100;
-    }
-    return mrpTotal;
-  }, [directItem, checkoutItems, mrpTotal]);
-
+  const costOfDirect = (rate) => Math.round(Number(rate || 0) * Number(checkoutItems[0].qty) * 100) / 100;
+  const checkoutSubtotal = directItem ? costOfDirect(checkoutItems[0].price) : subtotal;
+  const checkoutMrpTotal = directItem ? costOfDirect(checkoutItems[0].mrp || checkoutItems[0].price) : mrpTotal;
 
   useEffect(() => {
-    if (fetchWalletSettings) {
-      fetchWalletSettings();
-    }
+    fetchWalletSettings?.();
   }, [fetchWalletSettings]);
-  const { region } = useRegion();
-  const { addresses: contextAddresses = [], addAddress: addContextAddress } = useAddresses();
 
   const [dbAddresses, setDbAddresses] = useState([]);
   const [selectedAddrId, setSelectedAddrId] = useState("");
@@ -147,27 +141,14 @@ export default function Checkout() {
   }, [user]);
   useEffect(() => loadWallet(), [loadWallet]);
 
-  // Checkout coupon input state
-  const [checkoutCouponCode, setCheckoutCouponCode] = useState("");
-  const [couponError, setCouponError] = useState("");
-
-  // Naya address add karne ke modal ka state
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newFullName, setNewFullName] = useState(realName(user?.name));
-  const [newPhone, setNewPhone] = useState(user?.phone || "");
-  const [newStreet, setNewStreet] = useState("");
-  const [newCity, setNewCity] = useState(region?.name || "Varanasi");
-  const [newPincode, setNewPincode] = useState("221001");
-  const [savingAddr, setSavingAddr] = useState(false);
+  // What is typed here is used even when it wasn't saved first
+  const addressForm = useAddressForm({ fullName: realName(user?.name), phone: user?.phone });
+  const [addressSheet, setAddressSheet] = useState(null); // "new", or the saved address being corrected
+  const [addressError, setAddressError] = useState("");
 
   const [successOrder, setSuccessOrder] = useState(null);
   const [askDetails, setAskDetails] = useState(false); // the name is asked for before the order, if it is still missing
-
-  useEffect(() => {
-    if (region?.name) {
-      setNewCity(region.name);
-    }
-  }, [region?.name]);
+  usePageTitle(successOrder ? "Order placed" : "Checkout");
 
   // Agar customer ka naam missing ya default hai toh auto update karo
   const maybeUpdateProfileName = (enteredName) => {
@@ -205,20 +186,14 @@ export default function Checkout() {
 
   const baseDeliveryFee = districtFee(region);
   const activeWalletSettings = walletData?.settings || adminWalletSettings || {};
-  const freeDeliveryThreshold = Number(activeWalletSettings.freeDeliveryMinAmount ?? 2000);
-  const isFreeDeliveryProgramActive = activeWalletSettings.freeDeliveryEnabled !== false;
   // TMT has its own weight-based charge and stays out of the free-delivery offer
-  const delivery = cartDelivery({ items: checkoutItems, tmtVendors, baseFee: baseDeliveryFee, freeEnabled: isFreeDeliveryProgramActive, threshold: freeDeliveryThreshold });
-  const showFreeDeliveryOffer = isFreeDeliveryProgramActive && delivery.hasOtherVendors;
-  const isFreeDelivery = delivery.isFree && delivery.hasOtherVendors;
-  const remainingForFreeDelivery = Math.max(0, freeDeliveryThreshold - delivery.otherSubtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((delivery.otherSubtotal / freeDeliveryThreshold) * 100));
-  const deliveryCharge = delivery.charge;
+  const delivery = cartDelivery({
+    items: checkoutItems, tmtVendors, baseFee: baseDeliveryFee,
+    freeEnabled: activeWalletSettings.freeDeliveryEnabled !== false, threshold: Number(activeWalletSettings.freeDeliveryMinAmount ?? 2000),
+  });
   const tmtMart = findMart(marts, "tmt");
   const shortfalls = tmtShortfalls(tmtVendors, tmtMart);
-  const hasTmtKind = tmtVendors.some((v) => !v.loose);
-  const hasLooseKind = tmtVendors.some((v) => v.loose);
-  const sizedDeliveryText = hasTmtKind && hasLooseKind ? "TMT, sand and gitti delivery goes by quantity" : hasLooseKind ? "Sand and gitti delivery goes by quantity" : "TMT delivery goes by weight";
+  const belowMinimum = shortfalls.length > 0 || looseShort.length > 0;
   const directTmt = directItem && isTmtItem(directItem) ? products.find((p) => p.id === directItem.productId && p.tmt) : null;
   const moveToCart = () => {
     addTmt(directTmt, directItem.sizeMm, Number(directItem.qty));
@@ -250,73 +225,50 @@ export default function Checkout() {
   if (checkoutItems.length === 0 && !successOrder) {
     return <Navigate to="/cart" replace />;
   }
+  if (successOrder) return <OrderPlaced orders={successOrder.orders?.length > 1 ? successOrder.orders : [successOrder]} isDuplicate={successOrder.isDuplicate} />;
 
   const appliedWalletDiscount = useWallet ? maxWalletApplicable : 0;
-  const { total } = orderTotals(delivery.shops, { coupon: couponDiscount, wallet: appliedWalletDiscount });
-  const hasDeliverableAddress = dbAddresses.some((a) => isDeliverableInRegion(a, region?.name));
+  const totals = orderTotals(delivery.shops, { coupon: couponDiscount, wallet: appliedWalletDiscount });
+  const { total } = totals;
+  const loads = shopLoads({ items: checkoutItems, tmtVendors, delivery, orders: totals.orders });
   const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && isDeliverableInRegion(a, region?.name));
 
-  const handleApplyCheckoutCoupon = (e) => {
-    e?.preventDefault?.();
-    const code = (checkoutCouponCode || "").trim().toUpperCase();
-    setCouponError("");
-    if (!code) return;
-
-    const matched = (coupons || []).find((c) => c.code === code);
-    if (!matched) {
-      setCouponError(`Invalid coupon code "${code}". Please enter a valid coupon.`);
-      return;
-    }
-    const todayStr = indiaDay();
-    if (matched.isActive === false || (matched.expiryDate && matched.expiryDate < todayStr)) {
-      setCouponError(`Coupon code "${matched.code}" is expired or inactive.`);
-      return;
-    }
-    if (checkoutSubtotal < (Number(matched.minOrder) || 0)) {
-      setCouponError(`Minimum order value ₹${Number(matched.minOrder || 0).toLocaleString("en-IN")} required.`);
-      return;
-    }
-
-    applyCoupon({
-      ...matched,
-      discountAmount: Number(matched.discountAmount) || 0,
-      minOrder: Number(matched.minOrder) || 0,
-    });
-    setCheckoutCouponCode("");
+  const applyCode = (code) => {
+    const { coupon, problem } = findCoupon(code, coupons, checkoutSubtotal);
+    if (problem) return problem;
+    applyCoupon(coupon);
+    return "";
   };
 
-  const handleAddNewAddress = async (e) => {
-    e.preventDefault();
-    if (!newStreet || !newCity) return;
-    const problem = checkAddress({ phone: newPhone || user?.phone || "", street: newStreet, pincode: newPincode });
-    if (problem) {
-      showAlert({ title: "Check the address", message: problem, type: "warning", buttonText: "OK" });
-      return;
-    }
+  // A new address half typed and closed is still there when the sheet opens again
+  const startNewAddress = () => {
+    setAddressError("");
+    setAddressSheet("new");
+  };
+  const startEditAddress = (address, showProblems = false) => {
+    addressForm.reset({ ...address, fullName: realName(address.fullName), line: address.street }, showProblems);
+    setAddressError("");
+    setAddressSheet(address);
+  };
+  const closeAddressSheet = () => {
+    if (addressSheet !== "new") addressForm.reset({ fullName: realName(user?.name), phone: user?.phone });
+    setAddressSheet(null);
+  };
 
-    setSavingAddr(true);
-
-    if (newFullName && newFullName.trim()) {
-      maybeUpdateProfileName(newFullName);
-    }
-
+  const saveAddress = async ({ fullName, phone, line, pincode }) => {
+    setAddressError("");
+    maybeUpdateProfileName(fullName);
+    const editing = addressSheet && addressSheet !== "new" && addressSheet.id !== PROFILE_ADDRESS_ID ? addressSheet : null;
     try {
-      const added = await addContextAddress({
-        fullName: newFullName || user?.name || "Customer",
-        phone: newPhone || user?.phone || "",
-        line: newStreet,
-        city: newCity,
-        state: "Uttar Pradesh",
-        pincode: newPincode,
-        isDefault: true,
-      });
-      setSelectedAddrId(added.id);
-      setShowAddModal(false);
-      setNewStreet("");
+      const saved = editing
+        ? await updateAddress(editing.id, { fullName, phone, line, pincode })
+        : await addAddress({ fullName, phone, line, pincode, city: district, state: "Uttar Pradesh", isDefault: true });
+      setSelectedAddrId(saved.id);
+      setAddressSheet(null);
+      addressForm.reset({ fullName: realName(user?.name) || fullName, phone: user?.phone });
     } catch (err) {
-      showAlert({ title: "Address not saved", message: err.message, type: "warning", buttonText: "OK" });
+      setAddressError(err.message);
     }
-    setSavingAddr(false);
   };
 
   // Order place karne ka main function - vendor aur address map karke
@@ -324,55 +276,32 @@ export default function Checkout() {
   const submitOrder = async (givenName = "") => {
     if (!user || !getToken()) {
       showAlert({
-        title: "Login Required",
-        message: "Your login session has expired. Please verify your mobile number to complete your order. Your cart items are safely saved.",
+        title: "Please log in again",
+        message: "Your login has ended. Verify your mobile number once more to place the order. Your cart is saved.",
         type: "warning",
-        buttonText: "Login Now",
+        buttonText: "Log in",
       });
       navigate("/login?redirect=/checkout", { state: location.state });
       return;
     }
 
-    const activeRegionName = region?.name || "Varanasi";
+    const activeRegionName = district;
     const activeRegionId = region?.id || "2ab0f187-d170-4432-8eef-e0ac31ed21c3";
 
-    let targetAddr = activeAddress ? { ...activeAddress } : null;
-
-    if (targetAddr && !isDeliverableInRegion(targetAddr, activeRegionName)) {
-      targetAddr = null;
-    }
-
-    // Agar saved address nahi mila toh form ke input se address lo
-    if (!targetAddr || !targetAddr.street) {
-      if (!newStreet || !newStreet.trim()) {
-        showAlert({
-          title: "Deliverable Address Required",
-          message: `Please select or add a delivery address in ${activeRegionName} to complete your order.`,
-          type: "warning",
-          buttonText: "Add Address",
-        });
-        setShowAddModal(true);
+    let targetAddr = activeAddress ? { ...activeAddress, city: activeAddress.city || activeRegionName } : null;
+    if (!targetAddr) {
+      if (dbAddresses.length > 0) {
+        startNewAddress();
         return;
       }
-
-      targetAddr = {
-        fullName: newFullName || user?.name || "Customer",
-        phone: newPhone || user?.phone || "",
-        street: newStreet.trim(),
-        city: activeRegionName,
-        state: "Uttar Pradesh",
-        pincode: newPincode || "221001",
-      };
-    } else {
-      targetAddr = {
-        ...targetAddr,
-        city: targetAddr.city || activeRegionName,
-      };
+      const typed = addressForm.check();
+      if (!typed) return;
+      targetAddr = { fullName: typed.fullName, phone: typed.phone, street: typed.line, city: activeRegionName, state: "Uttar Pradesh", pincode: typed.pincode };
     }
 
-    const addressProblem = checkAddress({ phone: targetAddr.phone || "", street: targetAddr.street || targetAddr.line || "", pincode: targetAddr.pincode || "221001" });
-    if (addressProblem) {
-      showAlert({ title: "Check the address", message: addressProblem, type: "warning", buttonText: "OK" });
+    // Saved long ago, without something a driver needs now
+    if (checkAddress({ phone: targetAddr.phone || "", street: targetAddr.street, pincode: targetAddr.pincode || "" })) {
+      startEditAddress(targetAddr, true);
       return;
     }
 
@@ -384,30 +313,15 @@ export default function Checkout() {
     targetAddr.fullName = orderName;
     if (!givenName) maybeUpdateProfileName(orderName);
 
-    // Check karo ki koi item suspended vendor ka ya inactive toh nahi hai
-    const hasSuspendedItems = checkoutItems.some((item) => {
-      if (item.isVendorSuspended === true || item.inStock === false || item.sizeUnavailable) return true;
-      const matchedVendor = vendors.find(
-        (v) => v.id === item.vendorId || (v.shopName && item.vendorName && v.shopName.toLowerCase() === item.vendorName.toLowerCase())
-      );
-      if (matchedVendor && matchedVendor.status === "SUSPENDED") return true;
-      const matchedProd = products.find(
-        (p) =>
-          p.id === item.id ||
-          p.id === item.productId ||
-          (p.name && item.name && p.name.toLowerCase() === item.name.toLowerCase() && (p.vendorId === item.vendorId || p.vendorName === item.vendorName))
-      );
-      return matchedProd && (matchedProd.isVendorSuspended === true || matchedProd.vendor?.status === "SUSPENDED" || matchedProd.isActive === false);
-    });
-
-    if (hasSuspendedItems) {
+    const stuck = checkoutItems.find((item) => lineProblem(item, products, vendors));
+    if (stuck) {
       showAlert({
-        title: "Order Blocked",
-        message: "Your cart contains items that are currently unavailable. Please return to your cart and remove them before placing an order.",
+        title: "This can't be ordered as it is",
+        message: directItem ? `${stuck.name} is not on sale the way you chose it. Please choose it again.` : "Something in your cart is not on sale any more. The cart shows which: remove it, then order the rest.",
         type: "warning",
-        buttonText: "Return to Cart",
+        buttonText: directItem ? "OK" : "Open cart",
       });
-      navigate("/cart");
+      if (!directItem) navigate("/cart");
       return;
     }
 
@@ -477,7 +391,7 @@ export default function Checkout() {
           items: orderItems,
           address: targetAddr,
           total,
-          deliveryFee: deliveryCharge,
+          deliveryFee: delivery.charge,
           ...(tmtVendors.length > 0 ? { tmtDelivery: delivery.tmtCharge } : {}),
           districtName: activeRegionName,
           regionId: activeRegionId,
@@ -490,7 +404,7 @@ export default function Checkout() {
       ]);
 
       if (!realOrder || (!realOrder.id && (!Array.isArray(realOrder.orders) || realOrder.orders.length === 0))) {
-        throw new Error("Order not placed , please try again.");
+        throw new Error("The order was not placed. Please try again.");
       }
 
       // Order ban gaya: agla order nayi key se jayega
@@ -515,6 +429,7 @@ export default function Checkout() {
           : `Thank you ${customerName}! Your order of ₹${orderConfirmedTotal.toLocaleString("en-IN")} is placed. The shop will confirm it soon.`,
         type: "order",
         link: `/orders`,
+        quiet: true, // the page says it
       });
     } catch (err) {
       console.error("Order placement error:", err);
@@ -524,10 +439,10 @@ export default function Checkout() {
 
       if (lowerMsg.includes("authentication required") || lowerMsg.includes("session expired")) {
         showAlert({
-          title: "Login Required",
-          message: "Please verify your mobile number once to complete your order. Your cart items are safely saved.",
+          title: "Please log in again",
+          message: "Your login has ended. Verify your mobile number once more to place the order. Your cart is saved.",
           type: "warning",
-          buttonText: "Login Now",
+          buttonText: "Log in",
         });
         navigate("/login?redirect=/checkout", { state: location.state });
         return;
@@ -550,7 +465,7 @@ export default function Checkout() {
         ? "The internet connection dropped, so we can't tell yet if your order went through. Please tap Place Order again: it will not be placed twice."
         : rawMsg && rawMsg !== "Order placement failed on server"
         ? rawMsg
-        : "Order not placed , please try again.";
+        : "The order was not placed. Please try again.";
 
       showAlert({
         title: isNetworkIssue ? "Connection problem" : totalChanged ? "Please check the new total" : "Order not placed",
@@ -564,14 +479,22 @@ export default function Checkout() {
     }
   };
 
-  const handlePlaceOrder = () => submitOrder();
+  const placeButton = (className, label = PLACE_ORDER) => (
+    <button
+      type="button" onClick={() => submitOrder()} disabled={placing || belowMinimum} aria-label={placing ? undefined : PLACE_ORDER}
+      className={`h-12 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-brand-600 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] disabled:cursor-not-allowed ${placing ? "" : "disabled:bg-cement-200 disabled:text-slate-600"} ${className}`}
+    >
+      {placing && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
+      {placing ? "Placing order…" : label}
+    </button>
+  );
 
   return (
-    <div data-storefront className="min-h-screen bg-surface pb-16">
+    <div data-storefront className="min-h-screen w-full max-w-full overflow-x-clip bg-white pb-32 md:pb-16">
       <SlideSheet open={askDetails} onClose={() => setAskDetails(false)} backdropCloses={false} labelledBy="order-details-title">
         <div className="mb-5 pr-12">
-          <h2 id="order-details-title" className="text-[22px] font-semibold leading-tight tracking-tight text-navy-950">One last detail</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">The shop needs your name to deliver this order.</p>
+          <h2 id="order-details-title" className="display text-[26px] text-navy-950">One last detail</h2>
+          <p className="mt-2 text-[15px] leading-snug text-slate-600">The shop needs your name to deliver this order.</p>
         </div>
         <DetailsForm
           submitLabel="Save and place order"
@@ -581,655 +504,82 @@ export default function Checkout() {
           }}
         />
       </SlideSheet>
-      <div className="hidden lg:block">
-        <Navbar />
-      </div>
+      <div className="hidden lg:block"><Navbar /></div>
       <MobileHeader title="Checkout" fallback="/cart" showCart={false} />
 
-      <main className="bc-fade-in max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
-        <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-navy-950 mb-5">Checkout</h1>
+      <main className="bc-fade-in mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8">
+        <h1 className="display mb-8 hidden text-[40px] text-navy-950 lg:block">Checkout</h1>
 
-        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0 space-y-4">
-            {/* Delivery address choose karne ka section */}
-            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[15px] font-semibold text-navy-950">
-                  Delivery address
-                </h3>
-                {dbAddresses.length > 0 && (
-                  <button
-                    onClick={() => setShowAddModal(true)}
-                    className="text-sm font-semibold text-brand-700 hover:text-brand-600 cursor-pointer"
-                  >
-                    Add address
-                  </button>
-                )}
-              </div>
+        <div className="grid items-start gap-9 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-14">
+          <div className="min-w-0 space-y-10">
+            <DeliverTo
+              addresses={dbAddresses} selectedId={activeAddress?.id} canDeliver={(a) => isDeliverableInRegion(a, region?.name)} district={district}
+              loading={isAddressLoading} form={addressForm} sheet={addressSheet} saving={isSavingAddress} error={addressError}
+              onSelect={setSelectedAddrId} onSave={saveAddress} onAdd={startNewAddress} onEdit={startEditAddress} onCloseSheet={closeAddressSheet}
+            />
 
-              {dbAddresses.length === 0 ? (
-                <div className="space-y-4">
-                  <p className="text-sm text-slate-600">Add the site address where the material should be delivered.</p>
+            <section aria-labelledby="pay-how">
+              <h2 id="pay-how" className="display text-[23px] text-navy-950">Payment</h2>
+              <label className="mt-4 flex items-start gap-3 rounded-xl bg-cement-50 p-4 ring-2 ring-inset ring-navy-950">
+                <input type="radio" name="payment" checked readOnly className="mt-0.5 h-5 w-5 shrink-0 accent-navy-950" />
+                <span className="text-sm leading-snug text-slate-700">
+                  <span className="block text-[15px] font-semibold text-navy-950">Cash on Delivery</span>
+                  <span className="mt-1 block">Check the material at your site, then pay the driver in cash.</span>
+                </span>
+              </label>
+            </section>
 
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">Full name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={newFullName}
-                        onChange={(e) => setNewFullName(e.target.value)}
-                        placeholder="e.g. Ramesh Kumar"
-                        className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">Mobile number *</label>
-                      <input
-                        type="tel"
-                        required
-                        maxLength={10}
-                        value={newPhone}
-                        onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, ""))}
-                        placeholder="10-digit mobile number"
-                        className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">House, plot or site address *</label>
-                    <input
-                      type="text"
-                      required
-                      value={newStreet}
-                      onChange={(e) => setNewStreet(e.target.value)}
-                      placeholder="e.g. Plot No. 45, Near Hanuman Temple, Mirzapur Road"
-                      className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">District</label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={region?.name || newCity || "Varanasi"}
-                        className="w-full bg-slate-100 h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none text-slate-700 cursor-not-allowed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">Pincode *</label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={6}
-                        value={newPincode}
-                        onChange={(e) => setNewPincode(e.target.value.replace(/\D/g, ""))}
-                        placeholder="221001"
-                        className="w-full bg-white h-11 text-sm border border-slate-200 rounded-xl px-3.5 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleAddNewAddress}
-                    disabled={savingAddr || !newStreet.trim()}
-                    className="w-full h-11 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl disabled:opacity-50 cursor-pointer"
-                  >
-                    {savingAddr ? "Saving Address..." : "Save & Select Delivery Address"}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {dbAddresses.map((a) => {
-                    const isDeliverable = isDeliverableInRegion(a, region?.name);
-                    const isSelected = selectedAddrId === a.id;
-
-                    return (
-                      <div
-                        key={a.id || a.street}
-                        onClick={() => {
-                          if (isDeliverable) setSelectedAddrId(a.id);
-                        }}
-                        className={`flex items-start gap-3 border rounded-xl p-3.5 transition-colors ${
-                          !isDeliverable
-                            ? "border-slate-200 bg-slate-50/70 opacity-60 cursor-not-allowed"
-                            : isSelected
-                            ? "border-brand-500 bg-brand-50/60 cursor-pointer"
-                            : "border-slate-200 hover:border-slate-300 bg-white cursor-pointer"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="address"
-                          disabled={!isDeliverable}
-                          checked={isSelected}
-                          onChange={() => {
-                            if (isDeliverable) setSelectedAddrId(a.id);
-                          }}
-                          className={`mt-1 h-4 w-4 ${
-                            !isDeliverable ? "cursor-not-allowed opacity-40" : "accent-brand-600 cursor-pointer"
-                          }`}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between flex-wrap gap-1">
-                            <span className={`text-sm font-semibold ${isDeliverable ? "text-navy-900" : "text-slate-600"}`}>
-                              {a.fullName || user?.name || "Customer"} <span className="font-normal text-slate-500 tabular-nums">· {a.phone || user?.phone || "No phone"}</span>
-                            </span>
-                            {isDeliverable ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                <CheckIcon className="h-3 w-3" strokeWidth={2.6} />
-                                Deliverable
-                              </span>
-                            ) : (
-                              <span className="text-xs font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full">
-                                Not deliverable in {region?.name || "Varanasi"}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm text-slate-600 mt-1 break-words">{a.street}</p>
-                          <p className="text-sm text-slate-500 mt-0.5">
-                            {a.city}, {a.state} - {a.pincode}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Agar current district ka koi address nahi hai toh notice */}
-                  {!hasDeliverableAddress && (
-                    <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 mt-3">
-                      <div>
-                        <p className="text-sm font-semibold text-amber-950">
-                          No deliverable address found in {region?.name || "Varanasi"}
-                        </p>
-                        <p className="text-sm text-amber-900 mt-0.5">
-                          Please add a site delivery address located in {region?.name || "Varanasi"} to place this order.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowAddModal(true)}
-                        className="h-10 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white px-4 rounded-xl cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
-                      >
-                        Add address in {region?.name || "Varanasi"}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Payment method section - sirf cash on delivery */}
-            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
-              <h3 className="text-[15px] font-semibold text-navy-950 mb-3">
-                Payment method
-              </h3>
-              <div className="space-y-2.5">
-                <label className="flex items-center gap-3 border border-brand-500 bg-brand-50/60 rounded-xl p-3.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={true}
-                    readOnly
-                    className="h-4 w-4 accent-brand-600"
-                  />
-                  <div>
-                    <span className="text-sm font-semibold text-navy-950 block">
-                      Cash on Delivery
-                    </span>
-                    <span className="text-sm text-slate-500">
-                      Pay the driver in cash after checking the material at your site.
-                    </span>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Promo / Coupon Code Section */}
-            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
-              <h3 className="text-[15px] font-semibold text-navy-950 mb-2 flex items-center justify-between">
-                <span>Coupon</span>
-                {appliedCoupon && couponDiscount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium"><CheckIcon className="h-3.5 w-3.5" strokeWidth={2.4} />Applied</span>
-                )}
-              </h3>
-              {appliedCoupon && couponDiscount > 0 ? (
-                <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
-                  <div>
-                    <span className="text-sm font-semibold text-emerald-900">{appliedCoupon.code}</span>
-                    <p className="text-xs text-emerald-800">₹{couponDiscount.toLocaleString("en-IN")} discount applied to your order</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={removeCoupon}
-                    className="h-9 px-2 text-sm font-medium text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <div>
-                  <form onSubmit={handleApplyCheckoutCoupon} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={checkoutCouponCode}
-                      onChange={(e) => {
-                        setCheckoutCouponCode(e.target.value.toUpperCase());
-                        setCouponError("");
-                      }}
-                      placeholder="Enter coupon code"
-                      aria-label="Coupon code"
-                      className="flex-1 min-w-0 h-11 text-sm font-medium border border-slate-200 rounded-xl px-3.5 uppercase placeholder:normal-case placeholder:font-normal outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                    />
-                    <button
-                      type="submit"
-                      className="h-11 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl cursor-pointer transition-colors shrink-0"
-                    >
-                      Apply
-                    </button>
-                  </form>
-                  {couponError && (
-                    <p className="text-sm text-rose-600 mt-1.5">{couponError}</p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Order me add kiye gaye items */}
-            <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5">
-              <h3 className="text-[15px] font-semibold text-navy-950 mb-3">
-                Items ({checkoutItems.length})
-              </h3>
-              <div className="space-y-3">
-                {checkoutItems.map((item) => (
-                  <div key={item.id} className="flex gap-3 items-center">
-                    <img
-                      src={cleanProductImage(item)}
-                      alt={item.name}
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = cleanProductImage(null, item.categoryName || item.category, item.name);
-                      }}
-                      className="h-12 w-12 rounded-lg object-cover shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-navy-900 break-words">
-                        {item.name}
-                      </p>
-                      <p className="text-xs text-slate-500 tabular-nums">
-                        {isTmtItem(item) ? `${itemQtyText(item)} × ₹${rupees(item.price)}${item.pct > 0 ? ` (${item.pct}% bulk discount)` : ""}` : `Qty: ${itemQtyText(item)}`}
-                      </p>
-                    </div>
-                    <span className="text-sm font-semibold text-navy-900">
-                      ₹{(Math.round((item.price || 0) * (item.qty || item.quantity || 1) * 100) / 100).toLocaleString("en-IN")}
-                    </span>
-                  </div>
+            <section aria-labelledby="your-order">
+              <h2 id="your-order" className="display text-[23px] text-navy-950">Your order</h2>
+              {loads.length > 1 && <p className="mt-2 text-pretty text-sm leading-snug text-slate-600">{loadsText(loads.length)}</p>}
+              <div className="mt-4 space-y-7">
+                {loads.map((load) => (
+                  <ShopLoad key={load.vendorId} load={load} showCash={loads.length > 1} as="h3">
+                    <ul className="divide-y divide-cement-200">
+                      {load.items.map((item) => <OrderedItem key={item.id} item={item} />)}
+                    </ul>
+                  </ShopLoad>
                 ))}
               </div>
-            </div>
+            </section>
           </div>
 
-          {/* Order ka amount summary */}
-          <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5 md:sticky md:top-20">
-            <h3 className="text-[15px] font-semibold text-navy-950 mb-3">
-              Order summary
-            </h3>
-
-            {/* BuildCity Wallet Redemption Option */}
-            {walletRedeemEnabled && walletBalance > 0 && maxWalletApplicable > 0 && (
-              <label className="mb-4 flex cursor-pointer select-none items-start gap-3 rounded-xl border border-slate-200 p-3.5">
-                <input
-                  type="checkbox"
-                  checked={useWallet}
-                  onChange={(e) => setUseWallet(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-600"
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                    <span className="font-semibold text-navy-950">Use wallet</span>
-                    <span className="text-slate-500 tabular-nums">Balance ₹{walletBalance.toLocaleString("en-IN")}</span>
-                  </span>
-                  <span className="mt-0.5 block text-slate-600">
-                    {useWallet
-                      ? `₹${appliedWalletDiscount.toLocaleString("en-IN")} taken off this order`
-                      : `Take ₹${maxWalletApplicable.toLocaleString("en-IN")} off this order`}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Up to {walletSettings.maxWalletUsagePercent ?? 10}% of the order, at most ₹{walletSettings.maxWalletUsageFlat ?? 500}
+          <div className="flex min-w-0 flex-col gap-6 rounded-2xl bg-cement-50 p-5 md:sticky md:top-20 lg:p-6">
+            <CouponBox
+              offers={coupons.filter((c) => isLiveCoupon(c))} applied={couponDiscount > 0 ? appliedCoupon : null} discount={couponDiscount} goods={checkoutSubtotal}
+              onApply={applyCode} onRemove={removeCoupon}
+            />
+            {maxWalletApplicable > 0 && (
+              <label className="flex cursor-pointer select-none items-start gap-3 text-sm leading-snug text-slate-600 tabular-nums">
+                <input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-navy-950" />
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-semibold text-navy-950">Use ₹{rupees(maxWalletApplicable)} from your wallet</span>
+                  <span className="mt-0.5 block text-[13px]">
+                    You have ₹{rupees(walletBalance)}. Up to {Number(walletSettings.maxWalletUsagePercent ?? 10)}% of an order, at most ₹{rupees(walletSettings.maxWalletUsageFlat ?? 500)}, can be paid with it.
                   </span>
                 </span>
               </label>
             )}
-
-            {shortfalls.length > 0 && <div className="mb-3"><TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart.minQty} onMoveToCart={directTmt ? moveToCart : undefined} /></div>}
-            {looseShort.length > 0 && <div className="mb-3"><LooseMinimumNote shortfalls={looseShort} /></div>}
-            {tmtVendors.length > 0 && <div className="mb-3"><TmtDeliveryNote vendors={tmtVendors} /></div>}
-
-            {/* Free Delivery Threshold Goal Tracker */}
-            {showFreeDeliveryOffer && (
-              <div className={`mb-4 rounded-xl p-3.5 text-sm ${isFreeDelivery ? "bg-emerald-50 text-emerald-900" : "bg-slate-50 text-slate-700"}`}>
-                <p className="flex items-center gap-2 font-medium">
-                  <TruckIcon className="h-4 w-4 shrink-0" />
-                  {isFreeDelivery
-                    ? "Free delivery on this order"
-                    : <span>Add <strong className="font-semibold text-navy-950">₹{remainingForFreeDelivery.toLocaleString("en-IN")}</strong> more for free delivery</span>}
-                </p>
-                {!isFreeDelivery && (
-                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div className="h-full rounded-full bg-brand-600 transition-[width] duration-300" style={{ width: `${freeDeliveryProgress}%` }} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between text-slate-500">
-                <span>Total MRP</span>
-                <span>₹{checkoutMrpTotal.toLocaleString("en-IN")}</span>
-              </div>
-              {checkoutMrpTotal > checkoutSubtotal && (
-                <div className="flex justify-between text-success">
-                  <span>Discount on MRP</span>
-                  <span>− ₹{(Math.round((checkoutMrpTotal - checkoutSubtotal) * 100) / 100).toLocaleString("en-IN")}</span>
-                </div>
-              )}
-              {appliedCoupon && couponDiscount > 0 && (
-                <div className="flex justify-between items-center text-success">
-                  <span>Coupon ({appliedCoupon.code})</span>
-                  <span>− ₹{couponDiscount.toLocaleString("en-IN")}</span>
-                </div>
-              )}
-              {useWallet && appliedWalletDiscount > 0 && (
-                <div className="flex justify-between items-center text-success">
-                  <span>Wallet</span>
-                  <span>− ₹{appliedWalletDiscount.toLocaleString("en-IN")}</span>
-                </div>
-              )}
-              <div className="flex justify-between items-center text-slate-500">
-                <div className="flex flex-col">
-                  <span>Delivery fee</span>
-                  {delivery.otherShops > 1 && !isFreeDelivery && (
-                    <span className="text-xs text-slate-500">₹{baseDeliveryFee} for each of {delivery.otherShops} shops</span>
-                  )}
-                  {tmtVendors.length > 0 && <span className="text-xs text-slate-500">{sizedDeliveryText}</span>}
-                  {showFreeDeliveryOffer && !isFreeDelivery && tmtVendors.length === 0 && (
-                    <span className="text-xs text-slate-500">
-                      Free above ₹{freeDeliveryThreshold.toLocaleString("en-IN")}
-                    </span>
-                  )}
-                </div>
-                <div className="text-right shrink-0">
-                  {deliveryCharge === 0 ? (
-                    <div className="flex items-center gap-1.5 justify-end">
-                      {isFreeDelivery && <span className="line-through text-slate-400">₹{baseDeliveryFee * delivery.otherShops}</span>}
-                      <span className="text-emerald-700 font-semibold">
-                        Free
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="font-semibold tabular-nums">₹{deliveryCharge.toLocaleString("en-IN")}</span>
-                  )}
-                </div>
-              </div>
-              <div className="h-px bg-slate-100 my-2" />
-              <div className="flex justify-between text-base font-semibold text-navy-900">
-                <span>Total</span>
-                <span>₹{total.toLocaleString("en-IN")}</span>
-              </div>
-            </div>
-
-            <button
-              onClick={handlePlaceOrder}
-              disabled={placing || shortfalls.length > 0 || looseShort.length > 0}
-              className="w-full mt-5 min-h-12 px-3 py-2 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {placing ? (
-                <>
-                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                  </svg>
-                  <span>Placing order…</span>
-                </>
-              ) : (
-                "Place Order (Cash on Delivery)"
-              )}
-            </button>
-
-            {placing && (
-              <p className="text-xs text-slate-500 text-center mt-2">
-                Sending your order to the shop. Please wait.
-              </p>
-            )}
+            <TmtMinimumNote shortfalls={shortfalls} minQty={tmtMart?.minQty} onMoveToCart={directTmt ? moveToCart : undefined} />
+            <LooseMinimumNote shortfalls={looseShort} />
+            <Bill
+              mrpTotal={checkoutMrpTotal} goods={checkoutSubtotal} coupon={couponDiscount > 0 ? { code: appliedCoupon.code, amount: couponDiscount } : null}
+              wallet={totals.wallet} delivery={delivery} fee={baseDeliveryFee} total={total}
+            />
+            {placeButton("hidden w-full md:flex")}
           </div>
         </div>
       </main>
 
-      {/* Naya address add karne ka modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 bc-pop-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-semibold text-navy-900 text-base">Add delivery address</h3>
-              <button onClick={() => setShowAddModal(false)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"><CloseIcon className="h-4 w-4" /></button>
-            </div>
-
-            <form onSubmit={handleAddNewAddress} className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newFullName}
-                  onChange={(e) => setNewFullName(e.target.value)}
-                  placeholder="e.g. Rahul Kumar"
-                  className="w-full border border-slate-200 rounded-lg p-2.5 outline-none focus:border-brand-500 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Mobile Number</label>
-                <input
-                  type="tel"
-                  required
-                  value={newPhone}
-                  onChange={(e) => setNewPhone(e.target.value)}
-                  placeholder="10-digit mobile number"
-                  className="w-full border border-slate-200 rounded-lg p-2.5 outline-none focus:border-brand-500 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Street / House / Site Location</label>
-                <input
-                  type="text"
-                  required
-                  value={newStreet}
-                  onChange={(e) => setNewStreet(e.target.value)}
-                  placeholder="e.g. Plot No 45, BHU Lanka Road"
-                  className="w-full border border-slate-200 rounded-lg p-2.5 outline-none focus:border-brand-500 font-medium"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    District / City <span className="text-[11px] text-brand-600 font-semibold">(Selected Region)</span>
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={region?.name || newCity || "Varanasi"}
-                    className="w-full border border-slate-200 bg-slate-50 text-slate-700 font-semibold rounded-lg p-2.5 outline-none cursor-not-allowed"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Pincode</label>
-                  <input
-                    type="text"
-                    required
-                    value={newPincode}
-                    onChange={(e) => setNewPincode(e.target.value)}
-                    placeholder="221001"
-                    className="w-full border border-slate-200 rounded-lg p-2.5 outline-none focus:border-brand-500 font-medium"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 bg-slate-100 text-slate-700 font-semibold py-2.5 rounded-xl cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingAddr}
-                  className="flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-all text-white font-semibold py-2.5 rounded-xl shadow-xs disabled:opacity-60 cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  {savingAddr ? (
-                    <>
-                      <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                      </svg>
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    "Save address"
-                  )}
-                </button>
-              </div>
-            </form>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cement-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
+        <div className="mx-auto flex max-w-lg items-center gap-4">
+          <div className="min-w-0 flex-1 tabular-nums">
+            <p className="rate text-[25px] text-navy-950">₹{rupees(total)}</p>
+            <p className={`mt-0.5 text-[13px] leading-tight ${belowMinimum ? "font-medium text-rose-700" : "text-slate-600"}`}>{belowMinimum ? "Below the minimum" : "cash on delivery"}</p>
           </div>
+          {placeButton("inline-flex min-w-40 shrink-0 px-5", "Place order")}
         </div>
-      )}
-
-      {/* Order success screen modal */}
-      {successOrder && (
-        <div className="bc-fade-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="order-success-title">
-          <div className="bc-pop-in bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl text-center relative">
-            {/* Top background glow */}
-
-            {/* Success checkmark badge */}
-            <div className="relative mx-auto mb-4 w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center">
-              <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center">
-                <CheckIcon className="h-6 w-6" strokeWidth={2.6} />
-              </div>
-            </div>
-
-            <span className="inline-block text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full mb-2">
-              Order placed
-            </span>
-
-            <h2 id="order-success-title" className="text-xl sm:text-2xl font-semibold text-navy-950 tracking-tight mb-1">
-              Thank you for your order
-            </h2>
-            <p className="text-sm text-slate-500 mb-5">
-              {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                ? `Your order goes to ${successOrder.orders.length} shops. Each shop confirms, delivers and collects cash for its own part.`
-                : "The shop will confirm your order soon, then deliver to your site and collect cash."}
-            </p>
-
-            {/* Order ki details ka card */}
-            <div className="bg-slate-50 rounded-2xl p-4 text-left space-y-3 mb-6 text-sm">
-              {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1 ? (
-                <div className="space-y-2 pb-2.5 border-b border-slate-200/80">
-                  <span className="text-xs text-slate-500 block">
-                    Split into {successOrder.orders.length} shop orders
-                  </span>
-                  {successOrder.orders.map((subOrd, idx) => (
-                    <div
-                      key={subOrd.id || idx}
-                      className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-2xs"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2 py-0.5 rounded-md">
-                          {formatOrderNumber(subOrd)}
-                        </span>
-                        <span className="text-xs font-semibold text-navy-900">
-                          {subOrd.items?.length || 1} {(subOrd.items?.length === 1 ? "item" : "items")}
-                        </span>
-                      </div>
-                      <span className="text-xs font-semibold text-navy-900">
-                        ₹{Number(subOrd.totalAmount || subOrd.total || 0).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
-                  <span className="text-xs font-semibold text-slate-500">Order number:</span>
-                  <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2.5 py-0.5 rounded-md">
-                    {formatOrderNumber(successOrder)}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500">Total Amount:</span>
-                <span className="text-sm font-semibold text-navy-900">
-                  ₹{Number(successOrder.total || total).toLocaleString("en-IN")}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500">Payment:</span>
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                  Cash on Delivery
-                </span>
-              </div>
-
-              <div>
-                <span className="text-xs font-semibold text-slate-500 block mb-1">Delivering to</span>
-                <p className="text-xs font-semibold text-navy-900">
-                  {successOrder.address?.fullName || user?.name || "Customer"} · {successOrder.address?.phone || user?.phone}
-                </p>
-                <p className="text-xs text-slate-600 font-medium mt-0.5">
-                  {successOrder.address?.street || successOrder.address?.line}, {successOrder.address?.city}
-                </p>
-              </div>
-            </div>
-
-            {/* Order track karne ke buttons */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={() =>
-                  navigate(
-                    successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                      ? "/orders"
-                      : `/orders/${successOrder.id}`,
-                    { replace: true }
-                  )
-                }
-                className="h-12 shrink-0 sm:flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white font-semibold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
-              >
-                <TruckIcon className="h-4 w-4" />
-                <span>
-                  {successOrder.isMultiVendor && Array.isArray(successOrder.orders) && successOrder.orders.length > 1
-                    ? `View all orders (${successOrder.orders.length})`
-                    : "View order"}
-                </span>
-              </button>
-              <button
-                onClick={() => navigate("/", { replace: true })}
-                className="sm:w-40 h-12 shrink-0 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition-colors text-slate-700 font-semibold text-sm rounded-xl cursor-pointer"
-              >
-                Continue Shopping
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

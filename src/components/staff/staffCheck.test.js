@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanPhone, staffProblems, staffStart } from "./staffCheck.js";
+import { staffProblems, staffStart } from "./staffCheck.js";
 
 // Made-up values, only for these checks
 const SAMPLE_PHONE = "9876543210";
@@ -42,10 +42,4 @@ test("commission from 0 to 100, for the admin only", () => {
 test("a rep has one name; a saved person fills the form", () => {
   assert.deepEqual(Object.keys(staffProblems(staffStart("rep"), { kind: "rep", isNew: true })), ["name", "phone", "regionId", "password", "commissionRate"]);
   assert.deepEqual(staffStart("shop", { shopName: "A", ownerName: "B", phone: "9876543210", regionId: "r1", commissionRate: 0, password: "x" }), { shopName: "A", ownerName: "B", phone: "9876543210", regionId: "r1", password: "", commissionRate: "0" });
-});
-
-test("a pasted number loses its country code", () => {
-  assert.equal(cleanPhone("+91 98765 43210"), "9876543210");
-  assert.equal(cleanPhone("09876543210"), "9876543210");
-  assert.equal(cleanPhone("9198765432"), "9198765432");
 });

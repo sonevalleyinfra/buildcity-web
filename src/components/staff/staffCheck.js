@@ -1,7 +1,5 @@
 // The form for a shop or a district rep: what is wrong with it, field by field. The server checks the same again.
 
-export const cleanPhone = (text) => text.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10})/, "").slice(0, 10);
-
 function passwordProblem(password, phone, isNew) {
   const typed = String(password || "").trim();
   if (!typed) return isNew ? "Choose a password of at least 8 characters." : "";

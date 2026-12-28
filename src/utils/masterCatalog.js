@@ -163,15 +163,15 @@ export const masterDraft = (product) => ({
   customPacks: product?.customPacks || null,
 });
 
-/** Checks the form. Returns { value } ready for the server, or { error } to show. */
+/** Checks the form. Returns { value } ready for the server, or { error, field }: what to show and at which field. */
 export function checkMasterDraft(draft, { category, subCategories = [], hadImage = true } = {}) {
   const name = tidy(draft.name);
-  if (!category) return { error: "Choose a category." };
+  if (!category) return { error: "Choose a category.", field: "category" };
   const isCement = detectCategoryType(category.name) === "cement";
   const subName = tidy(draft.subCategoryName);
-  if (!subName && subCategories.length > 0) return { error: isCement ? "Choose the cement type." : "Choose a sub-category." };
-  if (!name) return { error: "Enter the product name." };
-  if (!tidy(draft.brand)) return { error: "Enter the brand." };
+  if (!subName && subCategories.length > 0) return { error: isCement ? "Choose the cement type." : "Choose a sub-category.", field: "sub" };
+  if (!name) return { error: "Enter the product name.", field: "name" };
+  if (!tidy(draft.brand)) return { error: "Enter the brand.", field: "brand" };
 
   let customPacks = draft.customPacks;
   let unit = tidy(draft.unit);
@@ -185,12 +185,14 @@ export function checkMasterDraft(draft, { category, subCategories = [], hadImage
     unit = unitWord(checked.value.sellBy);
     suggestedPrice = Math.min(...checked.value.sizes.map((s) => s.rate));
   }
-  if (!unit) return { error: "Enter the unit, for example 50kg Bag." };
-  if (suggestedPrice !== null && !(suggestedPrice > 0)) return { error: "The suggested price can't be below 0. Leave it empty if there is none." };
+  if (!unit) return { error: "Enter the unit, for example 50kg Bag.", field: "unit" };
+  if (suggestedPrice !== null && !(suggestedPrice > 0)) return { error: "The suggested price can't be below 0. Leave it empty if there is none.", field: "price" };
 
-  const images = (draft.images || []).map((s) => String(s || "").trim()).filter(Boolean);
-  if (images.some((url) => !/^(https?:\/\/|\/)\S+$/i.test(url))) return { error: "A picture address must start with https://" };
-  if (images.length === 0 && hadImage) return { error: "Add at least one picture." };
+  const typedImages = (draft.images || []).map((s) => String(s || "").trim());
+  const wrongImage = typedImages.findIndex((url) => url && !/^(https?:\/\/|\/)\S+$/i.test(url));
+  if (wrongImage >= 0) return { error: "A picture address must start with https://", field: `picture${wrongImage}` };
+  const images = typedImages.filter(Boolean);
+  if (images.length === 0 && hadImage) return { error: "Add at least one picture.", field: "picture0" };
 
   const matched = subCategories.find((s) => key(s.name) === key(subName));
   const cement = isCement ? cementDetails(subName) : null;

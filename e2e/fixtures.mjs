@@ -10,6 +10,17 @@ export const test = base.extend({
     );
     await provide(context);
   },
+  // The app may still be changing its own address (after a sign-in, say) when a test opens the next page, and then
+  // the browser drops one of the two. The second try is alone.
+  page: async ({ page }, provide) => {
+    const goto = page.goto.bind(page);
+    page.goto = (url, options) =>
+      goto(url, options).catch((err) => {
+        if (!/ERR_ABORTED/.test(err.message)) throw err;
+        return goto(url, options);
+      });
+    await provide(page);
+  },
 });
 export { expect };
 

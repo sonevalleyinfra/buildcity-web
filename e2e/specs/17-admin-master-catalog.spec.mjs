@@ -41,7 +41,7 @@ test("admin finds a product, corrects its cement type and adds a new one", async
     await expect(form).toHaveCount(0);
     await expect.poll(async () => (await saved(wrongName))?.subCategoryName).toBe("PPC");
     expect(await saved(wrongName)).toMatchObject({ type: "PPC Cement", grade: "PPC (IS 1489 Part 1)", suggestedPrice: "350", description: null });
-    await page.getByRole("button", { name: "Understood" }).click();
+    await expect(page.getByText(`${wrongName} is saved.`)).toBeVisible();
     await expect(rows).not.toContainText("Filed under");
 
     await page.getByRole("button", { name: "New product" }).click();
@@ -55,7 +55,8 @@ test("admin finds a product, corrects its cement type and adds a new one", async
     await add.getByLabel("Suggested price").fill("360");
     await add.getByRole("button", { name: "Cement", exact: true }).click();
     await add.getByRole("button", { name: "Add product" }).click();
-    await expect(add.getByRole("alert")).toHaveText("Choose the cement type.");
+    await expect(add.getByText("Choose the cement type.")).toBeVisible();
+    await expect(add.getByLabel("Cement type")).toBeFocused();
     await add.getByLabel("Cement type").selectOption("OPC 53");
     await add.getByRole("button", { name: "Add product" }).click();
     await expect(add).toHaveCount(0);
@@ -91,7 +92,6 @@ test("the form always asks for a sub-category, and a typed one is saved to its c
 
     await add.getByLabel("Category", { exact: true }).selectOption("Sand & Aggregate");
     await add.getByLabel("Sub-category").selectOption("Gitti");
-    await expect(add.getByText("No sub-category, so")).toHaveCount(0);
 
     await add.getByLabel("Category", { exact: true }).selectOption(plainName);
     await expect(add.getByLabel("Sub-category")).toHaveValue("");
@@ -143,7 +143,6 @@ test("the suggested price is optional, and vendors then start from an empty pric
     await form.screenshot({ path: info.outputPath("form.png") });
     await form.getByRole("button", { name: "Save changes" }).click();
     await expect(form).toHaveCount(0);
-    await page.getByRole("button", { name: "Understood" }).click();
     await expect(page.getByTestId("master-row")).toContainText("No suggested price");
     await expect.poll(async () => Number((await catalog()).masterProducts.find((p) => p.id === id).suggestedPrice)).toBe(0);
 
@@ -154,15 +153,39 @@ test("the suggested price is optional, and vendors then start from an empty pric
     const row = page.locator("[id^=catalog-product-row-]").filter({ hasText: name });
     await expect(row).toContainText("You set the price");
     await row.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(row.getByLabel("MRP")).toHaveValue("");
-    await expect(row.getByLabel("Selling price")).toHaveValue("");
-    await expect(row.getByText("Customers see")).toHaveCount(0);
-    await row.getByRole("switch").click();
-    await expect(page.getByText("Enter your price first")).toBeVisible();
-    await page.getByRole("button", { name: "Understood", exact: true }).click();
-    await row.getByLabel("MRP").fill("80");
-    await expect(row.getByLabel("Selling price")).toHaveValue("72");
-    await row.screenshot({ path: info.outputPath("vendor.png") });
+    const offer = page.getByRole("dialog", { name });
+    const price = offer.getByLabel("Selling price");
+    await expect(offer.getByLabel("MRP")).toHaveValue("");
+    await expect(price).toHaveValue("");
+    await expect(offer.getByText("Customers see")).toHaveCount(0);
+    await offer.getByLabel("MRP").fill("80");
+    await expect(price).toHaveValue(""); // no price is made up for the shop
+    await offer.getByRole("button", { name: "Send for review" }).click();
+    await expect(offer.getByText("Enter your price.")).toBeVisible();
+    await expect(price).toBeFocused();
+    await price.fill("72");
+    await expect(offer.getByText("Customers see")).toBeVisible();
+    await offer.screenshot({ path: info.outputPath("vendor.png") });
+
+    // Lower rates for packs: each starts at the price of one, and the shop sees what a pack costs
+    await offer.getByRole("switch", { name: /Lower price for bigger packs/ }).click();
+    await offer.getByRole("checkbox", { name: "20 bags" }).check();
+    const pack = offer.getByRole("textbox", { name: "20 bags" });
+    await expect(pack).toHaveValue("72");
+    await pack.fill("81");
+    await offer.getByRole("button", { name: "Send for review" }).click();
+    await expect(offer.getByText("Can't be more than the MRP of ₹80.")).toBeVisible();
+    await pack.fill("68.50");
+    await expect(offer.getByText("₹1,370 for 20 bags, 14% off the MRP")).toBeVisible();
+    await offer.getByLabel("Stock").fill("400");
+    await offer.screenshot({ path: info.outputPath("vendor-packs.png") });
+    await offer.getByRole("button", { name: "Send for review" }).click();
+    await expect(page.getByText(`${name} is sent for review.`)).toBeVisible();
+    const listing = (await apiFetch("/api/v1/vendor/listings", { token })).json.find((l) => l.name === name);
+    expect([Number(listing.price), Number(listing.mrp), listing.stockQty, listing.approvalStatus]).toEqual([72, 80, 400, "PENDING_REVIEW"]);
+    expect(listing.customPacks).toMatchObject({ bulkEnabled: true, packs: [{ qty: 20, price: 1370, mrp: 1600 }] });
+    // Out of the way of the other tests; a listing can't be deleted
+    await apiFetch(`/api/v1/vendor/listings/${listing.id}/status`, { token, method: "PATCH", body: { approvalStatus: "REJECTED" } });
   } finally {
     if (id) await apiFetch(`/api/v1/master-products/${id}`, { token, method: "DELETE" }).catch(() => {});
   }

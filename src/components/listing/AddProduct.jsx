@@ -39,7 +39,7 @@ export default function AddProduct({ masters, categories, isListed, imageFor, ac
 
   return (
     <>
-      <Sheet onClose={onClose} title="Add product" subtitle={`${masters.length} products in the catalogue`} size="lg" fullHeightMobile hero>
+      <Sheet onClose={onClose} title="Add product" subtitle={`${masters.length} products in the catalogue`} size="lg" fullHeightMobile>
         {children && <div className="border-b border-slate-100 px-4 py-4 sm:px-5">{children}</div>}
         <div className="sticky top-0 z-10 space-y-3 border-b border-slate-100 bg-white px-4 py-3 sm:px-5">
           <SearchField value={search} onChange={setSearch} placeholder="Search brand, product or type" />

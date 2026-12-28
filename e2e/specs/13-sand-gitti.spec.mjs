@@ -64,9 +64,8 @@ async function submitListing(page, name, fill) {
   await row.getByRole("button", { name: "Add", exact: true }).click();
   const form = page.getByTestId("loose-rate-form");
   await fill(form);
-  await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page.getByText(`${name} will go live once`)).toBeVisible();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByText(`${name} is sent for review.`)).toBeVisible();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -96,9 +95,8 @@ test("vendor sets rates per size, a minimum order and delivery by CFT", async ({
     await form.getByLabel("Delivery charge below the limit").fill("500");
     // The admin's lowest minimum is 50 CFT
     await form.getByLabel("Minimum order in CFT").fill("20");
-    await page.getByRole("button", { name: "Submit for review" }).click();
-    await expect(page.getByText(/from 50 to 10,000 CFT/)).toBeVisible();
-    await page.getByRole("button", { name: "Understood", exact: true }).click();
+    await page.getByRole("button", { name: "Send for review" }).click();
+    await expect(page.getByRole("alert")).toContainText("from 50 to 10,000 CFT");
     await form.getByLabel("Minimum order in CFT").fill("100");
   });
 
@@ -115,7 +113,7 @@ test("vendor sets rates per size, a minimum order and delivery by CFT", async ({
 
 test("DR sees the rates and minimum, and approves both", async ({ page }) => {
   await signIn(page, DR, /\/dr\/dashboard/);
-  await page.getByRole("button", { name: /Approvals/ }).first().click();
+  await page.getByRole("button", { name: /^Listings/ }).locator("visible=true").first().click();
   for (const [name, terms] of [[GITTI, /Minimum 100 CFT\. Delivery: ₹500 under 200 CFT, free from 200 CFT/], [SAND, /Bulk: 400 CFT\+ 2% off/]]) {
     await page.getByPlaceholder(/Search product, vendor/).fill(name);
     await expect(page.getByText(terms).locator("visible=true").first()).toBeVisible();

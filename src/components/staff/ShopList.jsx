@@ -82,7 +82,7 @@ export default function ShopList({ subtitle, vendors, countOf, loading, showDist
                   )}
                   <RowButton onClick={() => onEdit(shop)} aria-label={`Edit ${shop.shopName}`}>Edit</RowButton>
                   {status !== "SUSPENDED" && <RowButton {...row} tone="quiet" working={working("SUSPENDED")} onClick={() => onStatus(shop, "SUSPENDED")}>Suspend</RowButton>}
-                  <RowButton {...row} tone="delete" working={working("DELETE")} onClick={() => onDelete(shop)} aria-label={`Delete ${shop.shopName}`} className={status === "SUSPENDED" ? "col-span-2" : ""}>Delete</RowButton>
+                  <RowButton {...row} tone="delete" working={working("DELETE")} onClick={() => onDelete(shop)} aria-label={`Delete ${shop.shopName}`}>Delete</RowButton>
                 </StaffRow>
               );
             })}

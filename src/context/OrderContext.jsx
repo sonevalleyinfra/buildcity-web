@@ -70,13 +70,11 @@ export function OrderProvider({ children }) {
         }
       }
     }
-    const resolvedRegionName = addr.region?.name || ord.region?.name || vendorRegion || ord.districtName || ord.regionName || addr.city || "Varanasi";
-    const resolvedRegionId = addr.region?.id || addr.regionId || ord.region?.id || ord.regionId || "2ab0f187-d170-4432-8eef-e0ac31ed21c3";
+    const resolvedRegionName = addr.region?.name || ord.region?.name || vendorRegion || ord.districtName || ord.regionName || addr.city || "";
     return {
       ...ord,
       districtName: resolvedRegionName,
       regionName: resolvedRegionName,
-      regionId: resolvedRegionId,
       total: Number(ord.totalAmount) || Number(ord.total) || 0,
       totalAmount: Number(ord.totalAmount) || Number(ord.total) || 0,
       walletDiscount: Number(ord.walletDiscount || 0),
@@ -261,21 +259,10 @@ export function OrderProvider({ children }) {
     };
   }, [user, userRole, userIdent]);
 
-  // Dusre browser tab me badlav hone par sync karo
-  useEffect(() => {
-    const handleStorageChange = (e) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try { setOrders(JSON.parse(e.newValue)); } catch {}
-      }
-    };
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
   // Order place karna - poore cart ki EK hi request jaati hai. Server saare items pehle check karta hai aur
   // har vendor ka alag order ek hi transaction me banata hai, isliye ya to saare orders bante hain ya ek bhi nahi.
   // idempotencyKey retry pe same rehni chahiye, taaki response kho jaane par dubara dabane se duplicate order na bane.
-  const placeOrder = async ({ items, address, total, customerId, districtName, regionId, deliveryFee = 49, couponCode = null, discountAmount = 0, useWallet = false, walletDiscount = 0, idempotencyKey = null, tmtDelivery }) => {
+  const placeOrder = async ({ items, address, total, customerId, districtName, regionId, deliveryFee, couponCode = null, discountAmount = 0, useWallet = false, walletDiscount = 0, idempotencyKey = null, tmtDelivery }) => {
     // Items ko vendor details aur image data ke sath format karo
     const formattedItems = (items || []).map((it) => {
       const resolvedImg = it.imageUrl || it.image || it.img || (Array.isArray(it.images) && it.images.length > 0 ? it.images[0] : null) || it.vendorProduct?.imageUrl || null;
@@ -318,9 +305,9 @@ export function OrderProvider({ children }) {
           couponCode: couponCode ? String(couponCode).toUpperCase() : null,
           useWallet: Boolean(useWallet),
           walletDiscount: Number(walletDiscount || 0),
-          districtName: districtName || "Varanasi",
-          regionId: regionId || "varanasi",
-          address: address || { street: "Main Delivery Address", city: districtName || "Varanasi", state: "Uttar Pradesh", pincode: "221001" },
+          districtName,
+          regionId,
+          address,
           items: formattedItems,
           idempotencyKey: requestKey,
           // The TMT delivery shown to the customer; the server refuses the order if its own figure differs
@@ -372,8 +359,7 @@ export function OrderProvider({ children }) {
         userPhone: so.userPhone || address?.phone || so.customer?.phone,
         date: so.createdAt || new Date().toISOString(),
         status: so.status || "Pending",
-        districtName: districtName || so.districtName || so.address?.city || "Varanasi",
-        regionId: regionId || so.regionId || so.address?.regionId || "varanasi",
+        districtName: districtName || so.districtName,
         vendorId: firstItem?.vendorId,
         vendorName: firstItem?.vendor?.shopName || firstItem?.vendorName || "District Vendor",
         items: enrichedItems,
@@ -392,7 +378,7 @@ export function OrderProvider({ children }) {
     setOrders((prev) => {
       const newIds = new Set(createdOrders.map((o) => o.id));
       const updated = [...createdOrders, ...prev.filter((p) => !newIds.has(p.id))];
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch {}
+      try { localStorage.setItem(getRoleStorageKey(), JSON.stringify(updated)); } catch {}
       return updated;
     });
 

@@ -21,21 +21,21 @@ import { Button } from "../vendor/ui/primitives";
 import { reviewStatus } from "../vendor/utils/listingState";
 import { ADMIN_TABS } from "./adminTabs";
 import AdminShell from "./AdminShell";
-import BannersTab from "./BannersTab";
-import CategoriesTab from "./CategoriesTab";
-import CouponsTab from "./CouponsTab";
-import CustomersTab from "./CustomersTab";
-import MasterProducts from "./MasterProducts";
-import RegionsTab from "./RegionsTab";
+import BannersTab from "./sections/BannersTab";
+import CategoriesTab from "./sections/CategoriesTab";
+import CouponsTab from "./sections/CouponsTab";
+import CustomersTab from "./sections/CustomersTab";
+import DistrictsTab from "./sections/DistrictsTab";
+import MasterProductsTab from "./sections/MasterProductsTab";
 import NotificationsTab from "./sections/NotificationsTab";
 import OverviewTab from "./sections/OverviewTab";
 import RepsTab from "./sections/RepsTab";
-import WalletSettingsTab from "./WalletSettingsTab";
+import WalletTab from "./sections/WalletTab";
 
 /** Shops, orders, listings and settings of all districts. Each screen is a section of its own; this holds what they share. */
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
-  const { drs, vendors, users, regions, products, masterProducts, productsLoading, usersPage, addDr, updateDr, addVendor, updateVendor, updateListingApprovalStatus, fetchCloudData, fetchWalletSettings } = useAdmin();
+  const { drs, vendors, regions, products, masterProducts, productsLoading, usersPage, addDr, updateDr, addVendor, updateVendor, updateListingApprovalStatus, fetchCloudData, fetchWalletSettings } = useAdmin();
   const { orders, ordersState, ordersSummary, updateOrderStatus, fetchAllOrders, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
 
   const [tab, setTab] = useDashboardTab(ADMIN_TABS);
@@ -85,13 +85,16 @@ export default function AdminDashboard() {
 
   const newestFirst = [...orders].sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0));
   const sales = salesOf(ordersSummary, orders);
-  const customers = usersPage?.customers ?? users.filter((u) => !u.role || u.role === "CUSTOMER").length;
+  const customers = usersPage?.customers ?? 0;
   const notAccepted = orders.filter((o) => statusOf(o) === "PENDING").length;
   const toReview = products.filter((p) => reviewStatus(p) === "PENDING_REVIEW").length;
   const newShops = vendors.filter((v) => shopStatus(v) === "PENDING").length;
   const live = products.filter((p) => reviewStatus(p) === "APPROVED");
   const masterOf = new Map(masterProducts.map((m) => [m.id, m]));
   const oddPrices = tab === "overview" ? live.filter((p) => priceDoubts(p, masterOf.get(p.masterProductId)).length > 0).length : 0;
+
+  // Before the first load has worked, a 0 would be a false figure
+  const count = (n) => (productsLoading && vendors.length === 0 ? "–" : n);
 
   const badges = {
     orders: { count: notAccepted, tone: "brand" },
@@ -115,10 +118,10 @@ export default function AdminDashboard() {
             ...sales,
             rows: [
               { label: "Orders", value: sales.total, tab: "orders" },
-              { label: "Customers", value: customers, tab: "customers" },
-              { label: "Products on sale", value: live.length, tab: "listings" },
-              { label: "Shops", value: vendors.filter((v) => shopStatus(v) === "APPROVED").length, tab: "vendors" },
-              { label: "District reps", value: drs.filter((d) => d.status === "ACTIVE").length, tab: "reps" },
+              { label: "Customers", value: count(customers), tab: "customers" },
+              { label: "Products on sale", value: count(live.length), tab: "listings" },
+              { label: "Shops", value: count(vendors.filter((v) => shopStatus(v) === "APPROVED").length), tab: "vendors" },
+              { label: "District reps", value: count(drs.filter((d) => d.status === "ACTIVE").length), tab: "reps" },
               { label: "Districts open", value: regions.filter((r) => r.isActive).length, tab: "regions" },
             ],
           }}
@@ -150,13 +153,13 @@ export default function AdminDashboard() {
       )}
 
       {tab === "reps" && <RepsTab onAdd={() => setForm({ rep: {} })} onEdit={(rep) => setForm({ rep })} say={say} />}
-      {tab === "customers" && <CustomersTab />}
-      {tab === "products" && <MasterProducts />}
-      {tab === "categories" && <CategoriesTab />}
-      {tab === "regions" && <RegionsTab />}
-      {tab === "coupons" && <CouponsTab />}
-      {tab === "banners" && <BannersTab />}
-      {tab === "wallet" && <WalletSettingsTab />}
+      {tab === "customers" && <CustomersTab say={say} />}
+      {tab === "products" && <MasterProductsTab say={say} />}
+      {tab === "categories" && <CategoriesTab say={say} />}
+      {tab === "regions" && <DistrictsTab say={say} />}
+      {tab === "coupons" && <CouponsTab say={say} />}
+      {tab === "banners" && <BannersTab say={say} />}
+      {tab === "wallet" && <WalletTab say={say} onCustomers={() => open("customers")} />}
       {tab === "notifications" && <NotificationsTab say={say} />}
 
       {form.shop && <StaffSheet kind="shop" person={form.shop.id ? form.shop : undefined} regions={regions} onSend={saveShop} onClose={closeForm} />}

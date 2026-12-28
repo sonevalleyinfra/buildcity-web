@@ -1,5 +1,5 @@
 // A save that fails says why and keeps the form; a price edit leaves the stock alone; the customers tab shows
-// the server's counts; and the DR's catalogue fits a phone with a long shop name.
+// the server's counts; and the DR's listings fit a phone with a long shop name.
 import { randomUUID } from "node:crypto";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
 import { ADMIN, DR, REGION_NAME, VENDOR, apiFetch, partnerToken, passwordFor } from "../api.mjs";
@@ -47,14 +47,20 @@ test("admin: a refused category shows the reason and keeps what was typed; custo
 
   await openAdminTab(page, "Categories");
   const existing = (await apiFetch("/api/v1/categories")).json[0].name;
-  await page.getByTestId("categories-header").getByRole("button", { name: "Add category" }).click();
-  const field = page.getByPlaceholder(/^Category Name/);
-  await field.fill(existing);
-  await page.locator("form").filter({ has: field }).getByRole("button", { name: "Save", exact: true }).click();
-  const alert = page.getByRole("alertdialog");
-  await expect(alert).toContainText("already exists");
-  await alert.getByRole("button").last().click();
-  await expect(field).toHaveValue(existing);
+  await page.getByRole("button", { name: "Add category" }).click();
+  const form = page.getByRole("dialog", { name: "Add a category" });
+  await form.getByLabel("Name").fill(existing);
+  await form.getByRole("button", { name: "Add category" }).click();
+  await expect(form.getByRole("alert")).toContainText("already exists");
+  await expect(form.getByLabel("Name")).toHaveValue(existing);
+
+  // What was typed isn't thrown away by a slip of the thumb
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(form.getByLabel("Name")).toHaveValue(existing);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  await expect(form).toHaveCount(0);
 
   await openAdminTab(page, "Coupons");
   await page.screenshot({ path: info.outputPath("coupons.png"), fullPage: true, animations: "disabled" });
@@ -65,9 +71,8 @@ test("admin: a refused category shows the reason and keeps what was typed; custo
   const customers = (await apiFetch("/api/v1/users", { token: admin })).json;
   const buyer = (customers.users || customers).find((u) => u.role === "CUSTOMER" && u.orders?.length > 0);
   expect(usersPage.withOrders).toBeGreaterThan(0);
-  await expect(page.getByText("Have placed orders").locator("..")).toContainText(String(usersPage.withOrders));
-  await expect(page.getByText("With a saved address").locator("..")).toContainText(String(usersPage.withAddress));
-  const row = page.getByRole("row").filter({ hasText: buyer.phone });
+  await expect(page.getByText(`${usersPage.withAddress} saved an address, ${usersPage.withOrders} have ordered.`)).toBeVisible();
+  const row = page.getByTestId("customer-row").filter({ hasText: buyer.phone });
   await expect(row).toContainText(/[1-9]\d* orders?/);
   await expect(row).toContainText(buyer.addresses[0].street);
   await page.screenshot({ path: info.outputPath("customers.png"), fullPage: true, animations: "disabled" });
@@ -87,20 +92,19 @@ test("vendor: a failed save keeps the sheet open, and a new price does not touch
   const url = `**/api/v1/vendor/listings/${listingId}`;
   await page.route(url, (route) => route.abort());
   await sheet.getByRole("button", { name: "Save changes" }).click();
-  const alert = page.getByRole("alertdialog");
-  await expect(alert).toContainText("Not saved");
-  await alert.getByRole("button").last().click();
+  const problem = sheet.getByRole("alert");
+  const done = page.getByRole("status").filter({ hasText: "Saved. Customers now see your changes." });
+  await expect(problem).toContainText("Not saved");
   await expect(sheet.getByLabel(/price/i).first()).toHaveValue("190");
 
   await page.unroute(url);
   await sheet.getByRole("button", { name: "Save changes" }).click();
-  await expect(alert).toContainText("Listing updated");
+  await expect(done).toBeVisible();
   await expect(sheet).toHaveCount(0);
   const saved = (await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.id === listingId);
   expect([Number(saved.price), saved.stockQty]).toEqual([190, 37]);
 
   // 195 is saved but its answer is lost, then 198 is saved, then 195 again: the shop must really be back at 195
-  await alert.getByRole("button").last().click();
   let lose = true;
   await page.route(url, async (route) => {
     if (route.request().method() !== "PATCH") return route.continue();
@@ -112,23 +116,21 @@ test("vendor: a failed save keeps the sheet open, and a new price does not touch
   await page.getByRole("button", { name: `Edit ${NAME}` }).click({ position: { x: 120, y: 20 } });
   await sheet.getByLabel(/price/i).first().fill("195");
   await sheet.getByRole("button", { name: "Save changes" }).click();
-  await expect(alert).toContainText("Not saved");
-  await alert.getByRole("button").last().click();
+  await expect(problem).toContainText("Not saved");
   await sheet.getByLabel(/price/i).first().fill("198");
   await sheet.getByRole("button", { name: "Save changes" }).click();
-  await expect(alert).toContainText("Listing updated");
-  await alert.getByRole("button").last().click();
+  await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: `Edit ${NAME}` }).click({ position: { x: 120, y: 20 } });
   await sheet.getByLabel(/price/i).first().fill("195");
   await sheet.getByRole("button", { name: "Save changes" }).click();
-  await expect(alert).toContainText("Listing updated");
+  await expect(sheet).toHaveCount(0);
   expect(Number((await apiFetch("/api/v1/public-catalog")).json.listings.find((l) => l.id === listingId).price)).toBe(195);
 });
 
-test("DR: a long shop name fits the catalogue at 360 px, with Reject in reach", async ({ page }, info) => {
+test("DR: a long shop name fits the listings at 360 px, with Reject in reach", async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await login(page, DR, /\/dr\/dashboard/);
-  await page.getByRole("button", { name: /^Catalog/ }).locator("visible=true").first().click();
+  await page.getByRole("button", { name: /^Listings/ }).locator("visible=true").first().click();
   const shop = page.getByText(LONG_SHOP).locator("visible=true").first();
   await expect(shop).toBeVisible();
   for (const name of await page.getByRole("button", { name: "Reject", exact: true }).locator("visible=true").all()) {
@@ -136,6 +138,6 @@ test("DR: a long shop name fits the catalogue at 360 px, with Reject in reach", 
     expect(x + width).toBeLessThanOrEqual(360);
   }
   await shop.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: info.outputPath("dr-catalogue.png"), animations: "disabled" });
+  await page.screenshot({ path: info.outputPath("dr-listings.png"), animations: "disabled" });
   expect(await pageWidth(page)).toBeLessThanOrEqual(360);
 });

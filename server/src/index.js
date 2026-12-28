@@ -546,8 +546,11 @@ app.get("/api/v1/public-catalog", async (req, res) => {
   }
 });
 
+// The listings of a deleted shop stay in the database for its past orders; nobody works with them any more
+const OF_A_KEPT_SHOP = { vendor: { disabledAt: null } };
 // A listing belongs to a district through its shop or its own region
 const listingsInRegionsWhere = (regionIds) => ({
+  ...OF_A_KEPT_SHOP,
   OR: [{ vendor: { regionId: { in: regionIds } } }, { regionId: { in: regionIds } }],
 });
 
@@ -601,23 +604,25 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
 
     // DRs see only their own DR record; vendors see none
     const drsWhere = role === "DR" ? drSelfWhere(req.auth) : undefined;
+    // A list that can't be read fails the sync: an empty one would look like "no products". The dashboard keeps what it
+    // has and asks again. Only the orders and totals, which it also loads by themselves, may be missing.
     const fetchPromises = [
       isVendor || (role === "DR" && !drsWhere) ? Promise.resolve([]) : prisma.dR.findMany({
         where: drsWhere ? { AND: [drsWhere, { disabledAt: null }] } : { disabledAt: null },
         include: { region: true, user: { select: { id: true, name: true, phone: true, email: true, role: true } } },
         orderBy: { joinedOn: "desc" },
-      }).then(list => list.map(d => { const { password, ...safe } = d; return safe; })).catch(() => []),
+      }).then((list) => list.map(({ password, ...safe }) => safe)),
       prisma.vendor.findMany({
         where: { ...(isVendor ? { id: ownVendor.id } : drRegionIds ? { regionId: { in: drRegionIds } } : {}), disabledAt: null },
         include: { region: true, user: { select: { id: true, name: true, phone: true, email: true, role: true } } },
         orderBy: { joinedOn: "desc" },
-      }).then(list => list.map(v => { const { password, ...safe } = v; return safe; })).catch(() => []),
-      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
-      prisma.category.findMany({ include: { subCategories: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }).catch(() => []),
-      prisma.region.findMany({ orderBy: { name: "asc" } }).catch(() => []),
+      }).then((list) => list.map(({ password, ...safe }) => safe)),
+      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }),
+      prisma.category.findMany({ include: { subCategories: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }),
+      prisma.region.findMany({ orderBy: { name: "asc" } }),
       // Orders: newest page plus every still-open order; older ones load via GET /orders?cursor=
       // Vendors and DRs skip this: their dashboards load orders and totals themselves
-      // (/orders/vendor/:id, /orders?regionId=, /orders/summary), so computing them here too
+      // (/orders/vendor/:id, /orders, /orders/summary), so computing them here too
       // only slowed down the sync right after login.
       skipsSyncOrders ? Promise.resolve({ orders: [], nextCursor: null, hasMore: false }) : listOrders(
         { query: { limit: String(SYNC_ORDERS_PAGE_SIZE), includeOpen: "1" } },
@@ -639,7 +644,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       prisma.vendorProduct.findMany({
         where: isVendor
           ? { vendorId: ownVendor.id }
-          : drRegionIds ? listingsInRegionsWhere(drRegionIds) : undefined,
+          : drRegionIds ? listingsInRegionsWhere(drRegionIds) : OF_A_KEPT_SHOP,
         include: {
           vendor: {
             select: {
@@ -653,11 +658,11 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
           masterProduct: true,
         },
         orderBy: { submittedOn: "desc" },
-      }).catch(() => []),
+      }),
       // Coupons and banners are unused on the vendor and DR dashboards
-      skipsSyncOrders ? Promise.resolve([]) : prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
-      skipsSyncOrders ? Promise.resolve([]) : prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
-      listMarts(prisma).catch(() => []),
+      skipsSyncOrders ? Promise.resolve([]) : prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }),
+      skipsSyncOrders ? Promise.resolve([]) : prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }),
+      listMarts(prisma),
     ];
 
     fetchPromises.push(
@@ -928,8 +933,9 @@ app.post("/api/v1/banners", requireAuth, requireRole("ADMIN"), async (req, res) 
     const cleanOrder = Number(displayOrder) || (await prisma.banner.count()) + 1;
     const created = await prisma.banner.create({
       data: {
-        tag: tag ? tag.trim() : "BUILD YOUR DREAM SPACE",
-        title: title ? title.trim() : "Quality Products. Best Prices.",
+        // Shown over the picture only when the admin wrote something
+        tag: String(tag ?? "").trim(),
+        title: String(title ?? "").trim(),
         imageUrl: imageUrl.trim(),
         targetUrl: targetUrl ? targetUrl.trim() : "/categories",
         isActive: isActive !== false,
@@ -1952,12 +1958,26 @@ app.post("/api/v1/users/onboarding", requireAuth, requireRole("CUSTOMER"), async
   }
 });
 
-// Supports ?limit=&cursor= (paginated envelope); without them returns the capped legacy array
+// People whose name, number or referral code contains what the admin typed; a number may have spaces or +91 in it
+function userMatching(typed) {
+  const text = typeof typed === "string" ? typed.trim().slice(0, 60) : "";
+  if (!text) return {};
+  const digits = text.replace(/\D/g, "").slice(-10);
+  return {
+    OR: [
+      { name: { contains: text, mode: "insensitive" } },
+      { referralCode: { contains: text, mode: "insensitive" } },
+      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+    ],
+  };
+}
+
+// Supports ?limit=&cursor= (paginated envelope), ?search= and ?role=CUSTOMER; without a limit it returns the capped legacy array
 app.get("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const page = getPageParams(req);
     const args = {
-      where: NOT_DELETED_USER,
+      where: { ...NOT_DELETED_USER, ...(req.query.role === "CUSTOMER" ? { role: "CUSTOMER" } : {}), ...userMatching(req.query.search) },
       include: {
         addresses: { where: { archivedAt: null }, orderBy: { createdAt: "desc" } },
         _count: { select: { orders: true } },
@@ -1966,6 +1986,8 @@ app.get("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) => 
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
+            orderNumber: true,
+            createdAt: true,
             totalAmount: true,
             status: true,
             address: true,
@@ -2904,7 +2926,7 @@ app.get("/api/v1/vendor/listings", optionalAuth, async (req, res) => {
     const onSale = { approvalStatus: "APPROVED", isActive: true, vendor: { status: { not: "SUSPENDED" }, disabledAt: null } };
     let where = onSale;
     if (drRegionIds) where = listingsInRegionsWhere(drRegionIds);
-    else if (["ADMIN", "DR"].includes(req.auth?.role)) where = undefined;
+    else if (["ADMIN", "DR"].includes(req.auth?.role)) where = OF_A_KEPT_SHOP;
     else if (req.auth?.role === "VENDOR") {
       const own = await resolveOwnVendor(req);
       if (own) where = { OR: [{ vendorId: own.id }, onSale] };

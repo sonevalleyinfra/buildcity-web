@@ -50,7 +50,7 @@ export default function FormSheet({ action, note, losing = "What you typed", onS
         </>
       }
     >
-      <div className="space-y-4 px-4 py-5 sm:px-5" onChange={() => (isTouched.current = true)}>{children({ id, send, say: setProblem })}</div>
+      <div data-form-sheet className="space-y-4 px-4 py-5 sm:px-5" onChange={() => (isTouched.current = true)}>{children({ id, send, say: setProblem })}</div>
     </Sheet>
   );
 }

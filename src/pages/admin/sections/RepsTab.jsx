@@ -50,7 +50,7 @@ export default function RepsTab({ onAdd, onEdit, say }) {
                 >
                   <RowButton onClick={() => onEdit(rep)} aria-label={`Edit ${rep.name}`}>Edit</RowButton>
                   <RowButton tone={isActive ? "quiet" : "good"} disabled={busy !== null} working={busy === `toggle ${rep.id}`} onClick={() => toggle(rep)}>{isActive ? "Deactivate" : "Activate"}</RowButton>
-                  <RowButton tone="delete" disabled={busy !== null} working={busy === `delete ${rep.id}`} onClick={() => remove(rep)} aria-label={`Delete ${rep.name}`} className="max-lg:col-span-2">Delete</RowButton>
+                  <RowButton tone="delete" disabled={busy !== null} working={busy === `delete ${rep.id}`} onClick={() => remove(rep)} aria-label={`Delete ${rep.name}`}>Delete</RowButton>
                 </StaffRow>
               );
             })}

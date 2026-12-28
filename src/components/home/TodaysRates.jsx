@@ -33,7 +33,7 @@ export default function TodaysRates() {
     <section data-testid="todays-rates" aria-labelledby="todays-rates-title" className="overflow-hidden bg-navy-950 text-white sm:rounded-3xl lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
       <header className="flex items-end justify-between gap-4 bg-brand-600 px-4 pb-3.5 pt-4 sm:px-6 lg:flex-col lg:items-start lg:justify-start lg:px-7 lg:pb-7 lg:pt-8">
         <div className="min-w-0">
-          <p lang="hi" aria-hidden="true" className="hindi text-[38px] leading-[1.15] lg:text-[68px] lg:leading-[1.08]">{HINDI.todaysRate}</p>
+          <p lang="hi" aria-hidden="true" className="hindi whitespace-nowrap text-[38px] leading-[1.15] lg:whitespace-normal lg:text-[68px] lg:leading-[1.08]">{HINDI.todaysRate}</p>
           <h1 id="todays-rates-title" className="display mt-0.5 text-[21px] lg:mt-3 lg:text-[30px]">Today's rates in {district}</h1>
         </div>
         <p role="status" className="shrink-0 pb-0.5 text-[13px] leading-snug text-brand-100 lg:pb-0 lg:text-[15px]">{status}</p>

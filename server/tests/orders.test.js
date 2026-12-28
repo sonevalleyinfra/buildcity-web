@@ -62,7 +62,9 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
     await Promise.all([setStatus(id, "DELIVERED", vA), setStatus(id, "DELIVERED"), setStatus(id, "DELIVERED")]);
     const end = [await balance(ids.c1), await balance(ids.c2)];
     const rows = [(await ledger(id, "ORDER_CASHBACK")).length, (await ledger(id, "REFERRAL_BONUS")).length];
-    return end[0] - start[0] === 24 && end[1] - start[1] === 12 && rows.join() === "1,1" ? null : { start, end, rows };
+    const told = await notices(ids.c1, short(id));
+    const saysSo = told.length === 1 && told[0].title === "📦 Order delivered" && /has been delivered\. ₹24 cashback is in your BuildCity wallet\.$/.test(told[0].message);
+    return end[0] - start[0] === 24 && end[1] - start[1] === 12 && rows.join() === "1,1" && saysSo ? null : { start, end, rows, told };
   });
   await several("cancel and delivered together: one wins, and money and stock match it", async () => {
     const start = await stock(ids.la);

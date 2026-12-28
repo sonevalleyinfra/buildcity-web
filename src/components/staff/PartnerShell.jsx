@@ -3,6 +3,7 @@ import { PlusIcon } from "../../pages/vendor/ui/icons";
 import { Button } from "../../pages/vendor/ui/primitives";
 import usePageTitle from "../../utils/usePageTitle";
 import Logo from "../Logo";
+import SyncNotice from "./SyncNotice";
 
 function Count({ count, tone, className }) {
   if (!count) return null;
@@ -75,7 +76,7 @@ export default function PartnerShell({ role, name, place, person, tabs, tab, onT
       </header>
 
       <main className="md:pl-64">
-        <div key={tab} className="vd-page mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8">{children}</div>
+        <div key={tab} className="vd-page mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8"><SyncNotice />{children}</div>
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

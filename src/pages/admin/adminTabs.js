@@ -37,7 +37,7 @@ export const ADMIN_NAV = [
     items: [
       { id: "products", label: "Master products", icon: PackageIcon },
       { id: "categories", label: "Categories", icon: LayersIcon },
-      { id: "regions", label: "Regions", icon: MapIcon },
+      { id: "regions", label: "Districts", icon: MapIcon },
     ],
   },
   {

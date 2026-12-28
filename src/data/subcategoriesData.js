@@ -115,13 +115,3 @@ export function inferSubCategoryName(categoryName, product) {
   }
   return "";
 }
-
-export function getSubCategoriesForCategory(categoryName, subCategories = []) {
-  const catKey = String(categoryName || "").toLowerCase().trim();
-  const fromDb = (subCategories || [])
-    .filter((sc) => sc && sc.isActive !== false && String(sc.categoryName || "").toLowerCase().trim() === catKey)
-    .map((sc) => sc.name);
-
-  if (fromDb.length > 0) return Array.from(new Set(fromDb));
-  return DEFAULT_SUBCATEGORIES[catKey] || [];
-}

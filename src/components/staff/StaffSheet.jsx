@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Button, Field } from "../../pages/vendor/ui/primitives";
+import tenDigits from "../../utils/tenDigits";
 import FormSheet from "../ui/FormSheet";
 import useCheckedForm from "../ui/useCheckedForm";
-import { cleanPhone, staffProblems, staffStart } from "./staffCheck";
+import { staffProblems, staffStart } from "./staffCheck";
 
 function Form({ id, send, kind, person, regions, districtName }) {
   const isShop = kind === "shop";
@@ -30,7 +31,7 @@ function Form({ id, send, kind, person, regions, districtName }) {
         <Field label="Name" {...field("name")} autoComplete="off" autoCapitalize="words" />
       )}
       <Field
-        label="Mobile number" prefix="+91" {...field("phone")} type="tel" inputMode="numeric" autoComplete="off" onChange={(e) => set("phone", cleanPhone(e.target.value))}
+        label="Mobile number" prefix="+91" {...field("phone")} type="tel" inputMode="numeric" autoComplete="off" onChange={(e) => set("phone", tenDigits(e.target.value))}
         hint={isShop ? "The shop signs in with this number. Customers and the district team call it." : "For signing in."}
       />
       {asksDistrict ? (

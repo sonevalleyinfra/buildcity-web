@@ -5,7 +5,6 @@ import { authFetch } from "../config/authFetch";
 import { saveToServer } from "../config/saveToServer";
 import { STORAGE_KEYS, createAdminSaves, storeList } from "./adminSaves";
 import { API_BASE_URL } from "../config/api";
-import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
 import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
 import { masterFieldsForListing } from "../utils/masterEdit";
 import { resolveTmt, lowestSize, unitWord, readSizeRates } from "../utils/steelPricing";
@@ -50,53 +49,8 @@ const withTmt = (item, listingId, masterCustomPacks, listingCustomPacks) => {
   };
 };
 
-const areVendorsEqual = (listA, listB) => {
-  if (listA === listB) return true;
-  if (!listA && !listB) return true;
-  if (!listA || !listB) return false;
-  if (!Array.isArray(listA) || !Array.isArray(listB)) return false;
-  if (listA.length !== listB.length) return false;
-  for (let i = 0; i < listA.length; i++) {
-    const a = listA[i];
-    const b = listB[i];
-    if (!a || !b) return false;
-    if (
-      a.id !== b.id ||
-      a.status !== b.status ||
-      a.shopName !== b.shopName ||
-      a.phone !== b.phone ||
-      a.regionId !== b.regionId ||
-      a.commissionRate !== b.commissionRate ||
-      a.productCount !== b.productCount
-    ) {
-      return false;
-    }
-  }
-  return true;
-};
-
-const areDrsEqual = (listA, listB) => {
-  if (listA === listB) return true;
-  if (!listA && !listB) return true;
-  if (!listA || !listB) return false;
-  if (!Array.isArray(listA) || !Array.isArray(listB)) return false;
-  if (listA.length !== listB.length) return false;
-  for (let i = 0; i < listA.length; i++) {
-    const a = listA[i];
-    const b = listB[i];
-    if (!a || !b) return false;
-    if (
-      a.id !== b.id ||
-      a.status !== b.status ||
-      a.name !== b.name ||
-      a.phone !== b.phone ||
-      a.regionId !== b.regionId
-    ) {
-      return false;
-    }
-  }
-  return true;
-};
+// The same list again must not draw every screen anew
+const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const AdminContext = createContext(null);
 
@@ -107,8 +61,6 @@ const seedCategories = [
   { id: "c4", name: "Plumbing", productCount: 80, isActive: true },
   { id: "c5", name: "Electrical", productCount: 120, isActive: true },
 ];
-
-const seedUsers = [];
 
 const CATS_STORAGE_KEY = STORAGE_KEYS.categories;
 const REGS_STORAGE_KEY = STORAGE_KEYS.regions;
@@ -223,25 +175,12 @@ const loadInitialBanners = () => {
   return seedBanners;
 };
 
-const USERS_STORAGE_KEY = STORAGE_KEYS.users;
 const PRODUCTS_STORAGE_KEY = STORAGE_KEYS.products;
 const MASTER_PRODUCTS_STORAGE_KEY = STORAGE_KEYS.masterProducts;
-const ORDERS_STORAGE_KEY = "buildcity_admin_orders";
 // focus ya window change par baar baar sync na ho isliye throttle lagaya hai
 const EVENT_SYNC_MIN_INTERVAL_MS = 5000;
 // Moving between shop pages within this time reuses the storefront catalog already loaded
 const STOREFRONT_FRESH_MS = 60000;
-
-const loadInitialUsers = () => {
-  try {
-    const saved = localStorage.getItem(USERS_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {}
-  return seedUsers;
-};
 
 const loadInitialProducts = () => {
   try {
@@ -270,16 +209,10 @@ const loadInitialMasterProducts = () => {
   return [];
 };
 
-const loadInitialOrders = () => {
-  try {
-    const saved = localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {}
-  return [];
-};
+// Copies of customers and orders that earlier versions left in the browser. No screen reads them any more.
+try {
+  ["buildcity_admin_users", "buildcity_admin_orders", "buildcity_orders"].forEach((key) => localStorage.removeItem(key));
+} catch {}
 
 export function AdminProvider({ children }) {
   const { user } = useAuth() || {};
@@ -287,13 +220,7 @@ export function AdminProvider({ children }) {
 
   const [drs, setDrs] = useState(loadInitialDrs);
   const [vendors, setVendors] = useState(loadInitialVendors);
-  const [users, setUsers] = useState(loadInitialUsers);
-  // server se aaye huye total count aur pagination ka cursor store kar rahe hai
-  const [ordersSummary, setOrdersSummary] = useState(null);
-  const [usersPage, setUsersPage] = useState(null);
-  const [loadingMoreUsers, setLoadingMoreUsers] = useState(false);
-  const olderUsersLoadedRef = useRef(false);
-  const [orders, setOrders] = useState(loadInitialOrders);
+  const [usersPage, setUsersPage] = useState(null); // how many accounts there are, for the admin
   const [categories, setCategories] = useState(loadInitialCategories);
   const [subCategories, setSubCategories] = useState([]);
   const [regions, setRegions] = useState(loadInitialRegions);
@@ -305,6 +232,8 @@ export function AdminProvider({ children }) {
   const [productsLoading, setProductsLoading] = useState(true);
   // How many times in a row the public catalog could not be loaded
   const [catalogFailures, setCatalogFailures] = useState(0);
+  // The same for what a dashboard shows. Until it works again the lists keep what was loaded last.
+  const [syncFailures, setSyncFailures] = useState(0);
   const [walletSettings, setWalletSettings] = useState({
     id: "wallet_config",
     referralEnabled: true,
@@ -321,8 +250,6 @@ export function AdminProvider({ children }) {
     freeDeliveryEnabled: true,
     freeDeliveryMinAmount: 2000.0,
   });
-  const [walletUsers, setWalletUsers] = useState([]);
-  const [loadingWalletSettings, setLoadingWalletSettings] = useState(false);
   const isFetchingRef = useRef(false);
   // agar public catalog fetch chal raha ho aur beech me login ho jaye toh sync drop nahi hoga
   const syncQueuedRef = useRef(false);
@@ -614,6 +541,7 @@ export function AdminProvider({ children }) {
     const isStaff = (currentRole === "admin" || currentRole === "dr" || currentRole === "vendor") && Boolean(currentToken);
 
     if (!isStaff) {
+      setSyncFailures(0);
       try {
         await fetchPublicCatalog();
       } finally {
@@ -625,83 +553,25 @@ export function AdminProvider({ children }) {
 
     if (storefrontViewersRef.current > 0) refreshStorefront();
 
+    let failed = false;
     try {
       // fast cached cloud sync endpoint se data la rahe hai
       const syncRes = await authFetch(`${API_BASE_URL}/api/v1/cloud-sync`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
-      if (!syncRes) return;
+      if (!syncRes) {
+        failed = true;
+        return;
+      }
 
-      const { drs: drsRes, vendors: vendorsRes, masterProducts: masterRes, categories: categoriesRes, regions: regionsRes, orders: ordersRes, listings: listingsRes, coupons: couponsRes, users: usersRes, banners: bannersRes } = syncRes;
-      if (syncRes.ordersSummary) setOrdersSummary(syncRes.ordersSummary);
+      const { drs: drsRes, vendors: vendorsRes, masterProducts: masterRes, categories: categoriesRes, regions: regionsRes, listings: listingsRes, coupons: couponsRes, banners: bannersRes } = syncRes;
+      if (syncRes.usersPage) setUsersPage(syncRes.usersPage);
 
       const now = Date.now();
       for (const [key, entry] of recentEditsRef.current.entries()) {
         if (now - entry.timestamp > 6000) {
           recentEditsRef.current.delete(key);
-        }
-      }
-
-      if (ordersRes && Array.isArray(ordersRes)) {
-        const formattedOrders = ordersRes.map((ord) => {
-          const addr = ord.address || {};
-          let vendorRegionName = null;
-          let vendorRegionId = null;
-          if (Array.isArray(ord.items) && ord.items.length > 0) {
-            for (const it of ord.items) {
-              if (it?.vendor?.region?.name || it?.vendorRegion) {
-                vendorRegionName = it?.vendor?.region?.name || it?.vendorRegion;
-                vendorRegionId = it?.vendor?.region?.id || it?.vendor?.regionId;
-                break;
-              }
-            }
-          }
-          const resolvedRegionName = addr.region?.name || ord.region?.name || vendorRegionName || ord.districtName || ord.regionName || addr.city || addr.district || "Varanasi";
-          const resolvedRegionId = addr.region?.id || ord.region?.id || vendorRegionId || ord.districtId || ord.regionId || "2ab0f187-d170-4432-8eef-e0ac31ed21c3";
-
-          return {
-            id: ord.id,
-            orderNumber: ord.orderNumber || (ord.id ? ord.id.substring(0, 8).toUpperCase() : "ORD"),
-            date: ord.createdAt ? ord.createdAt.split("T")[0] : new Date().toISOString().split("T")[0],
-            createdAt: ord.createdAt || new Date().toISOString(),
-            customerName: ord.user?.name || addr.fullName || addr.name || "Customer",
-            customerPhone: ord.user?.phone || addr.phone || "9999999999",
-            shippingAddress: addr.street || addr.addressLine || "Varanasi",
-            address: addr,
-            status: ord.status || "Pending",
-            regionName: resolvedRegionName,
-            districtName: resolvedRegionName,
-            regionId: resolvedRegionId,
-            total: Number(ord.totalAmount) || Number(ord.total) || 0,
-            totalAmount: Number(ord.totalAmount) || Number(ord.total) || 0,
-            items: Array.isArray(ord.items) ? ord.items : [],
-          };
-        });
-        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(formattedOrders));
-        try {
-          localStorage.setItem("buildcity_orders", JSON.stringify(formattedOrders));
-        } catch {}
-        setOrders((prev) => {
-          if (prev && prev.length === formattedOrders.length) {
-            const hasChanged = prev.some((p, i) => p.id !== formattedOrders[i]?.id || p.orderNumber !== formattedOrders[i]?.orderNumber || p.status !== formattedOrders[i]?.status);
-            if (!hasChanged) return prev;
-          }
-          return formattedOrders;
-        });
-      }
-
-      if (usersRes && Array.isArray(usersRes) && usersRes.length > 0) {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersRes));
-        if (olderUsersLoadedRef.current) {
-          // admin ke pehle se loaded pages ko rakh kar sirf naye page ko refresh kar rahe hai
-          setUsers((prev) => {
-            const freshIds = new Set(usersRes.map((u) => u.id));
-            return [...usersRes, ...(prev || []).filter((u) => !freshIds.has(u.id))];
-          });
-        } else {
-          setUsers((prev) => (JSON.stringify(prev) === JSON.stringify(usersRes) ? prev : usersRes));
-          if (syncRes.usersPage) setUsersPage(syncRes.usersPage);
         }
       }
 
@@ -734,18 +604,15 @@ export function AdminProvider({ children }) {
             name: d.name,
             phone: d.phone,
             regionId: d.regionId,
-            regionName: d.region?.name || "Varanasi",
+            regionName: d.region?.name || "",
             status: d.status || "ACTIVE",
-            vendorCount: 2,
-            productCount: 8,
-            joinedOn: d.joinedOn ? d.joinedOn.split("T")[0] : "2026-05-10",
           };
           const recent = getRecentEdit(d.id);
           if (recent) item = { ...item, ...recent };
           return item;
         });
         setDrs((prev) => {
-          if (areDrsEqual(prev, formattedDrs)) return prev;
+          if (isSame(prev, formattedDrs)) return prev;
           try {
             localStorage.setItem(DRS_STORAGE_KEY, JSON.stringify(formattedDrs));
           } catch {}
@@ -755,7 +622,7 @@ export function AdminProvider({ children }) {
 
       if (vendorsRes && Array.isArray(vendorsRes)) {
         const formattedVendors = vendorsRes.map((v) => {
-          const resolvedRegName = v.region?.name || v.regionName || v.districtName || "Varanasi";
+          const resolvedRegName = v.region?.name || v.regionName || v.districtName || "";
           let item = {
             id: v.id,
             shopName: v.shopName,
@@ -766,8 +633,6 @@ export function AdminProvider({ children }) {
             districtName: resolvedRegName,
             status: v.status || "APPROVED",
             commissionRate: Number(v.commissionRate ?? 10),
-            productCount: Array.isArray(v.vendorProducts) ? v.vendorProducts.length : (v.user?.productCount || 0),
-            joinedOn: v.joinedOn ? v.joinedOn.split("T")[0] : "2026-03-12",
             addedByDr: v.addedByDr || "Admin",
           };
           const recent = getRecentEdit(v.id);
@@ -776,7 +641,7 @@ export function AdminProvider({ children }) {
         });
 
         setVendors((prev) => {
-          if (areVendorsEqual(prev, formattedVendors)) return prev;
+          if (isSame(prev, formattedVendors)) return prev;
           try {
             localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(formattedVendors));
           } catch {}
@@ -898,19 +763,6 @@ export function AdminProvider({ children }) {
         window.dispatchEvent(new Event("buildcity_regions_updated"));
       }
 
-      let fetchedOrders = ordersRes;
-      // vendors ka orders unka dashboard khud load karta hai, isliye yaha extra roundtrip aur 403 avoid kar rahe hai
-      if (currentRole !== "vendor" && (!Array.isArray(fetchedOrders) || fetchedOrders.length === 0)) {
-        fetchedOrders = await authFetch(`${API_BASE_URL}/api/v1/orders${ordersPageQuery(null)}`)
-          .then((r) => r.json())
-          .then((data) => readOrdersPage(data).orders)
-          .catch(() => []);
-      }
-      if (Array.isArray(fetchedOrders) && fetchedOrders.length > 0) {
-        // yaha dubara persist nahi karte taaki tabs ke beech me endless loop na ban jaye
-        setOrders((prev) => (JSON.stringify(prev) === JSON.stringify(fetchedOrders) ? prev : fetchedOrders));
-      }
-
       if (listingsRes && Array.isArray(listingsRes)) {
         const formattedListings = listingsRes.map((l) => {
           const matchedVendor = l.vendorId
@@ -1018,10 +870,12 @@ export function AdminProvider({ children }) {
         });
       }
     } catch (err) {
+      failed = true;
       console.warn("Cloud sync note:", err.message);
     } finally {
       isFetchingRef.current = false;
-      setProductsLoading(false);
+      setSyncFailures((n) => (failed ? n + 1 : 0));
+      if (!failed) setProductsLoading(false);
       syncQueuedRef.current = false;
       if (syncAgainRef.current) {
         syncAgainRef.current = false;
@@ -1030,6 +884,11 @@ export function AdminProvider({ children }) {
     }
   };
   fetchCloudDataRef.current = fetchCloudData;
+  useEffect(() => {
+    if (syncFailures === 0) return;
+    const timer = setTimeout(() => fetchCloudDataRef.current(), Math.min(10000 * syncFailures, 60000));
+    return () => clearTimeout(timer);
+  }, [syncFailures]);
 
   const refreshAfterSave = () => {
     if (isFetchingRef.current) syncAgainRef.current = true;
@@ -1111,14 +970,13 @@ export function AdminProvider({ children }) {
 
   const adminSaves = createAdminSaves({
     lists: { regions, banners },
-    set: { drs: setDrs, vendors: setVendors, users: setUsers, products: setProducts, categories: setCategories, subCategories: setSubCategories, regions: setRegions, coupons: setCoupons, banners: setBanners },
+    set: { drs: setDrs, vendors: setVendors, products: setProducts, categories: setCategories, subCategories: setSubCategories, regions: setRegions, coupons: setCoupons, banners: setBanners },
     refresh: refreshAfterSave,
     markRecentEdit,
   });
 
   const fetchWalletSettings = useCallback(async () => {
     try {
-      setLoadingWalletSettings(true);
       const res = await authFetch(`${API_BASE_URL}/api/v1/settings/wallet`);
       if (res.ok) {
         const data = await res.json();
@@ -1127,8 +985,6 @@ export function AdminProvider({ children }) {
       }
     } catch (err) {
       console.warn("fetchWalletSettings note:", err.message);
-    } finally {
-      setLoadingWalletSettings(false);
     }
   }, []);
 
@@ -1141,67 +997,6 @@ export function AdminProvider({ children }) {
   const updateMart = async (slug, changes) => {
     const saved = await saveToServer("PATCH", `/api/v1/marts/${slug}`, changes);
     setMarts((prev) => prev.map((m) => (m.slug === slug ? saved : m)));
-  };
-
-  const fetchWalletUsers = async (search = "") => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-users?search=${encodeURIComponent(search)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setWalletUsers(Array.isArray(data) ? data : []);
-        return data;
-      }
-    } catch (err) {
-      console.warn("fetchWalletUsers note:", err.message);
-    }
-    return [];
-  };
-
-  const adjustUserWallet = async ({ userId, amount, action, reason }) => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-adjust`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, amount, action, reason }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setWalletUsers((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, walletBalance: data.newBalance } : u))
-        );
-        return data;
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to adjust wallet");
-      }
-    } catch (err) {
-      console.error("adjustUserWallet error:", err);
-      throw err;
-    }
-  };
-
-    const fetchReferralNetwork = async (userId) => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/referral-network/${userId}`);
-      if (res.ok) {
-        return await res.json();
-      }
-    } catch (err) {
-      console.warn("fetchReferralNetwork note:", err.message);
-    }
-    return null;
-  };
-
-  const fetchWalletHistory = async (userId) => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/admin/wallet-history/${userId}`);
-      if (res.ok) {
-        return await res.json();
-      }
-    } catch (err) {
-      console.warn("fetchWalletHistory note:", err.message);
-    }
-    return null;
   };
 
   // Changes the listings on screen and their stored copy
@@ -1265,7 +1060,7 @@ export function AdminProvider({ children }) {
 
   const assignMasterProductToVendor = async ({ masterProductId, vendorId, vendorName, regionId, regionName, districtName, price, mrp, stockQty, customPacks, addedBy }) => {
     const matchedVendor = vendors.find((v) => v.id === vendorId || (vendorName && (v.shopName || "").toLowerCase() === vendorName.toLowerCase()));
-    const regName = regionName || districtName || matchedVendor?.regionName || matchedVendor?.districtName || matchedVendor?.region?.name || "Mirzapur";
+    const regName = regionName || districtName || matchedVendor?.regionName;
     const validUuidRegionId = (regionId && regionId.length > 10) ? regionId : (matchedVendor?.regionId && matchedVendor.regionId.length > 10) ? matchedVendor.regionId : undefined;
     const mp = masterProducts.find((m) => m.id === masterProductId);
 
@@ -1350,86 +1145,12 @@ export function AdminProvider({ children }) {
     applySavedListing(id, { approvalStatus: saved.approvalStatus, isActive: saved.isActive });
   };
 
-  // customers tab me users ka agla page load karne ke liye
-  const loadMoreUsers = async () => {
-    if (!usersPage?.nextCursor || loadingMoreUsers) return;
-    setLoadingMoreUsers(true);
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/v1/users?limit=100&cursor=${encodeURIComponent(usersPage.nextCursor)}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const older = Array.isArray(data?.users) ? data.users : [];
-      olderUsersLoadedRef.current = true;
-      setUsers((prev) => {
-        const known = new Set((prev || []).map((u) => u.id));
-        return [...(prev || []), ...older.filter((u) => !known.has(u.id))];
-      });
-      setUsersPage((prev) => ({ ...(prev || {}), nextCursor: data.nextCursor || null, hasMore: Boolean(data.hasMore) }));
-    } catch (err) {
-      console.warn("Load more users note:", err.message);
-    } finally {
-      setLoadingMoreUsers(false);
-    }
-  };
-
-  // orders paginated hai isliye total platform stats server summary se lete hai (strictly delivered orders only)
-  const platformSummary = ordersSummary?.revenueBasis === "delivered_orders_total" ? ordersSummary : null;
-  const deliveredOrdersList = orders.filter((o) => (o.status || "").toUpperCase() === "DELIVERED");
-  const stats = {
-    totalRevenue: platformSummary
-      ? Number(platformSummary.totalRevenue || 0)
-      : deliveredOrdersList.reduce((sum, o) => sum + (Number(o.totalAmount || o.total || o.amount) || 0), 0),
-    approvedVendors: vendors.filter((v) => v.status === "APPROVED").length,
-    pendingVendors: vendors.filter((v) => v.status === "PENDING").length,
-    activeVendors: vendors.filter((v) => v.status === "APPROVED").length,
-    activeDrs: drs.filter((d) => d.status === "ACTIVE").length,
-    totalMasterProducts: masterProducts.length,
-    totalListings: products.length,
-    totalOrders: platformSummary ? platformSummary.totalOrders : orders.length,
-  };
-
-  const updateOrderStatus = async (orderId, newStatus) => {
-    const previousStatus = orders.find((o) => o.id === orderId)?.status;
-    const applyStatus = (status) => setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
-
-    // 1. Instant optimistic update (zero flicker, immediate UI update)
-    applyStatus(newStatus);
-
-    let res;
-    try {
-      res = await authFetch(`${API_BASE_URL}/api/v1/orders/${orderId}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      });
-    } catch (err) {
-      console.warn("Admin update status note:", err.message);
-      if (previousStatus !== undefined) applyStatus(previousStatus);
-      throw new Error(err.message || "Could not reach the server. Please try again.");
-    }
-
-    if (res.ok) {
-      window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
-      return;
-    }
-
-    // 2. Server refused: show the real status again and pass its reason to the screen
-    const errData = await res.json().catch(() => ({}));
-    if (previousStatus !== undefined) applyStatus(previousStatus);
-    throw new Error(errData.error || "Failed to update order status.");
-  };
-
   return (
     <AdminContext.Provider
       value={{
         drs,
         vendors,
-        users,
         usersPage,
-        loadingMoreUsers,
-        loadMoreUsers,
-        ordersSummary,
-        orders,
         categories,
         subCategories,
         regions,
@@ -1439,10 +1160,11 @@ export function AdminProvider({ children }) {
         productsLoading,
         catalogFailed: catalogFailures > 0,
         retryCatalog,
+        syncFailed: syncFailures > 0,
+        retrySync: fetchCloudData,
         storefront,
         hasScopedSync,
         openStorefront,
-        stats,
         banners,
         ...adminSaves,
         addMasterProduct,
@@ -1453,20 +1175,12 @@ export function AdminProvider({ children }) {
         saveListingRates,
         setListingActive,
         updateListingApprovalStatus,
-        updateOrderStatus,
         fetchCloudData,
-        markRecentEdit,
         walletSettings,
-        loadingWalletSettings,
         fetchWalletSettings,
         updateWalletSettings,
         marts,
         updateMart,
-        walletUsers,
-        fetchWalletUsers,
-        adjustUserWallet,
-        fetchReferralNetwork,
-        fetchWalletHistory,
       }}
     >
       {children}

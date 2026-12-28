@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import Logo from "../../components/Logo";
+import SyncNotice from "../../components/staff/SyncNotice";
 import { CloseIcon, LogOutIcon, MenuIcon } from "../../components/ui/Icons";
 import useBackCloses from "../../components/ui/useBackCloses";
 import usePageTitle from "../../utils/usePageTitle";
@@ -146,8 +147,8 @@ export default function AdminShell({ tab, onTabChange, user, onLogout, badges, c
             <MenuIcon className="h-5 w-5" />
             {attention > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" aria-hidden="true" />}
           </button>
-          <p className="min-w-0 flex-1 truncate text-base font-semibold">{current.label}</p>
-          <Logo size="sm" iconOnly />
+          <Logo size="sm" hideSubtitle />
+          <span className="rounded-md bg-cement-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">Admin</span>
         </div>
       </header>
 
@@ -155,6 +156,7 @@ export default function AdminShell({ tab, onTabChange, user, onLogout, badges, c
 
       <main className="lg:pl-64">
         <div key={tab} className="bc-fade-in mx-auto w-full max-w-7xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+          <SyncNotice />
           {children}
         </div>
       </main>

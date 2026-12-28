@@ -430,11 +430,15 @@ export default function DrCatalogTab({
 
                     <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
                       <div className="text-xs">
-                        <span className="text-slate-500">Suggested: </span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {inr(p.suggestedPrice || p.price || 0)}
-                        </span>
-                        <span className="text-slate-400"> / {p.unit}</span>
+                        {Number(p.suggestedPrice) > 0 ? (
+                          <>
+                            <span className="text-slate-500">Suggested: </span>
+                            <span className="text-sm font-semibold text-slate-900">{inr(p.suggestedPrice)}</span>
+                            <span className="text-slate-400"> / {p.unit}</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-500">No suggested price · {p.unit}</span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -497,10 +501,14 @@ export default function DrCatalogTab({
                             </span>
                           </td>
                           <td className="py-3.5 px-4 tabular-nums">
-                            <span className="text-sm font-semibold text-slate-900">
-                              {inr(p.suggestedPrice || p.price || 0)}
-                            </span>
-                            <span className="text-[11px] text-slate-500"> / {p.unit}</span>
+                            {Number(p.suggestedPrice) > 0 ? (
+                              <>
+                                <span className="text-sm font-semibold text-slate-900">{inr(p.suggestedPrice)}</span>
+                                <span className="text-[11px] text-slate-500"> / {p.unit}</span>
+                              </>
+                            ) : (
+                              <span className="text-xs text-slate-500">None · {p.unit}</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <button

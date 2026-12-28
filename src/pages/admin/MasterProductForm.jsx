@@ -294,7 +294,7 @@ export default function MasterProductForm({ product, startCategory = "", onClose
                   <div className="grid gap-4 sm:grid-cols-2">
                     <TextField label="Unit the price is for" value={draft.unit} onChange={(unit) => set({ unit })} suggestions={spec.unitPresets} />
                     <TextField
-                      label="Suggested price (₹)"
+                      label="Suggested price (₹, optional)"
                       value={draft.suggestedPrice}
                       onChange={(suggestedPrice) => set({ suggestedPrice })}
                       type="number"

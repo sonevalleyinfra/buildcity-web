@@ -2711,7 +2711,7 @@ app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (re
         type: type || "Standard",
         grade: grade || "Standard Grade",
         unit: unit || "Unit",
-        suggestedPrice: Number(suggestedPrice) || 100,
+        suggestedPrice: Math.max(0, Number(suggestedPrice) || 0), // optional: 0 means none
         imageUrl: imageUrl || "",
         description: description || null,
         addedBy: addedBy || "Admin",
@@ -2794,7 +2794,7 @@ app.patch("/api/v1/master-products/:id", requireAuth, requireRole("ADMIN"), asyn
 
       const targetPrice = suggestedPrice !== undefined ? Number(suggestedPrice) : (price !== undefined ? Number(price) : undefined);
       if (targetPrice !== undefined && !isNaN(targetPrice)) {
-        updateData.suggestedPrice = targetPrice;
+        updateData.suggestedPrice = Math.max(0, targetPrice);
       }
       if (imageUrl) updateData.imageUrl = imageUrl;
       if (sizeRates) Object.assign(updateData, tmtMasterFields(sizeRates));
@@ -3052,7 +3052,10 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
 
     // Only staff can publish directly; vendor submissions always go through review
     const isAutoApproved = req.auth.role === "ADMIN" || req.auth.role === "DR";
-    const listingPrice = Number(price) || Number(masterProd.suggestedPrice) || 100;
+    // Never a made-up price: without the shop's own or a suggested one the listing is refused
+    const sizedPrice = (tmtListing && tmtListingFields(masterProd.customPacks, tmtListing).price) || (paintListing && paintListingFields(paintListing.paintRates).price);
+    const listingPrice = Number(price) || sizedPrice || Number(masterProd.suggestedPrice);
+    if (!listingPrice) return res.status(400).json({ error: "Enter your selling price." });
     // Loose material: stock is not counted (docs/rules.md 7.6), so the listing never runs out
     const listingStock = isLoose(masterSizes) ? MAX_LOOSE_QTY : stockQty !== undefined && stockQty !== "" ? Number(stockQty) : 100;
     if (!(listingPrice > 0) || !Number.isInteger(listingStock) || listingStock < 0) {

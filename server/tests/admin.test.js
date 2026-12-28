@@ -62,6 +62,18 @@ const req = async (method, url, { token, body } = {}) => {
   ok((await req("DELETE", "/categories/no-such-id", { token: admin })).status === 404, "deleting a category that isn't there is an error, not a success");
 
   // ---- Unit and names
+  // The suggested price is optional, and a missing one never becomes a made-up price
+  const noPrice = (await req("POST", "/master-products", { token: admin, body: { name: "No Price", categoryId: master.categoryId, unit: "Bag", suggestedPrice: null } })).body;
+  ok(Number(noPrice.suggestedPrice) === 0, "a master product can be saved without a suggested price", noPrice);
+  const unpriced = await req("POST", "/vendor/listings", { token: admin, body: { masterProductId: noPrice.id, vendorId: ids.va, stockQty: 5 } });
+  ok(unpriced.status === 400 && /selling price/.test(unpriced.body.error), "a listing without any price is refused, never sold at ₹100", unpriced);
+  const own = await req("POST", "/vendor/listings", { token: admin, body: { masterProductId: noPrice.id, vendorId: ids.va, price: 70, mrp: 80, stockQty: 5 } });
+  ok(own.status === 201 && Number(own.body.price) === 70 && Number(own.body.mrp) === 80, "the shop's own price is used", own);
+  await req("PATCH", `/master-products/${noPrice.id}`, { token: admin, body: { suggestedPrice: 90 } });
+  const cleared = await req("PATCH", `/master-products/${noPrice.id}`, { token: admin, body: { suggestedPrice: 0 } });
+  ok(Number(cleared.body.suggestedPrice) === 0, "a suggested price can be removed again", cleared);
+  await prisma.vendorProduct.deleteMany({ where: { masterProductId: noPrice.id } });
+  await prisma.productMaster.delete({ where: { id: noPrice.id } });
   const unit = await req("PATCH", `/master-products/${ids.mp}`, { token: admin, body: { unit: "kg" } });
   ok(unit.status === 409 && /unit can't be changed/i.test(unit.body.error) && (await listing(ids.la)).unit === "Bag", "the unit can't change while vendors have a price for it", unit);
   await prisma.productMaster.update({ where: { id: ids.mp }, data: { unit: "50 kg  Bag" } });

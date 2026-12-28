@@ -98,6 +98,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
         />
       </div>
 
+      {Number(sellingPrice) > 0 && (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-white px-3.5 py-2.5 text-sm ring-1 ring-inset ring-emerald-200/80">
         <span className="text-emerald-700">Customers see</span>
         <span className="font-semibold tabular-nums text-slate-900">{inr(sellingPrice)}</span>
@@ -106,6 +107,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
           <span key={discountPct} className="vd-page rounded-md bg-emerald-600 px-1.5 py-0.5 text-xs font-semibold text-white">{discountPct}% off</span>
         )}
       </div>
+      )}
 
       {/* Bulk Rates Toggle */}
       <div className="pt-2 border-t border-brand-200/60">
@@ -268,9 +270,15 @@ export default function CatalogSheet({
                       {mp.brand ? meta.slice(String(mp.brand).length) : meta}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {mp.customPacks?.sizeRates ? "Suggested from " : "Suggested price "}
-                      <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
-                      {mp.customPacks?.sizeRates && ` / ${mp.unit}`}
+                      {Number(mp.suggestedPrice) > 0 ? (
+                        <>
+                          {mp.customPacks?.sizeRates ? "Suggested from " : "Suggested price "}
+                          <span className="font-medium tabular-nums text-slate-700">{inr(mp.suggestedPrice)}</span>
+                          {mp.customPacks?.sizeRates && ` / ${mp.unit}`}
+                        </>
+                      ) : (
+                        "You set the price"
+                      )}
                     </p>
                   </div>
                   {inStore ? (

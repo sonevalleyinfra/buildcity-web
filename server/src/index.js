@@ -4375,7 +4375,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
         }
 
         const unitPrice = Number(orderItem.priceAtPurchase || 0);
-        const lineTotal = returnQty * unitPrice;
+        const lineTotal = roundPaise(returnQty * unitPrice); // 3 × 310.55 would be kept as 931.6500000000001
         totalReturnItemsValue += lineTotal;
 
         validatedReturnItems.push({

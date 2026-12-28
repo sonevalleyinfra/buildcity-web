@@ -115,6 +115,13 @@ UPDATE order_returns SET
   "drPhone"       = coalesce(pg_temp.newph("drPhone"), "drPhone"),
   "returnReason"  = pg_temp.scrub("returnReason");
 
+-- Older returns kept a line total like 931.6500000000001, which reads as a phone number: round it to paise.
+UPDATE order_returns r SET "returnItems" = (
+  SELECT jsonb_agg(CASE WHEN jsonb_typeof(i) = 'object' AND jsonb_typeof(i -> 'total') = 'number'
+                        THEN jsonb_set(i, '{total}', to_jsonb(round((i ->> 'total')::numeric, 2))) ELSE i END ORDER BY n)
+  FROM jsonb_array_elements(r."returnItems") WITH ORDINALITY AS e(i, n))
+WHERE jsonb_typeof(r."returnItems") = 'array' AND jsonb_array_length(r."returnItems") > 0;
+
 UPDATE reviews r SET
   name    = 'Reviewer ' || n.rn,
   comment = pg_temp.scrub(r.comment)

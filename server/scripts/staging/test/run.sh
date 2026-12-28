@@ -110,6 +110,9 @@ check "real 2xxxxxxxxx landline (022-2345-6789) remapped, not kept" '[ "$(q fx -
 check "referral wallet name removed, rest kept" '[ "$(q fx -c "SELECT description FROM wallet_transactions WHERE id = '"'w4'"'")" = "Referral bonus of 50 for order by Customer" ]'
 check "Super Admin / Admin kept in addedByDr, names reduced to DR" '[ "$(q fx -c "SELECT \"addedByDr\" FROM vendors ORDER BY id" | paste -sd,)" = "DR,Super Admin" ]'
 
+check "order numbers kept" '[ "$(q fx -c "SELECT \"orderNumber\" FROM orders WHERE id = '"'o2'"'")" = "261228-4827" ]'
+check "return line totals rounded to paise, order and rest kept" '[ "$(q fx -c "SELECT \"returnItems\"->0->>'"'total'"' || '"' '"' || (\"returnItems\"->1->>'"'total'"')::numeric::int || '"' '"' || (\"returnItems\"->0->>'"'vendorName'"') FROM order_returns")" = "931.65 400 Sharma Cement Store" ]'
+
 # 4. Re-run is a no-op and still verifies
 snap fx >"$work/snap1"
 q fx <"$stg/anonymise.sql" >"$work/a2.out" 2>"$work/a2.err"; rc=$?
@@ -141,6 +144,10 @@ check "separated phones scrubbed in returnReason" '[ "$(q fx -c "SELECT \"return
 check "separated phones scrubbed in wallet description" '[ "$(q fx -c "SELECT description FROM wallet_transactions WHERE id = '"'w3'"'")" = "Spoke to [phone] and [phone]" ]'
 check "bracketed, grouped and sentence phones scrubbed" '[ "$(q fx -c "SELECT comment FROM reviews WHERE id = '"'rv4'"'")" = "Phone ([phone] anytime" ] && [ "$(q fx -c "SELECT comment FROM reviews WHERE id = '"'rv5'"'")" = "Try +[phone] or [phone] today" ]'
 check "pincode and amounts left alone" '[ "$(q fx -c "SELECT comment FROM reviews WHERE id = '"'rv6'"'")" = "Deliver to 226001 for 12,500.00 total, ref 4500.00" ]'
+q fx -c "UPDATE orders SET \"orderNumber\" = '98123-45007' WHERE id = 'o2'" >/dev/null
+q fx <"$stg/verify-anon.sql" >/dev/null 2>"$work/v4.err"; rc=$?
+check "verify still fails on a phone number in the order number column" '[ $rc -ne 0 ] && grep -qF -- "orders.orderNumber" "$work/v4.err"'
+q fx -c "UPDATE orders SET \"orderNumber\" = '261228-4827' WHERE id = 'o2'" >/dev/null
 q fx -c "UPDATE vendor_products SET description = 'call 98123 45007 now'">/dev/null
 q fx <"$stg/verify-anon.sql" >/dev/null 2>"$work/v3.err"; rc=$?
 check "verify fails on a separated phone in a catalog column" '[ $rc -ne 0 ] && grep -qF -- "vendor_products.description" "$work/v3.err"'

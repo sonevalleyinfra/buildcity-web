@@ -25,7 +25,7 @@ import { useOrders } from "../../context/OrderContext";
 import { useRegion } from "../../context/RegionContext";
 import { checkAddress } from "../../utils/addressCheck";
 import { lineProblem } from "../../utils/cartProblems";
-import { checkoutAddresses, PROFILE_ADDRESS_ID } from "../../utils/checkoutAddresses";
+import { checkoutAddresses, deliversTo, PROFILE_ADDRESS_ID } from "../../utils/checkoutAddresses";
 import { findCoupon, isLiveCoupon } from "../../utils/couponCheck";
 import { realName } from "../../utils/customerName";
 import { formatOrderNumber } from "../../utils/formatId";
@@ -156,19 +156,6 @@ export default function Checkout() {
     if (name && !realName(user?.name)) updateProfile({ name }).catch(() => null);
   };
 
-  // Check kar rahe hain ki address active district me deliver ho sakta hai ya nahi
-  const isDeliverableInRegion = (addr, currentRegionName) => {
-    if (!addr) return false;
-    const reg = (currentRegionName || "Varanasi").toLowerCase().trim();
-    const city = (addr.city || "").toLowerCase().trim();
-    const district = (addr.districtName || addr.regionName || "").toLowerCase().trim();
-
-    if (city === reg || district === reg) return true;
-    if (city && reg && (city.includes(reg) || reg.includes(city))) return true;
-
-    return false;
-  };
-
   // Logged in user ke saved addresses load karne ka hook
   useEffect(() => {
     const activeRegion = region?.name || "Varanasi";
@@ -178,8 +165,8 @@ export default function Checkout() {
     
     // Pehla deliverable address automatically select kar lo
     const currentSelected = uniqueAddrs.find((a) => a.id === selectedAddrId);
-    if (!currentSelected || !isDeliverableInRegion(currentSelected, activeRegion)) {
-      const firstDeliverable = uniqueAddrs.find((a) => isDeliverableInRegion(a, activeRegion));
+    if (!currentSelected || !deliversTo(currentSelected, activeRegion)) {
+      const firstDeliverable = uniqueAddrs.find((a) => deliversTo(a, activeRegion));
       setSelectedAddrId(firstDeliverable ? firstDeliverable.id : "");
     }
   }, [user, contextAddresses, region?.name]);
@@ -231,7 +218,7 @@ export default function Checkout() {
   const totals = orderTotals(delivery.shops, { coupon: couponDiscount, wallet: appliedWalletDiscount });
   const { total } = totals;
   const loads = shopLoads({ items: checkoutItems, tmtVendors, delivery, orders: totals.orders });
-  const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && isDeliverableInRegion(a, region?.name));
+  const activeAddress = dbAddresses.find((a) => a.id === selectedAddrId && deliversTo(a, region?.name));
 
   const applyCode = (code) => {
     const { coupon, problem } = findCoupon(code, coupons, checkoutSubtotal);
@@ -514,7 +501,7 @@ export default function Checkout() {
         <div className="grid items-start gap-9 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-14">
           <div className="min-w-0 space-y-10">
             <DeliverTo
-              addresses={dbAddresses} selectedId={activeAddress?.id} canDeliver={(a) => isDeliverableInRegion(a, region?.name)} district={district}
+              addresses={dbAddresses} selectedId={activeAddress?.id} canDeliver={(a) => deliversTo(a, region?.name)} district={district}
               loading={isAddressLoading} form={addressForm} sheet={addressSheet} saving={isSavingAddress} error={addressError}
               onSelect={setSelectedAddrId} onSave={saveAddress} onAdd={startNewAddress} onEdit={startEditAddress} onCloseSheet={closeAddressSheet}
             />

@@ -44,7 +44,7 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     setSelected(mp);
     setTmtDraft(draftForMaster(mp));
     setPaintDraft(paintDraftForMaster(mp));
-    setOffer(withMrp(EMPTY_OFFER, Number(mp.suggestedPrice) || 390));
+    setOffer(withMrp(EMPTY_OFFER, Number(mp.suggestedPrice) || ""));
     setStockQty(100);
     setBulkEnabled(false);
     setCustomPacks([]);
@@ -89,9 +89,11 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
       setBulkEnabled(false);
       setCustomPacks([]);
     } else {
+      // Pack prices start from the price of one unit
+      const baseP = Number(offer.price) || Number(selected?.suggestedPrice);
+      if (!(baseP > 0)) return showAlert({ title: "Enter your price first", message: "Enter the MRP and your selling price. The pack prices are filled in from them.", type: "warning" });
       setBulkEnabled(true);
       if (selected) {
-        const baseP = Number(offer.price) || Number(selected.suggestedPrice) || 100;
         const def = getDefaultPacksForProduct({ ...selected, price: baseP, mrp: unitMrp });
         setCustomPacks(def);
       }

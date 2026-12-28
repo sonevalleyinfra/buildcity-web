@@ -1,6 +1,6 @@
 // Admin → Master products: search, filters, and one form that can't give a cement two types (issue #189).
 import { test, expect } from "../fixtures.mjs";
-import { ADMIN, apiFetch, partnerToken, passwordFor } from "../api.mjs";
+import { ADMIN, VENDOR, apiFetch, partnerToken, passwordFor } from "../api.mjs";
 import { runId } from "../state.mjs";
 
 test("admin finds a product, corrects its cement type and adds a new one", async ({ page }) => {
@@ -114,5 +114,56 @@ test("the form always asks for a sub-category, and a typed one is saved to its c
     if (sub) await drop(`/api/v1/subcategories/${sub.id}`);
     await drop(`/api/v1/categories/${plain.id}`);
     if (!already) await drop(`/api/v1/categories/${sand.id}`);
+  }
+});
+
+test("the suggested price is optional, and vendors then start from an empty price", async ({ page }, info) => {
+  const token = await partnerToken(ADMIN);
+  const name = `Free Price ${runId()}`;
+  const catalog = async () => (await apiFetch("/api/v1/public-catalog")).json;
+  const category = (await catalog()).categories.find((c) => c.name === "E2E Category");
+  const signIn = async (account, home) => {
+    await page.goto("/vendor/login");
+    await page.getByPlaceholder("10-digit number").fill(account.phone);
+    await page.getByPlaceholder("Enter password").fill(passwordFor(account));
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(home);
+  };
+  let id;
+  try {
+    const made = await apiFetch("/api/v1/master-products", { token, method: "POST", body: { name, categoryId: category.id, subCategoryName: "Loose", brand: "Free", unit: "Bag", suggestedPrice: 50, imageUrl: "/categories/cement.png" } });
+    id = made.json.id;
+    await signIn(ADMIN, /\/admin/);
+    await page.getByRole("button", { name: "Master products" }).click();
+    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("button", { name: `Edit ${name}` }).click();
+    const form = page.getByRole("dialog", { name: "Edit master product" });
+    await form.getByLabel("Suggested price").fill("");
+    await form.getByLabel("Suggested price").scrollIntoViewIfNeeded();
+    await form.screenshot({ path: info.outputPath("form.png") });
+    await form.getByRole("button", { name: "Save changes" }).click();
+    await expect(form).toHaveCount(0);
+    await page.getByRole("button", { name: "Understood" }).click();
+    await expect(page.getByTestId("master-row")).toContainText("No suggested price");
+    await expect.poll(async () => Number((await catalog()).masterProducts.find((p) => p.id === id).suggestedPrice)).toBe(0);
+
+    await page.context().clearCookies();
+    await page.evaluate(() => localStorage.clear());
+    await signIn(VENDOR, /\/vendor\/dashboard/);
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    const row = page.locator("[id^=catalog-product-row-]").filter({ hasText: name });
+    await expect(row).toContainText("You set the price");
+    await row.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(row.getByLabel("MRP")).toHaveValue("");
+    await expect(row.getByLabel("Selling price")).toHaveValue("");
+    await expect(row.getByText("Customers see")).toHaveCount(0);
+    await row.getByRole("switch").click();
+    await expect(page.getByText("Enter your price first")).toBeVisible();
+    await page.getByRole("button", { name: "Understood", exact: true }).click();
+    await row.getByLabel("MRP").fill("80");
+    await expect(row.getByLabel("Selling price")).toHaveValue("72");
+    await row.screenshot({ path: info.outputPath("vendor.png") });
+  } finally {
+    if (id) await apiFetch(`/api/v1/master-products/${id}`, { token, method: "DELETE" }).catch(() => {});
   }
 });

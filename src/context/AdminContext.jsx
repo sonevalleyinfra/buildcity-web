@@ -801,7 +801,7 @@ export function AdminProvider({ children }) {
             grade: m.grade || "Standard Grade",
             unit: m.unit || "Unit",
             customPacks: m.customPacks || null,
-            suggestedPrice: Number(m.suggestedPrice) || 100,
+            suggestedPrice: Number(m.suggestedPrice) || 0, // 0: the admin suggests none
             imageUrl: (m.imageUrl && !m.imageUrl.includes("photo-1589939705384-5185137a7f0f")) ? m.imageUrl : "",
             description: m.description || null,
             addedBy: m.addedBy || "Admin",
@@ -1231,7 +1231,7 @@ export function AdminProvider({ children }) {
       grade: created.grade || "Standard Grade",
       unit: created.unit || "Unit",
       customPacks: created.customPacks || null,
-      suggestedPrice: Number(created.suggestedPrice) || 100,
+      suggestedPrice: Number(created.suggestedPrice) || 0,
       imageUrl: created.imageUrl && !created.imageUrl.includes("photo-1589939705384-5185137a7f0f") ? created.imageUrl : "",
       description: created.description || null,
       addedBy: created.addedBy || "Admin",
@@ -1247,7 +1247,7 @@ export function AdminProvider({ children }) {
 
     const priced = targetPrice > 0 ? { suggestedPrice: targetPrice } : {};
     markRecentEdit(id, { ...updates, ...priced });
-    changeMasterProducts((prev) => prev.map((mp) => (mp.id === id ? { ...mp, ...updates, suggestedPrice: targetPrice > 0 ? targetPrice : mp.suggestedPrice } : mp)));
+    changeMasterProducts((prev) => prev.map((mp) => (mp.id === id ? { ...mp, ...updates, suggestedPrice: isNaN(targetPrice) ? mp.suggestedPrice : targetPrice } : mp)));
     changeProducts((prev) => prev.map((p) => {
       if (p.masterProductId !== id) return p;
       // Packs on screen are the vendor's own; the refresh below brings what the master changed in them.

@@ -196,6 +196,7 @@ model ProductMaster {
   type            String       @default("Standard")
   grade           String       @default("Standard Grade")
   unit            String       @default("Unit")
+  // 0: the admin suggests no price
   suggestedPrice  Decimal      @default(100.00)
   imageUrl        String       @default("")
   description     String?

@@ -66,9 +66,15 @@ function ProductRow({ product: p, issues, deleting, onEdit, onDelete }) {
       </div>
       <div className="flex items-center justify-between gap-4 pl-15 sm:pl-0">
         <p className="text-sm font-semibold text-navy-950 tabular-nums sm:text-right">
-          {readSizeRates(p.customPacks) && <span className="text-xs font-normal text-slate-500">From </span>}
-          ₹{Number(p.suggestedPrice || p.price || 0).toLocaleString("en-IN")}
-          <span className="text-xs font-normal text-slate-500"> / {tidy(p.unit)}</span>
+          {Number(p.suggestedPrice) > 0 ? (
+            <>
+              {readSizeRates(p.customPacks) && <span className="text-xs font-normal text-slate-500">From </span>}
+              ₹{Number(p.suggestedPrice).toLocaleString("en-IN")}
+              <span className="text-xs font-normal text-slate-500"> / {tidy(p.unit)}</span>
+            </>
+          ) : (
+            <span className="text-xs font-normal text-slate-500">No suggested price · {tidy(p.unit)}</span>
+          )}
         </p>
         <div className="flex shrink-0 gap-1.5">
           <button type="button" onClick={onEdit} aria-label={`Edit ${tidy(p.name)}`} className="min-h-[40px] rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-200 cursor-pointer">

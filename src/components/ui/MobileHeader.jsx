@@ -5,8 +5,10 @@ import { CartIcon, ChevronLeftIcon } from "./Icons";
 
 // One app bar for every inner storefront page on phones/tablets (the desktop uses <Navbar />).
 // Back goes to the previous screen when there is one, otherwise to `fallback`. `children` renders a second row (e.g. search).
+// titleAs="p" is for a page that has its own main heading below.
 export default function MobileHeader({
   title,
+  titleAs: Title = "h1",
   subtitle,
   fallback = "/",
   showCart = true,
@@ -40,7 +42,7 @@ export default function MobileHeader({
         </button>
 
         <div className="min-w-0 flex-1 px-1">
-          <h1 className="truncate text-[15px] font-semibold leading-tight tracking-tight text-navy-950">{title}</h1>
+          <Title className="truncate text-[15px] font-semibold leading-tight tracking-tight text-navy-950">{title}</Title>
           {subtitle && <p className="truncate text-xs leading-tight text-slate-500">{subtitle}</p>}
         </div>
 

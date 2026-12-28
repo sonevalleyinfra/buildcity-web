@@ -4,7 +4,7 @@ import { barsFor, isTmtItem, maxTmtQty } from "./tmtCart.js";
 
 // "Fe 550D (High Ductility)", "FE550D" and "Fe-550 D" are one grade to a customer. Null when no Fe grade is given.
 export function gradeName(grade) {
-  const match = /fe\s*-?\s*(\d{3})\s*(d|s)?(?![a-z])/i.exec(grade || "");
+  const match = /fe\s*-?\s*(\d{3})\s*(sd|d|s)?(?![a-z])/i.exec(grade || "");
   return match ? `Fe ${match[1]}${(match[2] || "").toUpperCase()}` : null;
 }
 

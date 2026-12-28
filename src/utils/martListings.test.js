@@ -20,8 +20,8 @@ const varanasi = { id: "r1", name: "Varanasi" };
 
 test("grades written differently become one", () => {
   assert.deepEqual(
-    ["Fe 550D (High Ductility)", "FE550D", "Fe-550 D", "Fe 500", "Fe 500 Standard", "Fe 500S", "IS 1786", "", null].map(gradeName),
-    ["Fe 550D", "Fe 550D", "Fe 550D", "Fe 500", "Fe 500", "Fe 500S", null, null, null]
+    ["Fe 550D (High Ductility)", "FE550D", "Fe-550 D", "Fe 500", "Fe 500 Standard", "Fe 500S", "Fe 550SD (Super Ductile)", "Fe-550 SD", "IS 1786", "", null].map(gradeName),
+    ["Fe 550D", "Fe 550D", "Fe 550D", "Fe 500", "Fe 500", "Fe 500S", "Fe 550SD", "Fe 550SD", null, null, null]
   );
   assert.deepEqual(gradesOf([listing("A", { 12: 60 }), listing("B", { 12: 60 }, { grade: "FE550D" }), listing("C", { 12: 60 }, { grade: "Fe 500" })]), ["Fe 500", "Fe 550D"]);
 });

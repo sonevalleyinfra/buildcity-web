@@ -1,226 +1,143 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
-import { useAdmin } from "../context/AdminContext";
-import { cleanProductImage } from "../utils/productImage";
-import { cldImage } from "../utils/cloudinary";
-import { MinusIcon, PlusIcon } from "./ui/Icons";
-import { discountPercent, realMrp, rupees } from "../utils/priceDisplay";
-import { lowestPackRate } from "../utils/productPacks";
-import { isLoose, lowestSize, NO_SIZE, unitWord } from "../utils/steelPricing";
-import { sellableTins } from "../utils/paintPricing";
-import { tinsInCart, usesTinPicker } from "../utils/paintCart";
+import useTmtMinimum from "./mart/useTmtMinimum";
 import TinSheet from "./paint/TinSheet";
+import { MinusIcon, PlusIcon } from "./ui/Icons";
+import { isAvailable } from "../utils/availability";
+import { cardFacts } from "../utils/cardFacts";
+import { cldImage, cldSrcSet } from "../utils/cloudinary";
+import { tinsInCart, usesTinPicker } from "../utils/paintCart";
+import { rupees } from "../utils/priceDisplay";
+import { cleanProductImage } from "../utils/productImage";
+import { isPackOnly } from "../utils/productPacks";
+import { isLoose } from "../utils/steelPricing";
 
+const PHOTO_WIDTHS = [240, 360, 480, 640];
+const PLUS =
+  "relative flex h-11 w-11 cursor-pointer select-none items-center justify-center rounded-xl bg-white text-brand-700 shadow-[0_1px_2px_rgba(15,23,42,0.12),0_4px_12px_rgba(15,23,42,0.14)] transition-colors hover:bg-brand-600 hover:text-white active:scale-[0.96]";
+const PlusMark = () => <PlusIcon className="h-5 w-5" strokeWidth={2.2} />;
+
+/**
+ * A product on any shop page: the photo, its rate, its name. The whole card opens the product; the plus on the photo adds
+ * it. What has to be chosen first (a thickness, a quantity, a tin) is chosen on the product page or in a sheet.
+ */
 export default function ProductCard({ product, className = "" }) {
   const { items, addItem, updateQty, removeItem } = useCart();
-  const { vendors = [] } = useAdmin() || {};
+  const tmtMinKg = useTmtMinimum();
   const [picking, setPicking] = useState(false);
-
   if (!product) return null;
 
-  // Pehle check kar rahe hain cart me yeh item kitna quantity me hai
-  const cartItem = items.find((i) => i.id === product.id);
-  const qty = cartItem ? cartItem.qty : 0;
-
-  // Agar vendor suspended hai ya product inactive hai toh use block kar rahe hain
-  const matchedVendor = vendors.find(
-    (v) => v.id === product.vendorId || (v.shopName && product.vendorName && v.shopName.toLowerCase() === product.vendorName.toLowerCase())
-  );
-  const isVendorSuspended =
-    product.isVendorSuspended === true ||
-    product.vendor?.status === "SUSPENDED" ||
-    product.vendorStatus === "SUSPENDED" ||
-    (matchedVendor && matchedVendor.status === "SUSPENDED");
-
-  // TMT is bought by thickness on its own page; the card shows the cheapest size
   const { tmt } = product;
-  const fromSize = tmt ? lowestSize(tmt) : null;
-  // Sand with one rate has no size to choose, only a quantity
-  const oneRate = isLoose(tmt) && fromSize?.mm === NO_SIZE;
-
-  // Cement with bulk rates on: only packs are sold, so the card shows the lowest price per bag
-  const packRate = lowestPackRate(product);
-  const from = fromSize || packRate;
-
-  // Paint: the tin size and quantity are chosen in a sheet. The listing's price is its cheapest tin.
+  const available = isAvailable(product);
+  const facts = cardFacts(product, { tmtMinKg });
   const isPaint = usesTinPicker(product);
+  const qty = items.find((i) => i.id === product.id)?.qty || 0;
   const paintInCart = isPaint ? tinsInCart(items, product.id) : 0;
-  const severalTins = sellableTins(product.paint).length > 1;
+  const photo = cleanProductImage(product);
 
-  const isUnavailable =
-    (tmt && !fromSize) ||
-    isVendorSuspended ||
-    product.isActive === false ||
-    product.inStock === false ||
-    (product.stockQty !== undefined && Number(product.stockQty) <= 0);
-
-  // Price, discount aur bachat ka calculation
-  const price = fromSize ? fromSize.rate : packRate ? packRate.price : Number(product.price || product.suggestedPrice || 100);
-  const rawMrp = from ? from.mrp : Number(product.mrp || product.masterProduct?.mrp || 0);
-  const unit = tmt ? unitWord(tmt.sellBy) : product.unit;
-  const mrp = realMrp(price, rawMrp);
-  const discountPct = discountPercent(price, rawMrp);
-
-  const handleAdd = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isUnavailable) return;
-
+  const add = () =>
     addItem(
       {
         id: product.id,
         name: product.name,
-        price: price,
-        mrp: mrp || undefined, // so the cart summary shows the same MRP discount as the item row
+        price: facts.price,
+        mrp: facts.mrp || undefined, // so the cart summary shows the same MRP discount as the item row
         brand: product.brand,
-        img: cleanProductImage(product),
+        img: photo,
         vendorId: product.vendorId,
         vendorName: product.vendorName || "District Vendor",
         unit: product.unit,
-        isVendorSuspended: isUnavailable,
+        isVendorSuspended: false,
       },
       1
     );
-  };
 
-  const handleIncrement = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isUnavailable) return;
-    updateQty(product.id, qty + 1);
-  };
-
-  const handleDecrement = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (qty <= 1) {
-      removeItem(product.id);
-    } else {
-      updateQty(product.id, qty - 1);
-    }
-  };
+  let action = null;
+  if (!available) action = null;
+  else if (tmt) {
+    const what = isLoose(tmt) ? (facts.oneRate ? "a quantity" : "a size") : "a thickness";
+    action = <Link to={`/product/${product.id}`} aria-label={`Choose ${what} of ${product.name}`} className={PLUS}><PlusMark /></Link>;
+  } else if (isPackOnly(product)) {
+    action = <Link to={`/product/${product.id}`} aria-label={`Select a quantity of ${product.name}`} className={PLUS}><PlusMark /></Link>;
+  } else if (isPaint) {
+    action = (
+      <button type="button" onClick={() => setPicking(true)} aria-label={`Select a tin size of ${product.name}`} className={PLUS}>
+        <PlusMark />
+        {paintInCart > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[11px] font-semibold text-white ring-2 ring-white tabular-nums">
+            {paintInCart}<span className="sr-only"> in cart</span>
+          </span>
+        )}
+      </button>
+    );
+  } else if (qty > 0) {
+    action = (
+      <div className="flex h-11 select-none items-center rounded-xl bg-brand-600 text-white shadow-[0_4px_12px_rgba(15,23,42,0.18)]" aria-label={`${qty} in cart`} role="group">
+        <Step label="Decrease quantity" onClick={() => (qty <= 1 ? removeItem(product.id) : updateQty(product.id, qty - 1))}><MinusIcon className="h-4 w-4" strokeWidth={2.2} /></Step>
+        <span className="min-w-7 text-center text-sm font-semibold tabular-nums">{qty}</span>
+        <Step label="Increase quantity" onClick={() => updateQty(product.id, qty + 1)}><PlusIcon className="h-4 w-4" strokeWidth={2.2} /></Step>
+      </div>
+    );
+  } else {
+    action = (
+      <button type="button" onClick={add} aria-label={`Add ${product.name} to cart`} className={PLUS}>
+        <PlusMark />
+      </button>
+    );
+  }
 
   return (
-    <div
-      data-storefront
-      className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/80 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgba(15,23,42,0.35)] hover:ring-slate-300 ${className}`}
-    >
-      {/* Image + name: one link to the product page */}
-      <Link to={`/product/${product.id}`} className="block rounded-t-2xl">
-        <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden border-b border-slate-100 bg-white p-3">
-          {isUnavailable ? (
-            <span className="absolute left-2 top-2 z-10 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
-              Unavailable
-            </span>
-          ) : discountPct > 0 ? (
-            <span className="absolute left-2 top-2 z-10 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
-              {discountPct}% off
-            </span>
-          ) : null}
-
-          <img
-            src={cldImage(cleanProductImage(product), 400)}
-            alt={product.name}
-            className={`h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.03] ${isUnavailable ? "opacity-60 grayscale" : ""}`}
-            loading="lazy"
-            onError={(e) => {
-              e.currentTarget.onerror = null;
-              e.currentTarget.src = cleanProductImage(null, product.categoryName || product.category, product.name);
-            }}
-          />
-        </div>
-
-        <div className="px-3 pt-2.5">
-          <p className="truncate text-xs text-slate-500">{product.brand || "Standard"}</p>
-          <h4 className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-[13px] font-medium leading-5 text-navy-950 sm:text-sm">
-            {product.name}
-          </h4>
-        </div>
-      </Link>
-
-      {/* Price + add */}
-      <div className="flex flex-1 flex-col justify-end gap-2.5 px-3 pb-3 pt-2">
-        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          {((from && !oneRate) || severalTins) && <span className="text-xs text-slate-500">From</span>}
-          <span className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">
-            ₹{rupees(price)}
-          </span>
-          {unit && <span className="text-xs text-slate-500">/ {unit}</span>}
-          {/* Always takes its line, so prices and buttons line up across a row */}
-          <span className="h-4 w-full text-xs leading-4 text-slate-400 tabular-nums">
-            {mrp > price && <s aria-label={`MRP ₹${mrp}`}>₹{Number(mrp || 0).toLocaleString("en-IN")}</s>}
-          </span>
-        </div>
-
-        {isUnavailable ? (
-          <div
-            className="flex h-9 w-full cursor-not-allowed select-none items-center justify-center rounded-xl bg-slate-100 text-[13px] font-medium text-slate-500"
-            title="This product is currently unavailable"
-          >
-            Unavailable
-          </div>
-        ) : tmt ? (
-          <Link
-            to={`/product/${product.id}`}
-            aria-label={isLoose(tmt) ? `Choose ${oneRate ? "a quantity" : "a size"} of ${product.name}` : `Choose a thickness of ${product.name}`}
-            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
-          >
-            {oneRate ? "Choose quantity" : "Choose size"}
-          </Link>
-        ) : packRate ? (
-          <Link
-            to={`/product/${product.id}`}
-            aria-label={`Select a quantity of ${product.name}`}
-            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
-          >
-            Select quantity
-          </Link>
-        ) : isPaint ? (
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            aria-label={`Select a tin size of ${product.name}`}
-            className="flex h-9 w-full cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
-          >
-            Select
-            {paintInCart > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[11px] leading-[18px] text-white tabular-nums">{paintInCart} in cart</span>}
-          </button>
-        ) : qty > 0 ? (
-          <div className="flex h-9 select-none items-center justify-between rounded-xl bg-brand-600 p-0.5 text-white" aria-label={`${qty} in cart`}>
-            <button
-              type="button"
-              onClick={handleDecrement}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-white/15 active:bg-white/25"
-              aria-label="Decrease quantity"
-              title="Decrease quantity"
-            >
-              <MinusIcon className="h-4 w-4" strokeWidth={2.2} />
-            </button>
-            <span className="min-w-8 text-center text-sm font-semibold tabular-nums">{qty}</span>
-            <button
-              type="button"
-              onClick={handleIncrement}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-white/15 active:bg-white/25"
-              aria-label="Increase quantity"
-              title="Increase quantity"
-            >
-              <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={handleAdd}
-            aria-label={`Add ${product.name} to cart`}
-            className="flex h-9 w-full cursor-pointer select-none items-center justify-center gap-1 rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
-          >
-            <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
-            Add
-          </button>
+    <div data-storefront className={`group relative flex min-w-0 flex-col ${className}`}>
+      {/* The link comes first for keyboards and screen readers; the photo is placed above it */}
+      <div className="order-2 pt-2.5">
+        <p className="flex h-7 flex-wrap items-baseline gap-x-1.5 overflow-hidden">
+          {facts.from && <span className="text-xs text-slate-600">From</span>}
+          <span className="rate text-[26px] text-navy-950">₹{rupees(facts.price)}</span>
+          <span className="whitespace-nowrap text-xs text-slate-600">/ {facts.unit}</span>
+          {facts.mrp > 0 && <s aria-label={`MRP ₹${rupees(facts.mrp)}`} className="text-xs text-slate-500 tabular-nums">₹{rupees(facts.mrp)}</s>}
+        </p>
+        {(facts.off > 0 || facts.min) && (
+          <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs leading-4 tabular-nums">
+            {facts.off > 0 && <span className="font-semibold text-emerald-700">{facts.off}% off</span>}
+            {facts.min && <span className="text-slate-600">{facts.min}</span>}
+          </p>
         )}
+        <h3 className="mt-1.5 text-sm font-medium leading-5 text-navy-950">
+          <Link to={`/product/${product.id}`} className="line-clamp-2 outline-none after:absolute after:inset-0 after:z-[1] after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-brand-600">
+            {product.name}
+          </Link>
+        </h3>
+        {facts.spec && <p className="mt-0.5 truncate text-xs leading-4 text-slate-500">{facts.spec}</p>}
+      </div>
+
+      <div className="relative order-1 aspect-square w-full overflow-hidden rounded-2xl bg-cement-100">
+        <img
+          src={cldImage(photo, 480)}
+          srcSet={cldSrcSet(photo, PHOTO_WIDTHS)}
+          sizes="(min-width: 1280px) 208px, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 46vw"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className={`h-full w-full object-contain mix-blend-multiply transition-transform duration-500 ease-out group-hover:scale-[1.04] ${available ? "" : "opacity-50 grayscale"}`}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.removeAttribute("srcset");
+            e.currentTarget.src = cleanProductImage(null, product.categoryName || product.category, product.name);
+          }}
+        />
+        {!available && <span className="absolute inset-x-0 bottom-0 bg-white/90 py-1.5 text-center text-xs font-medium text-slate-700">Not available now</span>}
+        {action && <div className="absolute bottom-2 right-2 z-10">{action}</div>}
       </div>
       {isPaint && <TinSheet product={product} open={picking} onClose={() => setPicking(false)} />}
     </div>
+  );
+}
+
+function Step({ label, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="flex h-11 w-10 cursor-pointer items-center justify-center rounded-xl transition-colors hover:bg-white/15 active:bg-white/25">
+      {children}
+    </button>
   );
 }

@@ -14,6 +14,7 @@ import { Capacitor } from "@capacitor/core";
 import Login from "./pages/auth/Login";
 import PartnerLogin from "./pages/auth/PartnerLogin";
 import Home from "./pages/public/Home";
+import Calculator from "./pages/public/Calculator";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
 import SearchResults from "./pages/public/SearchResults";
@@ -175,8 +176,10 @@ function StorefrontMobileNav() {
     pathname === "/login" ||
     pathname === "/register" ||
     pathname === "/checkout";
+  // A product page keeps its price and buttons there instead
+  const hasBuyBar = pathname.startsWith("/product/");
 
-  if (isDashboardOrAuth || isVendorApp) return null;
+  if (isDashboardOrAuth || hasBuyBar || isVendorApp) return null;
 
   return <BottomNav />;
 }
@@ -228,6 +231,7 @@ export default function App() {
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
                   <Route path="/mart/:slug" element={isVendorApp ? <VendorRoot /> : <Mart />} />
+                  <Route path="/calculator" element={isVendorApp ? <VendorRoot /> : <Calculator />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
                   <Route path="/services" element={isVendorApp ? <VendorRoot /> : <ServicesHub />} />
                   <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />

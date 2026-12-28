@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon } from "./Icons";
+import useBackCloses from "./useBackCloses";
 
 const EXIT_MS = 260;
 const DISMISS_PX = 96;
@@ -23,13 +24,9 @@ function SmoothHeight({ children }) {
   );
 }
 
-function Panel({ closing, onClose, backdropCloses, labelledBy, children }) {
+function Panel({ closing, onClose, backdropCloses, labelledBy, ownsBack, children }) {
   const ref = useRef(null);
   const drag = useRef(null);
-  const latestClose = useRef(onClose);
-  useEffect(() => {
-    latestClose.current = onClose;
-  });
 
   // The browser's own dialog keeps focus inside and the page behind it out of reach. Closing it before it leaves the
   // page gives the focus back to the button that opened it.
@@ -47,17 +44,7 @@ function Panel({ closing, onClose, backdropCloses, labelledBy, children }) {
     };
   }, []);
 
-  // Android's Back button closes the sheet instead of leaving the page
-  useEffect(() => {
-    const handleBack = () => {
-      latestClose.current();
-      return true;
-    };
-    window.__buildcity_modal_back_handler = handleBack;
-    return () => {
-      if (window.__buildcity_modal_back_handler === handleBack) window.__buildcity_modal_back_handler = null;
-    };
-  }, []);
+  useBackCloses(!closing, onClose, ownsBack);
 
   // On phones the on-screen keyboard covers the bottom of the page: the sheet stays above it
   useEffect(() => {
@@ -143,7 +130,8 @@ function Panel({ closing, onClose, backdropCloses, labelledBy, children }) {
 
 /**
  * A sheet that slides up from the bottom on phones and a dialog in the middle on larger screens.
- * It closes by the button, Escape, Android's Back, a drag down, and a tap outside (unless backdropCloses is false).
+ * It closes by the button, Escape, Back, a drag down, and a tap outside (unless backdropCloses is false).
+ * ownsBack: the caller keeps the sheet in the page's own address or state, so Back closes it already.
  * `labelledBy` is the id of the heading inside. The content must stay the same while `open` turns false: it is still
  * visible on its way out.
  */

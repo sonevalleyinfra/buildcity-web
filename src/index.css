@@ -1,7 +1,48 @@
 @import "tailwindcss";
 
+/* Our own font files, cut down to the characters we use (how: src/assets/fonts/README.md).
+   Inter is for reading and forms; Anek, drawn in India for Indian scripts, is for headings and rates. */
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/fonts/inter-rupee.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+@font-face {
+  font-family: "Anek Latin";
+  src: url("./assets/fonts/anek-latin.woff2") format("woff2");
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Anek Latin";
+  src: url("./assets/fonts/anek-rupee.woff2") format("woff2");
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+/* Holds only the words in src/data/hindiWords.js. Other Hindi text must use the phone's own font. */
+@font-face {
+  font-family: "Anek Devanagari";
+  src: url("./assets/fonts/anek-devanagari-words.woff2") format("woff2");
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  unicode-range: U+0900-097F;
+}
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Anek Latin", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --color-navy-950: #0F172A;
   --color-navy-900: #1E293B;
@@ -30,6 +71,36 @@
   --color-warning: #F59E0B;
 
   --color-surface: #F8FAFC;
+
+  /* Cement: the ground behind product photos and quiet panels on the white shop pages */
+  --color-cement-50: #F5F6F8;
+  --color-cement-100: #EDEFF2;
+  --color-cement-200: #DDE1E7;
+}
+
+/* Headings on the shop pages */
+@utility display {
+  font-family: var(--font-display);
+  font-stretch: 88%;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+/* A price or a quantity that has to be read from arm's length */
+@utility rate {
+  font-family: var(--font-display);
+  font-stretch: 80%;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  font-variant-numeric: tabular-nums;
+}
+/* Only for the words in src/data/hindiWords.js */
+@utility hindi {
+  font-family: "Anek Devanagari", "Noto Sans Devanagari", var(--font-sans);
+  font-stretch: 88%;
+  font-weight: 600;
 }
 
 html {

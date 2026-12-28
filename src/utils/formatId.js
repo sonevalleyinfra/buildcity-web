@@ -17,6 +17,20 @@ export const formatShortId = (rawId, prefix = "ORD") => {
 };
 
 /**
+ * The order number people see, like #261228-4827 (made by server/src/orderNumber.js).
+ * An order without one yet, for example from an older cache, shows its older short code.
+ */
+export const formatOrderNumber = (order) =>
+  /^\d{6}-\d{4}$/.test(order?.orderNumber || "") ? `#${order.orderNumber}` : formatShortId(order?.id || order?.orderNumber, "ORD");
+
+/** Whether a search text is part of the order number, or of the short code (#ORD-*83F2) older messages show. */
+export const matchesOrderNumber = (order, query) => {
+  const plain = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const typed = plain(query);
+  return typed !== "" && /^[#\sa-z0-9*-]+$/i.test(query) && [formatOrderNumber(order), formatShortId(order?.id, "ORD")].some((n) => plain(n).includes(typed));
+};
+
+/**
  * Utility helper to format any ISO or DB timestamp strictly into Indian Standard Time (IST / Asia/Kolkata)
  */
 export const formatDateTimeIST = (dateValue) => {

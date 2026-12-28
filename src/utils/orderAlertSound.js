@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { formatShortId } from "./formatId";
+import { formatOrderNumber } from "./formatId";
 
 // AudioContext singleton for zero-latency alert sounds
 let audioCtx = null;
@@ -158,7 +158,7 @@ export async function requestOrderNotificationPermission() {
 export async function notifyVendorNewOrder(order) {
   if (!order) return;
 
-  const cleanOrderNum = formatShortId(order.id || order.orderNumber, "ORD");
+  const cleanOrderNum = formatOrderNumber(order);
   const amount = Number(order.totalAmount || order.total || order.vendorItemsTotal || 0);
   const itemCount = Array.isArray(order.items) ? order.items.length : 1;
   const itemsText = itemCount > 1 ? `${itemCount} items` : "1 item";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertIcon, ChevronRightIcon } from "./ui/Icons";
-import { formatShortId } from "../utils/formatId";
+import { formatOrderNumber } from "../utils/formatId";
 import { WAITING_MINUTES, waitingOrders } from "../utils/orderActions";
 
 // DR and admin: orders no shop has accepted yet. The count goes up by itself while the page is open.
@@ -16,7 +16,7 @@ export default function WaitingOrdersNotice({ orders, onOpen }) {
   const shown = waiting.slice(0, 3).map((o) => {
     const shop = o.items?.find((it) => it.vendorName || it.vendor?.shopName);
     const name = shop?.vendorName || shop?.vendor?.shopName;
-    return `${formatShortId(o.id, "ORD")}${name ? ` (${name})` : ""}`;
+    return `${formatOrderNumber(o)}${name ? ` (${name})` : ""}`;
   });
   const Tag = onOpen ? "button" : "div";
 

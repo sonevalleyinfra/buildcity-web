@@ -684,7 +684,7 @@ export function AdminProvider({ children }) {
         } catch {}
         setOrders((prev) => {
           if (prev && prev.length === formattedOrders.length) {
-            const hasChanged = prev.some((p, i) => p.id !== formattedOrders[i]?.id || p.status !== formattedOrders[i]?.status);
+            const hasChanged = prev.some((p, i) => p.id !== formattedOrders[i]?.id || p.orderNumber !== formattedOrders[i]?.orderNumber || p.status !== formattedOrders[i]?.status);
             if (!hasChanged) return prev;
           }
           return formattedOrders;

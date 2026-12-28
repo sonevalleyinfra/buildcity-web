@@ -14,7 +14,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { API_BASE_URL } from "../../config/api";
 import { indiaDay } from "../../utils/indiaDay";
-import { formatShortId } from "../../utils/formatId";
+import { formatOrderNumber } from "../../utils/formatId";
 import { checkAddress } from "../../utils/addressCheck";
 import { realName } from "../../utils/customerName";
 import SlideSheet from "../../components/ui/SlideSheet";
@@ -535,7 +535,7 @@ export default function Checkout() {
       if (directItem) navigate("/checkout", { replace: true, state: null });
 
       const customerName = targetAddr?.fullName || user?.name || "Customer";
-      const displayId = formatShortId(realOrder.id, "ORD");
+      const displayId = formatOrderNumber(realOrder);
       const orderConfirmedTotal = Number(realOrder.totalAmount || realOrder.total || total);
       addNotification({
         id: `order_confirmed_${Date.now()}`,
@@ -1184,7 +1184,7 @@ export default function Checkout() {
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2 py-0.5 rounded-md">
-                          {formatShortId(subOrd.id, "ORD")}
+                          {formatOrderNumber(subOrd)}
                         </span>
                         <span className="text-xs font-semibold text-navy-900">
                           {subOrd.items?.length || 1} {(subOrd.items?.length === 1 ? "item" : "items")}
@@ -1198,9 +1198,9 @@ export default function Checkout() {
                 </div>
               ) : (
                 <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/80">
-                  <span className="text-xs font-semibold text-slate-500">Order ID:</span>
+                  <span className="text-xs font-semibold text-slate-500">Order number:</span>
                   <span className="text-xs font-semibold text-brand-700 font-mono bg-brand-50 border border-brand-200/60 px-2.5 py-0.5 rounded-md">
-                    {formatShortId(successOrder.id, "ORD")}
+                    {formatOrderNumber(successOrder)}
                   </span>
                 </div>
               )}

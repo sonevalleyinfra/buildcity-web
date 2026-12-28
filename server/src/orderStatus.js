@@ -2,7 +2,7 @@
 // queue up and the second one sees what the first one did. Stock, wallet money and cashback therefore move once or not at all.
 const { isLoose } = require("./steelPricing");
 const { tinLitres } = require("./paintPricing");
-const { shortOrderId } = require("./orderNumber");
+const { orderLabel } = require("./orderNumber");
 
 const ORDER_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED"];
 
@@ -96,7 +96,7 @@ async function refundWallet(tx, order) {
     amount,
     type: ORDER_REFUND,
     orderId: order.id,
-    description: `Wallet money returned: order ${shortOrderId(order.id)} cancelled`,
+    description: `Wallet money returned: order ${orderLabel(order)} cancelled`,
   });
   return amount;
 }
@@ -132,7 +132,7 @@ async function creditDeliveryRewards(tx, order, settings) {
         amount: cashback,
         type: "ORDER_CASHBACK",
         orderId: order.id,
-        description: `Order ${shortOrderId(order.id)} par ${settings.cashbackValue}% Cashback (Net Materials: ₹${eligible.toLocaleString("en-IN")})`,
+        description: `Order ${orderLabel(order)} par ${settings.cashbackValue}% Cashback (Net Materials: ₹${eligible.toLocaleString("en-IN")})`,
       });
       await tx.order.update({ where: { id: order.id }, data: { cashbackEarned: cashback } });
     }

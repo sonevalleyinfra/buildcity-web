@@ -88,7 +88,7 @@ const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
 const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
 const { noticeStatusChange, noticeReturn } = require("./orderNotices");
-const { shortOrderId } = require("./orderNumber");
+const { orderLabel, nextOrderNumbers, ensureOrderNumbers } = require("./orderNumber");
 const { indiaToday, readCoupon } = require("./coupons");
 const { createRepeatGuard } = require("./repeatGuard");
 const { inUse, plural } = require("./inUse");
@@ -4045,21 +4045,23 @@ app.patch("/api/v1/orders/:id/status", requireAuth, requireRole("VENDOR", "DR", 
 // 7b. DR / ADMIN ORDER RETURNS & REFUND DESK ENDPOINTS (Staff Only)
 // ---------------------------------------------------------------------------
 
-// Search order by Order ID, last 4 characters, or Customer Phone Number for filing a return
+// Search by order number (whole or last 4 digits), or Customer Phone Number for filing a return
 app.get("/api/v1/returns/search", requireAuth, requireRole("DR", "ADMIN"), async (req, res) => {
   try {
     const rawQ = String(req.query.q || "").trim();
     const cleanShort = rawQ
       .replace(/^#/g, "")
-      .replace(/^(ord)[-_]?/i, "")
+      .replace(/^(ord)[-_\s]*/i, "")
       .replace(/\*/g, "")
-      .replace(/-/g, "")
+      .replace(/[-\s]/g, "")
       .trim();
+    // The whole number, typed with or without the dash or spaces
+    const fullNumber = /^\d{10}$/.test(cleanShort) ? `${cleanShort.slice(0, 6)}-${cleanShort.slice(6)}` : null;
 
     const cleanDigits = rawQ.replace(/\D/g, "");
 
     if ((!cleanShort || cleanShort.length < 2) && cleanDigits.length < 3) {
-      return res.status(400).json({ error: "Please enter an Order ID, last 4 characters, or Customer Phone Number." });
+      return res.status(400).json({ error: "Please enter an order number, its last 4 digits, or the customer's phone number." });
     }
 
     let scopeWhere = {};
@@ -4071,6 +4073,7 @@ app.get("/api/v1/returns/search", requireAuth, requireRole("DR", "ADMIN"), async
     }
 
     const searchOr = [];
+    if (fullNumber) searchOr.push({ orderNumber: fullNumber });
 
     if (cleanShort.length >= 2) {
       searchOr.push(
@@ -4482,7 +4485,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
             amount: walletToCredit,
             type: "ADMIN_ADJUST",
             orderId: order.id,
-            description: `Return Wallet Refund for Order ${shortOrderId(order.id)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
+            description: `Return Wallet Refund for Order ${orderLabel(order)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
           },
         });
       }
@@ -5243,7 +5246,8 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
 
     const createdOrders = await prisma.$transaction(async (tx) => {
       const created = [];
-      for (const input of orderInputs) created.push(await tx.order.create(input));
+      const numbers = await nextOrderNumbers(tx, orderInputs.map(() => new Date()));
+      for (const [i, input] of orderInputs.entries()) created.push(await tx.order.create({ ...input, data: { ...input.data, orderNumber: numbers[i] } }));
 
       // Another order may have taken the stock since the check above: then everything here rolls back.
       // Listings are always updated in the same order, so two checkouts can't block each other.
@@ -5332,6 +5336,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
             amount: Number(fullOrder.totalAmount) || 0,
             itemCount: fullOrder.items.reduce((sum, it) => sum + (it.quantity || 1), 0),
             orderId: fullOrder.id,
+            orderNumber: fullOrder.orderNumber,
           }).catch((e) => console.warn("FCM push send error:", e.message));
         }
       } catch (pushErr) {
@@ -5663,6 +5668,8 @@ enforceBoot(prisma).then(async () => {
   await ensureNotificationSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureOrderItemSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureOrderNumbers(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureAddressSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;

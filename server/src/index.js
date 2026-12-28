@@ -719,6 +719,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal, withAddress, withOrders } : null,
       banners: skipsSyncOrders ? [] : dbBanners && dbBanners.length > 0 ? dbBanners : bannersList,
       marts,
+      assistant: assistant.isOn,
     };
 
     setCached(cacheKey, data, CLOUD_SYNC_CACHE_TTL_MS);

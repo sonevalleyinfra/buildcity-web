@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import DescriptionDraft from "./DescriptionDraft";
 import TmtSizeEditor from "../../../components/tmt/TmtSizeEditor";
 import { emptyRatesFor } from "../../../components/tmt/tmtDraft";
 import Choices from "../../../components/ui/Choices";
@@ -7,7 +8,7 @@ import { AlertIcon, CloseIcon, ImageIcon, PlusIcon } from "../../../components/u
 import { useAdmin } from "../../../context/AdminContext";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
 import { cementDetails, checkMasterDraft, masterDraft, productIssues, tidy } from "../../../utils/masterCatalog";
-import { readSizeRates } from "../../../utils/steelPricing";
+import { readSizeRates, sizeText, unitWord } from "../../../utils/steelPricing";
 import { Button, Field, Switch } from "../../vendor/ui/primitives";
 
 const READY_PICTURES = [
@@ -94,7 +95,7 @@ function Pictures({ images, problem, onChange }) {
 }
 
 function Form({ id, send, say, product, startCategory }) {
-  const { categories, subCategories, masterProducts, products } = useAdmin();
+  const { categories, subCategories, masterProducts, products, assistantOpen } = useAdmin();
   const formRef = useRef(null);
   const [draft, setDraft] = useState(() => {
     const start = masterDraft(product);
@@ -135,6 +136,13 @@ function Form({ id, send, say, product, startCategory }) {
 
   const checked = checkMasterDraft(draft, { category, subCategories: subs, hadImage: !product || masterDraft(product).images.length > 0 });
   const warnings = checked.value ? productIssues({ ...checked.value, id: product?.id }, masterProducts) : [];
+
+  // What the AI may know when it writes a draft of the description
+  const facts = {
+    name: tidy(draft.name), brand: tidy(draft.brand), category: category?.name, subCategory: draft.subCategoryName,
+    type: cement?.type || draft.type, grade: cement?.grade || draft.grade, unit: sizeRates ? unitWord(sizeRates.sellBy) : draft.unit,
+    sizes: sizeRates ? sizeRates.sizes.map((s) => sizeText(sizeRates.sellBy, s.mm)).filter(Boolean).join(", ") : packs.join(", "),
+  };
 
   const chooseCategory = (categoryId) => {
     const next = categories.find((c) => c.id === categoryId);
@@ -227,7 +235,10 @@ function Form({ id, send, say, product, startCategory }) {
           )}
 
           <Pictures images={draft.images} problem={problem} onChange={(images) => set({ images })} />
-          <Field label="Description" optional name="description" rows={4} value={draft.description} onChange={(e) => set({ description: e.target.value })} hint="What it is good for, in two or three sentences. Customers read it on the product page." />
+          <div>
+            <Field label="Description" optional name="description" rows={draft.description.length > 200 ? 8 : 4} value={draft.description} onChange={(e) => set({ description: e.target.value })} hint="What it is good for, in two or three sentences. Customers read it on the product page." />
+            {assistantOpen && <DescriptionDraft facts={facts} text={draft.description} onText={(description) => set({ description })} />}
+          </div>
 
           {warnings.length > 0 && (
             <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm leading-snug text-amber-950 ring-1 ring-inset ring-amber-600/20">

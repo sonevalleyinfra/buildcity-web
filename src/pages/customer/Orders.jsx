@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import Navbar from "../../components/Navbar";
 import OrderRow from "../../components/orders/OrderRow";
+import useMyOrders from "../../components/orders/useMyOrders";
 import EmptyState from "../../components/ui/EmptyState";
 import { AlertIcon, ReceiptIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";
-import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
 import { orderFilters, ordersByDay } from "../../utils/orderProgress";
 import usePageTitle from "../../utils/usePageTitle";
@@ -32,32 +32,10 @@ function Loading() {
 }
 
 export default function Orders() {
-  const { orders, ordersState, fetchOrdersForCurrentRole, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
-  const { user } = useAuth();
+  const { ordersState, fetchOrdersForCurrentRole, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
+  const customerOrders = useMyOrders();
   const [filter, setFilter] = useState("all");
   usePageTitle("My orders");
-
-  const customerPhone = (user?.phone || "").trim();
-  const customerId = user?.id;
-
-  // Logged in customer ke hi orders dikhane ke liye filter
-  const customerOrders = useMemo(() => {
-    if (!customerPhone && !customerId) return orders || [];
-    return (orders || []).filter((o) => {
-      const oPhone = (o.userPhone || o.phone || o.customerPhone || o.customer?.phone || o.address?.phone || "").trim().replace(/\D/g, "");
-      const cleanCust = customerPhone.replace(/\D/g, "");
-
-      const oUserId = o.userId || o.customerId || o.customer?.id;
-
-      if (customerId && oUserId && String(oUserId).toLowerCase() === String(customerId).toLowerCase()) {
-        return true;
-      }
-      if (cleanCust && oPhone && (oPhone.includes(cleanCust.slice(-10)) || cleanCust.includes(oPhone.slice(-10)))) {
-        return true;
-      }
-      return false;
-    });
-  }, [orders, customerPhone, customerId]);
 
   const filters = orderFilters(customerOrders);
   const chosen = filters.find((f) => f.value === filter) || filters[0];

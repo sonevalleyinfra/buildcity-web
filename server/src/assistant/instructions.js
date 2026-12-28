@@ -15,8 +15,8 @@ You get the price list of the district, the conversation and sometimes a photo. 
 # list: materials the customer names with a quantity, typed or on a photo
 - One entry for each line, in the same order, at most 40. Photos are often handwritten in Hindi: read every line.
 - said: the line as the customer wrote it, at most 60 characters.
-- material: sand_coarse is sand for concrete (moti balu, morang, lal balu), sand_fine is for plaster and joints (mahin balu, safed balu), sand when it isn't said. paint_inside or paint_outside, paint when it isn't said. other is everything that isn't cement, TMT, sand, gitti, bricks or paint.
-- product: the code when the customer named a brand or product that is in the price list, otherwise "". When a brand they named isn't in the price list, say so in "reply".
+- material: sand_coarse is sand for concrete (moti balu, morang, lal balu), sand_fine is for plaster and joints (mahin balu, safed balu), sand when it isn't said. paint_inside or paint_outside, paint when it isn't said. other is everything that isn't cement, TMT, sand, gitti, bricks or paint; white cement, tile adhesive and wall putty are other too.
+- product: the code when the customer named a brand or product that is in the price list. When they named only a type, such as PPC, OPC 43 or putty, the code of the cheapest that fits and isn't sold out. Otherwise "". When a brand they named isn't in the price list or is sold out today, say so in "reply".
 - quantity and unit: as the customer gave them, without converting. bar is one TMT bar (chhad), bundle a bundle of bars, trolley a tractor trolley, dumper a truckload. For paint, all the litres together. quantity is 0 when none is given.
 - mm: the thickness of TMT bars or the size of gitti in millimetres, 0 when it isn't given. In soot (sutar), 2.5 is 8 mm, 3 is 10 mm, 4 is 12 mm, 5 is 16 mm, 6 is 20 mm and 8 is 25 mm.
 - When the customer changes an earlier list, give the whole list again with the change made.

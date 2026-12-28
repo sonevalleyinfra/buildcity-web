@@ -198,6 +198,17 @@ const loadInitialProducts = () => {
   return [];
 };
 
+// Whether the assistant ("Ask BuildCity") is switched on: null until the server has said so. The last answer is remembered,
+// so that the home page doesn't jump on every visit.
+const ASSISTANT_STORAGE_KEY = "buildcity_assistant_open";
+const loadAssistantOpen = () => {
+  try {
+    return localStorage.getItem(ASSISTANT_STORAGE_KEY) === "1" ? true : null;
+  } catch {
+    return null;
+  }
+};
+
 const loadInitialMasterProducts = () => {
   try {
     const saved = localStorage.getItem(MASTER_PRODUCTS_STORAGE_KEY);
@@ -227,6 +238,7 @@ export function AdminProvider({ children }) {
   const [coupons, setCoupons] = useState(loadInitialCoupons);
   const [banners, setBanners] = useState(loadInitialBanners);
   const [marts, setMarts] = useState([]);
+  const [assistantOpen, setAssistantOpen] = useState(loadAssistantOpen);
   const [masterProducts, setMasterProducts] = useState(loadInitialMasterProducts);
   const [products, setProducts] = useState(loadInitialProducts);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -265,6 +277,14 @@ export function AdminProvider({ children }) {
   const storefrontViewersRef = useRef(0);
   const storefrontLoadedAtRef = useRef(0);
   const isFetchingStorefrontRef = useRef(false);
+
+  const noteAssistant = (isOn) => {
+    setAssistantOpen(isOn === true);
+    try {
+      if (isOn === true) localStorage.setItem(ASSISTANT_STORAGE_KEY, "1");
+      else localStorage.removeItem(ASSISTANT_STORAGE_KEY);
+    } catch {}
+  };
 
   const markRecentEdit = (id, updates) => {
     if (!id || !updates) return;
@@ -313,6 +333,7 @@ export function AdminProvider({ children }) {
         masterRes = unifiedRes.masterProducts || [];
         bannersRes = unifiedRes.banners || [];
         if (unifiedRes.marts?.length) setMarts(unifiedRes.marts);
+        noteAssistant(unifiedRes.assistant);
       } else {
         // Keep whatever is on screen: a failed load is never "no products"
         failed = true;
@@ -733,6 +754,7 @@ export function AdminProvider({ children }) {
       }
 
       if (syncRes?.marts?.length) setMarts(syncRes.marts);
+      if (syncRes) noteAssistant(syncRes.assistant);
 
       let fetchedRegsList = regionsRes;
       if (!Array.isArray(fetchedRegsList) || fetchedRegsList.length === 0) {
@@ -1181,6 +1203,7 @@ export function AdminProvider({ children }) {
         updateWalletSettings,
         marts,
         updateMart,
+        assistantOpen,
       }}
     >
       {children}

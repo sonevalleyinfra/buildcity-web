@@ -9,6 +9,7 @@ import BannerStrip from "../../components/home/BannerStrip";
 import BrandChips from "../../components/home/BrandChips";
 import HomeHeader from "../../components/home/HomeHeader";
 import HowMuch from "../../components/home/HowMuch";
+import SendList from "../../components/home/SendList";
 import Services from "../../components/home/Services";
 import TodaysRates from "../../components/home/TodaysRates";
 import EmptyState from "../../components/ui/EmptyState";
@@ -41,6 +42,7 @@ export default function Home() {
         {/* On phones the board runs from edge to edge, right under the header */}
         <div className="-mx-4 sm:mx-0"><TodaysRates /></div>
 
+        <SendList />
         <HowMuch />
         <ShopByCategory />
 

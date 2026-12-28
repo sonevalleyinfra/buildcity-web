@@ -15,6 +15,7 @@ from pathlib import Path
 
 import uharfbuzz as hb
 from fontTools import subset
+from fontTools.otlLib.builder import buildPairPosGlyphsSubtable, buildValue
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
@@ -51,6 +52,20 @@ def save(data, name, unicodes, features, glyphs=(), closure=True):
     font.flavor = "woff2"
     font.save(OUT / name)
     print(f"{name}: {os.path.getsize(OUT / name) / 1024:.1f} KB")
+
+
+def space_pair(name, first, second, units):
+    """Sets the space between two letters, for a pair that the font draws too close"""
+    font = TTFont(OUT / name)
+    glyphs = font.getBestCmap()
+    pair = (glyphs[ord(first)], glyphs[ord(second)])
+    gpos = font["GPOS"].table
+    [kern] = {i for f in gpos.FeatureList.FeatureRecord if f.FeatureTag == "kern" for i in f.Feature.LookupListIndex}
+    lookup = gpos.LookupList.Lookup[kern]
+    # The first table that knows a pair decides
+    lookup.SubTable.insert(0, buildPairPosGlyphsSubtable({pair: (buildValue({"XAdvance": units}), None)}, font.getReverseGlyphMap()))
+    lookup.SubTableCount = len(lookup.SubTable)
+    font.save(OUT / name)
 
 
 def shape(data, word, seen=None):
@@ -98,6 +113,7 @@ def main(inter, latin, devanagari):
          sorted({*LATIN, *range(0xA0, 0x100), *range(0x2190, 0x2194), 0x2215}), [*text, "frac", "numr", "dnom"])
     save(narrowed(inter / "inter-latin-ext-wght-normal.woff2", INTER_AXES), "inter-rupee.woff2", RUPEE, text)
     save(narrowed(latin / "anek-latin-latin-standard-normal.woff2", ANEK_AXES), "anek-latin.woff2", LATIN, [*text, "liga"])
+    space_pair("anek-latin.woff2", "k", "g", 60)  # "kg" is on every steel price
     save(narrowed(latin / "anek-latin-latin-ext-standard-normal.woff2", ANEK_AXES), "anek-rupee.woff2", RUPEE, text)
     hindi(devanagari / "anek-devanagari-devanagari-standard-normal.woff2")
 

@@ -9,7 +9,7 @@ import { useCart } from "../../context/CartContext";
 import { useRegion } from "../../context/RegionContext";
 import { HINDI } from "../../data/hindiWords";
 import { cldImage } from "../../utils/cloudinary";
-import { needName, needOffers, needQty } from "../../utils/estimateOffers";
+import { needKey, needName, needOffers, needQty } from "../../utils/estimateOffers";
 import { findMart } from "../../utils/martMinimum";
 import { rupees } from "../../utils/priceDisplay";
 import { cleanProductImage } from "../../utils/productImage";
@@ -18,8 +18,12 @@ const HINDI_OF = { cement: HINDI.cement, tmt: HINDI.tmt, sand: HINDI.sand, gitti
 const SHORT_NAME = { cement: "cement", tmt: "TMT", sand: "sand", gitti: "gitti", bricks: "bricks", paint: "paint" };
 const whole = (n) => `₹${rupees(Math.round(n))}`;
 const inWords = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
+const MOST_NAMED = 4;
 
-/** What the job needs, what each part costs here today, and the way to order it. title: the job and its size in words. */
+/**
+ * What a job or a list needs (utils/estimateOffers.js), what each part costs here today, and the way to order it.
+ * title: the job and its size in words, for the message to send. A need's `said` is how the customer wrote it.
+ */
 export default function NeedList({ needs, title, link }) {
   const { products, marts, productsLoading } = useStorefront();
   const { region } = useRegion();
@@ -31,19 +35,19 @@ export default function NeedList({ needs, title, link }) {
   const tmtMart = findMart(marts, "tmt");
   const district = region?.name || "Varanasi";
   const rows = needs.map((need) => {
-    const key = `${need.material}-${need.kind || ""}`;
+    const key = needKey(need);
     const offers = needOffers(need, products, region, tmtMart);
-    const offer = offers.find((o) => o.product.id === picked[key]) || offers[0] || null;
+    const offer = offers.find((o) => o.product.id === (picked[key] || need.productId)) || offers[0] || null;
     return { key, need, offers, offer, name: needName(need, needs), stamp: offer && `${offer.product.id} ${offer.buy}` };
   });
   const loading = productsLoading && rows.every((r) => !r.offer);
 
-  const canAdd = (row) => Boolean(row.offer?.lines || row.offer?.tmt);
+  const canAdd = (row) => Boolean(row.offer?.lines || row.offer?.sizes);
   const isAdded = (row) => added[row.key] === row.stamp;
   const add = (list) => {
     list.forEach(({ offer }) => {
-      if (offer.tmt) addTmt(offer.tmt.product, offer.tmt.mm, offer.tmt.qty);
-      else offer.lines.forEach((line) => addItem(line.item, line.qty));
+      offer.sizes?.forEach(({ mm, qty }) => addTmt(offer.product, mm, qty));
+      offer.lines?.forEach((line) => addItem(line.item, line.qty));
     });
     setAdded((now) => ({ ...now, ...Object.fromEntries(list.map((row) => [row.key, row.stamp])) }));
   };
@@ -52,13 +56,14 @@ export default function NeedList({ needs, title, link }) {
   const left = toAdd.filter((row) => !isAdded(row));
   const priced = rows.filter((row) => row.offer);
   const cost = priced.reduce((sum, row) => sum + row.offer.cost, 0);
-  const shortNames = (list) => inWords([...new Set(list.map((row) => SHORT_NAME[row.need.material]))]);
+  const shortNames = (list) => inWords([...new Set(list.map((row) => SHORT_NAME[row.need.material] || row.name))]);
+  const mainNames = left.every((row) => SHORT_NAME[row.need.material]) && new Set(left.map((row) => row.need.material)).size <= MOST_NAMED;
   const without = priced.length < rows.length ? `, without ${shortNames(rows.filter((row) => !row.offer))}` : "";
   const open = rows.find((row) => row.key === choosing);
 
   const message = [
     title,
-    ...rows.map((row) => `${row.name}: ${needQty(row.need)}`),
+    ...rows.map((row) => `${row.name}: ${needQty(row.need)}${row.need.sizes ? ` (${row.need.sizes.map(({ mm, kg }) => `${mm} mm ${rupees(Math.ceil(kg))} kg`).join(", ")})` : ""}`),
     ...(cost > 0 ? [`About ${whole(cost)} at today's rates in ${district}${without}. Delivery extra.`] : []),
     link,
   ].join("\n");
@@ -88,7 +93,7 @@ export default function NeedList({ needs, title, link }) {
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           {left.length > 1 && (
             <button type="button" onClick={() => add(left)} className="min-h-12 flex-1 cursor-pointer rounded-xl bg-brand-600 px-4 py-2 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]">
-              Add {shortNames(left)} to cart
+              {mainNames ? `Add ${shortNames(left)} to cart` : `Add all ${left.length} to cart`}
             </button>
           )}
           {left.length === 0 && toAdd.length > 0 && (
@@ -126,8 +131,9 @@ function Need({ row, loading, district, added, onAdd, onChange, tmtPath }) {
         <div className="min-w-0">
           <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-navy-950">
             {name}
-            <span lang="hi" className="hindi text-[17px] font-semibold leading-none text-brand-600">{HINDI_OF[need.material]}</span>
+            {HINDI_OF[need.material] && <span lang="hi" className="hindi text-[17px] font-semibold leading-none text-brand-600">{HINDI_OF[need.material]}</span>}
           </h3>
+          {need.said && <p className="mt-0.5 break-words text-[13px] leading-snug text-slate-600">“{need.said}”</p>}
           <p className="rate mt-1.5 text-[32px] text-navy-950">{needQty(need)}</p>
         </div>
         {offer && <p className="rate shrink-0 pt-0.5 text-[22px] text-navy-950">{whole(offer.cost)}</p>}

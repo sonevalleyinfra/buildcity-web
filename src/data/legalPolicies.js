@@ -71,7 +71,7 @@ export const POLICIES = {
     slug: "privacy",
     title: "Privacy Policy",
     subtitle: "Our strict commitment to protecting your personal & business information",
-    lastUpdated: "September 2026",
+    lastUpdated: "December 2026",
     sections: [
       {
         heading: "Privacy Commitment",
@@ -92,6 +92,17 @@ export const POLICIES = {
         heading: "Information Sharing & Third Parties",
         content:
           "We do not sell or rent your personal information to any third party. Information may only be shared with trusted service providers such as verified payment gateways, licensed delivery partners, and technology infrastructure providers solely when required to fulfill our services.",
+      },
+      {
+        // What the assistant really does with a question: server/src/assistant. Change both together.
+        heading: "Ask BuildCity (AI Assistant)",
+        content:
+          "When you use Ask BuildCity, your question or photo, the earlier questions and answers of that conversation, and today's price list of your district are sent to Anthropic, a company in the USA whose AI writes the answer. We do not send your name, address, or orders, and we take out mobile numbers and OTPs that we recognise in your text.\n" +
+          "• BuildCity does not save your questions or photos. The conversation stays in your browser until you close the tab, start again, or log out.\n" +
+          "• Photos are made smaller on your device first. This also removes the place and time stored in the photo.\n" +
+          "• Anthropic may keep what it receives for up to 30 days, or longer where the law or its safety rules require it.\n" +
+          "• If you report an answer, the question and the answer are sent to our team, who check them.\n" +
+          "Please do not send passwords, OTPs, bank details, or other people's personal information. Answers can be wrong. The price in your cart and at checkout is the one that applies.",
       },
       {
         heading: "Data Security",

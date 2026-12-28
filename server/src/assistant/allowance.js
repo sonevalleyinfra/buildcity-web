@@ -33,11 +33,12 @@ function createAllowance({ dailyTokens, perHour = 20, perDay = 60, visitorsPerHo
   }
 
   /**
-   * who: { userId } or { ip } for a visitor, whose address is often shared by many people.
+   * who: { userId } or { ip } for a visitor, whose address is often shared by many people. most: other limits for this
+   * kind of question, counted apart, such as the drafts an admin asks for; the day's budget is the same for all.
    * Returns { refused: { error, login } }, or { finish(usage) } to call once the question is answered or has failed.
    * A question that never reached the AI service (no usage) doesn't count.
    */
-  function start({ userId = null, ip = "" }) {
+  function start({ userId = null, ip = "" }, most = { kind: "user", perHour, perDay }) {
     newDay();
     if (spent >= dailyTokens) {
       if (!warned) log.error(`[assistant] today's budget of ${dailyTokens} tokens is used up: the assistant is closed until midnight (ASSISTANT_DAILY_TOKENS)`);
@@ -45,10 +46,10 @@ function createAllowance({ dailyTokens, perHour = 20, perDay = 60, visitorsPerHo
       return { refused: { error: CLOSED, login: false } };
     }
     if (running >= atOnce) return { refused: { error: BUSY, login: false } };
-    const key = userId ? `user:${userId}` : `ip:${ip}`;
+    const key = userId ? `${most.kind}:${userId}` : `ip:${ip}`;
     const times = (asked.get(key) || []).filter((at) => now() - at < DAY_MS);
     const lastHour = times.filter((at) => now() - at < HOUR_MS).length;
-    if (userId ? lastHour >= perHour || times.length >= perDay : lastHour >= visitorsPerHour || spentByVisitors >= dailyTokens * visitorShare) {
+    if (userId ? lastHour >= most.perHour || times.length >= most.perDay : lastHour >= visitorsPerHour || spentByVisitors >= dailyTokens * visitorShare) {
       return { refused: userId ? { error: ENOUGH, login: false } : { error: LOG_IN, login: true } };
     }
     const at = now();

@@ -127,6 +127,16 @@ function limits() {
   t += 24 * 60 * 60 * 1000;
   ok(once(a, me) === "ok", "limits: and opens it again at midnight");
   a = make();
+  const drafts = { kind: "drafts", perHour: 40, perDay: 1000 };
+  const draft = () => { const s = a.start(me, drafts); if (s.refused) return s.refused; s.finish(usage); return "ok"; };
+  ok([1, 2, 3].every(() => once(a, me) === "ok") && draft() === "ok" && once(a, me).error, "limits: an admin's drafts have their own limit");
+  for (n = 1; draft() === "ok"; n += 1);
+  ok(n === 40 && !once(a, { userId: "u2" }).error, "limits: a limit for drafts too", n);
+  t += 60 * 60 * 1000;
+  while (draft() === "ok");
+  ok(/today/.test(draft().error) && /today/.test(once(a, { userId: "u2" }).error), "limits: drafts and questions share the day's budget");
+  t += 24 * 60 * 60 * 1000;
+  a = make();
   const running = [a.start(me), a.start({ userId: "u2" })];
   ok(/try again in a minute/.test(a.start({ userId: "u3" }).refused.error), "limits: only a few questions at the same moment");
   running[0].finish(null);

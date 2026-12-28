@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo";
 import RegionPicker from "./RegionPicker";
+import { useAdmin } from "../context/AdminContext";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useHelp } from "./help/useHelp";
@@ -27,6 +28,7 @@ const ICON_BUTTON = "relative flex h-10 w-10 cursor-pointer items-center justify
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { count } = useCart();
+  const { assistantOpen } = useAdmin();
   const loginFirst = useLoginFirst();
   const openHelp = useHelp();
   const { pathname } = useLocation();
@@ -92,7 +94,7 @@ export default function Navbar() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               type="search"
-              placeholder="Search cement, TMT, brands…"
+              placeholder="Search materials"
               className="h-full w-full min-w-0 bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-600 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
@@ -115,6 +117,11 @@ export default function Navbar() {
           <NavLink to="/calculator" className={navLinkClass}>
             Calculator
           </NavLink>
+          {assistantOpen && (
+            <NavLink to="/ask" className={navLinkClass}>
+              Ask
+            </NavLink>
+          )}
           {user && (
             <NavLink to="/orders" onClick={loginFirst("/orders")} className={navLinkClass}>
               Orders
@@ -163,26 +170,22 @@ export default function Navbar() {
   );
 }
 
+// Only the first letter of the name: the room is for the search box. On narrow screens Logout is on the profile page.
 function AccountMenu({ user, onLogout }) {
   const name = realName(user.name) || "My account";
   return (
     <div className="ml-1 hidden items-center gap-0.5 lg:flex">
-      <Link
-        to="/profile"
-        title="Profile & wallet"
-        className="flex h-10 items-center gap-2 rounded-xl pl-1 pr-2.5 transition-colors hover:bg-slate-100"
-      >
+      <Link to="/profile" title={name} aria-label={`Profile and wallet, ${name}`} className={ICON_BUTTON}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700 ring-1 ring-brand-100">
           {name.trim()[0]?.toUpperCase() || "U"}
         </span>
-        <span className="max-w-[140px] truncate text-sm font-medium text-navy-950">{name}</span>
       </Link>
       <button
         type="button"
         onClick={onLogout}
         aria-label="Logout"
         title="Log out"
-        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
+        className="hidden h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 xl:flex"
       >
         <LogOutIcon className="h-[18px] w-[18px]" />
       </button>

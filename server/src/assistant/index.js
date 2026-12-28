@@ -20,6 +20,9 @@ const TEXT_CALL = { effort: "low", maxTokens: 4000, timeoutMs: 40000, totalMs: 5
 // Handwriting takes a closer look
 const PHOTO_CALL = { effort: "medium", maxTokens: 7000, timeoutMs: 70000, totalMs: 90000 };
 
+// An admin writes the descriptions of many products one after another
+const DRAFTS = { kind: "drafts", perHour: 60, perDay: 300 };
+
 const NOT_OPEN = "The assistant isn't open yet. Please call or WhatsApp us.";
 const REFUSED = "Is sawaal mein hum madad nahi kar sakte. We can help with building materials, prices and orders.";
 const PROBLEMS = {
@@ -49,8 +52,6 @@ function createAssistant({ env = process.env, log = console } = {}) {
   const isOn = Boolean(apiKey);
   const askClaude = isOn ? createClaude({ apiKey, model, log }) : null;
   const allowance = createAllowance({ dailyTokens, log });
-  // The admin writes descriptions one after another, but shares the day's budget
-  const adminAllowance = createAllowance({ dailyTokens, perHour: 60, perDay: 300, log });
 
   // Fingerprints of the latest answers: only an answer that was given can be reported, and only once
   const given = new Set();
@@ -69,7 +70,7 @@ function createAssistant({ env = process.env, log = console } = {}) {
       const answer = await askClaude({ ...call, signal: AbortSignal.any([left.signal, AbortSignal.timeout(totalMs)]) });
       turn.finish(answer.usage);
       const u = answer.usage || {};
-      log.log(`[assistant] ${kind} ${answer.problem || "ok"} ${Date.now() - startedAt} ms, tokens in ${u.input_tokens || 0}, kept ${u.cache_read_input_tokens || 0} read ${u.cache_creation_input_tokens || 0} written, out ${u.output_tokens || 0}`);
+      log.log(`[assistant] ${kind} ${answer.problem || "ok"} ${Date.now() - startedAt} ms, tokens: ${u.input_tokens || 0} new, ${u.cache_creation_input_tokens || 0} kept for later, ${u.cache_read_input_tokens || 0} read again, ${u.output_tokens || 0} written`);
       return answer;
     } finally {
       turn.finish(null);
@@ -134,7 +135,7 @@ function createAssistant({ env = process.env, log = console } = {}) {
     router.post("/description", requireAuth, requireRole("ADMIN"), async (req, res) => {
       const facts = Object.entries(FACTS).map(([key, label]) => [label, oneLine(req.body?.[key], 200)]).filter(([, value]) => value);
       if (!oneLine(req.body?.name, 200) || facts.length < 3) return res.status(400).json({ error: "Enter the name, the category and the brand first." });
-      const turn = adminAllowance.start({ userId: req.auth.userId });
+      const turn = allowance.start({ userId: req.auth.userId }, DRAFTS);
       if (turn.refused) return res.status(429).json(turn.refused);
       try {
         const { value, problem } = await ask(res, "description", turn, {

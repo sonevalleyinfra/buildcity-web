@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { authFetch, saveToken, getToken, clearToken } from "../config/authFetch";
 import { saveToServer } from "../config/saveToServer";
+import { forgetTurns } from "../utils/askTurns";
 import { unregisterVendorPushNotifications, unregisterCustomerPushNotifications } from "../utils/pushNotifications";
 
 // ye auth context hai, yaha user ka login status, otp verification aur supabase sync sab manage hota hai
@@ -328,6 +329,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     clearToken();
     localStorage.removeItem(STORAGE_KEY);
+    forgetTurns();
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);

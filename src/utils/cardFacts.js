@@ -2,7 +2,7 @@
 import { gradeName } from "./martListings.js";
 import { parseTinMl, sellableTins, tinLabel } from "./paintPricing.js";
 import { discountPercent, realMrp, rupees } from "./priceDisplay.js";
-import { generateProductPacks, isPackOnly, lowestPackRate, unitCount } from "./productPacks.js";
+import { generateProductPacks, isPackOnly, lowestPackRate, unitCount, unitParts } from "./productPacks.js";
 import { isLoose, lowestSize, NO_SIZE, unitWord } from "./steelPricing.js";
 
 // Words the forms fill in when nothing was chosen; they tell a customer nothing
@@ -10,14 +10,17 @@ const EMPTY_WORDS = /^(standard|standard grade|generic|general|na|n\/a|none|-)?$
 const real = (text) => (EMPTY_WORDS.test(String(text || "").trim()) ? "" : String(text).trim());
 
 // The unit after a price: "kg", "bag", "4 L", "piece". A quantity in the unit is kept ("100 CFT", "1kg Pouch"),
-// or the price would look like the price of less. Everyone knows a cement bag holds 50 kg.
+// or the price would look like the price of less. Everyone knows a cement bag holds 50 kg. What a box holds is said apart (unitHolds).
 export function priceUnit(product) {
   if (product.tmt) return unitWord(product.tmt.sellBy);
   const ml = parseTinMl(product.unit);
   if (ml) return tinLabel(ml);
-  const unit = String(product.unit || "").trim().replace(/^50\s*kgs?\s+(bags?)$/i, "$1").replace(/^1\s+(?=[a-z])/i, "");
-  return /^[a-z]+$/i.test(unit) ? unit.toLowerCase().replace(/^cft$/, "CFT") : unit || "unit";
+  const unit = unitParts(product.unit).name.replace(/^50\s*kgs?\s+(bags?)$/i, "$1").replace(/^1\s+(?=[a-z])/i, "");
+  return /^[a-z. ]+$/i.test(unit) ? unit.toLowerCase().replace(/^cft$/, "CFT") : unit || "unit";
 }
+
+// What one box or bundle holds: "16 Sq. Ft. / 4 Pcs"
+export const unitHolds = (product) => (product.tmt ? "" : unitParts(product.unit).holds);
 
 // The one word that tells two products of a brand apart: "Fe 550D", "PPC", "Exterior", "Plaster grade"
 export function specOf(product) {
@@ -42,7 +45,7 @@ export function minimumOf(product, { tmtMinKg = 0 } = {}) {
 }
 
 /**
- * { price, mrp, off, from, unit, spec, min, oneRate }
+ * { price, mrp, off, from, unit, holds, spec, min, oneRate }
  * price is the lowest one a customer can pay per unit; from says that other sizes or packs cost more.
  */
 export function cardFacts(product, options) {
@@ -60,6 +63,7 @@ export function cardFacts(product, options) {
     off: discountPercent(price, mrp),
     from: Boolean(lowest && !oneRate) || (product.paint ? sellableTins(product.paint).length > 1 : false),
     unit: priceUnit(product),
+    holds: unitHolds(product),
     spec: specOf(product),
     min: minimumOf(product, options),
     oneRate,

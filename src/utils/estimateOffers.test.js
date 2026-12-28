@@ -54,7 +54,11 @@ test("cement comes in the shop's packs, the cheapest product first", () => {
     ["Cheap", 10900, "30 bags: 20 + 10"],
     ["Dear", 11600, "30 bags: 20 + 2 × 5"],
     ["Single bags", 11600, "29 bags"],
+    ["Short of stock", 3000, "30 bags: 6 × 5"],
   ]);
+  // A shop with less than that comes last, however cheap: its price counts, but it can't go into the cart
+  assert.deepEqual([offers[3].short, offers[3].note, offers[3].lines], [true, "Only 20 bags in stock.", undefined]);
+  assert.ok(offers.slice(0, 3).every((o) => !o.short));
   assert.equal(needOffers({ ...need, qty: 18 }, [products[1]], region)[0].buy, "20 bags"); // one pack
   assert.deepEqual(offers[0].lines.map((l) => [l.item.id, l.item.price, l.item.name, l.qty]), [
     ["Cheap-pack-20", 7200, "Cheap (20 bags)", 1],
@@ -73,6 +77,16 @@ test("the right sand for the job, never less than the shop's smallest order", ()
   assert.deepEqual(needOffers({ material: "gitti", unit: "CFT", qty: 234 }, products, region).map((o) => [o.buy, o.cost, o.note]), [["240 CFT", 12000, ""]]);
 });
 
+test("a job bigger than one order or than the shop's stock still has a price", () => {
+  const [gitti] = needOffers({ material: "gitti", unit: "CFT", qty: 10260 }, [loose("Dala Gitti", {})], region);
+  assert.deepEqual([gitti.buy, gitti.cost, gitti.short, gitti.note, gitti.tmt], ["10,260 CFT", 513000, true, "One order can have up to 10,000 CFT.", undefined]);
+  const need = { material: "paint", kind: "inside", unit: "litre", qty: 50 };
+  const [tins] = needOffers(need, [paint("In", "Interior Emulsion", 300, { stockQty: 40 })], region);
+  assert.deepEqual([tins.cost, tins.short, tins.note, tins.lines], [15000, true, "Only 40 tins in stock.", undefined]);
+  const bySize = { ...paint("In", "Interior Emulsion", 300, { stockQty: 1040 }), paint: { sizes: [{ ml: 20000, price: 5000, mrp: 6000, active: true }, { ml: 1000, price: 300, mrp: 350, active: true }] } };
+  assert.deepEqual(needOffers({ ...need, qty: 1100 }, [bySize], region).map((o) => [o.cost, o.note]), [[275000, "Only 1,040 litres in stock."]]);
+});
+
 test("wall paint for inside or outside, not enamel, primer or spray", () => {
   const products = [paint("In", "Interior Emulsion", 300), paint("Out", "Exterior Emulsion", 200), paint("Primer", "Metal Surfaces", 10, { grade: "Primer / Matt" }), paint("Spray", "Spray Painting", 10, { subCategoryName: "Interior" })];
   const inside = needOffers({ material: "paint", kind: "inside", unit: "litre", qty: 8 }, products, region);
@@ -86,6 +100,16 @@ test("TMT: the cost at 12 mm, with the smallest order while TMT Mart is on", () 
   const [open] = needOffers(need, [bars], region, { isActive: true, minQty: 500 });
   assert.deepEqual([open.cost, open.buy, open.note, open.lines, open.tmt], [30000, "500 kg", "TMT orders start at 500 kg.", undefined, undefined]);
   assert.deepEqual(needOffers(need, [bars], region).map((o) => [o.cost, o.buy, o.note]), [[17100, "285 kg", ""]]);
+  assert.deepEqual(needOffers({ ...need, qty: 1200 }, [bars], region).map((o) => [o.cost, o.short, o.note]), [[72000, true, "Only 1,000 kg in stock."]]);
+});
+
+test("TMT: the shop's discount for a big order counts, also in which shop is the cheapest", () => {
+  const master = { sizeRates: { sellBy: "KG", sizes: [{ mm: 12, kgPerBar: 10.66 }] } };
+  const bars = (id, rate, slabs) => listing({ id, name: id, categoryName: "Steel", unit: "kg", price: rate, stockQty: 50000, tmt: resolveTmt(master, { sizeRates: { sizes: [{ mm: 12, rate, active: true }], slabs } }) });
+  const shops = [bars("A", 62, [{ minKg: 3000, pct: 5 }]), bars("B", 60, [])];
+  const costs = (qty) => needOffers({ material: "tmt", unit: "kg", qty }, shops, region).map((o) => [o.product.id, o.cost]);
+  assert.deepEqual(costs(4000), [["A", 235600], ["B", 240000]]);
+  assert.deepEqual(costs(2000), [["B", 120000], ["A", 124000]]);
 });
 
 test("nothing on sale, and what isn't sold here", () => {

@@ -194,11 +194,13 @@ function BuyPanel({ product }) {
 function NotForSale({ product, inDistrict, district, allOfIt }) {
   const facts = cardFacts(product);
   const soldOut = product.isActive !== false && !product.isVendorSuspended && !(product.tmt && !lowestSize(product.tmt));
+  // A few bags or litres can be left that don't make up one pack or tin
+  const none = Number(product.stockQty) > 0 ? "This shop has too little left to sell" : "This shop has none left";
   return (
     <div className="space-y-5">
       <PriceLine price={facts.price} mrp={facts.mrp} unit={facts.unit} from={facts.from} />
       <div className="rounded-2xl bg-amber-50 p-4 text-amber-950">
-        <p className="font-semibold">{!inDistrict ? `Not deliverable to ${district}` : soldOut ? "This shop has none left" : "Not on sale right now"}</p>
+        <p className="font-semibold">{!inDistrict ? `Not deliverable to ${district}` : soldOut ? none : "Not on sale right now"}</p>
         <Link to={allOfIt} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline underline-offset-4 hover:text-brand-600">
           {`See what else is sold in ${district}`}
         </Link>

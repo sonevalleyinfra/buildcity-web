@@ -226,24 +226,23 @@ export function getDefaultPacksForProduct(product) {
   });
 }
 
-// Helper: single unit ke label ko clean format me render karta hai (jaise "1 Bag (50 kg)")
-export function getStandardPackLabel(unit) {
-  const raw = (unit || "Unit").trim();
-  const lower = raw.toLowerCase();
+/**
+ * A unit as the admin typed it, in two parts: "Box (16 Sq. Ft. / 4 Pcs)" -> { name: "Box", holds: "16 Sq. Ft. / 4 Pcs" },
+ * "Per Quintal (100kg)" -> { name: "Quintal", holds: "100kg" }, "Per Piece / Fitting" -> { name: "Piece", holds: "" }.
+ */
+export function unitParts(unit) {
+  const text = String(unit || "").trim().replace(/^per\s+/i, "").replace(/^(piece)\s*\/.*$/i, "$1");
+  const [, name, holds] = /^(.+?)\s*\((.*)\)$/.exec(text) || [null, text, ""];
+  return { name, holds: /^\d/.test(holds) ? holds : "" };
+}
 
-  // Cement / Putty: 50kg bag -> "1 Bag (50 kg)"
-  if (lower.includes("50") || lower.includes("bag")) {
-    return "1 Bag (50 kg)";
-  }
-  // Agar pehle se "1 " se shuru hai jaise "1 Litre", "1 Piece", "1 Ton", "1 Box"
-  if (/^1\s+/i.test(raw)) {
-    return `${raw} (Standard)`;
-  }
-  // Agar kisi number se shuru hai jaise "100 CFT"
-  if (/^\d+/i.test(raw)) {
-    return `${raw} (Standard)`;
-  }
-  return `1 ${raw} (Standard)`;
+// One unit by name: "50kg Bag" -> "1 bag (50kg)", "Box (16 Sq. Ft. / 4 Pcs)" -> "1 box (16 Sq. Ft. / 4 Pcs)", "20 Litre" -> "20 Litre"
+export function getStandardPackLabel(unit) {
+  const { name, holds } = unitParts(unit);
+  const [, size, word] = /^([\d.,]+\s*(?:kgs?|gm?|ml|litres?|ltr|l))\s+([a-z]+)$/i.exec(name) || [];
+  if (word) return `1 ${word.toLowerCase()} (${size})`;
+  const one = /^\d/.test(name) ? name : `1 ${name.toLowerCase() || "unit"}`;
+  return holds ? `${one} (${holds})` : one;
 }
 
 // Steel TMT Rebar Diameter Specs & Weight Multipliers (Max 20mm)
@@ -280,7 +279,7 @@ export function getDefaultMmRates(basePrice, baseMrp, baseDia = "10mm") {
 
 // "50kg Bag" -> "bag", "1kg Pouch" -> "pouch". A unit that is only a measure ("20 Litre") has no such word: "pack".
 export function unitWordOf(unit) {
-  const word = String(unit || "Unit").replace(/^[\d.,]+\s*(kgs?|gm?|ml|litres?|ltr|l)?\b\s*/i, "").trim().toLowerCase();
+  const word = unitParts(unit || "Unit").name.replace(/^[\d.,]+\s*(kgs?|gm?|ml|litres?|ltr|l)?\b\s*/i, "").trim().toLowerCase();
   return /^[a-z]+$/.test(word) ? word : "pack";
 }
 
@@ -401,11 +400,21 @@ export function isPackOnly(product) {
 // A cart line for a pack: "<listing id>-pack-<units>"
 export const isPackLine = (item) => /-pack-\d+$/.test(String(item?.id || ""));
 
-// The cheapest price per bag among the packs, for cement sold only in packs; null for everything else
-export function lowestPackRate(product) {
+// The packs the shop has enough bags for. Stock that isn't counted is enough for any.
+export const packsInStock = (product) =>
+  generateProductPacks(product).filter((pack) => (pack.isBulk || !isPackOnly(product)) && pack.qty <= Number(product.stockQty ?? Infinity));
+
+// For cement sold only in packs: the pack with the lowest price per bag that can be ordered today
+// (of all its packs when there is too little for any). Null for everything else.
+export function cheapestPack(product) {
   if (!isPackOnly(product)) return null;
-  const [best] = generateProductPacks(product)
-    .filter((pack) => pack.isBulk)
-    .sort((a, b) => a.price / a.qty - b.price / b.qty);
-  return packRateOf(best);
+  const inStock = packsInStock(product);
+  const [best] = (inStock.length > 0 ? inStock : generateProductPacks(product).filter((pack) => pack.isBulk))
+    .sort((a, b) => a.price / a.qty - b.price / b.qty || a.qty - b.qty);
+  return best;
+}
+
+export function lowestPackRate(product) {
+  const pack = cheapestPack(product);
+  return pack && packRateOf(pack);
 }

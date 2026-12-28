@@ -479,9 +479,10 @@ export default function Checkout() {
     }
   };
 
+  const noAddressYet = isAddressLoading && dbAddresses.length === 0;
   const placeButton = (className, label = PLACE_ORDER) => (
     <button
-      type="button" onClick={() => submitOrder()} disabled={placing || belowMinimum} aria-label={placing ? undefined : PLACE_ORDER}
+      type="button" onClick={() => submitOrder()} disabled={placing || belowMinimum || noAddressYet} aria-label={placing ? undefined : PLACE_ORDER}
       className={`h-12 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-brand-600 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98] disabled:cursor-not-allowed ${placing ? "" : "disabled:bg-cement-200 disabled:text-slate-600"} ${className}`}
     >
       {placing && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}

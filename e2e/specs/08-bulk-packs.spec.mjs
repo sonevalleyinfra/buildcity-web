@@ -56,7 +56,7 @@ test("cement in packs: lowest price per bag, and no way to add a single bag", as
   await card.screenshot({ path: info.outputPath("card.png") });
   await card.getByRole("link", { name: /Select a quantity/ }).click();
 
-  await expect(page.getByRole("heading", { name: CEMENT })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: CEMENT, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select quantity" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Add to Cart|Buy Now/ })).toHaveCount(0);
   await expect(page.getByTestId("pack-list").getByRole("button")).toHaveCount(5);
@@ -104,7 +104,7 @@ test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
   const open = async (name) => {
     await page.goto(`/search?q=${encodeURIComponent(name)}`);
     await page.locator('a[href*="/product/"]').filter({ hasText: name }).first().click();
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
   };
   const add = async () => {
     await page.getByRole("button", { name: "Add to Cart", exact: true }).click();

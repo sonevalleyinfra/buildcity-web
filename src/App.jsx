@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CartProvider, useCart } from "./context/CartContext";
@@ -190,17 +190,9 @@ function StorefrontMobileNav() {
   return <BottomNav className={pathname === "/cart" && count > 0 ? "max-md:hidden" : ""} />;
 }
 
-// While a page's own file is on its way: seen only on a first visit with a slow connection
-function PageLoading() {
-  return (
-    <div role="status" aria-label="Loading" className="flex min-h-[70vh] items-center justify-center">
-      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-cement-200 border-t-brand-600 motion-reduce:animate-pulse" />
-    </div>
-  );
-}
-
 import { AlertProvider } from "./context/AlertContext";
 import ErrorBoundary from "./components/ErrorBoundary";
+import PageFrame from "./components/PageFrame";
 
 import FirstTimeLocationModal from "./components/FirstTimeLocationModal";
 import FloatingCartBar from "./components/FloatingCartBar";
@@ -236,7 +228,7 @@ export default function App() {
                         <StorefrontMobileNav />
                         {!isVendorApp && <FloatingCartBar />}
                         {!isVendorApp && <LoginSheet />}
-                        <Suspense fallback={<PageLoading />}>
+                        <PageFrame>
                         <Routes>
                   <Route path="/login" element={<Login />} />
                   {/* Vendor (partner) password login on the web */}
@@ -340,7 +332,7 @@ export default function App() {
 
                   <Route path="*" element={<CatchAll />} />
                 </Routes>
-                        </Suspense>
+                        </PageFrame>
                         </HelpProvider>
               </BrowserRouter>
               </AdminProvider>

@@ -49,7 +49,7 @@ test("nothing points to the mart while it is off", async ({ page }) => {
   await expect(page.locator('a[href*="/product/"]').filter({ hasText: ALPHA }).first()).toBeVisible();
   await expect(page.getByTestId("compare-tmt")).toHaveCount(0);
   await page.locator('a[href*="/product/"]').filter({ hasText: ALPHA }).first().click();
-  await expect(page.getByRole("heading", { name: ALPHA })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: ALPHA, exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Compare all TMT brands" })).toHaveCount(0);
   await page.goto("/mart/tmt");
   await expect(page.getByRole("heading", { name: "TMT Mart isn't open yet" })).toBeVisible();

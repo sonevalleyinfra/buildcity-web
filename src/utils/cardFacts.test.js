@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardFacts, minimumOf, priceUnit, specOf } from "./cardFacts.js";
+import { cardFacts, minimumOf, priceUnit, specOf, unitHolds } from "./cardFacts.js";
 
 const cement = { name: "Prism Champion PPC", brand: "Prism Cement", categoryName: "Cement", subCategoryName: "PPC", grade: "PPC (IS 1489 Part 1)", unit: "50kg Bag", price: 290, mrp: 350 };
 const inPacks = { ...cement, bulkEnabled: true, customPacks: [{ qty: 100, price: 28000, mrp: 35000 }, { qty: 20, price: 5700, mrp: 7000 }] };
@@ -36,6 +36,13 @@ test("units are short, but a quantity in the unit is never dropped", () => {
     ["Bag", "50 kg Bag", "50kg Bag", "Piece", "1 Piece", "Box", "CFT", "100 CFT", "1kg Pouch", "40 kg Bag", "20 Litre Bucket", "1 Litre Can", "400ml", ""].map((unit) => priceUnit({ unit })),
     ["bag", "bag", "bag", "piece", "piece", "box", "CFT", "100 CFT", "1kg Pouch", "40 kg Bag", "20 L", "1 L", "400 ml", "unit"]
   );
+});
+
+test("long units are short on the card, and what a box holds is kept", () => {
+  const units = ["Box (16 Sq. Ft. / 4 Pcs)", "Per Sq. Ft.", "Per Piece / Fitting", "Per Piece (12m)", "Per Quintal (100kg)", "Per Ton (MT)", "Bundle (5 Pcs)", "10 ft Pipe"];
+  assert.deepEqual(units.map((unit) => priceUnit({ unit })), ["box", "sq. ft.", "piece", "piece", "quintal", "ton", "bundle", "10 ft Pipe"]);
+  assert.deepEqual(units.map((unit) => unitHolds({ unit })), ["16 Sq. Ft. / 4 Pcs", "", "", "12m", "100kg", "", "5 Pcs", ""]);
+  assert.equal(cardFacts({ ...wire, unit: units[0] }).holds, "16 Sq. Ft. / 4 Pcs");
 });
 
 test("a brand is shown only when the name doesn't already say it", () => {

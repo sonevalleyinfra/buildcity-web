@@ -5,7 +5,7 @@ import useJustAdded from "./useJustAdded";
 import PackPicker from "../PackPicker";
 import QtyStepper from "../ui/QtyStepper";
 import { useCart } from "../../context/CartContext";
-import { priceUnit } from "../../utils/cardFacts";
+import { priceUnit, unitHolds } from "../../utils/cardFacts";
 import { makePackCartItem } from "../../utils/packCart";
 import { generateProductPacks, isPackOnly, lowestPackRate, packRateOf, unitCount, unitWordOf } from "../../utils/productPacks";
 
@@ -39,7 +39,9 @@ export default function PackBuy({ product, onBuyNow }) {
 
   return (
     <div className="space-y-6">
-      <PriceLine price={rate.price} mrp={rate.mrp} unit={packs.length > 1 || packOnly ? word : priceUnit(product)} from={!pack} />
+      <PriceLine price={rate.price} mrp={rate.mrp} unit={packs.length > 1 || packOnly ? word : priceUnit(product)} from={!pack}>
+        {unitHolds(product) && <p className="mt-1.5 text-sm text-slate-600">{unitHolds(product)} in a {word}</p>}
+      </PriceLine>
 
       {packs.length > 1 && (
         <div ref={list} data-testid="pack-list">

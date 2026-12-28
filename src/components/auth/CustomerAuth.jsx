@@ -7,6 +7,7 @@ import DoneTick from "../ui/DoneTick";
 import { useAuth } from "../../context/AuthContext";
 import { realName } from "../../utils/customerName";
 import { PARTNER_LOGIN } from "../../utils/loginPath";
+import tenDigits from "../../utils/tenDigits";
 import DetailsForm from "./DetailsForm";
 import FormError from "./FormError";
 import OtpBoxes from "./OtpBoxes";
@@ -256,12 +257,4 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
       )}
     </div>
   );
-}
-
-// "+91 98765 43210" and "098765 43210", as a phone's autofill writes them, are the same number
-function tenDigits(text) {
-  const digits = text.replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
-  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
-  return digits.slice(0, 10);
 }

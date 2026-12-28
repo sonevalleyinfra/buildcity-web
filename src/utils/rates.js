@@ -5,17 +5,15 @@ import { isAvailable } from "./availability.js";
 import { martProducts } from "./categoryMarts.js";
 import { isCementBag, looseKind } from "./materialKinds.js";
 import { countLabel, rupees } from "./priceDisplay.js";
-import { generateProductPacks, isPackOnly, packRateOf } from "./productPacks.js";
-import { parseTinMl, sellableTins, tinLabel } from "./paintPricing.js";
+import { cheapestPack, isPackOnly, packRateOf } from "./productPacks.js";
+import { maxTins, parseTinMl, sellableTins, tinLabel } from "./paintPricing.js";
 import { findSize, isLoose, lowestSize, round2, sellableSizes, sizeText } from "./steelPricing.js";
 
 // The lowest rate for one product and the least one has to buy to get it: { rate, min }, or null when it is sold in another unit
 function cementOffer(product) {
   if (!isCementBag(product.unit)) return null;
   if (!isPackOnly(product)) return { rate: Number(product.price), min: null };
-  const [best] = generateProductPacks(product)
-    .filter((pack) => pack.isBulk)
-    .sort((a, b) => a.price / a.qty - b.price / b.qty || a.qty - b.qty);
+  const best = cheapestPack(product);
   return { rate: packRateOf(best).price, min: countLabel(best.qty, "bag") };
 }
 
@@ -32,7 +30,9 @@ const looseOffer = (kind) => (product) => {
 };
 
 function paintOffer(product) {
-  const tins = product.paint ? sellableTins(product.paint) : [{ ml: parseTinMl(product.unit), price: Number(product.price) }];
+  // A paint with tin prices counts its stock in litres: only tins there is enough for
+  const inStock = (tin) => maxTins(tin.ml, product.stockQty ?? Infinity) > 0;
+  const tins = product.paint ? sellableTins(product.paint).filter(inStock) : [{ ml: parseTinMl(product.unit), price: Number(product.price) }];
   const [best] = tins
     .filter((t) => t.ml > 0 && t.price > 0)
     .map((t) => ({ rate: round2((t.price * 1000) / t.ml), ml: t.ml }))

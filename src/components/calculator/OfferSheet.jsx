@@ -4,13 +4,13 @@ import { cldImage } from "../../utils/cloudinary";
 import { rupees } from "../../utils/priceDisplay";
 import { cleanProductImage } from "../../utils/productImage";
 
-/** Every product that covers one need, with what that quantity costs of it. The cheapest is first. */
+/** Every product for one need, with what that quantity costs of it. The cheapest that has enough is first. */
 export default function OfferSheet({ open, title, offers, chosenId, onChoose, onClose }) {
   const titleId = useId();
   return (
     <SlideSheet open={open} onClose={onClose} backdropCloses labelledBy={titleId}>
       <h2 id={titleId} className="display pr-12 text-[24px] text-navy-950">{title}</h2>
-      <p className="mt-1 text-sm text-slate-600">What this quantity costs of each, the lowest first.</p>
+      <p className="mt-1 text-sm text-slate-600">What this quantity costs of each.</p>
       <ul className="-mx-2 mt-3">
         {offers.map((offer) => {
           const on = offer.product.id === chosenId;
@@ -26,6 +26,7 @@ export default function OfferSheet({ open, title, offers, chosenId, onChoose, on
                 <span className="min-w-0 flex-1 text-sm leading-snug">
                   <span className="line-clamp-2 font-medium text-navy-950">{offer.product.name}</span>
                   <span className="mt-0.5 block text-[13px] text-slate-600 tabular-nums">{offer.buy}</span>
+                  {offer.short && <span className="block text-[13px] text-amber-800 tabular-nums">{offer.note}</span>}
                 </span>
                 <span className="rate shrink-0 pr-1 text-[22px] text-navy-950">₹{rupees(Math.round(offer.cost))}</span>
               </button>

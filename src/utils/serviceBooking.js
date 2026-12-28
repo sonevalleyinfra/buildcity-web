@@ -21,7 +21,7 @@ export const hasGrades = (service, withMaterial) => withMaterial && service.id !
 export function serviceEstimate({ service, withMaterial, grade, area }) {
   const times = hasGrades(service, withMaterial) ? GRADES.find((g) => g.id === grade)?.times || 1 : 1;
   const rate = Math.round((withMaterial ? service.withMaterialRate : service.withoutMaterialRate) * times);
-  return { rate, total: rate * (Number(area) || 0) };
+  return { rate, total: Math.round(rate * (Number(area) || 0)) };
 }
 
 export function areaProblem(service, area) {

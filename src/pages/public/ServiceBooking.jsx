@@ -13,6 +13,7 @@ import { GRADES } from "../../data/servicesData";
 import { realName } from "../../utils/customerName";
 import { rupees } from "../../utils/priceDisplay";
 import { VISIT_TIMES, bookingMessage, findService, lakhText, newReference, serviceEstimate, visitDays, visitProblems, wayText } from "../../utils/serviceBooking";
+import tenDigits from "../../utils/tenDigits";
 import usePageTitle from "../../utils/usePageTitle";
 
 // Tapping a link is what works everywhere, also inside the phone app
@@ -51,7 +52,7 @@ function Booking({ service }) {
   }));
   const [ownBrands, setOwnBrands] = useState(() => params.get("mode") === "customize" || Object.keys(chosen.brands).length > 0);
   const form = useCheckedForm(
-    () => earlier?.visit || ({ fullName: realName(user?.name), phone: String(user?.phone || "").replace(/\D/g, "").slice(-10), line: "", place: "", day: visitDays()[0].value, time: VISIT_TIMES[0].value, site: {}, note: "" }),
+    () => earlier?.visit || ({ fullName: realName(user?.name), phone: tenDigits(user?.phone), line: "", place: "", day: visitDays()[0].value, time: VISIT_TIMES[0].value, site: {}, note: "" }),
     visitProblems
   );
 

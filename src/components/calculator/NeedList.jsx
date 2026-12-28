@@ -15,7 +15,7 @@ import { rupees } from "../../utils/priceDisplay";
 import { cleanProductImage } from "../../utils/productImage";
 
 const HINDI_OF = { cement: HINDI.cement, tmt: HINDI.tmt, sand: HINDI.sand, gitti: HINDI.gitti, bricks: HINDI.bricks, paint: HINDI.paint };
-const SHORT_NAME = { cement: "cement", sand: "sand", gitti: "gitti", paint: "paint" };
+const SHORT_NAME = { cement: "cement", tmt: "TMT", sand: "sand", gitti: "gitti", bricks: "bricks", paint: "paint" };
 const whole = (n) => `₹${rupees(Math.round(n))}`;
 const inWords = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
 
@@ -52,12 +52,14 @@ export default function NeedList({ needs, title, link }) {
   const left = toAdd.filter((row) => !isAdded(row));
   const priced = rows.filter((row) => row.offer);
   const cost = priced.reduce((sum, row) => sum + row.offer.cost, 0);
+  const shortNames = (list) => inWords([...new Set(list.map((row) => SHORT_NAME[row.need.material]))]);
+  const without = priced.length < rows.length ? `, without ${shortNames(rows.filter((row) => !row.offer))}` : "";
   const open = rows.find((row) => row.key === choosing);
 
   const message = [
     title,
     ...rows.map((row) => `${row.name}: ${needQty(row.need)}`),
-    ...(cost > 0 ? [`About ${whole(cost)} at today's rates in ${district}, delivery extra`] : []),
+    ...(cost > 0 ? [`About ${whole(cost)} at today's rates in ${district}${without}. Delivery extra.`] : []),
     link,
   ].join("\n");
 
@@ -78,7 +80,7 @@ export default function NeedList({ needs, title, link }) {
           <div className="flex items-end justify-between gap-4">
             <p className="text-sm leading-snug text-slate-600">
               <span className="block text-base font-semibold text-navy-950">Material cost</span>
-              At today's rates in {district}. Delivery is added in the cart.
+              At today's rates in {district}{without}. Delivery is added in the cart.
             </p>
             <p className="rate shrink-0 text-[36px] text-navy-950" data-testid="need-total">{whole(cost)}</p>
           </div>
@@ -86,7 +88,7 @@ export default function NeedList({ needs, title, link }) {
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           {left.length > 1 && (
             <button type="button" onClick={() => add(left)} className="min-h-12 flex-1 cursor-pointer rounded-xl bg-brand-600 px-4 py-2 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]">
-              Add {inWords([...new Set(left.map((row) => SHORT_NAME[row.need.material]))])} to cart
+              Add {shortNames(left)} to cart
             </button>
           )}
           {left.length === 0 && toAdd.length > 0 && (
@@ -144,7 +146,7 @@ function Need({ row, loading, district, added, onAdd, onChange, tmtPath }) {
             <p className="line-clamp-2 font-medium text-navy-950">{offer.product.name}</p>
             <p className="mt-0.5 text-[13px] text-slate-600 tabular-nums">
               {offer.buy}
-              {offer.note && <span className="block text-slate-500">{offer.note}</span>}
+              {offer.note && <span className={`block ${offer.short ? "text-amber-800" : "text-slate-600"}`}>{offer.note}</span>}
             </p>
             {onChange && (
               <button type="button" onClick={onChange} aria-label={`Change ${name.toLowerCase()} product`} className="-my-1 inline-flex min-h-9 cursor-pointer items-center text-[13px] font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 hover:text-brand-600">
@@ -163,8 +165,8 @@ function Need({ row, loading, district, added, onAdd, onChange, tmtPath }) {
               {added ? "Added" : "Add"}
             </button>
           ) : (
-            <Link to={tmtPath || `/product/${offer.product.id}`} className="inline-flex h-11 shrink-0 items-center rounded-xl bg-cement-100 px-4 text-sm font-semibold text-navy-950 transition-colors hover:bg-cement-200 active:scale-[0.97]">
-              Choose sizes
+            <Link to={(need.material === "tmt" && tmtPath) || `/product/${offer.product.id}`} className="inline-flex h-11 shrink-0 items-center rounded-xl bg-cement-100 px-4 text-sm font-semibold text-navy-950 transition-colors hover:bg-cement-200 active:scale-[0.97]">
+              {need.material === "tmt" ? "Choose sizes" : "View"}
             </Link>
           )}
         </div>

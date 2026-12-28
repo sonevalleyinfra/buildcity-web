@@ -1,8 +1,7 @@
 import Button from "../Button";
 import FormError from "../auth/FormError";
 import { AuthField } from "../ui/AuthForm";
-
-const digits = (text, most) => text.replace(/\D/g, "").slice(0, most);
+import tenDigits from "../../utils/tenDigits";
 
 /**
  * Where to bring the material and whom to call there. The only address form in the shop: checkout, and saved addresses.
@@ -22,7 +21,7 @@ export default function AddressForm({ form, district, submitLabel, saving, error
         <AuthField label="Full name" autoComplete="name" autoCapitalize="words" maxLength={60} placeholder="e.g. Ramesh Kumar" {...field("fullName")} />
         <AuthField
           label="Mobile number" prefix="+91" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit mobile number"
-          {...field("phone")} onChange={(e) => set("phone", digits(e.target.value, 10))}
+          {...field("phone")} onChange={(e) => set("phone", tenDigits(e.target.value))}
         />
       </div>
       <AuthField
@@ -34,7 +33,7 @@ export default function AddressForm({ form, district, submitLabel, saving, error
         <AuthField label="District" type="text" readOnly value={district} tabIndex={-1} />
         <AuthField
           label="Pincode" type="text" inputMode="numeric" autoComplete="postal-code" placeholder="6 digits"
-          {...field("pincode")} onChange={(e) => set("pincode", digits(e.target.value, 6))}
+          {...field("pincode")} onChange={(e) => set("pincode", e.target.value.replace(/\D/g, "").slice(0, 6))}
         />
       </div>
       {children}

@@ -1,8 +1,8 @@
 import { addressProblems } from "../../utils/addressCheck";
+import tenDigits from "../../utils/tenDigits";
 import useCheckedForm from "../ui/useCheckedForm";
 
 // Saved numbers may start with +91 or 0; the form shows and sends the ten digits
-const tenDigits = (phone) => String(phone || "").replace(/\D/g, "").slice(-10);
 const fresh = (from) => ({ fullName: from.fullName || "", phone: tenDigits(from.phone), line: from.line || "", pincode: from.pincode || "", isDefault: Boolean(from.isDefault) });
 
 /**

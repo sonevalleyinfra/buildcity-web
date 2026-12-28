@@ -55,6 +55,21 @@ test("a material nobody can order here is left off the board", () => {
   assert.deepEqual(todaysRates(undefined, null, null), []);
 });
 
+test("a pack or tin the shop hasn't enough for sets no rate", () => {
+  const row = (product) => todaysRates([product], varanasi, mart).map((r) => [r.rate, r.min]);
+  const bags = (stockQty) => cement("Packs", 380, { stockQty, ...packs([10, 3650], [100, 34000]) });
+  assert.deepEqual(row(bags(400)), [[340, "100 bags"]]);
+  assert.deepEqual(row(bags(30)), [[365, "10 bags"]]);
+  assert.deepEqual(row(bags(5)), []); // not enough for any pack
+  const tins = (stockQty) => paint("Tins", 400, { stockQty, paint: { sizes: [{ ml: 1000, price: 400, mrp: 450, active: true }, { ml: 20000, price: 6800, mrp: 7000, active: true }] } });
+  assert.deepEqual(row(tins(40)), [[340, "20 L tin"]]);
+  assert.deepEqual(row(tins(10)), [[400, "1 L tin"]]);
+  // An older paint has one price and counts its stock in tins
+  assert.deepEqual(row(paint("One tin", 4200, { unit: "20 Litre Bucket", stockQty: 3 })), [[210, "20 L tin"]]);
+  // Sand is not counted at all
+  assert.deepEqual(row(loose("Ganga Sand", "Sand", { 1: 52 }, { stockQty: 0 })), [[52, "100 CFT"]]);
+});
+
 test("only like is compared with like", () => {
   // A pouch of white cement is cheap because it holds 1 kg, not 50
   const [row] = todaysRates([cement("White", 225, { unit: "1kg Pouch" }), cement("Forty", 200, { unit: "40 kg Bag" }), cement("Plain bag", 380, { unit: "Bag" }), cement("Grey", 390)], varanasi, mart);

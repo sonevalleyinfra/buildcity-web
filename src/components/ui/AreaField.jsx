@@ -10,11 +10,11 @@ export default function AreaField({ label, value, problem, hint, onChange }) {
       <label htmlFor={`${id}-input`} className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
       <span className={`${BOX} max-w-[15rem] pl-3 pr-3 ${problem ? "ring-rose-500" : ""}`}>
         <input
-          id={`${id}-input`} type="text" inputMode="numeric" autoComplete="off" value={text} placeholder="0" onFocus={(e) => e.target.select()}
+          id={`${id}-input`} type="text" inputMode="decimal" autoComplete="off" value={text} placeholder="0" onFocus={(e) => e.target.select()}
           onChange={(e) => {
-            const next = cleanNumber(e.target.value, true);
+            const next = cleanNumber(e.target.value);
             setText(next);
-            onChange(next === "" ? "" : Number(next));
+            onChange(next === "" ? "" : Number(next) || 0);
           }}
           aria-invalid={Boolean(problem)} aria-describedby={problem || hint ? id : undefined} className={INPUT}
         />

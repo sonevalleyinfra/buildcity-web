@@ -163,6 +163,7 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
     // The suggested sub-categories shown for an empty category are not saved ones
     set.subCategories((prev) => [...prev.filter((s) => s.categoryId !== categoryId || s.name.toLowerCase() !== saved.name.toLowerCase()), saved]);
     refresh();
+    return saved;
   };
   const removeSubCategory = async (id) => {
     await saveToServer("DELETE", `/api/v1/subcategories/${idOf(id)}`);

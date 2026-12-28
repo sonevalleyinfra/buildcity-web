@@ -93,6 +93,12 @@ const SUBCATEGORY_RULES = {
   ],
 };
 
+// The admin may also call "Sand & Gitti" by these names
+for (const name of ["sand & aggregate", "sand & aggregates"]) {
+  DEFAULT_SUBCATEGORIES[name] = DEFAULT_SUBCATEGORIES["sand & gitti"];
+  SUBCATEGORY_RULES[name] = SUBCATEGORY_RULES["sand & gitti"];
+}
+
 function normalizeCatKey(categoryName) {
   return String(categoryName || "").toLowerCase().trim();
 }

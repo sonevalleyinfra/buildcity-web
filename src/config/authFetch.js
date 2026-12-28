@@ -1,4 +1,5 @@
 import { API_BASE_URL, BACKEND_DIRECT_URL, WEB_URL } from "./api";
+import { loginPathAt } from "../utils/loginPath";
 import { Capacitor } from "@capacitor/core";
 import { createRequestIds } from "../utils/requestId";
 
@@ -189,7 +190,7 @@ export const authFetch = async (path, options = {}) => {
          window.location.pathname.startsWith("/vendor") ||
          window.location.pathname.startsWith("/dr"))
       ) {
-        window.location.href = window.location.pathname.startsWith("/vendor") ? "/vendor/login" : "/login";
+        window.location.href = loginPathAt(window.location.pathname);
       }
     }
   }

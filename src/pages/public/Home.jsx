@@ -22,6 +22,7 @@ import { lowestPackRate } from "../../utils/productPacks";
 import { lowestSize } from "../../utils/steelPricing";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import { LoginLink } from "../../components/auth/LoginLink";
 import CatalogRetry from "../../components/CatalogRetry";
 import {
   ArrowRightIcon,
@@ -228,7 +229,7 @@ export default function Home() {
   };
 
   return (
-    <div data-storefront className="min-h-screen bg-[#F8FAFC] font-sans w-full max-w-full overflow-x-clip">
+    <div data-storefront className="min-h-screen bg-surface w-full max-w-full overflow-x-clip">
       {/* Desktop screen ke liye navbar */}
       <div className="hidden lg:block">
         <Navbar />
@@ -237,10 +238,10 @@ export default function Home() {
       {/* Mobile screen ke liye sticky top header */}
       <div className="lg:hidden sticky top-0 z-30 w-full max-w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         {/* Header row jisme logo, location picker aur login button hai */}
-        <div className="px-3 pt-2 pb-1.5 flex items-center justify-between gap-2 w-full max-w-full">
+        <div className="px-4 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 w-full max-w-full">
           {/* Logo aur live district selector */}
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <Link to="/" className="active:scale-95 transition-transform shrink-0 flex items-center">
+            <Link to="/" className="active:scale-[0.98] transition-transform shrink-0 flex items-center">
               <Logo size="sm" hideSubtitle={true} />
             </Link>
 
@@ -263,12 +264,9 @@ export default function Home() {
           {/* Right side login aur notification button */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!user && (
-              <Link
-                to="/login"
-                className="inline-flex h-9 items-center rounded-xl bg-navy-950 px-3.5 text-[13px] font-semibold text-white active:scale-[0.97] transition-transform shrink-0"
-              >
+              <LoginLink className="inline-flex h-9 items-center rounded-xl bg-navy-950 px-3 text-[13px] font-semibold text-white active:scale-[0.97] transition-transform shrink-0">
                 Log in
-              </Link>
+              </LoginLink>
             )}
 
             <NotificationPanel className="relative flex h-10 w-10 items-center justify-center rounded-xl text-navy-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0" />
@@ -276,7 +274,7 @@ export default function Home() {
         </div>
 
         {/* Search bar input box */}
-        <form onSubmit={handleSearch} className="px-3 pb-2.5">
+        <form onSubmit={handleSearch} className="px-4 sm:px-6 pb-3">
           <div className="w-full flex items-center gap-2.5 bg-slate-100 rounded-xl px-3.5 border border-transparent focus-within:border-brand-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(234,88,12,0.10)] transition-[border-color,background-color,box-shadow] duration-150 h-11">
             <SearchIcon className="h-[18px] w-[18px] shrink-0 text-slate-500" />
             <input
@@ -296,7 +294,7 @@ export default function Home() {
         </form>
       </div>
 
-      <main className={`bc-fade-in max-w-6xl mx-auto px-4 pt-4 sm:pt-6 space-y-7 sm:space-y-9 ${
+      <main className={`bc-fade-in max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-8 sm:space-y-10 ${
         Capacitor.isNativePlatform() ? "pb-24" : "pb-10"
       }`}>
         {/* 1. Hero banner slider (touch aur drag support ke saath) */}
@@ -323,7 +321,13 @@ export default function Home() {
                 }}
               >
                 {/* Banner image aur category ka link */}
-                <Link to={b.targetUrl || b.link || "/categories"} className="block w-full h-full relative group">
+                <Link to={b.targetUrl || b.link || "/categories"} className="block w-full h-full relative group bg-navy-950">
+                  <div aria-hidden="true" className="absolute inset-0 flex flex-col justify-center gap-1 px-5 sm:gap-3 sm:px-12">
+                    <span className="max-w-[16rem] text-lg font-semibold leading-tight tracking-tight text-white sm:max-w-md sm:text-4xl">
+                      Building material, delivered to your site
+                    </span>
+                    <span className="text-xs text-slate-300 sm:text-base">Cement, steel, paint and more. Cash on delivery.</span>
+                  </div>
                   <img
                     src={cldImage(b.imageUrl || b.img, 1280)}
                     srcSet={cldSrcSet(b.imageUrl || b.img, BANNER_WIDTHS)}
@@ -331,11 +335,17 @@ export default function Home() {
                     alt={b.tag || b.title || "Hero Banner"}
                     fetchPriority={i === 0 ? "high" : "low"}
                     decoding="async"
-                    className="w-full h-full object-cover object-center group-hover:scale-[1.015] transition-transform duration-700 ease-out"
+                    className="relative w-full h-full object-cover object-center group-hover:scale-[1.015] transition-transform duration-700 ease-out"
                     onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.removeAttribute("srcset");
-                      e.currentTarget.src = cldImage(FALLBACK_BANNER, 1280);
+                      const img = e.currentTarget;
+                      if (img.dataset.fallback) {
+                        // Neither picture loads: show the plain text banner behind it
+                        img.style.visibility = "hidden";
+                        return;
+                      }
+                      img.dataset.fallback = "1";
+                      img.removeAttribute("srcset");
+                      img.src = cldImage(FALLBACK_BANNER, 1280);
                     }}
                   />
                   {/* Hover karne par halka sa brightness effect */}
@@ -346,19 +356,19 @@ export default function Home() {
                     <div className="absolute inset-x-0 bottom-0 px-3 py-2.5 sm:px-6 sm:py-3.5 bg-gradient-to-t from-black/80 via-black/35 to-transparent flex items-center justify-between gap-2 z-10 pointer-events-none">
                       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
                         {b.tag?.trim() && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-brand-600 text-white font-black text-[9px] sm:text-xs uppercase tracking-wider shadow-md shrink-0 border border-brand-500/60">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-md bg-brand-600 text-white font-semibold text-[11px] sm:text-xs shrink-0">
                             <span className="leading-none">{b.tag.trim()}</span>
                           </span>
                         )}
                         {b.title?.trim() && (
-                          <p className="text-white font-black text-xs sm:text-base md:text-lg drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] truncate max-w-[140px] sm:max-w-xs md:max-w-md leading-tight">
+                          <p className="text-white font-semibold text-xs sm:text-base md:text-lg truncate max-w-[140px] sm:max-w-xs md:max-w-md leading-tight">
                             {b.title.trim()}
                           </p>
                         )}
                       </div>
 
-                      <span className="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-white/95 hover:bg-white text-slate-950 font-black text-[10px] sm:text-xs shadow-md shrink-0 pointer-events-auto group-hover:bg-brand-600 group-hover:text-white transition-all active:scale-95">
-                        <span>{(b.tag || b.title || "").toLowerCase().includes("book") ? "Book Now" : "Explore"}</span>
+                      <span className="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-white text-navy-950 font-semibold text-xs sm:text-sm shrink-0 pointer-events-auto transition-colors hover:bg-slate-100">
+                        <span>{(b.tag || b.title || "").toLowerCase().includes("book") ? "Book now" : "Explore"}</span>
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="shrink-0 transition-transform group-hover:translate-x-0.5">
                           <path d="m9 18 6-6-6-6" />
                         </svg>
@@ -377,7 +387,7 @@ export default function Home() {
                 prevSlide();
               }}
               aria-label="Previous slide"
-              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-navy-950 items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 active:scale-90 shadow-md border border-white/60 cursor-pointer"
+              className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-navy-950 items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 active:scale-[0.98] shadow-md border border-white/60 cursor-pointer"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m15 18-6-6 6-6" />
@@ -390,7 +400,7 @@ export default function Home() {
                 nextSlide();
               }}
               aria-label="Next slide"
-              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-navy-950 items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 active:scale-90 shadow-md border border-white/60 cursor-pointer"
+              className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-navy-950 items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 active:scale-[0.98] shadow-md border border-white/60 cursor-pointer"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m9 18 6-6-6-6" />
@@ -421,7 +431,7 @@ export default function Home() {
           <SectionHeader title="Top brands" linkTo="/categories" />
 
           {/* Always one line. On a wide desktop 14 brands fit; more than that scroll sideways. */}
-          <div className="flex gap-3.5 sm:gap-5 lg:gap-2 overflow-x-auto pt-1 pb-2 no-scrollbar scroll-smooth px-1">
+          <div className="flex gap-3 sm:gap-4 lg:gap-2 overflow-x-auto pt-1 no-scrollbar scroll-smooth px-px">
             {topBrands.map((b) => (
               <Link
                 key={b.name}
@@ -439,7 +449,7 @@ export default function Home() {
                     <span className="text-lg font-semibold text-navy-950">{b.name.slice(0, 2).toUpperCase()}</span>
                   )}
                 </span>
-                <span className={`mt-1.5 line-clamp-2 text-xs font-medium leading-tight ${b.available ? "text-slate-700 group-hover:text-navy-950" : "text-slate-500"}`}>
+                <span className={`mt-2 line-clamp-2 text-xs font-medium leading-tight ${b.available ? "text-slate-700 group-hover:text-navy-950" : "text-slate-500"}`}>
                   {b.name}
                 </span>
                 {!b.available && <span className="mt-0.5 text-[11px] leading-tight text-slate-400">Soon</span>}
@@ -452,21 +462,16 @@ export default function Home() {
         <section className="space-y-3">
           <SectionHeader title="Construction services" linkTo="/services" />
 
-          <div className="flex overflow-x-auto lg:grid lg:grid-cols-8 gap-2.5 sm:gap-3.5 pb-1 no-scrollbar scroll-smooth">
+          <div className="flex overflow-x-auto lg:grid lg:grid-cols-8 gap-3 p-px pb-1 no-scrollbar scroll-smooth">
             {constructionServices.map((s) => (
               <Link
                 key={s.id}
                 to={`/services/${s.id}`}
-                className="w-[96px] sm:w-28 lg:w-auto shrink-0 lg:shrink rounded-2xl p-2.5 flex flex-col items-center justify-between ring-1 ring-slate-200/80 hover:ring-slate-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35)] active:scale-[0.97] transition-[transform,box-shadow] duration-200 group min-h-[118px] sm:min-h-[135px] cursor-pointer select-none text-center"
-                style={{ backgroundColor: s.cardBg || s.bg || "#F8FAFC" }}
+                className="w-[104px] sm:w-28 lg:w-auto shrink-0 lg:shrink rounded-2xl bg-white p-3 flex flex-col items-center justify-between ring-1 ring-slate-200/80 hover:ring-slate-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35)] active:scale-[0.97] transition-[transform,box-shadow] duration-200 group min-h-[118px] sm:min-h-[135px] cursor-pointer select-none text-center"
               >
                 <div className="w-full flex-1 flex items-center justify-center py-1">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] flex items-center justify-center p-1.5 overflow-hidden">
-                    {renderServiceLogo(s.id, "w-8 h-8 sm:w-9 sm:h-9 group-hover:scale-105 transition-transform duration-200") || (
-                      <span className="text-2xl sm:text-3xl select-none">
-                        {s.icon}
-                      </span>
-                    )}
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
+                    {renderServiceLogo(s.id, "w-7 h-7 sm:w-8 sm:h-8")}
                   </div>
                 </div>
                 <div className="text-center w-full pt-1">
@@ -498,7 +503,7 @@ export default function Home() {
           />
 
           {productsLoading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3 lg:gap-4" aria-busy="true" aria-label="Loading products">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4" aria-busy="true" aria-label="Loading products">
               {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                 <div key={n} className="rounded-2xl bg-white p-2.5 ring-1 ring-slate-200/80">
                   <div className="bc-skeleton aspect-square w-full rounded-xl" />
@@ -520,7 +525,7 @@ export default function Home() {
               />
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3 lg:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
               {liveDisplayProducts.slice(0, 12).map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
@@ -533,7 +538,7 @@ export default function Home() {
         {bestDiscount > 0 && (
           <section className="bg-navy-950 rounded-2xl p-4 sm:p-6 text-white relative overflow-hidden flex items-center justify-between gap-4">
             <div className="min-w-0 z-10">
-              <h3 className="text-base sm:text-lg font-semibold leading-tight">Exclusive deals</h3>
+              <h2 className="text-base sm:text-lg font-semibold leading-tight">Offers on material</h2>
               <p className="text-sm text-slate-300 mt-1 mb-3.5">
                 Up to {bestDiscount}% off MRP on selected products
               </p>
@@ -541,24 +546,17 @@ export default function Home() {
                 to="/categories"
                 className="bg-white hover:bg-slate-100 text-navy-950 font-semibold text-sm h-10 px-4 rounded-xl active:scale-[0.98] transition-colors inline-flex items-center gap-1.5"
               >
-                Explore offers
+                See offers
                 <ArrowRightIcon className="h-4 w-4" />
               </Link>
             </div>
 
-            {/* Offer image (wider screens) aur discount badge */}
-            <div className="flex shrink-0 items-center gap-2">
-              <img
-                src="/categories/cement.png"
-                alt=""
-                loading="lazy"
-                className="hidden sm:block w-20 h-20 object-cover rounded-xl ring-1 ring-white/15"
-              />
-              <div className="flex w-14 h-14 rounded-full bg-brand-600 text-white flex-col items-center justify-center leading-none shrink-0">
-                <span className="text-[10px] font-medium">up to</span>
-                <span className="text-base font-bold tabular-nums">{bestDiscount}%</span>
-              </div>
-            </div>
+            <img
+              src="/categories/cement.png"
+              alt=""
+              loading="lazy"
+              className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24"
+            />
           </section>
         )}
       </main>

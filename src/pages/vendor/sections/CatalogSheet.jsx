@@ -161,7 +161,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
                         placeholder="Price"
                         value={pack.price !== undefined ? pack.price : ""}
                         onChange={(e) => onPackPriceChange(idx, e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-xs border border-slate-200 rounded-md font-bold text-slate-900 focus:border-brand-500 outline-none"
+                        className="w-full px-2 py-1 bg-white text-xs border border-slate-200 rounded-md font-semibold text-slate-900 focus:border-brand-500 outline-none"
                       />
                     </div>
                     <div>
@@ -172,7 +172,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
                         placeholder="Stock"
                         value={pack.stock !== undefined ? pack.stock : ""}
                         onChange={(e) => onPackStockChange(idx, e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-xs border border-slate-200 rounded-md font-bold text-slate-900 focus:border-brand-500 outline-none"
+                        className="w-full px-2 py-1 bg-white text-xs border border-slate-200 rounded-md font-semibold text-slate-900 focus:border-brand-500 outline-none"
                       />
                     </div>
                   </div>

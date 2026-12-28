@@ -208,9 +208,9 @@ test("admin: status and actions are on screen at 360 and 1280 px, and the passbo
   await expect(alertOf(page)).toContainText("can't be more than 100%");
   await closeAlert(page);
 
-  // A session that is no longer valid leads to the partner sign-in, not the customer one
+  // A session that is no longer valid leads to the admin sign-in, not the customer one
   await page.evaluate(() => localStorage.setItem("buildcity_token", "expired"));
   await page.reload();
-  await expect(page).toHaveURL(/\/vendor\/login$/);
-  await expect(page.getByRole("heading", { name: "Partner sign in" })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.getByRole("heading", { name: "Admin sign in" })).toBeVisible();
 });

@@ -51,7 +51,7 @@ export default function CustomersTab() {
               fetchCloudData();
               showAlert({ title: "Refreshing", message: "Loading the latest customer accounts and addresses.", type: "info" });
             }}
-            className="bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-brand-200 shadow-2xs active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+            className="bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs px-3.5 py-2 rounded-xl border border-brand-200 shadow-2xs active:scale-[0.98] transition-all cursor-pointer flex items-center gap-1.5"
           >
             <RefreshIcon className="h-4 w-4" /> Refresh
           </button>
@@ -78,7 +78,7 @@ export default function CustomersTab() {
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"><SearchIcon className="h-[1em] w-[1em]" /></span>
           <input
             type="text"
-            placeholder="Search customer by name, mobile phone, address, city, or pincode..."
+            placeholder="Search name, phone or address"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-slate-50 text-xs font-medium border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 outline-none focus:border-brand-500 focus:bg-white transition-all"
@@ -118,19 +118,19 @@ export default function CustomersTab() {
                           </div>
                         </div>
                       </td>
-                      <td className="p-3.5 font-bold text-slate-800 font-mono" data-label="Mobile">
+                      <td className="p-3.5 font-semibold text-slate-800 font-mono" data-label="Mobile">
                         {u.phone}
                       </td>
                       <td className="p-3.5 max-w-xs" data-label="Address">
                         <div className="flex items-start gap-1.5 text-xs text-navy-900 font-medium leading-snug">
                           <span className="text-sm shrink-0"><PinIcon className="h-[1em] w-[1em]" /></span>
-                          <span className={!address ? "text-slate-400 italic" : "font-bold text-slate-800"}>
+                          <span className={!address ? "text-slate-400 italic" : "font-semibold text-slate-800"}>
                             {address || "No address yet"}
                           </span>
                         </div>
                       </td>
                       <td className="p-3.5" data-label="Orders">
-                        <div className="flex items-center gap-2 text-[11px] font-bold">
+                        <div className="flex items-center gap-2 text-[11px] font-semibold">
                           <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded border border-emerald-200">
                             {orderCount} {orderCount === 1 ? "order" : "orders"}
                           </span>
@@ -143,7 +143,7 @@ export default function CustomersTab() {
                         <div className="flex items-center justify-end gap-2">
                           <a
                             href={`tel:${u.phone}`}
-                            className="inline-flex items-center gap-1 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-[11px] px-2.5 py-1.5 rounded-lg border border-brand-200 transition-colors"
+                            className="inline-flex items-center gap-1 bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-[11px] px-2.5 py-1.5 rounded-lg border border-brand-200 transition-colors"
                           >
                             Call
                           </a>
@@ -151,7 +151,7 @@ export default function CustomersTab() {
                             type="button"
                             disabled={busy === u.id}
                             onClick={() => askDelete(u)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
                           >
                             {busy === u.id ? (
                               <>

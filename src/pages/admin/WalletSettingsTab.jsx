@@ -256,17 +256,17 @@ export default function WalletSettingsTab() {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-gradient-to-r from-navy-950 via-slate-900 to-[#0A1A3A] rounded-2xl p-4 sm:p-6 text-white shadow-md border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white">
+          <div className="flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-navy-950">
               Wallet & rewards
             </h2>
             <span
               className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
                 form.referralEnabled || form.cashbackEnabled
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                  : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-slate-100 text-slate-600"
               }`}
             >
               {form.referralEnabled || form.cashbackEnabled ? "Active" : "Paused"}
@@ -277,7 +277,7 @@ export default function WalletSettingsTab() {
         <button
           onClick={handleSaveSettings}
           disabled={saving}
-          className="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm shadow-md active:scale-[0.98] transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+          className="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
         >
           {saving ? (
             <>
@@ -299,7 +299,7 @@ export default function WalletSettingsTab() {
       </div>
 
       {saveSuccess && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl flex items-center justify-between text-xs sm:text-sm font-bold shadow-2xs">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl flex items-center justify-between text-xs sm:text-sm font-semibold shadow-2xs">
           <div className="flex items-center gap-2">
             <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
@@ -338,7 +338,7 @@ export default function WalletSettingsTab() {
           </p>
           <div className="mt-3">
             <span
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
                 form.referralEnabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"
               }`}
             >
@@ -371,8 +371,8 @@ export default function WalletSettingsTab() {
           </p>
           <div className="mt-3">
             <span
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                form.cashbackEnabled ? "bg-blue-100 text-blue-800" : "bg-slate-200 text-slate-600"
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                form.cashbackEnabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"
               }`}
             >
               {form.cashbackEnabled ? "On" : "Paused"}
@@ -404,8 +404,8 @@ export default function WalletSettingsTab() {
           </p>
           <div className="mt-3">
             <span
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                form.walletRedeemEnabled ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-600"
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                form.walletRedeemEnabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"
               }`}
             >
               {form.walletRedeemEnabled ? "On" : "Off"}
@@ -423,7 +423,7 @@ export default function WalletSettingsTab() {
               <h3 className="text-sm font-semibold text-navy-950">Order Cashback Configuration</h3>
               <p className="text-[11px] text-slate-500">Calculated strictly on net materials price</p>
             </div>
-            <span className="text-[11px] font-bold text-slate-400">Delivered Orders Only</span>
+            <span className="text-[11px] font-semibold text-slate-400">Delivered Orders Only</span>
           </div>
 
           <div className="space-y-3.5 text-xs">
@@ -457,7 +457,7 @@ export default function WalletSettingsTab() {
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                 />
-                <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">
+                <span className="absolute right-3 top-2 text-xs font-semibold text-slate-400">
                   %
                 </span>
               </div>
@@ -485,7 +485,7 @@ export default function WalletSettingsTab() {
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                 />
-                <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">₹</span>
+                <span className="absolute right-3 top-2 text-xs font-semibold text-slate-400">₹</span>
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
                 {Number(form.minOrderForCashback) > 0 ? `Orders below ₹${Number(form.minOrderForCashback).toLocaleString("en-IN")} will receive ₹0 cashback.` : "No minimum order restriction applied."}
@@ -511,7 +511,7 @@ export default function WalletSettingsTab() {
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                 />
-                <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">₹</span>
+                <span className="absolute right-3 top-2 text-xs font-semibold text-slate-400">₹</span>
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
                 Protects margin on bulk orders {Number(form.maxCashbackCap) > 0 ? `(e.g. ₹1,00,000 order gets capped at ₹${Number(form.maxCashbackCap).toLocaleString("en-IN")})` : "(No cap applied)"}.
@@ -520,7 +520,7 @@ export default function WalletSettingsTab() {
 
             {/* Live Calculation Example */}
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-[11px] space-y-1">
-              <span className="font-bold text-navy-950 block">Live Calculator Example:</span>
+              <span className="font-semibold text-navy-950 block">Live Calculator Example:</span>
               <p className="text-slate-600">
                 If a customer orders materials worth <strong className="text-navy-900">₹{previewOrderAmount.toLocaleString("en-IN")}</strong>, their wallet gets{" "}
                 <strong className="text-emerald-700 font-semibold">₹{calculatedCashback.toLocaleString("en-IN")}</strong>. The delivery fee is not counted.
@@ -538,7 +538,7 @@ export default function WalletSettingsTab() {
                 <h3 className="text-sm font-semibold text-navy-950">Referral Reward Payouts</h3>
                 <p className="text-[11px] text-slate-500">Lifetime commission on all qualifying orders</p>
               </div>
-              <span className="text-[11px] font-bold text-slate-400">Lifetime Commission</span>
+              <span className="text-[11px] font-semibold text-slate-400">Lifetime Commission</span>
             </div>
 
             <div className="space-y-3.5 text-xs">
@@ -572,7 +572,7 @@ export default function WalletSettingsTab() {
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                   />
-                  <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">
+                  <span className="absolute right-3 top-2 text-xs font-semibold text-slate-400">
                     %
                   </span>
                 </div>
@@ -593,11 +593,11 @@ export default function WalletSettingsTab() {
                 <div className="bg-white rounded-lg p-2.5 border border-slate-200/90 space-y-1">
                   <div className="flex justify-between text-slate-500 text-[11px]">
                     <span>Sample Net Materials Order:</span>
-                    <strong className="text-navy-900 font-bold">₹1,00,000</strong>
+                    <strong className="text-navy-900 font-semibold">₹1,00,000</strong>
                   </div>
                   <div className="flex justify-between text-slate-500 text-[11px]">
                     <span>Commission Rate:</span>
-                    <strong className="text-navy-900 font-bold">{Number(form.referrerReward || 0)}%</strong>
+                    <strong className="text-navy-900 font-semibold">{Number(form.referrerReward || 0)}%</strong>
                   </div>
                   <div className="flex justify-between text-navy-950 font-semibold text-xs pt-1 border-t border-slate-100">
                     <span>The referrer gets:</span>
@@ -626,7 +626,7 @@ export default function WalletSettingsTab() {
               <div>
                 <h3 className="text-sm font-semibold text-navy-950">Checkout Redemption Limits</h3>
               </div>
-              <span className="text-[11px] font-bold text-slate-400">Anti-Abuse Cap</span>
+              <span className="text-[11px] font-semibold text-slate-400">Anti-Abuse Cap</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -649,7 +649,7 @@ export default function WalletSettingsTab() {
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                   />
-                  <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">%</span>
+                  <span className="absolute right-3 top-2 text-xs font-semibold text-slate-400">%</span>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">Max % of bill paid via wallet.</p>
               </div>
@@ -672,7 +672,7 @@ export default function WalletSettingsTab() {
                     }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                   />
-                  <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">₹</span>
+                  <span className="absolute right-3 top-2 text-xs font-semibold text-slate-400">₹</span>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">Most a customer can use on one order.</p>
               </div>
@@ -687,7 +687,7 @@ export default function WalletSettingsTab() {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-semibold text-navy-950">Customer Wallet Inspector</h3>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                 {walletUsers.length} total
               </span>
             </div>
@@ -706,7 +706,7 @@ export default function WalletSettingsTab() {
             />
             <button
               type="submit"
-              className="bg-navy-900 text-white font-bold text-xs px-3 py-1.5 rounded-xl hover:bg-navy-800 transition-colors"
+              className="bg-brand-600 text-white font-semibold text-xs px-3 py-1.5 rounded-xl hover:bg-brand-700 transition-colors"
             >
               Search
             </button>
@@ -717,7 +717,7 @@ export default function WalletSettingsTab() {
         <div className="max-h-[440px] overflow-y-auto overflow-x-auto rounded-xl border border-slate-200/80">
           <table className="admin-table w-full text-left text-xs">
             <thead className="sticky top-0 bg-slate-50 z-10 shadow-2xs">
-              <tr className="border-b border-slate-200 text-slate-500 font-bold text-[11px]">
+              <tr className="border-b border-slate-200 text-slate-500 font-semibold text-[11px]">
                 <th className="whitespace-nowrap py-2.5 px-3">Customer</th>
                 <th className="whitespace-nowrap py-2.5 px-3">Phone</th>
                 <th className="whitespace-nowrap py-2.5 px-3">Referral Code</th>
@@ -736,7 +736,7 @@ export default function WalletSettingsTab() {
               ) : (
                 walletUsers.slice(0, visibleWalletUsersCount).map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3 font-bold text-navy-950">{u.name || "Customer"}</td>
+                    <td className="py-3 px-3 font-semibold text-navy-950">{u.name || "Customer"}</td>
                     <td className="py-3 px-3 font-mono text-slate-600" data-label="Phone">{u.phone}</td>
                     <td className="py-3 px-3 font-mono font-semibold text-brand-600" data-label="Referral code">
                       {u.referralCode || "—"}
@@ -752,7 +752,7 @@ export default function WalletSettingsTab() {
                           <button
                             type="button"
                             onClick={() => handleOpenReferralModal(u)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer active:scale-95 ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer active:scale-[0.98] ${
                               isLinked
                                 ? "bg-brand-50 hover:bg-brand-100/90 text-brand-700 border-brand-200/90 shadow-2xs"
                                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
@@ -778,7 +778,7 @@ export default function WalletSettingsTab() {
                       <button
                         type="button"
                         onClick={() => handleOpenWalletHistoryModal(u)}
-                        className="group inline-flex items-center gap-1.5 font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100/90 px-2.5 py-1 rounded-lg border border-emerald-200/80 transition-all cursor-pointer shadow-2xs active:scale-95 text-xs"
+                        className="group inline-flex items-center gap-1.5 font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100/90 px-2.5 py-1 rounded-lg border border-emerald-200/80 transition-all cursor-pointer shadow-2xs active:scale-[0.98] text-xs"
                         title="Click to view full wallet passbook & transactions"
                       >
                         <span>₹{Number(u.walletBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
@@ -788,7 +788,7 @@ export default function WalletSettingsTab() {
                     <td className="py-3 px-3 text-right">
                       <button
                         onClick={() => handleOpenAdjust(u)}
-                        className="bg-slate-100 hover:bg-slate-200 text-navy-950 font-bold text-[11px] px-2.5 py-1 rounded-lg border border-slate-200 transition-colors active:scale-95"
+                        className="bg-slate-100 hover:bg-slate-200 text-navy-950 font-semibold text-[11px] px-2.5 py-1 rounded-lg border border-slate-200 transition-colors active:scale-[0.98]"
                       >
                         Adjust
                       </button>
@@ -810,7 +810,7 @@ export default function WalletSettingsTab() {
               <button
                 type="button"
                 onClick={() => setVisibleWalletUsersCount((prev) => prev + 10)}
-                className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-950 font-semibold text-xs border border-slate-200 transition-all active:scale-95 cursor-pointer shadow-2xs"
+                className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-950 font-semibold text-xs border border-slate-200 transition-all active:scale-[0.98] cursor-pointer shadow-2xs"
               >
                 Load More Customers (+10)
               </button>
@@ -834,7 +834,7 @@ export default function WalletSettingsTab() {
               </div>
               <button
                 onClick={() => setAdjustModal({ ...adjustModal, open: false })}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                className="text-slate-400 hover:text-slate-600 text-sm font-semibold"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -849,24 +849,24 @@ export default function WalletSettingsTab() {
                   <button
                     type="button"
                     onClick={() => setAdjustModal({ ...adjustModal, action: "CREDIT" })}
-                    className={`py-2 rounded-xl font-bold border transition-all ${
+                    className={`py-2 rounded-xl font-semibold border transition-all ${
                       adjustModal.action === "CREDIT"
                         ? "bg-emerald-600 text-white border-emerald-600"
                         : "bg-slate-50 text-slate-700 border-slate-200"
                     }`}
                   >
-                    + Credit Cash
+                    Credit
                   </button>
                   <button
                     type="button"
                     onClick={() => setAdjustModal({ ...adjustModal, action: "DEBIT" })}
-                    className={`py-2 rounded-xl font-bold border transition-all ${
+                    className={`py-2 rounded-xl font-semibold border transition-all ${
                       adjustModal.action === "DEBIT"
                         ? "bg-rose-600 text-white border-rose-600"
                         : "bg-slate-50 text-slate-700 border-slate-200"
                     }`}
                   >
-                    - Deduct Cash
+                    Deduct
                   </button>
                 </div>
               </div>
@@ -882,7 +882,7 @@ export default function WalletSettingsTab() {
                   placeholder="e.g. 100"
                   value={adjustModal.amount}
                   onChange={(e) => setAdjustModal({ ...adjustModal, amount: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-navy-950 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
 
@@ -904,14 +904,14 @@ export default function WalletSettingsTab() {
                 <button
                   type="button"
                   onClick={() => setAdjustModal({ ...adjustModal, open: false })}
-                  className="px-3 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+                  className="px-3 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={adjustModal.submitting}
-                  className="px-4 py-2 rounded-xl font-bold text-white bg-navy-950 hover:bg-navy-900 transition-colors shadow-xs disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors shadow-xs disabled:opacity-50"
                 >
                   {adjustModal.submitting ? "Processing..." : "Confirm Adjustment"}
                 </button>
@@ -935,13 +935,13 @@ export default function WalletSettingsTab() {
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-semibold text-navy-950">Referral Network Connections</h3>
                     {referralModal.loading && (
-                      <span className="text-[11px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">
+                      <span className="text-[11px] font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">
                         Syncing...
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Viewing connections for <span className="font-bold text-navy-950">{referralModal.user?.name || "Customer"}</span> ({referralModal.user?.phone})
+                    Viewing connections for <span className="font-semibold text-navy-950">{referralModal.user?.name || "Customer"}</span> ({referralModal.user?.phone})
                   </p>
                 </div>
               </div>
@@ -956,11 +956,11 @@ export default function WalletSettingsTab() {
             </div>
 
             {/* User Referral Card Summary */}
-            <div className="bg-gradient-to-r from-slate-900 via-navy-950 to-slate-900 rounded-xl p-3.5 text-white flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+            <div className="bg-navy-950 rounded-xl p-3.5 text-white flex flex-wrap items-center justify-between gap-3 shadow-2xs">
               <div className="flex items-center gap-3">
                 <div className="text-2xl"><UserIcon className="h-[1em] w-[1em]" /></div>
                 <div>
-                  <div className="text-xs font-bold text-slate-300">Customer Referral Code</div>
+                  <div className="text-xs font-semibold text-slate-300">Customer Referral Code</div>
                   <div className="font-mono font-semibold text-amber-400 text-sm tracking-wider">
                     {referralModal.user?.referralCode || "NO CODE ASSIGNED"}
                   </div>
@@ -992,7 +992,7 @@ export default function WalletSettingsTab() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-navy-950 truncate">
+                        <span className="font-semibold text-sm text-navy-950 truncate">
                           {referralModal.network.referrer.name || "Account"}
                         </span>
                         <span className="text-[11px] font-semibold bg-brand-100 text-brand-800 px-1.5 py-0.2 rounded border border-brand-200">
@@ -1013,9 +1013,9 @@ export default function WalletSettingsTab() {
                         const target = walletUsers.find((w) => w.id === referralModal.network.referrer?.id);
                         if (target) handleOpenReferralModal(target);
                       }}
-                      className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-white hover:bg-slate-50 text-navy-950 border border-slate-200 transition-colors cursor-pointer shrink-0"
+                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-white hover:bg-slate-50 text-navy-950 border border-slate-200 transition-colors cursor-pointer shrink-0"
                     >
-                      Inspect Account →
+                      View account
                     </button>
                   )}
                 </div>
@@ -1023,7 +1023,7 @@ export default function WalletSettingsTab() {
                 <div className="p-3.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center gap-3 text-slate-600">
                   <span className="text-xl"><UserIcon className="h-[1em] w-[1em]" /></span>
                   <div>
-                    <div className="text-xs font-bold text-navy-950">Signed up without a referral</div>
+                    <div className="text-xs font-semibold text-navy-950">Signed up without a referral</div>
                     <div className="text-[11px] text-slate-500">
                       This customer did not use anyone's referral code.
                     </div>
@@ -1038,7 +1038,7 @@ export default function WalletSettingsTab() {
                 <span className="text-xs font-semibold text-slate-600">
                   2. Customers they referred
                 </span>
-                <span className="text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200">
+                <span className="text-[11px] font-semibold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200">
                   {referralModal.network?.referees?.length || 0} linked
                 </span>
               </div>
@@ -1056,7 +1056,7 @@ export default function WalletSettingsTab() {
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-navy-950 truncate">
+                            <span className="font-semibold text-xs text-navy-950 truncate">
                               {ref.name || "Customer"}
                             </span>
                             {ref.orderCount > 0 ? (
@@ -1082,7 +1082,7 @@ export default function WalletSettingsTab() {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/50">
+                        <span className="text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/50">
                           ₹{Number(ref.walletBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </span>
                         {walletUsers.some((w) => w.id === ref.id) && (
@@ -1092,9 +1092,9 @@ export default function WalletSettingsTab() {
                               const target = walletUsers.find((w) => w.id === ref.id);
                               if (target) handleOpenReferralModal(target);
                             }}
-                            className="px-2 py-1 text-[11px] font-bold rounded bg-slate-100 hover:bg-slate-200 text-navy-950 transition-colors cursor-pointer"
+                            className="px-2 py-1 text-[11px] font-semibold rounded bg-slate-100 hover:bg-slate-200 text-navy-950 transition-colors cursor-pointer"
                           >
-                            Inspect →
+                            View
                           </button>
                         )}
                       </div>
@@ -1104,7 +1104,7 @@ export default function WalletSettingsTab() {
               ) : (
                 <div className="p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center space-y-1">
                   <div className="text-xl"><MailIcon className="h-[1em] w-[1em]" /></div>
-                  <div className="text-xs font-bold text-slate-700">No linked customers</div>
+                  <div className="text-xs font-semibold text-slate-700">No linked customers</div>
                   <div className="text-[11px] text-slate-500">
                     No new customer has used this referral code ({referralModal.user?.referralCode || "N/A"}) yet.
                   </div>
@@ -1120,7 +1120,7 @@ export default function WalletSettingsTab() {
               <button
                 type="button"
                 onClick={() => setReferralModal({ ...referralModal, open: false })}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-navy-950 text-white hover:bg-navy-900 transition-colors cursor-pointer shadow-xs active:scale-95"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors cursor-pointer shadow-xs active:scale-[0.98]"
               >
                 Close Window
               </button>
@@ -1143,13 +1143,13 @@ export default function WalletSettingsTab() {
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-semibold text-navy-950">Customer Wallet Passbook & Ledger</h3>
                     {walletHistoryModal.loading && (
-                      <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                         Syncing...
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Account: <span className="font-bold text-navy-950">{walletHistoryModal.user?.name || "Customer"}</span> ({walletHistoryModal.user?.phone})
+                    Account: <span className="font-semibold text-navy-950">{walletHistoryModal.user?.name || "Customer"}</span> ({walletHistoryModal.user?.phone})
                   </p>
                 </div>
               </div>
@@ -1166,7 +1166,7 @@ export default function WalletSettingsTab() {
             {/* Wallet Stat Cards (3 Bento Boxes) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Card 1: Current Available Balance */}
-              <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-50 to-emerald-100/50 border border-emerald-200 shadow-2xs">
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 shadow-2xs">
                 <div className="text-[11px] font-semibold text-emerald-800">
                   Current Balance
                 </div>
@@ -1221,7 +1221,7 @@ export default function WalletSettingsTab() {
                 <span className="text-xs font-semibold text-slate-700">
                   Transaction Passbook Ledger
                 </span>
-                <span className="text-[11px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
+                <span className="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
                   {walletHistoryModal.transactions.length} records
                 </span>
               </div>
@@ -1232,7 +1232,7 @@ export default function WalletSettingsTab() {
                   setWalletHistoryModal({ ...walletHistoryModal, open: false });
                   handleOpenAdjust(targetUser);
                 }}
-                className="px-3 py-1 rounded-lg bg-navy-950 hover:bg-navy-900 text-white font-bold text-[11px] transition-colors cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5"
+                className="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] transition-colors cursor-pointer shadow-2xs active:scale-[0.98] flex items-center gap-1.5"
               >
                 <span><SettingsIcon className="h-[1em] w-[1em]" /></span>
                 <span>Adjust Balance</span>
@@ -1252,10 +1252,10 @@ export default function WalletSettingsTab() {
 
                   if (typeUpper.includes("CASHBACK")) {
                     badgeLabel = "Order Cashback";
-                    badgeStyle = "bg-blue-50 text-blue-700 border-blue-200";
+                    badgeStyle = "bg-sky-50 text-sky-700 border-sky-200";
                   } else if (typeUpper.includes("REFERRAL")) {
                     badgeLabel = "Referral Reward";
-                    badgeStyle = "bg-purple-50 text-purple-700 border-purple-200";
+                    badgeStyle = "bg-slate-50 text-slate-700 border-slate-200";
                   } else if (typeUpper.includes("ORDER") || typeUpper.includes("REDEEM")) {
                     badgeLabel = "Order Checkout";
                     badgeStyle = "bg-amber-50 text-amber-700 border-amber-200";
@@ -1278,11 +1278,11 @@ export default function WalletSettingsTab() {
                             isCredit ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
                           }`}
                         >
-                          {isCredit ? "↓" : "↑"}
+                          {isCredit ? "+" : "−"}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-navy-950 truncate">
+                            <span className="font-semibold text-xs text-navy-950 truncate">
                               {tx.description || (isCredit ? "Wallet Credit" : "Wallet Debit")}
                             </span>
                             <span className={`text-[11px] font-semibold px-1.5 py-0.2 rounded border ${badgeStyle}`}>
@@ -1323,14 +1323,14 @@ export default function WalletSettingsTab() {
                   <div className="bg-white p-3 rounded-lg border border-emerald-200/90 shadow-2xs flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm font-semibold shrink-0">
-                        ↓
+                        +
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-navy-950 truncate">
+                          <span className="font-semibold text-xs text-navy-950 truncate">
                             Opening Balance / Order Cashback
                           </span>
-                          <span className="text-[11px] font-semibold px-1.5 py-0.2 rounded border bg-blue-50 text-blue-700 border-blue-200">
+                          <span className="text-[11px] font-semibold px-1.5 py-0.2 rounded border bg-sky-50 text-sky-700 border-sky-200">
                             Order Cashback
                           </span>
                         </div>
@@ -1353,7 +1353,7 @@ export default function WalletSettingsTab() {
               ) : (
                 <div className="p-6 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center space-y-1">
                   <div className="text-2xl"><MailIcon className="h-[1em] w-[1em]" /></div>
-                  <div className="text-xs font-bold text-slate-700">No transactions yet</div>
+                  <div className="text-xs font-semibold text-slate-700">No transactions yet</div>
                   <div className="text-[11px] text-slate-500">
                     No cashback, referral reward or adjustment has been recorded in this wallet.
                   </div>
@@ -1368,7 +1368,7 @@ export default function WalletSettingsTab() {
               <button
                 type="button"
                 onClick={() => setWalletHistoryModal({ ...walletHistoryModal, open: false })}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-navy-950 text-white hover:bg-navy-900 transition-colors cursor-pointer shadow-xs active:scale-95"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors cursor-pointer shadow-xs active:scale-[0.98]"
               >
                 Close Passbook
               </button>

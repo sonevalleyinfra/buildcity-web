@@ -138,11 +138,10 @@ export default function ProductCard({ product, className = "" }) {
             ₹{rupees(price)}
           </span>
           {unit && <span className="text-xs text-slate-500">/ {unit}</span>}
-          {mrp > price && (
-            <span className="w-full text-xs text-slate-400 line-through tabular-nums sm:w-auto" aria-label={`MRP ₹${mrp}`}>
-              ₹{Number(mrp || 0).toLocaleString("en-IN")}
-            </span>
-          )}
+          {/* Always takes its line, so prices and buttons line up across a row */}
+          <span className="h-4 w-full text-xs leading-4 text-slate-400 tabular-nums">
+            {mrp > price && <s aria-label={`MRP ₹${mrp}`}>₹{Number(mrp || 0).toLocaleString("en-IN")}</s>}
+          </span>
         </div>
 
         {isUnavailable ? (
@@ -156,7 +155,7 @@ export default function ProductCard({ product, className = "" }) {
           <Link
             to={`/product/${product.id}`}
             aria-label={isLoose(tmt) ? `Choose ${oneRate ? "a quantity" : "a size"} of ${product.name}` : `Choose a thickness of ${product.name}`}
-            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-[13px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
+            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
           >
             {oneRate ? "Choose quantity" : "Choose size"}
           </Link>
@@ -164,7 +163,7 @@ export default function ProductCard({ product, className = "" }) {
           <Link
             to={`/product/${product.id}`}
             aria-label={`Select a quantity of ${product.name}`}
-            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-[13px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
+            className="flex h-9 w-full select-none items-center justify-center rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
           >
             Select quantity
           </Link>
@@ -173,7 +172,7 @@ export default function ProductCard({ product, className = "" }) {
             <button
               type="button"
               onClick={handleDecrement}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[10px] transition-colors hover:bg-white/15 active:bg-white/25"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-white/15 active:bg-white/25"
               aria-label="Decrease quantity"
               title="Decrease quantity"
             >
@@ -183,7 +182,7 @@ export default function ProductCard({ product, className = "" }) {
             <button
               type="button"
               onClick={handleIncrement}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[10px] transition-colors hover:bg-white/15 active:bg-white/25"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-white/15 active:bg-white/25"
               aria-label="Increase quantity"
               title="Increase quantity"
             >
@@ -195,7 +194,7 @@ export default function ProductCard({ product, className = "" }) {
             type="button"
             onClick={handleAdd}
             aria-label={`Add ${product.name} to cart`}
-            className="flex h-9 w-full cursor-pointer select-none items-center justify-center gap-1 rounded-xl border border-brand-600/80 bg-white text-[13px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
+            className="flex h-9 w-full cursor-pointer select-none items-center justify-center gap-1 rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
           >
             <PlusIcon className="h-4 w-4" strokeWidth={2.2} />
             Add

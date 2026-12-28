@@ -6,8 +6,48 @@ import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { playOrderAlertChime } from "../utils/orderAlertSound";
 import { initCustomerPushNotifications } from "../utils/pushNotifications";
+import { ChevronRightIcon, CloseIcon, MegaphoneIcon, PackageIcon, RupeeIcon, TagIcon } from "../components/ui/Icons";
 
 const NotificationContext = createContext(null);
+
+const TOAST_KINDS = {
+  offer: { label: "Offer", icon: TagIcon },
+  price: { label: "Price update", icon: RupeeIcon },
+  order: { label: "Order update", icon: PackageIcon },
+  info: { label: "Announcement", icon: MegaphoneIcon },
+};
+
+function NoticeToast({ notice, onClose }) {
+  const { label, icon: KindIcon } = TOAST_KINDS[notice.type] || TOAST_KINDS.info;
+  return (
+    <div role="status" className="bc-rise-in fixed right-4 top-4 z-[9999] w-[calc(100%-2rem)] max-w-sm sm:right-6 sm:top-6">
+      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <KindIcon className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-slate-500">{label}</p>
+          <p className="mt-0.5 text-sm font-semibold leading-snug text-navy-950">{notice.title}</p>
+          <p className="mt-1 text-sm leading-snug text-slate-600">{notice.message}</p>
+          {notice.link && (
+            <a href={notice.link} onClick={onClose} className="mt-2 inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:text-brand-600">
+              View details
+              <ChevronRightIcon className="h-4 w-4" />
+            </a>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Dismiss"
+          className="-mr-2 -mt-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+        >
+          <CloseIcon className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function NotificationProvider({ children }) {
   const { user } = useAuth();
@@ -453,60 +493,7 @@ export function NotificationProvider({ children }) {
     >
       {children}
 
-      {/* floating real-time notification toast yaha render ho raha hai */}
-      {toastNotif && (
-        <div className="fixed top-5 right-4 sm:right-6 z-[9999] max-w-sm w-[calc(100%-2rem)] sm:w-full animate-in slide-in-from-top-4 fade-in duration-300 pointer-events-auto">
-          <div className="bg-slate-900/95 text-white border border-brand-500/40 rounded-2xl p-4 shadow-2xl backdrop-blur-xl flex items-start gap-3 relative overflow-hidden group">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-brand-500 to-rose-500 animate-pulse" />
-
-            <span className="h-10 w-10 rounded-xl bg-brand-500/20 border border-brand-400/40 flex items-center justify-center text-xl shrink-0 mt-0.5 shadow-xs">
-              {toastNotif.type === "offer" ? "🎁" : toastNotif.type === "price" ? "🏷️" : toastNotif.type === "order" ? "📦" : "📢"}
-            </span>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                  toastNotif.type === "offer"
-                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                    : toastNotif.type === "price"
-                    ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
-                    : toastNotif.type === "order"
-                    ? "bg-blue-500/20 text-blue-300 border-blue-500/30"
-                    : "bg-purple-500/20 text-purple-300 border-purple-500/30"
-                }`}>
-                  {toastNotif.type === "offer" ? "Special Offer" : toastNotif.type === "price" ? "Price Alert" : toastNotif.type === "order" ? "Order update" : "Announcement"}
-                </span>
-                <span className="text-[10px] text-slate-400 font-semibold">Just now</span>
-              </div>
-
-              <h4 className="font-black text-xs text-white leading-tight tracking-tight">
-                {toastNotif.title}
-              </h4>
-              <p className="text-[11px] text-slate-300 mt-1 leading-snug font-medium">
-                {toastNotif.message}
-              </p>
-
-              {toastNotif.link && (
-                <a
-                  href={toastNotif.link}
-                  onClick={() => setToastNotif(null)}
-                  className="inline-flex items-center gap-1 text-[11px] font-black text-brand-400 hover:text-brand-300 hover:underline mt-2 cursor-pointer"
-                >
-                  View Details →
-                </a>
-              )}
-            </div>
-
-            <button
-              onClick={() => setToastNotif(null)}
-              className="text-slate-400 hover:text-white text-sm font-bold leading-none p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-              title="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
+      {toastNotif && <NoticeToast notice={toastNotif} onClose={() => setToastNotif(null)} />}
     </NotificationContext.Provider>
   );
 }

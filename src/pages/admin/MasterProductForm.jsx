@@ -19,7 +19,7 @@ const READY_PICTURES = [
 const MAX_PICTURES = 6;
 
 const inputCls = "w-full min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy-950 outline-none focus:border-brand-500";
-const labelCls = "mb-1 block text-xs font-bold text-navy-900";
+const labelCls = "mb-1 block text-xs font-semibold text-navy-900";
 
 // A text box with suggestions to tap; typing something else is allowed
 function TextField({ label, value, onChange, suggestions = [], hint, ...input }) {
@@ -37,7 +37,7 @@ function TextField({ label, value, onChange, suggestions = [], hint, ...input })
               aria-pressed={value === s}
               onClick={() => onChange(s)}
               className={`min-h-[32px] rounded-lg border px-2 text-xs font-medium cursor-pointer ${
-                value === s ? "border-brand-300 bg-brand-50 font-bold text-brand-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                value === s ? "border-brand-300 bg-brand-50 font-semibold text-brand-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
               }`}
             >
               {s}
@@ -79,7 +79,7 @@ function Pictures({ images, onChange }) {
       ))}
       <div className="flex flex-wrap items-center gap-1.5">
         {rows.length < MAX_PICTURES && rows.every((r) => r.trim()) && (
-          <button type="button" onClick={() => onChange([...rows, ""])} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-navy-950 hover:bg-slate-50 cursor-pointer">
+          <button type="button" onClick={() => onChange([...rows, ""])} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-navy-950 hover:bg-slate-50 cursor-pointer">
             <PlusIcon className="h-3.5 w-3.5" /> Add picture
           </button>
         )}
@@ -279,7 +279,7 @@ export default function MasterProductForm({ product, startCategory = "", onClose
                       className="mt-0.5 h-4 w-4 accent-brand-600"
                     />
                     <span>
-                      <span className="block text-xs font-bold text-navy-900">{spec.loosePricing ? "Sand or gitti, sold loose by the CFT" : "TMT bars, priced by thickness"}</span>
+                      <span className="block text-xs font-semibold text-navy-900">{spec.loosePricing ? "Sand or gitti, sold loose by the CFT" : "TMT bars, priced by thickness"}</span>
                       <span className="block text-xs text-slate-500">{spec.loosePricing ? "Turn off for packed goods such as bricks or blocks." : "Turn off for other steel such as binding wire or angles."}</span>
                     </span>
                   </label>
@@ -319,14 +319,14 @@ export default function MasterProductForm({ product, startCategory = "", onClose
           <div className="space-y-3 border-t border-slate-200 px-5 py-3">
             {warnings.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <p className="flex items-center gap-1.5 font-bold"><AlertIcon className="h-4 w-4" /> Please check before saving</p>
+                <p className="flex items-center gap-1.5 font-semibold"><AlertIcon className="h-4 w-4" /> Please check before saving</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-5">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
               </div>
             )}
             {error && <p role="alert" className="text-xs font-semibold text-rose-700">{error}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
-              <button type="submit" disabled={saving} className="min-h-[44px] rounded-xl bg-brand-500 px-5 text-sm font-bold text-white hover:bg-brand-600 disabled:opacity-60 cursor-pointer">
+              <button type="submit" disabled={saving} className="min-h-[44px] rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60 cursor-pointer">
                 {saving ? "Saving…" : product ? "Save changes" : "Add product"}
               </button>
             </div>

@@ -56,7 +56,7 @@ export default function ContactFab() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={open ? "Close help options" : "Help: WhatsApp or call"}
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-navy-950 text-white shadow-[0_8px_24px_-6px_rgba(15,23,42,0.45)] ring-4 ring-white/70 transition-transform duration-200 hover:bg-navy-900 active:scale-95"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-navy-950 text-white shadow-[0_8px_24px_-6px_rgba(15,23,42,0.45)] ring-4 ring-white/70 transition-transform duration-200 hover:bg-navy-900 active:scale-[0.98]"
       >
         <span className={`transition-transform duration-200 ${open ? "rotate-90" : ""}`}>
           {open ? <CloseIcon className="h-5 w-5" strokeWidth={2.2} /> : <HeadsetIcon className="h-[22px] w-[22px]" />}

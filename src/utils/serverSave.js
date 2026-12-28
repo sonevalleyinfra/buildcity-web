@@ -11,6 +11,6 @@ export function createSave(send) {
     }
     const data = await res.json().catch(() => null);
     if (res.ok) return data;
-    throw Object.assign(new Error(data?.error || data?.message || `Please try again. (Error ${res.status})`), { code: data?.code, status: res.status });
+    throw Object.assign(new Error(data?.error || data?.message || `Please try again. (Error ${res.status})`), { code: data?.code, field: data?.field, status: res.status });
   };
 }

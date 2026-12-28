@@ -41,7 +41,7 @@ export default function CategoryMart({ mart }) {
       <div className="hidden lg:block"><Navbar /></div>
       <MobileHeader title={title} subtitle={region?.name} fallback="/" />
 
-      <main className="bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 pb-24 pt-4 sm:pt-6 lg:pb-12">
+      <main className={`bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 sm:px-6 ${Capacitor.isNativePlatform() ? "pb-24" : "pb-10"} pt-4 sm:pt-6 lg:pb-12`}>
         <div>
           <nav aria-label="Breadcrumb" className="mb-1.5 hidden text-sm text-slate-500 lg:block">
             <Link to="/" className="hover:text-navy-950">Home</Link>

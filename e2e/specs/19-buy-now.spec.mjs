@@ -28,13 +28,10 @@ test("Buy Now keeps the product through login, and a refresh after ordering can'
   await quantity.fill("500");
   await page.getByRole("button", { name: "Buy Now" }).click();
 
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("dialog", { name: "Log in or sign up" })).toBeVisible();
   await page.getByPlaceholder("Enter 10-digit mobile number").fill(customerPhone());
-  const otpSent = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/auth/otp/request");
   await page.getByRole("button", { name: "Continue with OTP" }).click();
-  await otpSent;
   await page.getByPlaceholder("Enter 6-digit OTP").fill(OTP);
-  await page.getByRole("button", { name: "Verify & Login" }).click();
 
   await expect(page).toHaveURL(/\/checkout/);
   await expect(page.getByText(BRICK)).toBeVisible();

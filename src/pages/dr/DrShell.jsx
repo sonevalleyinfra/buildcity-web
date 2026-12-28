@@ -79,12 +79,6 @@ const SIDEBAR_TABS = [
   { key: "profile", label: "Account", icon: UserIcon },
 ];
 
-const STAT_TONES = {
-  emerald: { chip: "bg-emerald-50 text-emerald-600 ring-emerald-600/15", edge: "bg-emerald-500", hover: "hover:border-emerald-200" },
-  amber: { chip: "bg-amber-50 text-amber-600 ring-amber-600/15", edge: "bg-amber-400", hover: "hover:border-amber-200" },
-  sky: { chip: "bg-sky-50 text-sky-600 ring-sky-600/15", edge: "bg-sky-500", hover: "hover:border-sky-200" },
-  indigo: { chip: "bg-indigo-50 text-indigo-600 ring-indigo-600/15", edge: "bg-indigo-500", hover: "hover:border-indigo-200" },
-};
 
 function CountBadge({ count, tone = "bg-brand-600 text-white", className = "" }) {
   if (!count) return null;
@@ -95,21 +89,19 @@ function CountBadge({ count, tone = "bg-brand-600 text-white", className = "" })
   );
 }
 
-function StatCard({ icon: IconCmp, label, value, format, note, noteClass = "text-slate-500", onClick, index, tone = "sky" }) {
+function StatCard({ icon: IconCmp, label, value, format, note, noteClass = "text-slate-500", onClick, index }) {
   const Tag = onClick ? "button" : "div";
-  const t = STAT_TONES[tone];
   return (
     <Tag
       {...(onClick ? { type: "button", onClick } : {})}
       style={{ "--i": index }}
       className={cx(
         "group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 text-left",
-        onClick && `transition-[border-color,box-shadow,transform] duration-200 ${t.hover} hover:shadow-[0_12px_28px_-18px_rgba(15,23,42,0.25)] active:scale-[0.98] cursor-pointer`
+        onClick && `transition-[border-color,transform] duration-200 hover:border-slate-300 active:scale-[0.98] cursor-pointer`
       )}
     >
-      <span className={cx("absolute inset-x-0 top-0 h-0.5", t.edge)} aria-hidden="true" />
       <div className="flex items-center gap-2 text-slate-500">
-        <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", t.chip)}>
+        <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600")}>
           <IconCmp className="h-4 w-4" />
         </span>
         <span className="flex-1 truncate text-xs font-medium">{label}</span>
@@ -155,10 +147,9 @@ export default function DrShell({
     <div data-vendor-app className="min-h-dvh bg-slate-50 text-slate-900">
       {/* Desktop Left Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white md:flex">
-        <span className="vd-hairline h-0.5 shrink-0" aria-hidden="true" />
         <div className="flex h-16 items-center gap-2 px-5">
           <Logo size="sm" hideSubtitle />
-          <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-600/15">
+          <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-600/15">
             DR Partner
           </span>
         </div>
@@ -168,7 +159,6 @@ export default function DrShell({
           onClick={() => onTabChange("profile")}
           className="vd-hero relative mx-3 mb-4 overflow-hidden rounded-xl px-3.5 py-3 text-left text-white transition-transform active:scale-[0.99] cursor-pointer"
         >
-          <span className="vd-blueprint absolute inset-0" aria-hidden="true" />
           <p className="relative truncate text-sm font-semibold" title={drName}>
             {drName}
           </p>
@@ -230,9 +220,9 @@ export default function DrShell({
           <button
             type="button"
             onClick={onAddVendor}
-            className="group flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 text-xs font-semibold text-white shadow-[0_6px_16px_-6px_rgba(194,65,12,0.55),inset_0_1px_0_rgba(255,255,255,0.14)] transition-[filter,transform] hover:brightness-105 active:scale-[0.98] cursor-pointer"
+            className="group flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-xs font-semibold text-white transition-colors active:scale-[0.98] cursor-pointer"
           >
-            <PlusIcon className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.25} />
+            <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
             Add Vendor
           </button>
           <button
@@ -248,7 +238,6 @@ export default function DrShell({
 
       {/* Mobile Sticky Top Header — Clean Vendor-style with Profile Avatar button on right */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur md:hidden">
-        <span className="vd-hairline block h-0.5" aria-hidden="true" />
         <div className="flex h-14 items-center gap-2.5 px-4">
           <Logo size="sm" iconOnly />
           <div className="min-w-0 flex-1 leading-tight">
@@ -266,7 +255,7 @@ export default function DrShell({
             className={cx(
               "flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold transition-colors cursor-pointer",
               normalizedTab === "profile"
-                ? "bg-gradient-to-br from-brand-500 to-amber-500 text-white ring-2 ring-brand-200"
+                ? "bg-brand-600 text-white ring-2 ring-brand-200"
                 : "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100"
             )}
           >
@@ -277,7 +266,7 @@ export default function DrShell({
 
       {/* Main Content */}
       <main className="md:pl-64">
-        <div className="mx-auto w-full max-w-6xl px-3.5 pb-28 pt-4 sm:px-6 md:pb-12 md:pt-7 lg:px-8 space-y-4 md:space-y-5">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8 space-y-4 md:space-y-5">
           {/* Show KPI Stat Cards, Pending Approval Alert & Quick Actions ONLY on the Orders tab */}
           {normalizedTab === "orders" && (
             <>
@@ -305,9 +294,8 @@ export default function DrShell({
               <div className="vd-stagger grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
                 <StatCard
                   index={0}
-                  tone="emerald"
                   icon={RupeeIcon}
-                  label="District revenue"
+                  label="Revenue"
                   value={districtRevenue}
                   format={(n) => (n >= 1000000 ? inrCompact(n) : inr(n))}
                   note="Delivered & completed"
@@ -315,28 +303,25 @@ export default function DrShell({
                 />
                 <StatCard
                   index={1}
-                  tone="amber"
                   icon={OrdersIcon}
-                  label="District orders"
+                  label="Orders"
                   value={totalOrdersCount}
                   note={activeOrdersCount > 0 ? `${activeOrdersCount} active in progress` : "All orders settled"}
                   noteClass={activeOrdersCount > 0 ? "font-medium text-brand-700" : "text-slate-500"}
                 />
                 <StatCard
                   index={2}
-                  tone="sky"
                   icon={StoreIcon}
-                  label="District vendors"
+                  label="Vendors"
                   value={totalVendorsCount}
-                  note={pendingVendorsCount > 0 ? `${pendingVendorsCount} waiting for approval` : `${approvedVendorsCount} approved partners`}
-                  noteClass={pendingVendorsCount > 0 ? "font-medium text-amber-700" : "text-sky-700"}
+                  note={pendingVendorsCount > 0 ? `${pendingVendorsCount} waiting for approval` : `${approvedVendorsCount} approved`}
+                  noteClass={pendingVendorsCount > 0 ? "font-medium text-amber-700" : "text-emerald-600"}
                   onClick={() => onTabChange("vendors")}
                 />
                 <StatCard
                   index={3}
-                  tone="indigo"
                   icon={BadgeCheckIcon}
-                  label="Product listings"
+                  label="Listings"
                   value={totalProductsCount}
                   note={pendingApprovalsCount > 0 ? `${pendingApprovalsCount} pending review` : "All listings reviewed"}
                   noteClass={pendingApprovalsCount > 0 ? "font-medium text-amber-700" : "text-emerald-600"}
@@ -349,7 +334,7 @@ export default function DrShell({
                 <button
                   type="button"
                   onClick={onAddVendor}
-                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 px-3 text-xs font-semibold text-white shadow-[0_6px_16px_-6px_rgba(194,65,12,0.5),inset_0_1px_0_rgba(255,255,255,0.14)] active:scale-[0.98] cursor-pointer"
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 px-3 text-xs font-semibold text-white active:scale-[0.98] cursor-pointer"
                 >
                   <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
                   Add Vendor

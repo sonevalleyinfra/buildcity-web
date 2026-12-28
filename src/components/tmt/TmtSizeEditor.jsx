@@ -42,7 +42,7 @@ function SteelSizeEditor({ value, onChange, sellByLocked = false }) {
     <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4 space-y-4" data-testid="tmt-size-editor">
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-3">
         <div>
-          <p className="text-xs font-bold text-navy-900 mb-1">Sold by *</p>
+          <p className="text-xs font-semibold text-navy-900 mb-1">Sold by *</p>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Sold by">
             {[["KG", "Per kg"], ["PIECE", "Per bar (piece)"]].map(([key, label]) => (
               <button
@@ -52,7 +52,7 @@ function SteelSizeEditor({ value, onChange, sellByLocked = false }) {
                 aria-checked={sellBy === key}
                 disabled={sellByLocked && sellBy !== key}
                 onClick={() => onChange({ ...value, sellBy: key })}
-                className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                   sellBy === key ? "bg-white text-navy-950 shadow-xs" : "text-slate-500 hover:text-navy-950"
                 }`}
               >
@@ -65,7 +65,7 @@ function SteelSizeEditor({ value, onChange, sellByLocked = false }) {
           )}
         </div>
         <label className="block">
-          <span className="block text-xs font-bold text-navy-900 mb-1">Bar length (metres)</span>
+          <span className="block text-xs font-semibold text-navy-900 mb-1">Bar length (metres)</span>
           <input
             type="number" inputMode="decimal" min="1" max="30" step="any" value={value.barLengthM}
             onChange={(e) => setLength(e.target.value)} className={inputCls}
@@ -74,7 +74,7 @@ function SteelSizeEditor({ value, onChange, sellByLocked = false }) {
       </div>
 
       <div>
-        <p className="text-xs font-bold text-navy-900">Thicknesses this brand makes *</p>
+        <p className="text-xs font-semibold text-navy-900">Thicknesses this brand makes *</p>
         <p className="text-[11px] text-slate-500 mb-2">
           Suggested rates only. Each vendor sets their own. Bar weights start from the IS 1786 standard; change them if the brand's chart differs.
         </p>
@@ -91,7 +91,7 @@ function SteelSizeEditor({ value, onChange, sellByLocked = false }) {
             const other = rate > 0 && kg > 0 ? (perKg ? `₹${Math.round(rate * kg).toLocaleString("en-IN")} a bar` : `₹${round2(rate / kg)} a kg`) : "";
             return (
               <div key={s.mm} className="grid grid-cols-[52px_1fr_1fr_36px] gap-2 items-start py-2">
-                <span className="min-h-[40px] flex items-center text-sm font-bold text-navy-950 tabular-nums">{s.mm} mm</span>
+                <span className="min-h-[40px] flex items-center text-sm font-semibold text-navy-950 tabular-nums">{s.mm} mm</span>
                 <input
                   type="number" inputMode="decimal" min="0" step="any" aria-label={`${s.mm} mm bar weight in kg`}
                   value={s.kgPerBar} onChange={(e) => setSize(s.mm, { kgPerBar: e.target.value })} className={inputCls}

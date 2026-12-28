@@ -1,17 +1,19 @@
 import { Link, useLocation } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import { useLoginFirst } from "./auth/LoginLink";
 import { CartIcon, GridIcon, HomeIcon, ReceiptIcon, UserIcon } from "./ui/Icons";
 
 export default function BottomNav() {
   const { pathname } = useLocation();
   const { count } = useCart();
+  const loginFirst = useLoginFirst();
 
   const tabs = [
     { label: "Home", path: "/", icon: HomeIcon },
     { label: "Categories", path: "/categories", icon: GridIcon },
     { label: "Cart", path: "/cart", icon: CartIcon, badge: count },
-    { label: "Orders", path: "/orders", icon: ReceiptIcon },
-    { label: "Profile", path: "/profile", icon: UserIcon },
+    { label: "Orders", path: "/orders", icon: ReceiptIcon, needsLogin: true },
+    { label: "Profile", path: "/profile", icon: UserIcon, needsLogin: true },
   ];
 
   return (
@@ -28,6 +30,7 @@ export default function BottomNav() {
             <Link
               key={tab.label}
               to={tab.path}
+              onClick={tab.needsLogin ? loginFirst(tab.path) : undefined}
               aria-current={active ? "page" : undefined}
               className="relative flex touch-manipulation select-none flex-col items-center justify-center gap-1 transition-colors"
             >

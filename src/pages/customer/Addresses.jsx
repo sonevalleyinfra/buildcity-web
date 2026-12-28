@@ -7,6 +7,7 @@ import { CheckIcon, CloseIcon, EditIcon, MapIcon, PhoneIcon, PinIcon, PlusIcon, 
 import { useAddresses } from "../../context/AddressContext";
 import { useAuth } from "../../context/AuthContext";
 import { useRegion } from "../../context/RegionContext";
+import { realName } from "../../utils/customerName";
 import { checkAddress } from "../../utils/addressCheck";
 
 const emptyForm = {
@@ -69,23 +70,8 @@ export default function Addresses() {
   };
 
   const maybeUpdateProfileName = (enteredName) => {
-    if (!enteredName || typeof enteredName !== "string" || !updateProfile) return;
-    const clean = enteredName.trim();
-    if (clean.length < 2) return;
-
-    const current = (user?.name || "").trim().toLowerCase();
-    const isPlaceholder =
-      !current ||
-      current === "customer" ||
-      current === "user" ||
-      current === "verified customer" ||
-      /^customer\s*\d*$/i.test(current) ||
-      /^user\s*\d*$/i.test(current);
-
-    if (isPlaceholder && clean.toLowerCase() !== current) {
-      console.log("👤 Auto-updating customer profile name to:", clean);
-      updateProfile({ name: clean }).catch(() => null);
-    }
+    const name = realName(enteredName);
+    if (name && !realName(user?.name)) updateProfile({ name }).catch(() => null);
   };
 
   const handleChange = (e) => {
@@ -94,7 +80,7 @@ export default function Addresses() {
   };
 
   const openAdd = () => {
-    setForm({ ...emptyForm, fullName: user?.name || "", city: region?.name || "Varanasi" });
+    setForm({ ...emptyForm, fullName: realName(user?.name), city: region?.name || "Varanasi" });
     setEditingId(null);
     setShowForm(true);
   };
@@ -103,7 +89,7 @@ export default function Addresses() {
     setForm({
       ...addr,
       line: addr.line || addr.street || "",
-      fullName: addr.fullName || user?.name || "",
+      fullName: realName(addr.fullName) || realName(user?.name),
       city: addr.city || region?.name || "Varanasi",
       isDefault: Boolean(addr.isDefault),
     });
@@ -185,7 +171,7 @@ export default function Addresses() {
           <h1 className="text-2xl font-semibold tracking-tight text-navy-950">Saved addresses</h1>
           <button
             onClick={openAdd}
-            className="inline-flex h-10 items-center gap-1.5 text-sm font-semibold bg-navy-950 hover:bg-navy-900 text-white px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer"
           >
             <PlusIcon className="h-4 w-4" />
             Add address
@@ -314,7 +300,7 @@ export default function Addresses() {
                   <button
                     type="submit"
                     disabled={submitting || isSavingAddress}
-                    className="flex-1 h-12 bg-navy-950 hover:bg-navy-900 active:scale-[0.98] transition-colors text-white text-sm font-semibold rounded-xl disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                    className="flex-1 h-12 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-colors text-white text-sm font-semibold rounded-xl disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                   >
                     {submitting || isSavingAddress ? (
                       <>

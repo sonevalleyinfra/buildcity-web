@@ -41,7 +41,7 @@ export default function OrderCard({ order, index = 0, now, districtName, custome
     >
       {isTransitioning && (
         <span className="absolute inset-x-0 top-0 h-0.5 overflow-hidden" aria-hidden="true">
-          <span className="vd-indeterminate block h-full w-2/5 bg-gradient-to-r from-brand-500 to-amber-400" />
+          <span className="vd-indeterminate block h-full w-2/5 bg-brand-600" />
         </span>
       )}
 
@@ -70,7 +70,7 @@ export default function OrderCard({ order, index = 0, now, districtName, custome
             </p>
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-lg font-bold leading-tight tracking-tight tabular-nums text-slate-900">{inr(view.grandTotal)}</p>
+            <p className="text-lg font-semibold leading-tight tracking-tight tabular-nums text-slate-900">{inr(view.grandTotal)}</p>
             {view.couponCode && (
               <span className="mt-0.5 block text-[11px] font-medium text-slate-500">
                 Coupon {view.couponCode}

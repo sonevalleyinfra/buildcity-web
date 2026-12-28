@@ -183,7 +183,7 @@ export default function DrCatalogTab({
                       <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
                         {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : (
                         <div>
-                          <span className="font-bold text-slate-900 text-sm">{inr(p.price)}</span>
+                          <span className="font-semibold text-slate-900 text-sm">{inr(p.price)}</span>
                           <span className="text-slate-500"> / {p.unit || "Unit"}</span>
                         </div>
                         )}
@@ -309,7 +309,7 @@ export default function DrCatalogTab({
                             <td className="py-3.5 px-4 tabular-nums">
                               {p.tmt ? <TmtRateSummary tmt={p.tmt} showTerms={false} /> : (
                                 <>
-                                  <p className="text-sm font-bold text-slate-900">{inr(p.price)}</p>
+                                  <p className="text-sm font-semibold text-slate-900">{inr(p.price)}</p>
                                   <p className="text-[11px] text-slate-500">per {p.unit || "Unit"}</p>
                                 </>
                               )}
@@ -430,7 +430,7 @@ export default function DrCatalogTab({
                     <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
                       <div className="text-xs">
                         <span className="text-slate-500">Suggested: </span>
-                        <span className="text-sm font-bold text-slate-900">
+                        <span className="text-sm font-semibold text-slate-900">
                           {inr(p.suggestedPrice || p.price || 0)}
                         </span>
                         <span className="text-slate-400"> / {p.unit}</span>
@@ -496,7 +496,7 @@ export default function DrCatalogTab({
                             </span>
                           </td>
                           <td className="py-3.5 px-4 tabular-nums">
-                            <span className="text-sm font-bold text-slate-900">
+                            <span className="text-sm font-semibold text-slate-900">
                               {inr(p.suggestedPrice || p.price || 0)}
                             </span>
                             <span className="text-[11px] text-slate-500"> / {p.unit}</span>

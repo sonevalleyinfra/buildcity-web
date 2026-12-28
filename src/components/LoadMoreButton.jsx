@@ -12,7 +12,7 @@ export default function LoadMoreButton({ hasMore, loading, onClick, label = "Loa
         type="button"
         onClick={onClick}
         disabled={loading}
-        className="bg-white hover:bg-slate-50 text-navy-900 font-bold text-xs px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        className="bg-white hover:bg-slate-50 text-navy-900 font-semibold text-xs px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {loading ? "Loading…" : label}
       </button>

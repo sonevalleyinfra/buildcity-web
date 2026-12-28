@@ -1,238 +1,82 @@
-import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import Logo from "../../components/Logo";
-import { ChevronLeftIcon, MailIcon, PhoneIcon, WhatsAppIcon } from "../../components/ui/Icons";
-import { POLICIES, COMPANY_CONTACT } from "../../data/legalPolicies";
+import { MailIcon, PhoneIcon, WhatsAppIcon } from "../../components/ui/Icons";
+import { SUPPORT_PHONES, whatsAppLink } from "../../config/support";
+import { COMPANY_CONTACT, POLICIES } from "../../data/legalPolicies";
+import usePageTitle from "../../utils/usePageTitle";
 
+const TABS = [
+  { key: "terms", label: "Terms", path: "/terms" },
+  { key: "privacy", label: "Privacy", path: "/privacy" },
+  { key: "refund", label: "Returns and refunds", path: "/refund" },
+  { key: "shipping", label: "Delivery", path: "/shipping" },
+];
+
+// The app stores and older links use several addresses for the same policy
+const keyOfPath = (path) =>
+  (path.includes("privacy") && "privacy") || (/refund|return/.test(path) && "refund") || (/shipping|delivery/.test(path) && "shipping") || (path.includes("terms") && "terms") || "privacy";
+
+const CONTACT = "flex min-h-11 items-center gap-2.5 text-[15px] font-semibold text-navy-950 transition-colors hover:text-brand-700 tabular-nums";
+
+/** Terms, privacy, returns and delivery: long texts, so nothing here competes with the reading */
 export default function LegalPolicyPage({ defaultPolicyId }) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const params = useParams();
-
-  // Determine active policy key from path or params
-  const resolvePolicyKey = () => {
-    if (defaultPolicyId && POLICIES[defaultPolicyId]) return defaultPolicyId;
-
-    const path = location.pathname.toLowerCase();
-    if (path.includes("privacy")) return "privacy";
-    if (path.includes("refund") || path.includes("return")) return "refund";
-    if (path.includes("shipping") || path.includes("delivery")) return "shipping";
-    if (path.includes("terms")) return "terms";
-
-    const paramKey = (params.policy || "").toLowerCase();
-    if (POLICIES[paramKey]) return paramKey;
-
-    return "privacy"; // fallback
-  };
-
-  const [activeKey, setActiveKey] = useState(resolvePolicyKey);
-
-  useEffect(() => {
-    setActiveKey(resolvePolicyKey());
-  }, [location.pathname, params.policy, defaultPolicyId]);
-
-  const currentPolicy = POLICIES[activeKey] || POLICIES.privacy;
-
-  const policyTabs = [
-    { key: "terms", label: "Terms & Conditions", path: "/terms" },
-    { key: "privacy", label: "Privacy Policy", path: "/privacy" },
-    { key: "refund", label: "Return & Refund", path: "/refund" },
-    { key: "shipping", label: "Shipping Policy", path: "/shipping" },
-  ];
+  const { pathname } = useLocation();
+  const { policy: param } = useParams();
+  const key = [defaultPolicyId, param?.toLowerCase()].find((k) => k && POLICIES[k]) || keyOfPath(pathname.toLowerCase());
+  const policy = POLICIES[key];
+  const officer = COMPANY_CONTACT.grievanceOfficer;
+  usePageTitle(policy.title);
 
   return (
-    <div data-storefront className="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="active:scale-[0.98] transition-transform flex items-center">
-              <Logo size="sm" />
-            </Link>
-            <span className="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true" />
-            <span className="hidden sm:inline-block text-sm text-slate-500">
-              Policies
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/"
-              className="h-10 px-3 rounded-xl text-navy-950 hover:bg-slate-100 font-medium text-sm transition-colors flex items-center gap-1"
-            >
-              <ChevronLeftIcon className="h-4 w-4" />
-              <span>Back to store</span>
-            </Link>
-          </div>
+    <div data-storefront className="min-h-screen w-full max-w-full overflow-x-clip bg-white">
+      <header className="border-b border-cement-200">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link to="/" aria-label="BuildCity home"><Logo size="sm" /></Link>
+          <Link to="/" className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-semibold text-navy-950 transition-colors hover:bg-cement-100">Back to store</Link>
         </div>
       </header>
 
-      {/* Main content */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 w-full grow">
-        {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="hidden sm:flex text-sm text-slate-500 mb-4 items-center gap-1.5">
-          <Link to="/" className="hover:text-slate-900 transition-colors">
-            Home
-          </Link>
-          <span>/</span>
-          <span>Policies</span>
-          <span>/</span>
-          <span className="text-navy-950">{currentPolicy.title}</span>
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 lg:pt-10">
+        <nav aria-label="Policies" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          {TABS.map((tab) => (
+            <Link
+              key={tab.key} to={tab.path} replace aria-current={tab.key === key ? "page" : undefined}
+              className={`inline-flex h-11 shrink-0 items-center rounded-xl px-4 text-sm font-semibold transition-colors ${tab.key === key ? "bg-navy-950 text-white" : "bg-cement-100 text-navy-950 hover:bg-cement-200"}`}
+            >
+              {tab.label}
+            </Link>
+          ))}
         </nav>
 
-        {/* Policy Tab Switcher */}
-        <div className="-mx-4 sm:mx-0 px-4 sm:px-0 mb-6 overflow-x-auto flex gap-2 no-scrollbar" role="tablist" aria-label="Policies">
-          {policyTabs.map((tab) => {
-            const isActive = activeKey === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setActiveKey(tab.key);
-                  navigate(tab.path);
-                }}
-                role="tab"
-                aria-selected={isActive}
-                className={`h-9 px-3.5 rounded-full font-medium text-sm whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
-                  isActive ? "bg-navy-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Policy Body Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Full Policy Content */}
-          <article className="bc-fade-in lg:col-span-8 bg-white rounded-2xl p-5 sm:p-10 ring-1 ring-slate-200/80 space-y-6">
-            {/* Header */}
-            <div className="border-b border-slate-100 pb-5">
-              <p className="text-xs text-slate-500 mb-2">
-                Last updated {currentPolicy.lastUpdated}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-semibold text-navy-950 tracking-tight leading-snug">
-                {currentPolicy.title}
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">
-                {currentPolicy.subtitle}
-              </p>
-            </div>
-
-            {/* Structured Sections */}
-            <div className="space-y-6">
-              {currentPolicy.sections.map((sec, idx) => (
-                <section key={idx} className="space-y-2">
-                  <h2 className="text-base sm:text-lg font-semibold text-navy-950">
-                    {sec.heading}
-                  </h2>
-                  <div className="selectable-text text-slate-600 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
-                    {sec.content}
-                  </div>
+        <div className="mt-8 lg:mt-12 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-16">
+          <article key={key} className="bc-fade-in max-w-[42rem]">
+            <h1 className="display text-[34px] text-navy-950 sm:text-[44px]">{policy.title}</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{policy.subtitle}</p>
+            <p className="mt-1 text-sm text-slate-600">Last updated {policy.lastUpdated}</p>
+            <div className="mt-8 space-y-8 border-t-2 border-navy-950 pt-7">
+              {policy.sections.map((section) => (
+                <section key={section.heading}>
+                  <h2 className="text-[17px] font-semibold text-navy-950">{section.heading}</h2>
+                  <p className="selectable-text mt-2 whitespace-pre-line break-words text-[15px] leading-relaxed text-slate-700">{section.content}</p>
                 </section>
               ))}
             </div>
-
-            {/* Document Signature Footnote */}
-            <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
-              <div>
-                <p className="font-medium text-navy-950">BuildCity</p>
-                <p>Governed in accordance with the Laws of India.</p>
-              </div>
-              <a
-                href={COMPANY_CONTACT.website}
-                target="_blank"
-                rel="noreferrer"
-                className="text-brand-700 hover:text-brand-600 font-medium"
-              >
-                {COMPANY_CONTACT.website}
-              </a>
-            </div>
+            <p className="mt-10 border-t border-cement-200 pt-5 text-sm text-slate-600">Governed in accordance with the laws of India.</p>
           </article>
 
-          {/* Right Column: Grievance Officer & Quick Support Cards */}
-          <aside className="lg:col-span-4 space-y-5">
-            {/* Grievance officer */}
-            <div className="bg-navy-950 text-white rounded-2xl p-5 sm:p-6">
-              <h3 className="text-base font-semibold tracking-tight text-white mb-1">
-                Grievance Officer
-              </h3>
-              <p className="text-sm text-slate-300 mb-4">
-                As per the Information Technology Act & Consumer Protection (E-Commerce) Rules:
-              </p>
+          <aside className="mt-12 rounded-2xl bg-cement-50 p-5 sm:p-6 lg:sticky lg:top-6 lg:mt-0">
+            <h2 className="text-[17px] font-semibold text-navy-950">Grievance officer</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">Under the Information Technology Act and the Consumer Protection (E-Commerce) Rules.</p>
+            <p className="mt-3 text-[15px] text-navy-950">{officer.name}</p>
+            <a href={`tel:+91${officer.contact}`} className={CONTACT}><PhoneIcon className="h-[18px] w-[18px] shrink-0 text-slate-600" /> +91 {officer.contact}</a>
+            <a href={`mailto:${officer.email}`} className={CONTACT}><MailIcon className="h-[18px] w-[18px] shrink-0 text-slate-600" /> <span className="min-w-0 break-all">{officer.email}</span></a>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">{COMPANY_CONTACT.address}, {COMPANY_CONTACT.city}, {COMPANY_CONTACT.state}</p>
 
-              <div className="space-y-3 bg-white/5 rounded-xl p-4 ring-1 ring-white/10 text-sm">
-                <div>
-                  <span className="text-slate-400 text-xs block">Officer Name</span>
-                  <span className="font-medium text-white">
-                    {COMPANY_CONTACT.grievanceOfficer.name}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-slate-400 text-xs block">Direct Contact</span>
-                  <a
-                    href={`tel:${COMPANY_CONTACT.grievanceOfficer.contact}`}
-                    className="font-medium text-sky-300 hover:text-sky-200 flex items-center gap-1.5 tabular-nums"
-                  >
-                    <PhoneIcon className="h-3.5 w-3.5" />
-                    <span>+91 {COMPANY_CONTACT.grievanceOfficer.contact}</span>
-                  </a>
-                </div>
-
-                <div>
-                  <span className="text-slate-400 text-xs block">Official Email</span>
-                  <a
-                    href={`mailto:${COMPANY_CONTACT.grievanceOfficer.email}`}
-                    className="font-medium text-sky-300 hover:text-sky-200 flex items-center gap-1.5 break-all"
-                  >
-                    <MailIcon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{COMPANY_CONTACT.grievanceOfficer.email}</span>
-                  </a>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-white/10 text-sm text-slate-300">
-                <span className="text-xs text-slate-400 block mb-0.5">Registered address</span>
-                <p className="leading-tight text-slate-300">
-                  {COMPANY_CONTACT.address}, {COMPANY_CONTACT.city}, {COMPANY_CONTACT.state}
-                </p>
-              </div>
-            </div>
-
-            {/* Quick help */}
-            <div className="bg-white rounded-2xl p-5 sm:p-6 ring-1 ring-slate-200/80 space-y-3">
-              <h4 className="text-[15px] font-semibold text-navy-950">
-                Need help with an order?
-              </h4>
-              <p className="text-sm text-slate-500">
-                Have questions regarding building material orders, wholesale supply, or dispatch?
-              </p>
-
-              <div className="flex flex-col gap-2 pt-1">
-                <a
-                  href={whatsAppLink("Hello BuildCity Compliance Support")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full h-11 px-4 rounded-xl bg-[#128C7E] hover:bg-[#075E54] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
-                >
-                  <WhatsAppIcon className="h-4 w-4" />
-                  <span>Chat on WhatsApp</span>
-                </a>
-                {SUPPORT_PHONES.map((phone) => (
-                <a
-                  key={phone.href}
-                  href={phone.href}
-                  className="w-full h-11 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
-                >
-                  <PhoneIcon className="h-4 w-4" />
-                  <span className="tabular-nums">Call {phone.display}</span>
-                </a>
-                ))}
-              </div>
-            </div>
+            <h2 className="mt-6 border-t border-cement-200 pt-5 text-[17px] font-semibold text-navy-950">Help with an order</h2>
+            <a href={whatsAppLink("Hello BuildCity, I need help.")} target="_blank" rel="noopener noreferrer" className={`mt-1 ${CONTACT}`}><WhatsAppIcon className="h-[18px] w-[18px] shrink-0 text-emerald-600" /> WhatsApp</a>
+            {SUPPORT_PHONES.map((phone) => (
+              <a key={phone.href} href={phone.href} className={CONTACT}><PhoneIcon className="h-[18px] w-[18px] shrink-0 text-slate-600" /> {phone.display}</a>
+            ))}
           </aside>
         </div>
       </main>

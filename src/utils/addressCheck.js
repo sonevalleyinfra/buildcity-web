@@ -1,3 +1,5 @@
+import { nameError } from "./customerName.js";
+
 // The same rule as addressError in server/src/orderAddress.js: details a driver can use.
 // Returns the text to show, or "". A field that is left out is not checked.
 export function checkAddress({ phone, street, pincode }) {
@@ -11,4 +13,14 @@ export function checkAddress({ phone, street, pincode }) {
   }
   if (pincode !== undefined && !/^\d{6}$/.test(String(pincode ?? "").trim())) return "Please enter a 6-digit pincode.";
   return "";
+}
+
+/** What is wrong with each field of the address form: { fullName, phone, line, pincode }, "" where it is fine */
+export function addressProblems({ fullName, phone, line, pincode }) {
+  return {
+    fullName: nameError(fullName),
+    phone: checkAddress({ phone: phone ?? "" }),
+    line: checkAddress({ street: line ?? "" }),
+    pincode: checkAddress({ pincode: pincode ?? "" }),
+  };
 }

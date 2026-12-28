@@ -27,7 +27,7 @@ const { createCatalogCache } = require("./catalogCache");
 const { createHealthCheck } = require("./health");
 const { createSessionGuard, isCurrent } = require("./sessions");
 const { ReviewError, saveReview } = require("./reviews");
-const { realName, nameError } = require("./customerName");
+const { realName, nameError, emailError } = require("./customerName");
 const { WalletAdjustError, adjustWallet, readWalletBalance } = require("./walletAdjust");
 const {
   OTP_TTL_MS,
@@ -1469,6 +1469,7 @@ app.get("/api/v1/wallet", requireAuth, async (req, res) => {
         cashbackType: settings.cashbackType,
         cashbackValue: settings.cashbackValue,
         minOrderForCashback: settings.minOrderForCashback,
+        maxCashbackCap: settings.maxCashbackCap,
         referralRewardType: settings.referralRewardType,
         referrerReward: settings.referrerReward,
         maxReferralRewardCap: settings.maxReferralRewardCap,
@@ -1886,7 +1887,9 @@ app.get("/api/v1/users/by-phone/:phone", requireAuth, requireSelfOrAdmin((req) =
 // Update Profile (Name, Email, Preferred Region) in Supabase PostgreSQL
 app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
   try {
-    const { name, email, preferredRegionId, preferredRegionName } = req.body;
+    const { name, email, preferredRegionId, preferredRegionName } = req.body || {};
+    const problem = (name !== undefined && nameError(name)) || (email !== undefined && emailError(email));
+    if (problem) return res.status(400).json({ error: problem });
 
     // Always act on the authenticated account (never on a phone number from the request body)
     let user = await prisma.user.findUnique({ where: { id: req.auth.userId } });
@@ -1899,8 +1902,8 @@ app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
       user = await prisma.user.update({
         where: { id: user.id },
         data: {
-          name: name !== undefined ? name : user.name,
-          email: email !== undefined ? email : user.email,
+          name: name !== undefined ? realName(name) : user.name,
+          email: email !== undefined ? String(email || "").trim() || null : user.email,
           ...(preferredRegionId ? { preferredRegionId } : {}),
           ...(preferredRegionName ? { preferredRegionName } : {}),
         },

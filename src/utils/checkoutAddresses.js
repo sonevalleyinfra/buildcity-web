@@ -1,5 +1,8 @@
 import { realName } from "./customerName.js";
 
+/** The address in the customer's profile: it has no row of its own to change */
+export const PROFILE_ADDRESS_ID = "addr_profile";
+
 const cityIn = (text) => (/mirzapur/i.test(text) ? "Mirzapur" : /varanasi/i.test(text) ? "Varanasi" : null);
 
 /**
@@ -22,7 +25,7 @@ export function checkoutAddresses(saved, user, district) {
   const ofProfile = String(user?.address || "").trim();
   if (ofProfile) {
     list.unshift({
-      id: "addr_profile", fullName: user.name || "Customer", phone: user.phone || "", street: ofProfile,
+      id: PROFILE_ADDRESS_ID, fullName: user.name || "Customer", phone: user.phone || "", street: ofProfile,
       city: user.city || cityIn(ofProfile) || district, state: "Uttar Pradesh", pincode: "221001",
     });
   }

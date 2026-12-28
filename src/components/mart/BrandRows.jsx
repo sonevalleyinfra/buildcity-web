@@ -10,7 +10,7 @@ import { addStep, gradeName } from "../../utils/martListings";
 /** Phone view: one row per brand for the chosen thickness, cheapest first */
 export default function BrandRows({ offers, mm, basisKg, showShop, load }) {
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/80">
+    <ul className="divide-y divide-cement-200 border-y border-cement-200">
       {offers.map(({ product, size, perKg, cost, extra, isLowest, soldOut }) => {
         const { tmt } = product;
         const perBar = tmt.sellBy === "PIECE";
@@ -18,24 +18,24 @@ export default function BrandRows({ offers, mm, basisKg, showShop, load }) {
         const left = load.leftOf(product);
         const step = Math.min(addStep(tmt), left);
         return (
-          <li key={product.id} className="p-4" data-testid="mart-brand">
+          <li key={product.id} className="py-4" data-testid="mart-brand">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <BrandMark product={product} />
                 <div className="min-w-0">
-                  <Link to={`/product/${product.id}`} className="line-clamp-2 text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">
+                  <Link to={`/product/${product.id}`} className="line-clamp-2 text-base font-semibold leading-snug text-navy-950 hover:text-brand-700">
                     {product.name}
                   </Link>
-                  <p className="mt-0.5 text-[13px] leading-snug text-slate-500">
+                  <p className="mt-0.5 text-[13px] leading-snug text-slate-600">
                     {gradeName(product.grade) || "Grade not given"}{showShop && product.vendorName ? `, from ${product.vendorName}` : ""}
                   </p>
                 </div>
               </div>
               <p className="shrink-0 text-right tabular-nums">
-                <span className="text-xl font-semibold tracking-tight text-navy-950">₹{rupees(perKg)}</span>
-                <span className="text-[13px] text-slate-500"> / kg</span>
-                {perBar && <span className="block text-[13px] text-slate-500">₹{rupees(size.rate)} a bar</span>}
-                {!perBar && size.mrp > size.rate && <span className="block text-[13px] text-slate-400 line-through">₹{rupees(size.mrp)}</span>}
+                <span className="rate text-[30px] text-navy-950">₹{rupees(perKg)}</span>
+                <span className="text-[13px] text-slate-600"> / kg</span>
+                {perBar && <span className="block text-[13px] text-slate-600">₹{rupees(size.rate)} a bar</span>}
+                {!perBar && size.mrp > size.rate && <s aria-label={`MRP ₹${rupees(size.mrp)}`} className="block text-[13px] text-slate-500">₹{rupees(size.mrp)}</s>}
               </p>
             </div>
 
@@ -43,7 +43,7 @@ export default function BrandRows({ offers, mm, basisKg, showShop, load }) {
               <p className="min-w-0 grow basis-28 text-[13px] leading-snug text-slate-600 tabular-nums">
                 ₹{rupees(cost)} for {rupees(basisKg)} kg
                 {isLowest && offers.length > 1 && <span className="block font-semibold text-emerald-700">Lowest rate</span>}
-                {extra > 0 && !soldOut && <span className="block text-slate-500">₹{rupees(extra)} more than the lowest</span>}
+                {extra > 0 && !soldOut && <span className="block">₹{rupees(extra)} more than the lowest</span>}
               </p>
               {soldOut ? (
                 <span className="shrink-0 text-sm font-medium text-slate-500">Out of stock</span>

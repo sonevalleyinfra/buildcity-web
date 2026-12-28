@@ -39,7 +39,7 @@ export default function LoginSheet() {
   const loggedIn = step === "details" || step === "done";
 
   return (
-    <SlideSheet open={open} onClose={() => leave(loggedIn)} backdropCloses={step === "phone"} labelledBy={headingId}>
+    <SlideSheet open={open} onClose={() => leave(loggedIn)} backdropCloses={step === "phone"} labelledBy={headingId} ownsBack>
       {visit && <CustomerAuth key={visit.key} headingId={headingId} onStep={setStep} onDone={() => leave(true)} />}
     </SlideSheet>
   );

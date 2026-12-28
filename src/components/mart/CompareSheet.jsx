@@ -30,7 +30,7 @@ function Row({ label, products, children }) {
 function Group({ title, span }) {
   return (
     <tr>
-      <th scope="colgroup" colSpan={span} className="px-4 pb-1 pt-6 text-left text-base font-semibold tracking-tight text-navy-950 lg:px-6">{title}</th>
+      <th scope="colgroup" colSpan={span} className="px-4 pb-1 pt-6 text-left text-base font-semibold text-navy-950 lg:px-6">{title}</th>
     </tr>
   );
 }
@@ -63,7 +63,7 @@ export default function CompareSheet({ products, options, showShop, onChange, on
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-6 lg:pt-5">
-          <h2 id="mart-compare-title" className="text-lg font-semibold tracking-tight text-navy-950">Compare brands</h2>
+          <h2 id="mart-compare-title" className="display text-[24px] text-navy-950">Compare brands</h2>
           <button
             type="button" onClick={onClose} aria-label="Close comparison"
             className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 cursor-pointer"
@@ -126,7 +126,7 @@ export default function CompareSheet({ products, options, showShop, onChange, on
                       const perBar = p.tmt.sellBy === "PIECE";
                       return (
                         <>
-                          <span className="block text-base font-semibold">₹{rupees(rate)}</span>
+                          <span className="rate block text-[24px]">₹{rupees(rate)}</span>
                           {rate === lowest && inStock(p) && <span className="block text-[13px] font-semibold text-emerald-700">Lowest rate</span>}
                           {perBar && <span className="block text-[13px] text-slate-500">₹{rupees(size.rate)} a bar</span>}
                           {size.mrp > size.rate && <span className="block text-[13px] text-slate-500">MRP ₹{rupees(size.mrp)}{perBar ? " a bar" : ""}</span>}

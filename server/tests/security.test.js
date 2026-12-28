@@ -1027,6 +1027,14 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
   ok(c2row.name === "Cust Two", "customer cannot rename another user via /users/profile", c2row.name);
   const selfUpd = await req("PUT", "/users/profile", { token: c1, body: { phone: "8000000001", name: "Cust One Updated" } });
   ok(selfUpd.status === 200 && selfUpd.body.user?.name === "Cust One Updated", "customer can still update own profile", selfUpd.body);
+  for (const [why, body] of [["an empty name", { name: " " }], ["a name that is no text", { name: { a: 1 } }], ["a name of 5,000 letters", { name: "a".repeat(5000) }], ["a wrong email", { email: "not an email" }]]) {
+    const bad = await req("PUT", "/users/profile", { token: c1, body });
+    ok(bad.status === 400 && bad.body.error, `profile refuses ${why}`, bad.status);
+  }
+  const mail = await req("PUT", "/users/profile", { token: c1, body: { name: "Cust One Updated", email: " one@example.com " } });
+  ok(mail.body.user?.email === "one@example.com" && mail.body.user?.name === "Cust One Updated", "profile saves a trimmed email", mail.body);
+  const noMail = await req("PUT", "/users/profile", { token: c1, body: { email: "" } });
+  ok(noMail.status === 200 && noMail.body.user?.email === null, "an email can be taken out again", noMail.body);
 
   // --- Checkout impersonation + stock
   const co = await req("POST", "/orders/checkout", { token: c1, body: { customerId: ids.c2, items: [{ id: ids.la, name: "Cement Bag", quantity: 3 }], address: { street: "1 Road", fullName: "X", phone: "8000000001" }, regionId: ids.reg, idempotencyKey: "k-1" } });

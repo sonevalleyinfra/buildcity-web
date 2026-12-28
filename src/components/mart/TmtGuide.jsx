@@ -62,8 +62,8 @@ function BarConverter({ sizes }) {
 /** Short buying guide below the board. Every figure comes from the standard or from what brands publish. */
 export default function TmtGuide({ sizes }) {
   return (
-    <section className="space-y-6 border-t border-slate-200 pt-6" aria-labelledby="tmt-guide" data-testid="tmt-guide">
-      <h2 id="tmt-guide" className="text-lg font-semibold tracking-tight text-navy-950">Before you buy TMT</h2>
+    <section className="space-y-6 pt-8 lg:pt-12" aria-labelledby="tmt-guide" data-testid="tmt-guide">
+      <h2 id="tmt-guide" className="display text-[24px] text-navy-950 lg:text-[30px]">Before you buy TMT</h2>
       <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
         <div className="space-y-3">
           <Heading>Which thickness goes where</Heading>

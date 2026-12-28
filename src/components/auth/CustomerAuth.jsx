@@ -3,9 +3,11 @@ import { Link } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import Button from "../Button";
 import { AuthField, TextButton } from "../ui/AuthForm";
+import DoneTick from "../ui/DoneTick";
 import { useAuth } from "../../context/AuthContext";
 import { realName } from "../../utils/customerName";
 import { PARTNER_LOGIN } from "../../utils/loginPath";
+import tenDigits from "../../utils/tenDigits";
 import DetailsForm from "./DetailsForm";
 import FormError from "./FormError";
 import OtpBoxes from "./OtpBoxes";
@@ -38,16 +40,6 @@ function useSecondsUntil(time) {
     return () => clearInterval(timer);
   }, [time]);
   return Math.max(0, Math.ceil((time - now) / 1000));
-}
-
-function DoneTick() {
-  return (
-    <svg viewBox="0 0 56 56" className="mx-auto h-16 w-16" fill="none" aria-hidden="true">
-      <circle cx="28" cy="28" r="28" className="done-disc fill-emerald-50" />
-      <circle cx="28" cy="28" r="26" className="done-ring stroke-emerald-600" strokeWidth="2.5" pathLength="1" transform="rotate(-90 28 28)" />
-      <path d="M18 28.5l7 7 13.5-14.5" className="done-check stroke-emerald-600" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
-    </svg>
-  );
 }
 
 /**
@@ -182,8 +174,8 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
     <div key={step} className={back ? "step-back" : "step-next"}>
       {heading && (
         <div className="mb-5 pr-12">
-          <h1 id={headingId} className="text-[22px] font-semibold leading-tight tracking-tight text-navy-950">{heading.title}</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{heading.text}</p>
+          <h1 id={headingId} className="display text-[30px] text-navy-950">{heading.title}</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{heading.text}</p>
         </div>
       )}
 
@@ -206,7 +198,7 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
           <FormError>{error}</FormError>
           <Button type="submit" loading={busy}>{busy ? "Sending OTP…" : "Continue with OTP"}</Button>
           {!Capacitor.isNativePlatform() && (
-            <p className="pt-1 text-center text-sm text-slate-500">
+            <p className="pt-1 text-center text-sm text-slate-600">
               Selling on BuildCity?{" "}
               <Link to={PARTNER_LOGIN} className="font-semibold text-brand-700 hover:text-brand-600">Partner sign in</Link>
             </p>
@@ -237,7 +229,7 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
               Change number
             </TextButton>
             {wait > 0 ? (
-              <span className="py-1 text-sm text-slate-500 tabular-nums">Resend OTP in {clock(wait)}</span>
+              <span className="py-1 text-sm text-slate-600 tabular-nums">Resend OTP in {clock(wait)}</span>
             ) : (
               <TextButton accent disabled={busy} onClick={sendOtp}>Resend OTP</TextButton>
             )}
@@ -259,18 +251,10 @@ export default function CustomerAuth({ onDone, onStep, initialPhone = "", headin
       {step === "done" && (
         <div role="status" className="py-6 text-center">
           <DoneTick />
-          <h1 id={headingId} className="mt-5 text-xl font-semibold tracking-tight text-navy-950">{greeting}</h1>
-          <p className="mt-1 text-sm text-slate-500">You're logged in.</p>
+          <h1 id={headingId} className="display mt-5 text-[28px] text-navy-950">{greeting}</h1>
+          <p className="mt-1.5 text-[15px] text-slate-600">You're logged in.</p>
         </div>
       )}
     </div>
   );
-}
-
-// "+91 98765 43210" and "098765 43210", as a phone's autofill writes them, are the same number
-function tenDigits(text) {
-  const digits = text.replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
-  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
-  return digits.slice(0, 10);
 }

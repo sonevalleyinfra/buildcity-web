@@ -1,37 +1,41 @@
-import { useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useOrders } from "../../context/OrderContext";
-import { useAuth } from "../../context/AuthContext";
-import Navbar from "../../components/Navbar";
-import MobileHeader from "../../components/ui/MobileHeader";
-import EmptyState from "../../components/ui/EmptyState";
-import { AlertIcon, ChevronRightIcon, PackageIcon, ReceiptIcon } from "../../components/ui/Icons";
-import { formatOrderNumber, formatDateTimeIST } from "../../utils/formatId";
-import { cleanProductImage } from "../../utils/productImage";
+import { useMemo, useState } from "react";
 import LoadMoreButton from "../../components/LoadMoreButton";
+import Navbar from "../../components/Navbar";
+import OrderRow from "../../components/orders/OrderRow";
+import EmptyState from "../../components/ui/EmptyState";
+import { AlertIcon, ReceiptIcon } from "../../components/ui/Icons";
+import MobileHeader from "../../components/ui/MobileHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useOrders } from "../../context/OrderContext";
+import { orderFilters, ordersByDay } from "../../utils/orderProgress";
+import usePageTitle from "../../utils/usePageTitle";
 
-const TABS = ["All", "Pending", "Processing", "Out for Delivery", "Delivered", "Cancelled"];
+// With only a few orders there is nothing to filter
+const FILTER_FROM = 5;
 
-const STATUS_MAP = {
-  PENDING: { label: "Pending", color: "bg-amber-50 text-amber-800 ring-amber-600/20", dot: "bg-amber-500" },
-  PROCESSING: { label: "Processing", color: "bg-sky-50 text-sky-800 ring-sky-600/20", dot: "bg-sky-500" },
-  CONFIRMED: { label: "Confirmed", color: "bg-sky-50 text-sky-800 ring-sky-600/20", dot: "bg-sky-500" },
-  SHIPPED: { label: "Shipped", color: "bg-indigo-50 text-indigo-800 ring-indigo-600/20", dot: "bg-indigo-500" },
-  OUT_FOR_DELIVERY: { label: "Out for Delivery", color: "bg-indigo-50 text-indigo-800 ring-indigo-600/20", dot: "bg-indigo-500" },
-  DELIVERED: { label: "Delivered", color: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", dot: "bg-emerald-500" },
-  COMPLETED: { label: "Delivered", color: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", dot: "bg-emerald-500" },
-  CANCELLED: { label: "Cancelled", color: "bg-slate-100 text-slate-600 ring-slate-500/20", dot: "bg-slate-400" },
-};
-
-const ORDER_STEPS = ["PENDING", "PROCESSING", "OUT_FOR_DELIVERY", "DELIVERED"];
-
-
+function Loading() {
+  return (
+    <div role="status" aria-label="Loading orders" className="border-t-2 border-cement-200 pt-3">
+      {[1, 2, 3].map((n) => (
+        <div key={n} className="flex gap-4 border-b border-cement-200 py-4">
+          <div className="bc-skeleton h-16 w-16 shrink-0 rounded-xl" />
+          <div className="flex-1 space-y-2.5 pt-1">
+            <div className="bc-skeleton h-4 w-3/5 rounded" />
+            <div className="bc-skeleton h-3 w-2/5 rounded" />
+            <div className="bc-skeleton h-3 w-1/3 rounded" />
+          </div>
+          <div className="bc-skeleton mt-1 h-4 w-16 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Orders() {
-  const navigate = useNavigate();
   const { orders, ordersState, fetchOrdersForCurrentRole, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
   const { user } = useAuth();
-  const [tab, setTab] = useState("All");
+  const [filter, setFilter] = useState("all");
+  usePageTitle("My orders");
 
   const customerPhone = (user?.phone || "").trim();
   const customerId = user?.id;
@@ -55,67 +59,21 @@ export default function Orders() {
     });
   }, [orders, customerPhone, customerId]);
 
-  const tabMatches = (o, t) => {
-    const rawSt = (o.status || "PENDING").toUpperCase();
-    const info = STATUS_MAP[rawSt] || STATUS_MAP.PENDING;
-    return info.label.toLowerCase() === t.toLowerCase() || rawSt === t.toUpperCase();
-  };
-  const tabCount = (t) => (t === "All" ? customerOrders.length : customerOrders.filter((o) => tabMatches(o, t)).length);
-
-  const filtered = tab === "All" ? customerOrders : customerOrders.filter((o) => {
-    const rawSt = (o.status || "PENDING").toUpperCase();
-    const info = STATUS_MAP[rawSt] || STATUS_MAP.PENDING;
-    return info.label.toLowerCase() === tab.toLowerCase() || rawSt === tab.toUpperCase();
-  });
+  const filters = orderFilters(customerOrders);
+  const chosen = filters.find((f) => f.value === filter) || filters[0];
 
   return (
-    <div data-storefront className="min-h-screen bg-slate-50 text-navy-900 pb-24 lg:pb-12 font-sans w-full max-w-full overflow-x-clip">
-      <div className="hidden lg:block">
-        <Navbar />
-      </div>
+    <div data-storefront className="min-h-screen w-full max-w-full overflow-x-clip bg-white pb-28 lg:pb-16">
+      <div className="hidden lg:block"><Navbar /></div>
       <MobileHeader title="My orders" />
 
-      <main className="bc-fade-in max-w-4xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4">
-        <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-navy-950">My orders</h1>
+      <main className="bc-fade-in mx-auto max-w-3xl px-4 pt-5 sm:px-6 lg:pt-8">
+        <h1 className="display mb-7 hidden text-[40px] text-navy-950 lg:block">My orders</h1>
 
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar" role="tablist" aria-label="Filter orders by status">
-          {TABS.map((t) => {
-            const n = tabCount(t);
-            const active = tab === t;
-            return (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(t)}
-                className={`h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors cursor-pointer ${
-                  active ? "bg-navy-950 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                {t}
-                {n > 0 && <span className={`ml-1.5 tabular-nums ${active ? "text-slate-300" : "text-slate-400"}`}>{n}</span>}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Customer ke orders ki list */}
         {customerOrders.length === 0 && ordersState === "loading" ? (
-          <div className="space-y-2.5" aria-busy="true" aria-label="Loading orders">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 flex items-center gap-4">
-                <div className="bc-skeleton h-14 w-14 rounded-xl shrink-0" />
-                <div className="flex-1 space-y-2">
-                  <div className="bc-skeleton h-3.5 rounded w-24" />
-                  <div className="bc-skeleton h-4 rounded w-3/5" />
-                  <div className="bc-skeleton h-3 rounded w-2/5" />
-                </div>
-                <div className="bc-skeleton h-5 rounded w-16" />
-              </div>
-            ))}
-          </div>
+          <Loading />
         ) : customerOrders.length === 0 && ordersState === "failed" ? (
-          <div role="alert" className="bg-white rounded-2xl ring-1 ring-slate-200/80">
+          <div role="alert">
             <EmptyState
               icon={AlertIcon}
               title="Your orders couldn't be loaded"
@@ -124,92 +82,38 @@ export default function Orders() {
               onAction={fetchOrdersForCurrentRole}
             />
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl ring-1 ring-slate-200/80">
-            <EmptyState
-              icon={ReceiptIcon}
-              title={tab === "All" ? "No orders yet" : `No ${tab.toLowerCase()} orders`}
-              description={
-                tab === "All"
-                  ? "Your cement, steel and other material orders will show up here."
-                  : "Orders with this status will show up here."
-              }
-              actionLabel={tab === "All" ? "Browse materials" : "Show all orders"}
-              onAction={() => (tab === "All" ? navigate("/categories") : setTab("All"))}
-            />
-          </div>
+        ) : customerOrders.length === 0 ? (
+          <EmptyState
+            icon={ReceiptIcon} title="No orders yet" description="When you order material, you can follow it here until it is at your site."
+            actionLabel="Browse materials" actionTo="/categories"
+          />
         ) : (
-          <div className="space-y-2.5">
-            {filtered.map((order) => {
-              const rawSt = (order.status || "PENDING").toUpperCase();
-              const statusInfo = STATUS_MAP[rawSt] || STATUS_MAP.PENDING;
-              const displayTotal = Number(order.total || order.totalAmount || 0);
-
-                const firstItem = order.items?.[0];
-                let stepIndex = ORDER_STEPS.indexOf(rawSt);
-                if (stepIndex === -1) {
-                  if (rawSt === "CONFIRMED") stepIndex = 1;
-                  else if (rawSt === "SHIPPED") stepIndex = 2;
-                  else stepIndex = 0;
-                }
-
-                const itemCount = order.items?.length || 0;
-                return (
-                  <Link
-                    key={order.id}
-                    to={`/orders/${order.id}`}
-                    data-step={stepIndex}
-                    className="group flex items-center gap-3 sm:gap-4 rounded-2xl bg-white p-3.5 sm:p-4 ring-1 ring-slate-200/80 transition-[box-shadow] duration-200 hover:ring-slate-300 hover:shadow-[0_12px_28px_-18px_rgba(15,23,42,0.4)]"
+          <>
+            {customerOrders.length >= FILTER_FROM && filters.length > 1 && (
+              <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Show orders">
+                {filters.map((f) => (
+                  <button
+                    key={f.value} type="button" aria-pressed={f === chosen} onClick={() => setFilter(f.value)}
+                    className={`h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors ${f === chosen ? "bg-navy-950 text-white" : "bg-cement-100 text-navy-950 hover:bg-cement-200"}`}
                   >
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-100 flex items-center justify-center">
-                      {firstItem ? (
-                        <img
-                          src={cleanProductImage(firstItem)}
-                          alt=""
-                          className="h-full w-full object-contain p-1"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = cleanProductImage(null, firstItem?.categoryName || firstItem?.category, firstItem?.name || firstItem?.productName);
-                          }}
-                        />
-                      ) : (
-                        <PackageIcon className="h-6 w-6 text-slate-400" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${statusInfo.color}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} aria-hidden="true" />
-                          {statusInfo.label}
-                        </span>
-                        <span className="text-xs text-slate-500">{formatDateTimeIST(order.date || order.createdAt)}</span>
-                      </div>
-                      <h3 className="mt-1 truncate text-sm font-medium text-navy-950 sm:text-[15px]">
-                        {firstItem?.name || firstItem?.productName || "Building materials"}
-                        {itemCount > 1 && <span className="font-normal text-slate-500"> +{itemCount - 1} more</span>}
-                      </h3>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                        <span className="font-mono">{formatOrderNumber(order)}</span>
-                        {order.couponCode && <span>· Coupon {order.couponCode}</span>}
-                        {Number(order.walletDiscount) > 0 && <span className="tabular-nums">· Wallet −₹{Number(order.walletDiscount).toLocaleString("en-IN")}</span>}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                      <span className="text-[15px] font-semibold text-navy-950 tabular-nums sm:text-base">₹{displayTotal.toLocaleString("en-IN")}</span>
-                      <ChevronRightIcon className="h-5 w-5 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" />
-                    </div>
-                  </Link>
-                );
-            })}
-          </div>
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="space-y-6">
+              {ordersByDay(chosen.orders).map(({ day, orders: ofDay }) => (
+                <section key={day} aria-label={day} className="border-t-2 border-navy-950 pt-3">
+                  <h2 className="text-sm text-slate-600">{day}</h2>
+                  <ul className="divide-y divide-cement-200">
+                    {ofDay.map((order) => <OrderRow key={order.id} order={order} />)}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </>
         )}
-        <LoadMoreButton
-          hasMore={hasMoreOrders}
-          loading={loadingMoreOrders}
-          onClick={loadMoreOrders}
-        />
+        <LoadMoreButton hasMore={hasMoreOrders} loading={loadingMoreOrders} onClick={loadMoreOrders} />
       </main>
     </div>
   );

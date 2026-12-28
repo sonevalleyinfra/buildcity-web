@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { CartProvider } from "./context/CartContext";
+import { CartProvider, useCart } from "./context/CartContext";
 import { OrderProvider } from "./context/OrderContext";
 import { AddressProvider } from "./context/AddressContext";
 import { RegionProvider } from "./context/RegionContext";
@@ -11,28 +11,33 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 
-import Login from "./pages/auth/Login";
-import PartnerLogin from "./pages/auth/PartnerLogin";
 import Home from "./pages/public/Home";
 import Categories from "./pages/public/Categories";
 import ProductDetail from "./pages/public/ProductDetail";
 import SearchResults from "./pages/public/SearchResults";
 import Mart from "./pages/public/Mart";
 import Cart from "./pages/customer/Cart";
-import Checkout from "./pages/customer/Checkout";
-import Orders from "./pages/customer/Orders";
-import OrderDetail from "./pages/customer/OrderDetail";
-import Profile from "./pages/customer/Profile";
-import Addresses from "./pages/customer/Addresses";
-import VendorDashboard from "./pages/vendor/VendorDashboard";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import DrDashboard from "./pages/dr/DrDashboard";
-import LegalPolicyPage from "./pages/public/LegalPolicyPage";
-import ServiceBooking from "./pages/public/ServiceBooking";
-import ServicesHub from "./pages/public/ServicesHub";
+import {
+  Addresses,
+  AdminDashboard,
+  Calculator,
+  Checkout,
+  DrDashboard,
+  LegalPolicyPage,
+  loadShopPagesAhead,
+  Login,
+  OrderDetail,
+  Orders,
+  PartnerLogin,
+  Profile,
+  ServiceBooking,
+  ServicesHub,
+  VendorDashboard,
+} from "./pages/lazyPages";
 
 import BottomNav from "./components/BottomNav";
 import LoginSheet from "./components/auth/LoginSheet";
+import HelpProvider from "./components/help/HelpProvider";
 import { isVendorApp } from "./config/appMode";
 
 function NativeBackButtonHandler() {
@@ -168,6 +173,7 @@ function ScrollToTop() {
 
 function StorefrontMobileNav() {
   const { pathname } = useLocation();
+  const { count } = useCart();
   const isDashboardOrAuth =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/vendor") ||
@@ -175,14 +181,18 @@ function StorefrontMobileNav() {
     pathname === "/login" ||
     pathname === "/register" ||
     pathname === "/checkout";
+  // A product page keeps its price and buttons there instead
+  const hasBuyBar = pathname.startsWith("/product/");
 
-  if (isDashboardOrAuth || isVendorApp) return null;
+  if (isDashboardOrAuth || hasBuyBar || isVendorApp) return null;
 
-  return <BottomNav />;
+  // On a phone, a cart with something in it keeps its total and checkout button there
+  return <BottomNav className={pathname === "/cart" && count > 0 ? "max-md:hidden" : ""} />;
 }
 
 import { AlertProvider } from "./context/AlertContext";
 import ErrorBoundary from "./components/ErrorBoundary";
+import PageFrame from "./components/PageFrame";
 
 import FirstTimeLocationModal from "./components/FirstTimeLocationModal";
 import FloatingCartBar from "./components/FloatingCartBar";
@@ -192,7 +202,11 @@ export default function App() {
   useEffect(() => {
     if (isVendorApp) {
       preRegisterDeviceTokenOnBoot().catch(() => {});
+      return undefined;
     }
+    if (/^\/(vendor|admin|dr)(\/|$)/.test(window.location.pathname)) return undefined;
+    const timer = setTimeout(loadShopPagesAhead, 4000);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
@@ -207,12 +221,14 @@ export default function App() {
                   <NotificationProvider>
                     <AdminProvider>
                       <BrowserRouter>
+                        <HelpProvider>
                         <ScrollToTop />
                         <NativeBackButtonHandler />
                         {!isVendorApp && <StorefrontLocationModal />}
                         <StorefrontMobileNav />
                         {!isVendorApp && <FloatingCartBar />}
                         {!isVendorApp && <LoginSheet />}
+                        <PageFrame>
                         <Routes>
                   <Route path="/login" element={<Login />} />
                   {/* Vendor (partner) password login on the web */}
@@ -228,6 +244,7 @@ export default function App() {
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
                   <Route path="/mart/:slug" element={isVendorApp ? <VendorRoot /> : <Mart />} />
+                  <Route path="/calculator" element={isVendorApp ? <VendorRoot /> : <Calculator />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />
                   <Route path="/services" element={isVendorApp ? <VendorRoot /> : <ServicesHub />} />
                   <Route path="/services/book" element={isVendorApp ? <VendorRoot /> : <ServiceBooking />} />
@@ -315,6 +332,8 @@ export default function App() {
 
                   <Route path="*" element={<CatchAll />} />
                 </Routes>
+                        </PageFrame>
+                        </HelpProvider>
               </BrowserRouter>
               </AdminProvider>
               </NotificationProvider>

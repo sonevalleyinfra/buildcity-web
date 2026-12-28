@@ -296,7 +296,8 @@ export function NotificationProvider({ children }) {
   }, [user?.id, user?.phone, isStaff]);
 
   // Naya order confirm ya event notification add karne ka function
-  const addNotification = ({ id, title, message, type = "info", link = null }) => {
+  // quiet: only into the list, when the page itself already says it
+  const addNotification = ({ id, title, message, type = "info", link = null, quiet = false }) => {
     const notifId = id || "n-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6);
     const newNotif = {
       id: notifId,
@@ -328,7 +329,7 @@ export function NotificationProvider({ children }) {
     }
 
     // Customer ko turant toast notification dikhao
-    showToast(newNotif);
+    if (!quiet) showToast(newNotif);
 
     // Agar offer broadcast hai toh sabhi tabs me bhejo
     if (type !== "order") {

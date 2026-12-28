@@ -5,6 +5,14 @@ export const PROFILE_ADDRESS_ID = "addr_profile";
 
 const cityIn = (text) => (/mirzapur/i.test(text) ? "Mirzapur" : /varanasi/i.test(text) ? "Varanasi" : null);
 
+const plain = (text) => String(text || "").toLowerCase().trim();
+
+/** Is the address in this district? By the whole name: "Varanasi" is not "Varanasi Rural". */
+export function deliversTo(address, district) {
+  const wanted = plain(district || "Varanasi");
+  return Boolean(address) && [...String(address.city || "").split(","), address.districtName, address.regionName].some((name) => plain(name) === wanted);
+}
+
 /**
  * The saved addresses as checkout lists them: [{ id, fullName, phone, street, city, state, pincode }].
  * Every address with a street is kept. An old one without a city gets it from its text, else the chosen district.

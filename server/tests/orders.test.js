@@ -127,6 +127,10 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   ok(stranger.status === 400 && /not found in this order/.test(stranger.body.error), "a line that is not in the order is refused, not swapped for another size", stranger);
   ok((await back({ returnQty: 10 })).status === 201, "without a line id the listing still finds a line");
 
+  const paise = await prisma.order.create({ data: { customerId: ids.c1, totalAmount: 932, deliveryFee: 0, status: "DELIVERED", items: { create: [line(8, 310.55, 3)] } }, include: { items: true } });
+  const paiseBack = await req("POST", "/returns", admin, { orderId: paise.id, items: [{ itemId: paise.items[0].id, returnQty: 3 }] });
+  ok(paiseBack.status === 201 && paiseBack.body.returnRecord.returnItems[0].total === 931.65, "a line total is kept in paise, without a long tail", paiseBack.body);
+
   // ---- 11. The return is told and shown
   const custNotice = (await notices(ids.c1, short(tmt.id)))[0];
   const shopNotice = (await notices(ids.ua, short(tmt.id)))[0];

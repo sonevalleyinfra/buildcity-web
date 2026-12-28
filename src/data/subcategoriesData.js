@@ -89,6 +89,12 @@ const SUBCATEGORY_RULES = {
   ],
 };
 
+// The admin may also call "Sand & Gitti" by these names
+for (const name of ["sand & aggregate", "sand & aggregates"]) {
+  DEFAULT_SUBCATEGORIES[name] = DEFAULT_SUBCATEGORIES["sand & gitti"];
+  SUBCATEGORY_RULES[name] = SUBCATEGORY_RULES["sand & gitti"];
+}
+
 export function inferSubCategoryName(categoryName, product) {
   const catKey = String(categoryName || "").toLowerCase().trim();
   const rules = SUBCATEGORY_RULES[catKey];

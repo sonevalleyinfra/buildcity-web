@@ -365,7 +365,8 @@ textarea:focus-visible {
 }
 
 /* The page stays put while a dialog covers it */
-html:has(dialog[open]) {
+html:has(dialog[open]),
+html:has([data-sheet]) {
   overflow: hidden;
 }
 /* With a mouse the scrollbar takes up room: hiding it would move the page sideways, so SlideSheet stops the wheel instead */

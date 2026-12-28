@@ -3064,7 +3064,8 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     if (!(listingPrice > 0) || !Number.isInteger(listingStock) || listingStock < 0) {
       return res.status(400).json({ error: "Invalid price or stock quantity" });
     }
-    const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || Math.max(listingPrice, Math.round(listingPrice * 1.2));
+    // Without an MRP customers see no discount
+    const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || listingPrice;
     if (!tmtListing && !paintListing) {
       const sentPacks = req.body.customPacks ?? req.body.custom_packs;
       const customPacks = Array.isArray(sentPacks) ? { packs: sentPacks, mmRates: req.body.mmRates } : sentPacks;

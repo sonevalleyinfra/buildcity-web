@@ -1,156 +1,111 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import VendorShell from "./VendorShell";
-import OrdersTab from "./sections/OrdersTab";
-import ProductsTab from "./sections/ProductsTab";
-import OverviewTab from "./sections/OverviewTab";
-import ProfileTab from "./sections/ProfileTab";
-import CatalogSheet from "./sections/CatalogSheet";
-import EditListingSheet from "./sections/EditListingSheet";
-import TmtListingSheet from "./sections/TmtListingSheet";
-import PaintRateForm from "../../components/paint/PaintRateForm";
-import NewOrderToast from "./sections/NewOrderToast";
+import { useEffect, useState } from "react";
+import AddProduct from "../../components/listing/AddProduct";
+import { changesFrom, formForListing } from "../../components/listing/listingKinds";
+import ListingSheet from "../../components/listing/ListingSheet";
+import { isOpenOrder, nextStep, SHOP_FILTERS, statusOf } from "../../components/orders/orderList";
+import AccountTab from "../../components/staff/AccountTab";
+import PartnerShell from "../../components/staff/PartnerShell";
+import useNotice from "../../components/ui/useNotice";
+import { useAdmin } from "../../context/AdminContext";
+import { useAlert } from "../../context/AlertContext";
+import { useAuth } from "../../context/AuthContext";
+import { useOrders } from "../../context/OrderContext";
+import { formatOrderNumber } from "../../utils/formatId";
+import { statusConfirm } from "../../utils/orderActions";
+import { requestOrderNotificationPermission } from "../../utils/orderAlertSound";
+import { countLabel } from "../../utils/priceDisplay";
+import { initVendorPushNotifications } from "../../utils/pushNotifications";
+import useDashboardTab from "./hooks/useDashboardTab";
 import useVendorIdentity from "./hooks/useVendorIdentity";
 import useVendorOrders from "./hooks/useVendorOrders";
-import useOrderFilters from "./hooks/useOrderFilters";
 import useVendorProducts from "./hooks/useVendorProducts";
-import useCatalogOffer from "./hooks/useCatalogOffer";
-import useListingEditor from "./hooks/useListingEditor";
+import NewOrderToast from "./sections/NewOrderToast";
+import OrdersTab from "./sections/OrdersTab";
+import OverviewTab from "./sections/OverviewTab";
+import ProductsTab from "./sections/ProductsTab";
+import { ORDER_STATUS } from "./ui/format";
+import { OrdersIcon, OverviewIcon, PackageIcon, UserIcon } from "./ui/icons";
+import { ApprovalBadge } from "./ui/primitives";
+import { listingStatus } from "./utils/listingState";
 import { listingImage, resolveProductImage } from "./utils/productImage";
-import { useAuth } from "../../context/AuthContext";
-import { useAdmin } from "../../context/AdminContext";
-import { useOrders } from "../../context/OrderContext";
-import { useAlert } from "../../context/AlertContext";
-import { requestOrderNotificationPermission } from "../../utils/orderAlertSound";
-import { initVendorPushNotifications } from "../../utils/pushNotifications";
-import { statusConfirm } from "../../utils/orderActions";
+import toFix from "./utils/toFix";
 
-// Vendor partner portal. This file only wires data to screens:
-// order feed / filters / products / sheets live in ./hooks, screens in ./sections.
+const TABS = ["orders", "products", "overview", "profile"];
+
+// What the shop should know before it fills in the form
+function formNotices(listing, master) {
+  const problem = toFix(listing, master);
+  if (problem && problem.kind !== "stock") return problem.texts;
+  if (!listing.tmt && !listing.paint && (listing.tins || []).length > 1) return ["Add your price for each tin you sell. Until then customers see one tin only."];
+  return [];
+}
+
+/** The shop's portal. This file only connects data and screens: the orders and products are kept by the hooks. */
 export default function VendorDashboard() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const { showAlert, showConfirm } = useAlert();
-  const {
-    masterProducts = [],
-    vendors = [],
-    products = [],
-    productsLoading,
-    categories = [],
-    assignMasterProductToVendor,
-    updateVendorProductListing,
-    saveTmtListing,
-    setListingActive,
-  } = useAdmin();
-  const { orders = [], fetchVendorOrders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary } = useOrders();
-
+  const { masterProducts, vendors, products, productsLoading, categories, assignMasterProductToVendor, updateVendorProductListing, saveListingRates, setListingActive } = useAdmin();
+  const { orders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary } = useOrders();
   const { vendor, shopName, ownerName, vendorPhone, districtName, vendorId, isItemForThisVendor } = useVendorIdentity(user, vendors);
 
-  // Tabs, with history for the Android back button
-  const [activeTab, setActiveTabState] = useState("orders");
-  const [tabHistory, setTabHistory] = useState(["orders"]);
-  const setActiveTab = (tab) => {
-    if (tab === activeTab) return;
-    setActiveTabState(tab);
-    setTabHistory((prev) => [...prev, tab]);
-  };
+  const [tab, setTab] = useDashboardTab(TABS);
+  const [notice, say] = useNotice();
+  const [orderFilter, setOrderFilter] = useState("OPEN");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+  const [editing, setEditing] = useState(null); // the listing whose form is open
+  const [switchingId, setSwitchingId] = useState(null);
 
+  const showOrders = (filter) => {
+    setOrderFilter(filter);
+    setOrderSearch("");
+    setTab("orders");
+  };
   const feed = useVendorOrders({
-    vendorId,
-    shopName,
-    isItemForThisVendor,
-    contextOrders: orders,
-    fetchVendorOrders,
-    fetchVendorOrdersPage,
-    updateOrderStatus,
-    ordersSummary,
-    showAlert,
-    // Notification tap / "View order": show the orders tab with nothing filtered out
-    onHighlight: () => {
-      setActiveTabState("orders");
-      orderFilters.clearFilters();
+    vendorId, shopName, isItemForThisVendor, contextOrders: orders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary, showAlert,
+    // A tapped notification, or "View order": nothing may filter this order away
+    onHighlight: (orderId) => {
+      const order = feed.vendorOrders.find((o) => o.id === orderId || o.orderNumber === orderId);
+      showOrders(!order || isOpenOrder(order) ? "OPEN" : SHOP_FILTERS.find((f) => f.statuses?.includes(statusOf(order))).key);
     },
   });
-  const orderFilters = useOrderFilters(feed.vendorOrders, feed.statusTransition);
-  const catalog = useCatalogOffer({
-    masterProducts,
-    showAlert,
-    submitListing: ({ masterProduct, price, mrp, stockQty, customPacks }) =>
-      assignMasterProductToVendor({
-        masterProductId: masterProduct.id,
-        vendorId,
-        vendorName: shopName,
-        regionId: vendor.regionId || user?.vendorInfo?.regionId,
-        regionName: districtName || vendor.regionName || "Mirzapur",
-        districtName: districtName || vendor.regionName || "Mirzapur",
-        price,
-        mrp,
-        stockQty,
-        customPacks: customPacks || null,
-        addedBy: `Vendor (${shopName})`,
-      }),
-  });
-  const editor = useListingEditor({ updateVendorProductListing, saveTmtListing, showAlert });
-  const productView = useVendorProducts({ products, categories, vendorId, vendor, user });
-  const { vendorProducts } = productView;
-  const { stats } = feed;
+  const view = useVendorProducts({ products, masters: masterProducts, vendorId, vendor, user });
 
-  const handleLogout = () => {
-    logout();
-    navigate("/vendor/login", { replace: true });
-  };
-
-  // Notification permission + FCM background push
   useEffect(() => {
     requestOrderNotificationPermission().catch(() => {});
-    if (vendorId) {
-      initVendorPushNotifications(vendorId, { phone: user?.phone || vendor.phone || "" }).catch(() => {});
-    }
+    if (vendorId) initVendorPushNotifications(vendorId, { phone: user?.phone || vendor.phone || "" }).catch(() => {});
   }, [vendorId, user?.id, user?.phone, vendor.phone]);
 
-  // Android back: close a sheet → previous tab → let the app exit on the first tab (re-bound every render)
-  useEffect(() => {
-    window.__buildcity_vendor_back_handler = () => {
-      if (catalog.open) {
-        catalog.close();
-        return true;
-      }
-      if (editor.editingProduct) {
-        editor.close();
-        return true;
-      }
-      if (tabHistory.length > 1) {
-        const updated = tabHistory.slice(0, -1);
-        setTabHistory(updated);
-        setActiveTabState(updated[updated.length - 1]);
-        return true;
-      }
-      return false;
+  const changeStatus = (order, status) => {
+    const step = nextStep(statusOf(order));
+    const save = async () => {
+      if (await feed.changeStatus(order.id, status)) say(`${formatOrderNumber(order)}: ${step?.status === status ? step.done : ORDER_STATUS[status].label.toLowerCase()}. The customer is told.`);
     };
-    return () => {
-      window.__buildcity_vendor_back_handler = null;
-    };
-  });
+    const question = statusConfirm(status);
+    if (question) showConfirm({ ...question, onConfirm: save });
+    else save();
+  };
 
-  // Lock background scroll while a sheet is open
-  useEffect(() => {
-    if (!catalog.open && !editor.editingProduct) return;
-    const origOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = origOverflow;
-    };
-  }, [catalog.open, editor.editingProduct]);
-
-  // Cancelled and delivered can't be undone, so they need a second tap
-  const requestStatusChange = (orderId, newStatus) => {
-    const question = statusConfirm(newStatus);
-    if (!question) return feed.changeStatus(orderId, newStatus);
-    showConfirm({ ...question, onConfirm: () => feed.changeStatus(orderId, newStatus) });
+  const addListing = async (master, offer) => {
+    await assignMasterProductToVendor({
+      masterProductId: master.id, vendorId, vendorName: shopName, regionId: vendor.regionId || user?.vendorInfo?.regionId, regionName: districtName, districtName,
+      ...offer, addedBy: `Vendor (${shopName})`,
+    });
+    say(`${master.name} is sent for review. It goes live once your district team approves it.`);
+  };
+  const saveListing = async (listing, kind, value) => {
+    const changes = changesFrom(kind, value, listing);
+    if (Object.keys(changes).length === 0) return setEditing(null);
+    const saved = await (kind === "price" ? updateVendorProductListing(listing.id, changes) : saveListingRates(listing.id, changes));
+    setEditing(null);
+    say(
+      saved.approvalStatus !== "APPROVED" ? "Saved. Your district team reviews it before customers see it."
+      : saved.isActive === false ? "Saved. Customers will see it once you enable this product."
+      : "Saved. Customers now see your changes."
+    );
   };
 
   // Taking a product off sale needs a second tap; putting it back does not
-  const [switchingId, setSwitchingId] = useState(null);
   const switchListing = async (product, isActive) => {
     setSwitchingId(product.id);
     try {
@@ -164,200 +119,68 @@ export default function VendorDashboard() {
   const requestSwitch = (product, isActive) => {
     if (isActive) return switchListing(product, true);
     showConfirm({
-      title: "Disable this product?",
+      title: "Disable this product?", type: "warning", confirmText: "Disable", cancelText: "Keep it live", onConfirm: () => switchListing(product, false),
       message: `Customers won't see or be able to order ${product.name} until you enable it again. Orders you already have are not affected.`,
-      type: "warning",
-      confirmText: "Disable",
-      cancelText: "Keep it live",
-      onConfirm: () => switchListing(product, false),
     });
   };
 
   const imageFor = (p) => ({ src: listingImage(p, masterProducts), fallback: resolveProductImage(null, p.categoryName, p.name) });
-
-  const openOrders = (statusFilter = "ALL") => {
-    orderFilters.showSection("ACTIVE", statusFilter);
-    setActiveTab("orders");
-  };
-
-  // Jump from an overview row to that order's card
-  const openOrder = (ord) => {
-    const st = (ord.status || "PENDING").toUpperCase();
-    orderFilters.showSection(st === "DELIVERED" || st === "COMPLETED" || st === "CANCELLED" ? "COMPLETED" : "ACTIVE");
-    setActiveTab("orders");
-    feed.triggerOrderHighlight(ord.id || ord.orderNumber);
-  };
+  const { stats } = feed;
 
   return (
-    <VendorShell
-      shopName={shopName}
-      ownerName={ownerName}
-      districtName={districtName}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
-      activeOrdersCount={stats.activeCount}
-      onAddProduct={catalog.openSheet}
-      overlays={
-        <>
-          <NewOrderToast
-            order={feed.newOrderAlert}
-            onDismiss={feed.dismissNewOrderAlert}
-            onView={() => {
-              feed.triggerOrderHighlight(feed.newOrderAlert.id || feed.newOrderAlert.orderNumber);
-              feed.dismissNewOrderAlert();
-            }}
-          />
-
-          <CatalogSheet
-            open={catalog.open}
-            onClose={catalog.close}
-            totalCount={masterProducts.length}
-            products={catalog.filteredProducts}
-            categories={categories}
-            categoryFilter={catalog.categoryFilter}
-            onCategoryFilterChange={catalog.setCategoryFilter}
-            search={catalog.search}
-            onSearchChange={catalog.setSearch}
-            isInStore={(mp) => vendorProducts.some((vp) => vp.masterProductId === mp.id || vp.name === mp.name)}
-            selectedId={catalog.selectedId}
-            onToggleSelect={catalog.toggleSelect}
-            imageFor={imageFor}
-            form={catalog.form}
-            onSubmit={catalog.submit}
-            isSubmitting={catalog.isSubmitting}
-          />
-
-          {editor.editingProduct?.tmtDraft && (
-            <TmtListingSheet
-              key={editor.editingProduct.id}
-              product={editor.editingProduct}
-              draft={editor.editingProduct.tmtDraft}
-              notice={editor.editingProduct.tmt.ready ? null : "Customers can't order this until you save your rates."}
-              image={imageFor(editor.editingProduct)}
-              onChange={editor.onTmtChange}
-              onClose={editor.close}
-              onSubmit={editor.saveTmt}
-              isSaving={editor.isSaving}
-            />
-          )}
-
-          {editor.editingProduct?.paintDraft && (
-            <TmtListingSheet
-              key={editor.editingProduct.id}
-              product={editor.editingProduct}
-              draft={editor.editingProduct.paintDraft}
-              form={PaintRateForm}
-              saveLabel="Save prices"
-              notice={editor.editingProduct.paint ? null : "Add your price for each tin you sell. Until then customers see one tin only."}
-              image={imageFor(editor.editingProduct)}
-              onChange={editor.onPaintChange}
-              onClose={editor.close}
-              onSubmit={editor.savePaint}
-              isSaving={editor.isSaving}
-            />
-          )}
-
-          {editor.editingProduct && !editor.editingProduct.tmtDraft && !editor.editingProduct.paintDraft && (
-            <EditListingSheet
-              key={editor.editingProduct.id}
-              product={editor.editingProduct}
-              image={imageFor(editor.editingProduct)}
-              onClose={editor.close}
-              onSubmit={editor.save}
-              onMrpChange={editor.onMrpChange}
-              onDiscountChange={editor.onDiscountChange}
-              onPriceChange={editor.onPriceChange}
-              onStockChange={editor.onStockChange}
-              onCustomPacksChange={editor.onCustomPacksChange}
-              onBulkChange={editor.onBulkChange}
-              onMmPricingChange={editor.onMmPricingChange}
-              onMmRateChange={editor.onMmRateChange}
-              onAddCustomPack={editor.onAddCustomPack}
-              onRemoveCustomPack={editor.onRemoveCustomPack}
-              onPackFieldChange={editor.onPackFieldChange}
-              isSaving={false}
-            />
-          )}
-        </>
-      }
+    <PartnerShell
+      role="Partner" name={shopName} place={districtName} person={ownerName} tab={tab} onTab={setTab}
+      tabs={[
+        { key: "orders", label: "Orders", icon: OrdersIcon, count: stats.activeCount },
+        { key: "products", label: "Products", icon: PackageIcon, count: view.problems.size, tone: "amber" },
+        { key: "overview", label: "Overview", icon: OverviewIcon },
+        { key: "profile", label: "Account", icon: UserIcon },
+      ]}
+      adds={[{ label: "Add product", onClick: () => setIsAdding(true) }]}
     >
-      {activeTab === "orders" && (
+      {tab === "orders" && (
         <OrdersTab
-          districtName={districtName}
-          vendorOrders={feed.vendorOrders}
-          activeOrders={orderFilters.activeOrders}
-          completedOrders={orderFilters.completedOrders}
-          filteredOrders={orderFilters.filteredOrders}
-          completedOrdersCount={stats.completedCount}
-          vendorOrdersCount={stats.totalCount}
-          sectionTab={orderFilters.sectionTab}
-          onSectionTabChange={orderFilters.setSectionTab}
-          statusFilter={orderFilters.statusFilter}
-          onStatusFilterChange={orderFilters.setStatusFilter}
-          search={orderFilters.search}
-          onSearchChange={orderFilters.setSearch}
-          highlightedOrderId={feed.highlightedOrderId}
-          statusTransition={feed.statusTransition}
-          updatingOrderId={feed.updatingOrderId}
-          getCustomerStats={orderFilters.getCustomerStats}
-          onStatusChange={requestStatusChange}
-          pagination={{ hasMore: feed.hasMore, loading: feed.loadingMore, onLoadMore: feed.loadMore }}
+          subtitle={`${countLabel(stats.totalCount, "order")} so far, ${stats.activeCount} open`} districtName={districtName} highlightedId={feed.highlightedOrderId} saving={feed.saving} onStatus={changeStatus}
+          orders={feed.vendorOrders} summary={ordersSummary} state={feed.state} onRetry={feed.retry} filter={orderFilter} onFilter={setOrderFilter} search={orderSearch} onSearch={setOrderSearch}
+          more={{ has: feed.hasMore, loading: feed.loadingMore, load: feed.loadMore }}
         />
       )}
-
-      {activeTab === "products" && (
-        <ProductsTab
-          products={vendorProducts}
-          displayedProducts={productView.displayedProducts}
-          loading={productsLoading}
-          categories={productView.allCategories}
-          categoryFilter={productView.categoryFilter}
-          onCategoryFilterChange={productView.setCategoryFilter}
-          search={productView.search}
-          onSearchChange={productView.setSearch}
-          imageFor={imageFor}
-          hiddenCount={productView.hiddenCount}
-          hideDisabled={productView.hideDisabled}
-          onHideDisabledChange={productView.setHideDisabled}
-          switchingId={switchingId}
-          onSwitch={requestSwitch}
-          onEdit={editor.open}
-          onAddProduct={catalog.openSheet}
-        />
-      )}
-
-      {activeTab === "overview" && (
+      {tab === "products" && <ProductsTab view={view} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} />}
+      {tab === "overview" && (
         <OverviewTab
-          shopName={shopName}
-          ownerName={ownerName}
-          districtName={districtName}
-          totalRevenue={stats.totalRevenue}
-          activeOrdersCount={stats.activeCount}
-          pendingOrdersCount={stats.pendingCount}
-          completedOrdersCount={stats.completedCount}
-          vendorOrders={feed.vendorOrders}
-          vendorProducts={vendorProducts}
-          productsLoading={productsLoading}
-          imageFor={imageFor}
-          onOpenOrders={() => openOrders()}
-          onOpenPending={() => openOrders("PENDING")}
-          onOpenOrder={openOrder}
-          onOpenProducts={() => setActiveTab("products")}
-          onEditProduct={editor.open}
-          onAddProduct={catalog.openSheet}
+          ownerName={ownerName} stats={stats} orders={feed.vendorOrders} products={view.vendorProducts} problems={view.problems} isLoading={feed.state === "loading" || productsLoading}
+          onOrders={showOrders} onOrder={(order) => feed.triggerOrderHighlight(order.id)}
+          onProducts={(filter) => {
+            view.setFilter(filter);
+            view.setSearch("");
+            setTab("products");
+          }}
         />
       )}
+      {tab === "profile" && <AccountTab facts={[["Shop", shopName], ["Owner", ownerName], ["Mobile", vendorPhone], ["Email", user?.email], ["District", districtName]]} onLogout={logout} />}
 
-      {activeTab === "profile" && (
-        <ProfileTab
-          ownerName={ownerName}
-          shopName={shopName}
-          vendorPhone={vendorPhone}
-          email={user?.email}
-          districtName={districtName}
-          onLogout={handleLogout}
+      <NewOrderToast
+        order={feed.newOrderAlert} onDismiss={feed.dismissNewOrderAlert}
+        onView={() => {
+          feed.triggerOrderHighlight(feed.newOrderAlert.id || feed.newOrderAlert.orderNumber);
+          feed.dismissNewOrderAlert();
+        }}
+      />
+      {isAdding && (
+        <AddProduct
+          masters={masterProducts} categories={categories} imageFor={imageFor} onAdd={addListing} onClose={() => setIsAdding(false)}
+          isListed={(master) => view.vendorProducts.some((p) => p.masterProductId === master.id || p.name === master.name)}
+          action="Send for review" note="Goes live after your district team approves it."
         />
       )}
-    </VendorShell>
+      {editing && (
+        <ListingSheet
+          key={editing.id} {...formForListing(editing)} product={editing} listing={editing} image={imageFor(editing)} action="Save changes"
+          status={<ApprovalBadge status={listingStatus(editing)} />} notices={formNotices(editing, masterProducts.find((m) => m.id === editing.masterProductId))}
+          onSend={(value) => saveListing(editing, formForListing(editing).kind, value)} onClose={() => setEditing(null)}
+        />
+      )}
+      {notice}
+    </PartnerShell>
   );
 }

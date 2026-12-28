@@ -387,7 +387,7 @@ export function generateProductPacks(product) {
   return [basePack];
 }
 
-const isCement = (product) => {
+export const isCement = (product) => {
   const category = product?.categoryName || (typeof product?.category === "string" ? product.category : product?.category?.name) || "";
   return /cement/i.test(category);
 };

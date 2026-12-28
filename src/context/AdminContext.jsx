@@ -512,7 +512,7 @@ export function AdminProvider({ children }) {
             mrp: resolvedMrp,
             price: Number(l.price) || 100,
             stockQty: l.stockQty !== undefined && l.stockQty !== null ? Number(l.stockQty) : (l.masterProduct?.stockQty !== undefined && l.masterProduct?.stockQty !== null ? Number(l.masterProduct.stockQty) : 100),
-            imageUrl: (l.imageUrl && !l.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || (l.masterProduct?.imageUrl && !l.masterProduct.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || (matchedMaster.imageUrl && !matchedMaster.imageUrl.includes("photo-1589939705384-5185137a7f0f")) || "",
+            imageUrl: [l.imageUrl, l.masterProduct?.imageUrl, matchedMaster.imageUrl].find((u) => u && !u.includes("photo-1589939705384-5185137a7f0f")) || "",
             images: Array.isArray(l.images) && l.images.length > 0
               ? l.images.filter((img) => !String(img).includes("photo-1589939705384-5185137a7f0f"))
               : (l.imageUrl || l.masterProduct?.imageUrl || matchedMaster.imageUrl || "")
@@ -1329,11 +1329,12 @@ export function AdminProvider({ children }) {
     return saved;
   };
 
-  // TMT and paint: the headline price follows the size rates, so the listing is resolved again from what was saved
-  const saveTmtListing = async (id, { sizeRates, paintRates, stockQty, isActive }) => {
-    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { customPacks: paintRates ? { paintRates } : { sizeRates }, stockQty, isActive });
-    const { stockQty: stock, approvalStatus, isActive: active } = savedListingFields(saved);
-    changeProducts((prev) => prev.map((p) => (p.id === id ? withTmt({ ...p, stockQty: stock, approvalStatus, isActive: active }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
+  // TMT, sand and paint: the headline price follows the rates, so the listing is resolved again from what was saved.
+  // changes: { customPacks: { sizeRates } or { paintRates }, stockQty }
+  const saveListingRates = async (id, changes) => {
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, changes);
+    const { stockQty, approvalStatus, isActive } = savedListingFields(saved);
+    changeProducts((prev) => prev.map((p) => (p.id === id ? withTmt({ ...p, stockQty, approvalStatus, isActive }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
     refreshAfterSave();
     return saved;
   };
@@ -1449,7 +1450,7 @@ export function AdminProvider({ children }) {
         removeMasterProduct,
         assignMasterProductToVendor,
         updateVendorProductListing,
-        saveTmtListing,
+        saveListingRates,
         setListingActive,
         updateListingApprovalStatus,
         updateOrderStatus,

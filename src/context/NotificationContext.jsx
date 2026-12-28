@@ -70,8 +70,6 @@ export function NotificationProvider({ children }) {
   const isAdmin = userRole === "admin";
 
   const [notifications, setNotifications] = useState([]);
-  const [isSending, setIsSending] = useState(false);
-  const [isLoadingNotifs, setIsLoadingNotifs] = useState(false);
   const [toastNotif, setToastNotif] = useState(null);
 
   // Delete ya dismiss kiye notifications ki set nikalna
@@ -126,12 +124,11 @@ export function NotificationProvider({ children }) {
   };
 
   // Database se notifications fetch karne ka function
-  const fetchDbNotifications = async (showLoading = false) => {
+  const fetchDbNotifications = async () => {
     if (!user) {
       setNotifications([]);
       return;
     }
-    if (showLoading) setIsLoadingNotifs(true);
     try {
       let dbList = [];
 
@@ -205,8 +202,6 @@ export function NotificationProvider({ children }) {
       });
     } catch (err) {
       console.warn("DB notification fetch note:", err.message);
-    } finally {
-      if (showLoading) setIsLoadingNotifs(false);
     }
   };
 
@@ -348,31 +343,12 @@ export function NotificationProvider({ children }) {
   // Admin message to every customer. Throws when the server did not save it.
   // It appears in the app and on the website; it is not a phone push.
   const sendBroadcastNotification = async ({ title, message, type = "offer" }) => {
-    setIsSending(true);
+    const { notification } = await saveToServer("POST", "/api/v1/notifications", { title: broadcastTitle(title, type), message, type });
     try {
-      const { notification } = await saveToServer("POST", "/api/v1/notifications", { title: broadcastTitle(title, type), message, type });
-      const sent = {
-        id: notification.id,
-        title,
-        message,
-        timestamp: Date.now(),
-        read: false,
-        type,
-        link: "/categories",
-        isBroadcast: true,
-      };
-      if (isAdmin) setNotifications((prev) => [sent, ...prev.filter((p) => p.id !== sent.id)]);
-
-      try {
-        if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-          const bc = new BroadcastChannel("buildcity_notifications_channel");
-          bc.postMessage({ type: "NEW_NOTIFICATION", notification: sent });
-          bc.close();
-        }
-      } catch {}
-    } finally {
-      setIsSending(false);
-    }
+      const bc = new BroadcastChannel("buildcity_notifications_channel");
+      bc.postMessage({ type: "NEW_NOTIFICATION", notification: { id: notification.id, title, message, timestamp: Date.now(), read: false, type, link: "/categories", isBroadcast: true } });
+      bc.close();
+    } catch {}
   };
 
   const markAsRead = async (id) => {
@@ -440,6 +416,8 @@ export function NotificationProvider({ children }) {
 
     setNotifications([]);
 
+    // An admin's own rows are the messages to every customer: those are taken back in the dashboard, not from the bell
+    if (isAdmin) return;
     try {
       await authFetch(`${API_BASE_URL}/api/v1/notifications`, { method: "DELETE" });
     } catch {}
@@ -466,12 +444,6 @@ export function NotificationProvider({ children }) {
       }
       return updated;
     });
-
-    if (isAdmin && id && id.length > 20) {
-      try {
-        await authFetch(`${API_BASE_URL}/api/v1/notifications/${encodeURIComponent(id)}`, { method: "DELETE" });
-      } catch {}
-    }
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -482,14 +454,11 @@ export function NotificationProvider({ children }) {
         notifications,
         addNotification,
         sendBroadcastNotification,
-        isSending,
         markAsRead,
         markAllAsRead,
         clearAllNotifications,
         removeNotification,
         unreadCount,
-        fetchDbNotifications,
-        isLoadingNotifs,
       }}
     >
       {children}

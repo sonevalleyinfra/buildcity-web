@@ -10,13 +10,14 @@ const LAYOUT = {
  * One choice out of a few, as chips. Arrow keys move between them. multiple: any number of them, and value is a list.
  * options: [{ value, label, note, art, good, disabled }]; note is the line under the label (good: in green), art a small drawing.
  * layout: "grid" of two; "row", one line that scrolls on phones; "wrap", as many to a line as fit. compact: labels only, a little lower.
+ * name and error: for useCheckedForm, which puts the focus here when nothing was chosen.
  */
-export default function Choices({ legend, hint, options, value, onChange, layout = "grid", compact = false, multiple = false }) {
-  const name = useId();
+export default function Choices({ legend, hint, options, value, onChange, layout = "grid", compact = false, multiple = false, name, error }) {
+  const id = useId();
   const isOn = (o) => (multiple ? value.includes(o.value) : o.value === value);
   const pick = (o) => onChange(!multiple ? o.value : isOn(o) ? value.filter((v) => v !== o.value) : [...value, o.value]);
   return (
-    <fieldset className="min-w-0">
+    <fieldset name={name} tabIndex={name ? -1 : undefined} aria-describedby={error ? `${id}-error` : undefined} className="min-w-0 outline-none">
       <legend className="mb-2 flex w-full items-baseline justify-between gap-3">
         <span className="text-[15px] font-semibold text-navy-950">{legend}</span>
         {hint && <span className="text-[13px] text-slate-600 tabular-nums">{hint}</span>}
@@ -25,7 +26,7 @@ export default function Choices({ legend, hint, options, value, onChange, layout
         {options.map((o) => (
           <label key={String(o.value)} className={`relative block ${layout === "row" ? "shrink-0" : "min-w-0"}`}>
             <input
-              type={multiple ? "checkbox" : "radio"} name={name} checked={isOn(o)} disabled={o.disabled} onChange={() => pick(o)}
+              type={multiple ? "checkbox" : "radio"} name={id} checked={isOn(o)} disabled={o.disabled} onChange={() => pick(o)}
               className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
             />
             <span
@@ -47,6 +48,7 @@ export default function Choices({ legend, hint, options, value, onChange, layout
           </label>
         ))}
       </div>
+      {error && <p id={`${id}-error`} role="alert" className="mt-2 text-[13px] font-medium text-rose-700">{error}</p>}
     </fieldset>
   );
 }

@@ -158,21 +158,19 @@ export function OrderProvider({ children }) {
 
     try {
       // Dashboard ke live counts ke liye summary fetch karte hain
-      if (!isDr) {
-        authFetch(`${API_BASE_URL}/api/v1/orders/summary`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((summary) => {
-            if (summary) {
-              if (summary.revenueBasis === "all_orders_total") {
-                try { localStorage.removeItem(`${currentStorageKey}_summary`); } catch {}
-                return;
-              }
-              setOrdersSummary(summary);
-              try { localStorage.setItem(`${currentStorageKey}_summary`, JSON.stringify(summary)); } catch {}
+      authFetch(`${API_BASE_URL}/api/v1/orders/summary`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((summary) => {
+          if (summary) {
+            if (summary.revenueBasis === "all_orders_total") {
+              try { localStorage.removeItem(`${currentStorageKey}_summary`); } catch {}
+              return;
             }
-          })
-          .catch(() => {});
-      }
+            setOrdersSummary(summary);
+            try { localStorage.setItem(`${currentStorageKey}_summary`, JSON.stringify(summary)); } catch {}
+          }
+        })
+        .catch(() => {});
 
       const res = await getOrdersPageShared(`${listUrl}${ordersPageQuery(null)}`);
       if (res.ok) {
@@ -425,18 +423,6 @@ export function OrderProvider({ children }) {
     return { ...page, orders: page.orders.map(normalizeOrder) };
   };
 
-  const fetchVendorOrders = async (vendorId) => {
-    try {
-      return (await fetchVendorOrdersPage(vendorId)).orders;
-    } catch (err) {
-      console.warn("Fetch vendor orders note:", err.message);
-    }
-    // Agar server down ho toh local orders filter karke do
-    return orders.filter((o) =>
-      o.items?.some((it) => it.vendorId === vendorId)
-    );
-  };
-
   // Order status change karna aur database me save karna
   const updateOrderStatus = async (orderId, newStatus) => {
     const currentStorageKey = getRoleStorageKey();
@@ -520,7 +506,6 @@ export function OrderProvider({ children }) {
         cancelOrder,
         fetchAllOrders: fetchOrdersForCurrentRole,
         fetchOrdersForCurrentRole,
-        fetchVendorOrders,
         fetchVendorOrdersPage,
         updateOrderStatus,
         hasMoreOrders,

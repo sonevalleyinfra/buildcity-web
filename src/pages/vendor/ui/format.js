@@ -1,4 +1,4 @@
-import { rupees } from "../../../utils/priceDisplay";
+import { rupees } from "../../../utils/priceDisplay.js";
 
 export const cx = (...classes) => classes.filter(Boolean).join(" ");
 

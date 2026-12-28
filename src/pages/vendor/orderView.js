@@ -1,6 +1,6 @@
-import { formatOrderTime, formatAge } from "./ui/time";
-import { orderQtyText } from "../../utils/tmtCart";
-import { unitWord } from "../../utils/steelPricing";
+import { formatOrderTime, formatAge } from "./ui/time.js";
+import { orderQtyText } from "../../utils/tmtCart.js";
+import { unitWord } from "../../utils/steelPricing.js";
 
 export const itemQty = (it) => Number(it.quantity || it.qty || it.count || 1);
 

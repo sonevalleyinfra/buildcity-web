@@ -138,7 +138,7 @@ async function sessionsAndHiccups(ids, admin, cust) {
   const checkout = () => req("POST", "/orders/checkout", { token: cust, body: order });
   const count = () => prisma.order.count({ where: { customerId: ids.c1 } });
   const before = await count();
-  const noUsers = await without("users", async () => [await checkout(), await req("GET", "/users/me", { token: cust }), await req("GET", "/cart", { token: cust }), await req("PUT", "/users/profile", { token: cust, body: { name: "C" } })]);
+  const noUsers = await without("users", async () => [await checkout(), await req("GET", "/users/me", { token: cust }), await req("GET", "/cart", { token: cust }), await req("PUT", "/users/profile", { token: cust, body: { name: "Asha Devi" } })]);
   ok(noUsers.every((r) => r.status >= 500 && !r.body.invalidSession), "database problem: a customer gets a 5xx, never a logout", noUsers.map((r) => r.status));
   await req("POST", "/categories", { token: admin, body: { name: "Paint" } }); // clears the cached region list
   const noRegions = await without("regions", checkout);

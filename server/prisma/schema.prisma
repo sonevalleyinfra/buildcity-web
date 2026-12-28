@@ -354,6 +354,8 @@ model OrderItem {
   sizeMm          Float?        @map("size_mm")
   sellUnit        String?       @map("sell_unit")
   weightKg        Float?        @map("weight_kg")
+  // Paint only: the tin size in millilitres; quantity counts tins
+  sizeMl          Int?          @map("size_ml")
 
   @@index([orderId])
   @@index([vendorId])

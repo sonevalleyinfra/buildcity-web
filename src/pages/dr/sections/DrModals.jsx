@@ -2,6 +2,8 @@ import { CloseIcon } from "../../vendor/ui/icons";
 import { Spinner } from "../../vendor/ui/primitives";
 import TmtRateForm from "../../../components/tmt/TmtRateForm";
 import { draftForMaster } from "../../../components/tmt/tmtDraft";
+import PaintRateForm from "../../../components/paint/PaintRateForm";
+import { paintDraftForMaster } from "../../../components/paint/paintDraft";
 
 export default function DrModals({
   districtName,
@@ -197,6 +199,7 @@ export default function DrModals({
                       ...productForm,
                       masterProductId: e.target.value,
                       tmtDraft: draftForMaster((masterProducts || []).find((p) => String(p.id) === e.target.value)),
+                      paintDraft: paintDraftForMaster((masterProducts || []).find((p) => String(p.id) === e.target.value)),
                     })
                   }
                   className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-brand-500"
@@ -244,6 +247,8 @@ export default function DrModals({
 
               {productForm.tmtDraft ? (
                 <TmtRateForm value={productForm.tmtDraft} onChange={(tmtDraft) => setProductForm((f) => ({ ...f, tmtDraft }))} />
+              ) : productForm.paintDraft ? (
+                <PaintRateForm value={productForm.paintDraft} onChange={(paintDraft) => setProductForm((f) => ({ ...f, paintDraft }))} />
               ) : (
               <div className="grid grid-cols-2 gap-3">
                 <div>

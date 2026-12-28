@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAdmin } from "../context/AdminContext";
@@ -8,10 +8,14 @@ import { MinusIcon, PlusIcon } from "./ui/Icons";
 import { discountPercent, realMrp, rupees } from "../utils/priceDisplay";
 import { lowestPackRate } from "../utils/productPacks";
 import { isLoose, lowestSize, NO_SIZE, unitWord } from "../utils/steelPricing";
+import { sellableTins } from "../utils/paintPricing";
+import { tinsInCart, usesTinPicker } from "../utils/paintCart";
+import TinSheet from "./paint/TinSheet";
 
 export default function ProductCard({ product, className = "" }) {
   const { items, addItem, updateQty, removeItem } = useCart();
   const { vendors = [] } = useAdmin() || {};
+  const [picking, setPicking] = useState(false);
 
   if (!product) return null;
 
@@ -38,6 +42,11 @@ export default function ProductCard({ product, className = "" }) {
   // Cement with bulk rates on: only packs are sold, so the card shows the lowest price per bag
   const packRate = lowestPackRate(product);
   const from = fromSize || packRate;
+
+  // Paint: the tin size and quantity are chosen in a sheet. The listing's price is its cheapest tin.
+  const isPaint = usesTinPicker(product);
+  const paintInCart = isPaint ? tinsInCart(items, product.id) : 0;
+  const severalTins = sellableTins(product.paint).length > 1;
 
   const isUnavailable =
     (tmt && !fromSize) ||
@@ -133,7 +142,7 @@ export default function ProductCard({ product, className = "" }) {
       {/* Price + add */}
       <div className="flex flex-1 flex-col justify-end gap-2.5 px-3 pb-3 pt-2">
         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          {from && !oneRate && <span className="text-xs text-slate-500">From</span>}
+          {((from && !oneRate) || severalTins) && <span className="text-xs text-slate-500">From</span>}
           <span className="text-base font-semibold tracking-tight text-navy-950 tabular-nums">
             ₹{rupees(price)}
           </span>
@@ -167,6 +176,16 @@ export default function ProductCard({ product, className = "" }) {
           >
             Select quantity
           </Link>
+        ) : isPaint ? (
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            aria-label={`Select a tin size of ${product.name}`}
+            className="flex h-9 w-full cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border border-brand-600/80 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:scale-[0.98]"
+          >
+            Select
+            {paintInCart > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[11px] leading-[18px] text-white tabular-nums">{paintInCart} in cart</span>}
+          </button>
         ) : qty > 0 ? (
           <div className="flex h-9 select-none items-center justify-between rounded-xl bg-brand-600 p-0.5 text-white" aria-label={`${qty} in cart`}>
             <button
@@ -201,6 +220,7 @@ export default function ProductCard({ product, className = "" }) {
           </button>
         )}
       </div>
+      {isPaint && <TinSheet product={product} open={picking} onClose={() => setPicking(false)} />}
     </div>
   );
 }

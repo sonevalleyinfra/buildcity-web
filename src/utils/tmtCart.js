@@ -5,6 +5,7 @@ import {
   deliveryCharge, formatQty, isLoose, looseShortfalls, MAX_LOOSE_QTY, MAX_TMT_KG_QTY, nextSlab, priceTmtLines, round2, sizedName, splitLines, unitWord,
 } from "./steelPricing.js";
 import { generateProductPacks } from "./productPacks.js";
+import { isPaintItem, livePaintFields } from "./paintCart.js";
 
 export const isTmtItem = (item) => Boolean(item && item.sizeMm && item.tmt);
 
@@ -118,15 +119,17 @@ export function cartDelivery({ items, tmtVendors, baseFee, freeEnabled, threshol
 // The same object comes back when nothing changed, or when the listing isn't in the catalogue.
 export function withLivePrice(item, products) {
   const pack = /^(.*)-pack-(\d+)$/.exec(String(item.id || ""));
-  const listingId = isTmtItem(item) ? item.productId : pack ? pack[1] : item.id;
+  const listingId = isTmtItem(item) || isPaintItem(item) ? item.productId : pack ? pack[1] : item.id;
   const live = products.find((p) => p.id === listingId);
   if (!live) return item;
   let fresh;
   if (isTmtItem(item)) {
     if (!live.tmt || JSON.stringify(live.tmt) === JSON.stringify(item.tmt)) return item;
     fresh = { tmt: live.tmt };
+  } else if (isPaintItem(item)) {
+    fresh = livePaintFields(item, live);
   } else {
-    if (live.tmt) return item; // from before it was sold by thickness: the cart asks to remove it
+    if (live.tmt || live.paint) return item; // from before it was priced by size: the cart asks to remove it
     const source = pack ? generateProductPacks(live).find((p) => p.qty === Number(pack[2])) : live;
     if (!source || !(Number(source.price) > 0)) return item;
     const price = Number(source.price);

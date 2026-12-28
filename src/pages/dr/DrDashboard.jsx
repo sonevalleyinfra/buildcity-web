@@ -15,6 +15,8 @@ import DrReturnsTab from "./sections/DrReturnsTab";
 import DrProfileTab from "./sections/DrProfileTab";
 import DrModals from "./sections/DrModals";
 import { checkTmtDraft, draftForMaster } from "../../components/tmt/tmtDraft";
+import { checkPaintDraft, paintDraftForMaster } from "../../components/paint/paintDraft";
+import { cheapestTin, readPaintRates } from "../../utils/paintPricing";
 import { priceAboveMrp } from "../../utils/listingChanges";
 import { resolveTmt } from "../../utils/steelPricing";
 
@@ -25,6 +27,7 @@ const EMPTY_LISTING_FORM = {
   stockQty: "",
   // TMT bars: rates by thickness instead of one price (null for everything else)
   tmtDraft: null,
+  paintDraft: null,
 };
 
 // Canonical district name resolver
@@ -99,7 +102,8 @@ const areProductsEqual = (listA, listB) => {
       a.isActive !== b.isActive ||
       Number(a.price) !== Number(b.price) ||
       Number(a.stockQty) !== Number(b.stockQty) ||
-      JSON.stringify(a.tmt) !== JSON.stringify(b.tmt)
+      JSON.stringify(a.tmt) !== JSON.stringify(b.tmt) ||
+      JSON.stringify(a.paint) !== JSON.stringify(b.paint)
     ) {
       return false;
     }
@@ -307,6 +311,7 @@ export default function DrDashboard() {
               grade: l.grade || l.masterProduct?.grade || "Standard Grade",
               unit: l.unit || l.masterProduct?.unit || "Unit",
               tmt: resolveTmt(l.masterProduct?.customPacks, l.customPacks),
+              paint: cheapestTin(readPaintRates(l.customPacks)) ? readPaintRates(l.customPacks) : null,
               vendorId: l.vendorId,
               vendorName: l.vendor?.shopName || l.vendorName || "District Vendor",
               regionId: resolvedRegionId,
@@ -1126,6 +1131,7 @@ export default function DrDashboard() {
       ...EMPTY_LISTING_FORM,
       masterProductId: masterProductId ? String(masterProductId) : "",
       tmtDraft: draftForMaster(masterProducts.find((p) => String(p.id) === String(masterProductId))),
+      paintDraft: paintDraftForMaster(masterProducts.find((p) => String(p.id) === String(masterProductId))),
       vendorId: districtVendors.length > 0 ? String(districtVendors[0].id) : "",
     });
     setShowProductModal(true);
@@ -1135,22 +1141,23 @@ export default function DrDashboard() {
     e.preventDefault();
     if (isSubmittingProduct) return;
     const targetVendorId = productForm.vendorId || (districtVendors.length > 0 ? districtVendors[0].id : null);
-    if (!productForm.masterProductId || !targetVendorId || (!productForm.tmtDraft && !(Number(productForm.price) > 0))) {
+    const sizedDraft = productForm.tmtDraft || productForm.paintDraft;
+    if (!productForm.masterProductId || !targetVendorId || (!sizedDraft && !(Number(productForm.price) > 0))) {
       showAlert({ title: "Validation Error", message: "Choose a product and vendor, and enter a price.", type: "warning" });
       return;
     }
-    if (!productForm.tmtDraft && String(productForm.stockQty).trim() === "") {
+    if (!sizedDraft && String(productForm.stockQty).trim() === "") {
       showAlert({ title: "Enter the stock", message: "Enter how much the vendor has. Use 0 if there is none.", type: "warning" });
       return;
     }
-    const tmt = productForm.tmtDraft ? checkTmtDraft(productForm.tmtDraft) : null;
-    if (tmt?.error) {
-      showAlert({ title: "Check the rates", message: tmt.error, type: "warning" });
+    const sized = productForm.tmtDraft ? checkTmtDraft(productForm.tmtDraft) : productForm.paintDraft ? checkPaintDraft(productForm.paintDraft) : null;
+    if (sized?.error) {
+      showAlert({ title: "Check the prices", message: sized.error, type: "warning" });
       return;
     }
 
     const product = masterProducts.find((p) => String(p.id) === String(productForm.masterProductId));
-    const tooHigh = tmt ? null : priceAboveMrp({ price: productForm.price, mrp: product?.mrp });
+    const tooHigh = sized ? null : priceAboveMrp({ price: productForm.price, mrp: product?.mrp });
     if (tooHigh) {
       showAlert({ title: "Check the price", message: tooHigh, type: "warning" });
       return;
@@ -1164,8 +1171,13 @@ export default function DrDashboard() {
         regionId: drRegionId,
         regionName: districtName,
         districtName: districtName,
-        ...(tmt
-          ? { price: tmt.value.price, mrp: tmt.value.mrp, stockQty: tmt.value.stockQty, customPacks: { sizeRates: tmt.value.sizeRates } }
+        ...(sized
+          ? {
+              price: sized.value.price,
+              mrp: sized.value.mrp,
+              stockQty: sized.value.stockQty,
+              customPacks: sized.value.paintRates ? { paintRates: sized.value.paintRates } : { sizeRates: sized.value.sizeRates },
+            }
           : { price: Number(productForm.price), stockQty: Number(productForm.stockQty) }),
         addedBy: `DR: ${user?.name || "DR"}`,
       });

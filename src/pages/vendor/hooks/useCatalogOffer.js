@@ -3,6 +3,7 @@ import { priceAboveMrp } from "../../../utils/listingChanges";
 import { withMrp, withDiscount, withPrice } from "../utils/pricing";
 import { getDefaultPacksForProduct } from "../../../utils/productPacks";
 import { checkTmtDraft, draftForMaster } from "../../../components/tmt/tmtDraft";
+import { checkPaintDraft, paintDraftForMaster } from "../../../components/paint/paintDraft";
 
 const DEFAULT_DISCOUNT = 10;
 const EMPTY_OFFER = { mrp: "", discountPct: DEFAULT_DISCOUNT, price: "" };
@@ -22,6 +23,8 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
   const [customPacks, setCustomPacks] = useState([]);
   // TMT bars: rates by thickness instead of one price (null for everything else)
   const [tmtDraft, setTmtDraft] = useState(null);
+  // Paint: a price for each tin size instead of one price (null for everything else)
+  const [paintDraft, setPaintDraft] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const q = search.toLowerCase();
@@ -40,6 +43,7 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     }
     setSelected(mp);
     setTmtDraft(draftForMaster(mp));
+    setPaintDraft(paintDraftForMaster(mp));
     setOffer(withMrp(EMPTY_OFFER, Number(mp.suggestedPrice) || 390));
     setStockQty(100);
     setBulkEnabled(false);
@@ -94,16 +98,16 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     }
   };
 
-  const submitTmt = async () => {
-    const { value, error } = checkTmtDraft(tmtDraft);
+  const submitSized = async () => {
+    const { value, error } = tmtDraft ? checkTmtDraft(tmtDraft) : checkPaintDraft(paintDraft);
     if (error) {
-      showAlert({ title: "Check your rates", message: error, type: "warning" });
+      showAlert({ title: tmtDraft ? "Check your rates" : "Check your prices", message: error, type: "warning" });
       return;
     }
     setIsSubmitting(true);
     try {
-      const { sizeRates, stockQty: stock, price, mrp } = value;
-      await submitListing({ masterProduct: selected, price, mrp, stockQty: stock, customPacks: { sizeRates } });
+      const { sizeRates, paintRates, stockQty: stock, price, mrp } = value;
+      await submitListing({ masterProduct: selected, price, mrp, stockQty: stock, customPacks: paintRates ? { paintRates } : { sizeRates } });
       const name = selected.name;
       setSelected(null);
       showAlert({
@@ -121,7 +125,7 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
 
   const submit = async (e) => {
     e.preventDefault();
-    if (selected && tmtDraft) return submitTmt();
+    if (selected && (tmtDraft || paintDraft)) return submitSized();
     if (!selected || !offer.price) return;
     let sanitizedPacks = null;
     if (bulkEnabled && activePacks.length > 0) {
@@ -184,6 +188,8 @@ export default function useCatalogOffer({ masterProducts, submitListing, showAle
     form: {
       tmtDraft,
       onTmtChange: setTmtDraft,
+      paintDraft,
+      onPaintChange: setPaintDraft,
       mrp: offer.mrp,
       discountPct: offer.discountPct,
       sellingPrice: offer.price,

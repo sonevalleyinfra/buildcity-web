@@ -9,6 +9,7 @@ import { cleanProductImage } from "../../utils/productImage";
 import { orderQtyText } from "../../utils/tmtCart";
 import { rupees } from "../../utils/priceDisplay";
 import TmtRateSummary from "../../components/tmt/TmtRateSummary";
+import PaintRateSummary from "../../components/paint/PaintRateSummary";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import WalletSettingsTab from "./WalletSettingsTab";
 import MasterProducts from "./MasterProducts";
@@ -1236,9 +1237,9 @@ export default function AdminDashboard() {
                             {p.categoryName || "Category"} · {p.brand} ({p.grade})
                           </td>
                           <td className="py-3.5 px-3 font-semibold text-navy-900" data-label="Price">
-                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : `₹${rupees(p.price)}`}
+                            {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : p.paint ? <PaintRateSummary paint={p.paint} /> : `₹${rupees(p.price)}`}
                           </td>
-                          <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Stock">{p.stockQty} {p.unit || "units"}</td>
+                          <td className="py-3.5 px-3 font-semibold text-slate-700" data-label="Stock">{p.stockQty} {p.paint ? "litres" : p.unit || "units"}</td>
                           <td className="py-3.5 px-3" data-label="Status">
                             <span className={`inline-block whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-semibold border ${stBadge}`}>
                               {statusLabel(st)}

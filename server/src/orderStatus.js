@@ -1,6 +1,7 @@
 // One order status change = one transaction. The order row is locked first, so two people acting at the same moment
 // queue up and the second one sees what the first one did. Stock, wallet money and cashback therefore move once or not at all.
 const { isLoose } = require("./steelPricing");
+const { tinLitres } = require("./paintPricing");
 const { shortOrderId } = require("./orderNumber");
 
 const ORDER_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED"];
@@ -72,7 +73,7 @@ async function restoreStock(tx, items) {
       });
       listingId = listing?.id;
     }
-    if (listingId) perListing.set(listingId, (perListing.get(listingId) || 0) + Number(item.quantity || 1));
+    if (listingId) perListing.set(listingId, (perListing.get(listingId) || 0) + (item.sizeMl ? tinLitres(item.sizeMl, item.quantity) : Number(item.quantity || 1)));
   }
   // Same listing order as checkout, so the two can't block each other
   for (const [id, qty] of [...perListing].sort(([a], [b]) => (a < b ? -1 : 1))) {

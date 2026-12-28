@@ -9,11 +9,33 @@ import { ordersPageQuery, readOrdersPage } from "../utils/orderPagination";
 import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
 import { masterFieldsForListing } from "../utils/masterEdit";
 import { resolveTmt, lowestSize, unitWord, readSizeRates } from "../utils/steelPricing";
+import { cheapestTin, offeredTins, readPaintRates, tinLabel } from "../utils/paintPricing";
+
+// Paint listing: the tins it comes in and, once the shop has set them, its price for each (docs/rules.md section 8)
+const withPaint = (item, masterCustomPacks, listingCustomPacks) => {
+  const offered = offeredTins({ customPacks: masterCustomPacks || listingCustomPacks, unit: item.unit });
+  const tins = offered.length > 0 ? offered : item.tins;
+  const paint = readPaintRates(listingCustomPacks) || item.paint;
+  const cheapest = cheapestTin(paint);
+  if (!cheapest) return tins ? { ...item, tins } : item;
+  return {
+    ...item,
+    tins,
+    paint,
+    unit: tinLabel(cheapest.ml),
+    price: cheapest.price,
+    mrp: cheapest.mrp,
+    customPacks: null,
+    bulkEnabled: false,
+    mmPricingEnabled: false,
+    mmRates: null,
+  };
+};
 
 // TMT listing: attach the resolved sizes and rates, and let unit and headline price follow them (docs/rules.md section 6)
 const withTmt = (item, listingId, masterCustomPacks, listingCustomPacks) => {
   const tmt = resolveTmt(masterCustomPacks, listingCustomPacks);
-  if (!tmt) return item;
+  if (!tmt) return withPaint(item, masterCustomPacks, listingCustomPacks);
   const lowest = lowestSize(tmt);
   return {
     ...item,
@@ -1307,9 +1329,9 @@ export function AdminProvider({ children }) {
     return saved;
   };
 
-  // TMT: the headline price follows the size rates, so the listing is resolved again from what was saved
-  const saveTmtListing = async (id, { sizeRates, stockQty, isActive }) => {
-    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { customPacks: { sizeRates }, stockQty, isActive });
+  // TMT and paint: the headline price follows the size rates, so the listing is resolved again from what was saved
+  const saveTmtListing = async (id, { sizeRates, paintRates, stockQty, isActive }) => {
+    const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, { customPacks: paintRates ? { paintRates } : { sizeRates }, stockQty, isActive });
     const { stockQty: stock, approvalStatus, isActive: active } = savedListingFields(saved);
     changeProducts((prev) => prev.map((p) => (p.id === id ? withTmt({ ...p, stockQty: stock, approvalStatus, isActive: active }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
     refreshAfterSave();

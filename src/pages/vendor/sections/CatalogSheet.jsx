@@ -5,11 +5,14 @@ import { Sheet, SearchField, Chip, ChipRow, Button, Field, EmptyState, Spinner }
 import { cx, inr } from "../ui/format";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
 import TmtRateForm from "../../../components/tmt/TmtRateForm";
+import PaintRateForm from "../../../components/paint/PaintRateForm";
 
 function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
   const {
     tmtDraft,
     onTmtChange,
+    paintDraft,
+    onPaintChange,
     mrp,
     discountPct,
     sellingPrice,
@@ -40,7 +43,7 @@ function OfferForm({ form, onSubmit, onCancel, isSubmitting }) {
       ref={formRef}
       className="vd-page space-y-4 border-t border-brand-100 bg-brand-50/50 px-4 py-4 sm:px-5"
     >
-      {tmtDraft ? <TmtRateForm value={tmtDraft} onChange={onTmtChange} /> : (
+      {tmtDraft ? <TmtRateForm value={tmtDraft} onChange={onTmtChange} /> : paintDraft ? <PaintRateForm value={paintDraft} onChange={onPaintChange} /> : (
       <>
       <div className="grid grid-cols-2 gap-3">
         <Field

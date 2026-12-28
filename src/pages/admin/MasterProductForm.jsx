@@ -100,7 +100,7 @@ function Pictures({ images, onChange }) {
 
 // One form for a new master product and for editing one
 export default function MasterProductForm({ product, startCategory = "", onClose }) {
-  const { categories = [], subCategories = [], masterProducts = [], products = [], addMasterProduct, updateMasterProduct } = useAdmin();
+  const { categories = [], subCategories = [], masterProducts = [], products = [], addMasterProduct, updateMasterProduct, addSubCategory } = useAdmin();
   const { showAlert } = useAlert();
   const [draft, setDraft] = useState(() => {
     const start = masterDraft(product);
@@ -120,6 +120,7 @@ export default function MasterProductForm({ product, startCategory = "", onClose
   const subs = subCategories.filter(
     (s) => category && s.isActive !== false && (s.categoryId === category.id || tidy(s.categoryName).toLowerCase() === tidy(category.name).toLowerCase())
   );
+  const subLabel = isCement ? "Cement type" : "Sub-category";
   const cement = isCement ? cementDetails(draft.subCategoryName) : null;
   // Type and grade are only asked when the sub-category doesn't settle them
   const asksDetails = !cement && !(isCement && subs.length > 0 && !draft.subCategoryName);
@@ -151,13 +152,20 @@ export default function MasterProductForm({ product, startCategory = "", onClose
     setSaving(true);
     setError("");
     try {
+      const value = { ...checked.value };
+      // A typed sub-category is saved first, so the product is linked to it
+      if (subs.length === 0 && value.subCategoryName) {
+        const sub = await addSubCategory({ categoryId: category.id, name: value.subCategoryName });
+        value.subCategoryId = sub.id;
+        value.subCategoryName = sub.name;
+      }
       if (product) {
         // Sizes are only sent when they changed: the server copies them onto every vendor's listing
-        const { customPacks, ...edit } = checked.value;
+        const { customPacks, ...edit } = value;
         const changed = JSON.stringify(customPacks) !== JSON.stringify(product.customPacks || null);
         await updateMasterProduct(product.id, changed ? { ...edit, customPacks: customPacks || {} } : edit);
       }
-      else await addMasterProduct({ ...checked.value, addedBy: "Admin" });
+      else await addMasterProduct({ ...value, addedBy: "Admin" });
       onClose();
       showAlert({ title: product ? "Product updated" : "Product added", message: `"${checked.value.name}" is saved.`, type: "success" });
     } catch (err) {
@@ -190,9 +198,9 @@ export default function MasterProductForm({ product, startCategory = "", onClose
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
-              {category && subs.length > 0 && (
+              {category && (subs.length > 0 ? (
                 <div>
-                  <label htmlFor="mp-sub" className={labelCls}>{isCement ? "Cement type" : "Sub-category"}</label>
+                  <label htmlFor="mp-sub" className={labelCls}>{subLabel}</label>
                   <select id="mp-sub" value={draft.subCategoryName} onChange={(e) => set({ subCategoryName: e.target.value })} className={inputCls}>
                     <option value="">Choose one</option>
                     {draft.subCategoryName && !subs.some((s) => s.name === draft.subCategoryName) && <option>{draft.subCategoryName}</option>}
@@ -200,7 +208,14 @@ export default function MasterProductForm({ product, startCategory = "", onClose
                   </select>
                   {cement && <p className="mt-1 text-xs text-slate-500">Customers will read: {cement.type}{cement.grade !== cement.type && `, ${cement.grade}`}</p>}
                 </div>
-              )}
+              ) : (
+                <TextField
+                  label={subLabel}
+                  value={draft.subCategoryName}
+                  onChange={(subCategoryName) => set({ subCategoryName })}
+                  hint={`${category.name} has no sub-categories yet. What you type is added to it.`}
+                />
+              ))}
             </div>
 
             {category && (

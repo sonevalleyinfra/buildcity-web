@@ -65,3 +65,54 @@ test("admin finds a product, corrects its cement type and adds a new one", async
     for (const id of ids) await apiFetch(`/api/v1/master-products/${id}`, { token, method: "DELETE" }).catch(() => {});
   }
 });
+
+test("the form always asks for a sub-category, and a typed one is saved to its category", async ({ page }) => {
+  const token = await partnerToken(ADMIN);
+  const catalog = async () => (await apiFetch("/api/v1/public-catalog")).json;
+  const post = async (path, body) => (await apiFetch(path, { token, method: "POST", body })).json;
+  // Digits only: letters in a run id can spell "tmt", which would make this a steel category
+  const plainName = `Bricks ${parseInt(runId(), 36)}`;
+  const productName = `Red Brick ${runId()}`;
+  const already = (await catalog()).categories.find((c) => c.name === "Sand & Aggregate");
+  const sand = already || (await post("/api/v1/categories", { name: "Sand & Aggregate" }));
+  const plain = await post("/api/v1/categories", { name: plainName });
+  let made;
+  let sub;
+
+  try {
+    await page.goto("/vendor/login");
+    await page.getByPlaceholder("10-digit number").fill(ADMIN.phone);
+    await page.getByPlaceholder("Enter password").fill(passwordFor(ADMIN));
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/admin/);
+    await page.getByRole("button", { name: "Master products" }).click();
+    await page.getByRole("button", { name: "New product" }).click();
+    const add = page.getByRole("dialog", { name: "New master product" });
+
+    await add.getByLabel("Category", { exact: true }).selectOption("Sand & Aggregate");
+    await add.getByLabel("Sub-category").selectOption("Gitti");
+    await expect(add.getByText("No sub-category, so")).toHaveCount(0);
+
+    await add.getByLabel("Category", { exact: true }).selectOption(plainName);
+    await expect(add.getByLabel("Sub-category")).toHaveValue("");
+    await add.getByLabel("Sub-category").fill("Red Bricks");
+    await add.getByLabel("Product name").fill(productName);
+    await add.getByLabel("Brand").fill("Local");
+    await add.getByLabel("Unit the price is for").fill("Piece");
+    await add.getByLabel("Suggested price").fill("9");
+    await add.getByRole("button", { name: "Cement", exact: true }).click();
+    await add.getByRole("button", { name: "Add product" }).click();
+    await expect(add).toHaveCount(0);
+
+    await expect.poll(async () => (made = (await catalog()).masterProducts.find((p) => p.name === productName))?.subCategoryName).toBe("Red Bricks");
+    sub = (await apiFetch(`/api/v1/subcategories?categoryId=${plain.id}`)).json[0];
+    expect(sub.name).toBe("Red Bricks");
+    expect(made.subCategoryId).toBe(sub.id);
+  } finally {
+    const drop = (path) => apiFetch(path, { token, method: "DELETE" }).catch(() => {});
+    if (made) await drop(`/api/v1/master-products/${made.id}`);
+    if (sub) await drop(`/api/v1/subcategories/${sub.id}`);
+    await drop(`/api/v1/categories/${plain.id}`);
+    if (!already) await drop(`/api/v1/categories/${sand.id}`);
+  }
+});

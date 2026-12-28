@@ -48,7 +48,7 @@ export function OrderProvider({ children }) {
       const a = listA[i];
       const b = listB[i];
       if (!a || !b) return false;
-      if (a.id !== b.id) return false;
+      if (a.id !== b.id || a.orderNumber !== b.orderNumber) return false;
       if (String(a.status || "").toUpperCase() !== String(b.status || "").toUpperCase()) return false;
       const aAmt = Number(a.totalAmount ?? a.total ?? 0);
       const bAmt = Number(b.totalAmount ?? b.total ?? 0);
@@ -369,6 +369,7 @@ export function OrderProvider({ children }) {
 
       return normalizeOrder({
         id: so.id,
+        orderNumber: so.orderNumber,
         userId: customerId || so.userId || so.customerId,
         userPhone: so.userPhone || address?.phone || so.customer?.phone,
         date: so.createdAt || new Date().toISOString(),

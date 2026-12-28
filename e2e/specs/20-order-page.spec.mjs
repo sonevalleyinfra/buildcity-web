@@ -203,6 +203,32 @@ test.describe("shop", () => {
   });
 });
 
+test.describe("orders the app saved before they had a number", () => {
+  test.use({ storageState: path.join(STATE_DIR, "customer.json") });
+
+  test("show the number after the next load", async ({ page }) => {
+    await autoPickRegion(page, REGION_NAME);
+    const order = await placeOrder();
+    await page.goto("/orders");
+    await expect(page.getByText(shownNumber(order))).toBeVisible();
+    const changed = await page.evaluate((id) => {
+      let count = 0;
+      for (const key of Object.keys(localStorage)) {
+        if (!localStorage[key].includes(id)) continue;
+        const list = JSON.parse(localStorage[key]);
+        if (!Array.isArray(list)) continue;
+        localStorage[key] = JSON.stringify(list.map((o) => ({ ...o, orderNumber: "cmoldnumber" })));
+        count++;
+      }
+      return count;
+    }, order.id);
+    expect(changed).toBeGreaterThan(0);
+    await page.reload();
+    await expect(page.getByText(shownNumber(order))).toBeVisible();
+    await expect(page.getByText(/#ORD-/)).toHaveCount(0);
+  });
+});
+
 for (const [who, account, home] of [["DR", DR, /\/dr\/dashboard/], ["admin", ADMIN, /\/admin/]]) {
   test(`the ${who} sees how many orders wait for more than 30 minutes`, async ({ browser }) => {
     const order = await placeOrder();

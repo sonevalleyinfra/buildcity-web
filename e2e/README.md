@@ -47,5 +47,8 @@ those hosts. Do not weaken either.
 10. `10-admin-categories-header`: in admin > Categories the title and both buttons stay inside the header card on phones from 320 px, 'Add category' opens and closes the form, and on a computer they share one row.
 11. `11-booking-and-wallet-truth`: on a phone a service booking says it is not sent until the customer sends it on WhatsApp, before and after WhatsApp is opened; Profile shows the balance the server returns, not the sum of the latest 50 transactions.
 
+Later specs say what they cover in their first lines. `29-assistant` starts a stand-in for the AI service on
+`E2E_ASSISTANT_PORT` (default 5059, set by `scripts/e2e-local.mjs`), so no key is needed.
+
 CI: `.github/workflows/e2e-local.yml` (check `e2e-local`). Trace is kept on failure only; the HTML report is an
 artifact for 7 days (staging/test data only).

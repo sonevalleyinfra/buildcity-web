@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { authFetch, saveToken, getToken, clearToken } from "../config/authFetch";
 import { saveToServer } from "../config/saveToServer";
 import { forgetTurns } from "../utils/askTurns";
+import { forgetPerson } from "../utils/personalKeys";
 import { unregisterVendorPushNotifications, unregisterCustomerPushNotifications } from "../utils/pushNotifications";
 
 // ye auth context hai, yaha user ka login status, otp verification aur supabase sync sab manage hota hai
@@ -34,6 +35,7 @@ export function AuthProvider({ children }) {
       setUser(null);
       clearToken();
       forgetTurns();
+      forgetPerson();
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch {}
@@ -331,22 +333,7 @@ export function AuthProvider({ children }) {
     clearToken();
     localStorage.removeItem(STORAGE_KEY);
     forgetTurns();
-    try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (
-          k &&
-          (k.startsWith("buildcity_vendor_orders_") ||
-            k === "buildcity_last_vendor_orders" ||
-            k === "vendor_fcm_token" ||
-            k === "customer_fcm_token" ||
-            k.startsWith("buildcity_notifs_") ||
-            k.startsWith("buildcity_order_notifs_"))
-        ) {
-          localStorage.removeItem(k);
-        }
-      }
-    } catch {}
+    forgetPerson();
     window.dispatchEvent(new CustomEvent("buildcity_notifications_updated"));
     window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
   };

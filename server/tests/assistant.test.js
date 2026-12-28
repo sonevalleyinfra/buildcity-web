@@ -118,6 +118,12 @@ const PHOTO = `/9j/${"A".repeat(300000)}`;
     const notice = await prisma.notification.findFirst({ where: { userId: ids.admin, title: { contains: "reported" } } });
     ok(notice && notice.message.includes(ANSWER.reply) && !notice.message.includes("9876543210") && !notice.isBroadcast, "the admin gets a private notice", notice);
 
+    claude.respond = () => says({ ...ANSWER, reply: "Ek aur jawab" });
+    await ask("report me");
+    await prisma.$executeRawUnsafe(`ALTER TABLE notifications RENAME TO notifications_away`);
+    const lost = await report("Ek aur jawab").finally(() => prisma.$executeRawUnsafe(`ALTER TABLE notifications_away RENAME TO notifications`));
+    ok(lost.status === 500 && (await report("Ek aur jawab")).status === 201, "a report that couldn't be saved can be sent again", lost);
+
     // ---- The admin's description draft
     const facts = { name: "ACC Gold", brand: "ACC", category: "Cement", type: "PPC Cement", grade: "PPC" };
     const draft = (token, body = facts) => req("POST", "/assistant/description", { token, body });

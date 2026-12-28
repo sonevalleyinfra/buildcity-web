@@ -15,7 +15,7 @@ const LOG_IN = "Log in to keep asking.";
 const ENOUGH = "You have asked a lot of questions. Please try again later, or call us.";
 const CLOSED = "The assistant has answered all it can today. Please call or WhatsApp us, or try again tomorrow.";
 
-function createAllowance({ dailyTokens, perHour = 20, perDay = 60, visitorsPerHour = 40, visitorShare = 0.25, atOnce = 8, now = Date.now, log = console }) {
+function createAllowance({ dailyTokens, perHour = 20, perDay = 60, visitorsPerHour = 600, visitorShare = 0.25, atOnce = 8, now = Date.now, log = console }) {
   const asked = new Map(); // who -> when, newest last
   let day = "";
   let spent = 0;
@@ -33,10 +33,11 @@ function createAllowance({ dailyTokens, perHour = 20, perDay = 60, visitorsPerHo
   }
 
   /**
-   * who: { userId } or { ip } for a visitor, whose address is often shared by many people. most: other limits for this
+   * who: { userId } or { ip } for a visitor, whose address is often shared by many people: the website
+   * passes all its visitors on from a few addresses, so that limit is high and visitorShare is the real one. most: other limits for this
    * kind of question, counted apart, such as the drafts an admin asks for; the day's budget is the same for all.
    * Returns { refused: { error, login } }, or { finish(usage) } to call once the question is answered or has failed.
-   * A question that never reached the AI service (no usage) doesn't count.
+   * A question the AI service did no work for (no usage) doesn't count.
    */
   function start({ userId = null, ip = "" }, most = { kind: "user", perHour, perDay }) {
     newDay();

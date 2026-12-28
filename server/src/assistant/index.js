@@ -117,7 +117,9 @@ function createAssistant({ env = process.env, log = console } = {}) {
     // The customer says an answer is wrong or not all right: every admin gets a notice with both texts
     router.post("/report", optionalAuth, assistantReportLimiter, async (req, res) => {
       const reply = typeof req.body?.reply === "string" ? req.body.reply : "";
-      if (!given.delete(fingerprint(reply))) return res.status(404).json({ error: "This answer can't be reported any more. Please call or WhatsApp us." });
+      const mark = fingerprint(reply);
+      // Taken out at once, so that two taps don't send it twice; put back when it couldn't be saved
+      if (!given.delete(mark)) return res.status(404).json({ error: "This answer can't be reported any more. Please call or WhatsApp us." });
       const question = withoutPrivate(oneLine(req.body.question, 300));
       try {
         const admins = await prisma.user.findMany({ where: { role: "ADMIN", status: { not: "DELETED" } }, select: { id: true } });
@@ -126,6 +128,7 @@ function createAssistant({ env = process.env, log = console } = {}) {
         });
         return res.status(201).json({ success: true });
       } catch (err) {
+        given.add(mark);
         log.error("[assistant] report failed:", err?.message || err);
         return res.status(500).json({ error: "This couldn't be sent. Please try again." });
       }

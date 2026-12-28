@@ -33,6 +33,7 @@ export function AuthProvider({ children }) {
     const handleAuthExpired = () => {
       setUser(null);
       clearToken();
+      forgetTurns();
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch {}

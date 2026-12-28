@@ -1,6 +1,8 @@
 // "Ask BuildCity", the parts that need no server: the price list it reads, the check of its answers and of what the browser
 // sends, and the limits on its use.
 const { createAssistant } = require("../src/assistant");
+const { createClaude, estimate } = require("../src/assistant/claude");
+const { startStandIn, says, fails } = require("./claudeStandIn");
 const { createAllowance, weigh } = require("../src/assistant/allowance");
 const { ANSWER_SCHEMA, readAnswer } = require("../src/assistant/answer");
 const { readConversation, toMessages, withoutPrivate } = require("../src/assistant/conversation");
@@ -101,6 +103,11 @@ function conversations() {
   ok(JSON.stringify(long.turns).length < 13500 && long.turns.at(-1).text === "last" && long.turns[0].role === "user", "conversation: old turns are dropped", long.turns.length);
   ok(withoutPrivate("call 98765 43210 or +91-6291782061, 09956886527") === "call (phone number) or (phone number), (phone number)", "conversation: phone numbers stay here", withoutPrivate("call 98765 43210 or +91-6291782061, 09956886527"));
   ok(withoutPrivate("OTP is 654321, 1000 sq ft, 6000 kg, 7500 eent, 221005, 98765432101234") === "OTP is (hidden), 1000 sq ft, 6000 kg, 7500 eent, 221005, 98765432101234", "conversation: quantities are not phone numbers", withoutPrivate("OTP is 654321, 1000 sq ft, 6000 kg, 7500 eent, 221005, 98765432101234"));
+  const hidden = ["९८७६५४३२१०", "987 654 3210", "9876 543 210", "+९१ ९८७६५-४३२१०", "9876 543210"];
+  ok(hidden.every((n) => withoutPrivate(`mera ${n} hai`) === "mera (phone number) hai"), "conversation: also in Hindi digits and other groups", hidden.map(withoutPrivate));
+  ok(withoutPrivate("ओटीपी ६५४३२१, otp ६५४३२१") === "OTP (hidden), OTP (hidden)", "conversation: and OTPs", withoutPrivate("ओटीपी ६५४३२१, otp ६५४३२१"));
+  const sizes = "8 10 12 16 20 25 mm, 9 10 12 9 10 12 ft, ९ १० १२, 6000 7000 eent, 98 bori";
+  ok(withoutPrivate(sizes) === sizes, "conversation: a row of sizes stays", withoutPrivate(sizes));
 }
 
 function limits() {
@@ -143,11 +150,38 @@ function limits() {
   ok(once(a, me) === "ok" && once(a, me) === "ok" && once(a, me) === "ok" && once(a, me).error, "limits: a question that never got through doesn't count");
 }
 
+// Work the AI service has started is billed, also when nobody waits for the answer
+async function unfinished() {
+  const port = Number(process.env.TEST_PORT || 5055) + 2;
+  const service = await startStandIn(port, () => ({ ...says({}), waitMs: 5000 }));
+  const before = process.env.ANTHROPIC_BASE_URL;
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`;
+  const ask = createClaude({ apiKey: "x", model: "claude-opus-5-6", log: quiet });
+  if (before === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = before;
+  const call = { system: [{ type: "text", text: "s".repeat(2500) }], messages: [{ role: "user", content: "a" }], schema: { type: "object" }, maxTokens: 4000, timeoutMs: 4000 };
+  const stopped = await ask({ ...call, signal: AbortSignal.timeout(200) });
+  ok(service.requests.length === 1 && stopped.problem === "failed" && stopped.usage.input_tokens > 1000 && stopped.usage.output_tokens >= 15, "unfinished: a stopped question counts", stopped);
+  const late = await ask({ ...call, timeoutMs: 150, signal: AbortSignal.timeout(20000) });
+  ok(late.problem === "failed" && late.usage.input_tokens > 2000, "unfinished: so does one that takes too long, both times it was sent", late);
+  const n = service.requests.length;
+  const never = await ask({ ...call, signal: AbortSignal.abort() });
+  ok(service.requests.length === n && never.usage === null, "unfinished: one that was never sent doesn't", never);
+  service.respond = () => fails(401, "authentication_error");
+  ok((await ask({ ...call, signal: AbortSignal.timeout(5000) })).usage === null, "unfinished: nor one the service turned away");
+  await service.close();
+  const photo = [{ role: "user", content: [{ type: "image", source: { data: "A".repeat(300000) } }] }];
+  const u = estimate({ system: [], messages: photo, maxTokens: 7000, timeoutMs: 70000 }, 9999000);
+  ok(u.input_tokens < 4000 && u.output_tokens === 14000, "unfinished: a photo counts as a picture, not as its letters", u);
+}
+
 prices();
 answers();
 conversations();
 limits();
+(async () => {
+await unfinished();
 ok(!createAssistant({ env: {} }).isOn && !createAssistant({ env: { ANTHROPIC_API_KEY: "  " } }).isOn && createAssistant({ env: { ANTHROPIC_API_KEY: "x" } }).isOn, "switched off without a key");
 ok(createAssistant({ env: { ANTHROPIC_API_KEY: "x", ASSISTANT_MODEL: " claude-haiku-5-5 " } }).model === "claude-haiku-5-5" && createAssistant({ env: {} }).model === "claude-opus-5-6", "the model can be chosen");
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+})();

@@ -8,10 +8,13 @@ const MAX_HISTORY = 12000; // characters, the oldest turns go first
 const MAX_PHOTO = 900000; // base64 characters
 const JPEG_START = "/9j/"; // FF D8 FF in base64
 
-// The AI service gets no phone numbers and no OTPs
+// Ten digits of a mobile number: in one piece, 5-5, 4-6, 4-3-3, 3-4-3 or 3-3-4. A row of bar sizes ("8 10 12 16") is none.
+const D = "[\\d०-९]";
+const MOBILE = [[4, 5], [3, 6], [3, 3, 3], [2, 4, 3], [2, 3, 4]].map(([first, ...rest]) => `${D}{${first}}${rest.map((n) => `[\\s-]?${D}{${n}}`).join("")}`).join("|");
+// The AI service gets no phone numbers and no OTPs, in English or Hindi digits and however they are grouped
 const PRIVATE = [
-  [/(?<!\d)(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, "(phone number)"],
-  [/\botp\b(\D{0,12})\d{4,8}\b/gi, "OTP$1(hidden)"],
+  [new RegExp(`(?<!${D})(?:\\+?[9९][1१][\\s-]?|[0०][\\s-]?)?[6-9६-९](?:${MOBILE})(?!${D})`, "g"), "(phone number)"],
+  [/(?:\botp\b|ओटीपी)([^\d०-९]{0,12})[\d०-९]{4,8}(?![\d०-९])/gi, "OTP$1(hidden)"],
 ];
 const withoutPrivate = (text) => PRIVATE.reduce((all, [pattern, instead]) => all.replace(pattern, instead), text);
 

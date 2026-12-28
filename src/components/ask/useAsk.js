@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch } from "../../config/authFetch";
+import { useAuth } from "../../context/AuthContext";
 import { useRegion } from "../../context/RegionContext";
 import { answered, forgetTurns, saveTurns, savedTurns, turnsToSend } from "../../utils/askTurns";
 import { photoToSend } from "./photo";
@@ -16,6 +17,7 @@ const TOO_SLOW = "This is taking too long. Please try again.";
  */
 export default function useAsk() {
   const { region } = useRegion();
+  const { user } = useAuth();
   const [turns, setTurns] = useState(savedTurns);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -85,6 +87,13 @@ export default function useAsk() {
     setTurns([]);
     forgetTurns();
   }, [leave]);
+
+  // Logged out, also by an expired login: the next person at this screen starts afresh. Logging in keeps the conversation.
+  const wasIn = useRef(Boolean(user));
+  useEffect(() => {
+    if (wasIn.current && !user) startOver();
+    wasIn.current = Boolean(user);
+  }, [user, startOver]);
 
   return { turns, asking, problem, ask, again, stop, startOver };
 }

@@ -3,6 +3,7 @@ import { listingChanges } from "../../../utils/listingChanges";
 import { withMrp, withDiscount, withPrice, discountFor } from "../utils/pricing";
 import { getDefaultPacksForProduct, getDefaultMmRates, STEEL_DIAMETERS } from "../../../utils/productPacks";
 import { checkTmtDraft, makeTmtDraft } from "../../../components/tmt/tmtDraft";
+import { checkPaintDraft, paintDraftForListing } from "../../../components/paint/paintDraft";
 
 /** "Edit listing" sheet: the listing being edited, MRP ⇄ discount ⇄ price sync, stock, and save. */
 export default function useListingEditor({ updateVendorProductListing, saveTmtListing, showAlert }) {
@@ -14,6 +15,13 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
   const open = (p) => {
     if (p.tmt) {
       const draft = { ...p, tmtDraft: makeTmtDraft(p.tmt, p.stockQty) };
+      setOpened(draft);
+      setEditingProduct(draft);
+      return;
+    }
+    const paintDraft = paintDraftForListing(p);
+    if (paintDraft) {
+      const draft = { ...p, paintDraft };
       setOpened(draft);
       setEditingProduct(draft);
       return;
@@ -93,6 +101,17 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
     await send(() => saveTmtListing(editingProduct.id, { sizeRates: value.sizeRates, stockQty }), "Rates saved", "Customers now see your new rates.");
   };
 
+  const savePaint = async (e) => {
+    e.preventDefault();
+    if (!editingProduct?.paintDraft || isSaving) return;
+    const { value, error } = checkPaintDraft(editingProduct.paintDraft);
+    if (error) return showAlert({ title: "Check your prices", message: error, type: "warning" });
+    // Stock goes along only when it was changed, or when it is counted in litres for the first time
+    const { isFirstTime, stockQty: openedStock } = opened.paintDraft;
+    const stockQty = !isFirstTime && Number(openedStock) === value.stockQty ? undefined : value.stockQty;
+    await send(() => saveTmtListing(editingProduct.id, { paintRates: value.paintRates, stockQty }), "Prices saved", "Customers now see your price for each tin.");
+  };
+
   // The sheet stays open, with everything typed, until the server has saved it
   const send = async (request, title, liveMessage) => {
     setIsSaving(true);
@@ -126,7 +145,9 @@ export default function useListingEditor({ updateVendorProductListing, saveTmtLi
     close: () => setEditingProduct(null),
     save,
     saveTmt,
+    savePaint,
     isSaving,
+    onPaintChange: (paintDraft) => setEditingProduct((p) => (p ? { ...p, paintDraft } : p)),
     onTmtChange: (tmtDraft) => setEditingProduct((p) => (p ? { ...p, tmtDraft } : p)),
     onMrpChange: (v) => {
       const cleaned = typeof v === "string" ? v.replace(/^0+(?=\d)/, "") : v;

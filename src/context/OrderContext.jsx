@@ -289,6 +289,7 @@ export function OrderProvider({ children }) {
         price: Number(it.price) || 100,
         // TMT: the thickness decides the rate on the server
         ...(it.sizeMm ? { sizeMm: it.sizeMm } : {}),
+        ...(it.sizeMl ? { sizeMl: it.sizeMl } : {}),
         vendorId: it.vendorId,
         vendorName: it.vendorName || "District Vendor",
         imageUrl: resolvedImg,

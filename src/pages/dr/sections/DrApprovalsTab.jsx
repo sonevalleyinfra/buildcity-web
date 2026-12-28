@@ -16,6 +16,7 @@ import {
 import { inr, cx } from "../../vendor/ui/format";
 import { cleanProductImage } from "../../../utils/productImage";
 import TmtRateSummary from "../../../components/tmt/TmtRateSummary";
+import PaintRateSummary from "../../../components/paint/PaintRateSummary";
 import { formatQty, isLoose } from "../../../utils/steelPricing";
 
 const APPROVAL_FILTERS = [
@@ -155,7 +156,7 @@ export default function DrApprovalsTab({
                   </div>
 
                   <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-xs ring-1 ring-inset ring-slate-200/70">
-                    {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : (
+                    {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : p.paint ? <PaintRateSummary paint={p.paint} /> : (
                     <div>
                       <span className="text-slate-500">Selling Price: </span>
                       <span className="font-semibold text-slate-900">{inr(p.price)}</span>
@@ -168,7 +169,7 @@ export default function DrApprovalsTab({
                         Number(p.stockQty) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                       )}
                     >
-                      {isLoose(p.tmt) ? "Supplied to order" : `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.stockQty} in stock`}
+                      {isLoose(p.tmt) ? "Supplied to order" : `${p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : p.paint ? `${p.stockQty} litres` : p.stockQty} in stock`}
                     </span>
                   </div>
 
@@ -273,10 +274,10 @@ export default function DrApprovalsTab({
                           {p.categoryName || "Category"} · {p.brand} ({p.grade})
                         </td>
                         <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-900">
-                          {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : inr(p.price)}
+                          {p.tmt ? <TmtRateSummary tmt={p.tmt} /> : p.paint ? <PaintRateSummary paint={p.paint} /> : inr(p.price)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold tabular-nums text-slate-700">
-                          {isLoose(p.tmt) ? "Supplied to order" : p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${p.stockQty} ${p.unit || "units"}`}
+                          {isLoose(p.tmt) ? "Supplied to order" : p.tmt ? formatQty(p.tmt.sellBy, p.stockQty) : `${p.stockQty} ${p.paint ? "litres" : p.unit || "units"}`}
                         </td>
                         <td className="py-3.5 px-4">
                           <StatusPill status={st} />

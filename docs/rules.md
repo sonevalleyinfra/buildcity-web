@@ -225,3 +225,25 @@ These rules apply to products that the admin has set up as sold by the CFT (cubi
 
 ### Rule 7.8: Rate Changes
 - Rule 6.6 applies unchanged.
+
+---
+
+## 8. Paints: A Price for Each Tin Size
+
+A paint listing has a price for each tin once its shop saves them. Until then it keeps its single price and the rules of ordinary products.
+
+### Rule 8.1: Who Sets What
+- Admin: the tin sizes a paint comes in ("Pack sizes" on the master product, plus the size in its unit).
+- Vendor, or the DR when adding a listing: which of those tins they sell, and the MRP and price of each. A price can't be above its MRP.
+
+### Rule 8.2: Price Shown
+- Cards and lists show the lowest price among the tins on sale, with "From". The listing's own price and MRP follow that tin.
+
+### Rule 8.3: Ordering
+- The customer chooses a tin size, then the number of tins. The charge is tins × the price of that tin.
+- An order without a tin size, for a tin the shop has stopped selling, or at a price other than the shop's price today is refused.
+
+### Rule 8.4: Stock
+- Stock is one total in litres for all tin sizes. An order takes tin size × number of tins; three 4 litre tins take 12 litres.
+- Tins under 1 litre are rounded up to a whole litre per order line.
+- Cancelling an order or returning tins puts the same litres back.

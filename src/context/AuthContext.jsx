@@ -37,13 +37,8 @@ export function AuthProvider({ children }) {
       } catch {}
     };
 
-    // authFetch reloads the login page right after this event: the partner one for a /vendor address, the customer
-    // one for any other. Staff sign in on the partner page, so the address changes first.
-    const handleExpiredEvent = () => {
-      if (/^\/(admin|dr)(\/|$)/.test(window.location.pathname)) window.history.replaceState(null, "", "/vendor/login");
-      handleAuthExpired();
-    };
-    window.addEventListener("buildcity_auth_expired", handleExpiredEvent);
+    // On a dashboard, authFetch opens the right sign-in page after this event
+    window.addEventListener("buildcity_auth_expired", handleAuthExpired);
 
     const saved = localStorage.getItem(STORAGE_KEY);
     const activeToken = getToken();
@@ -120,7 +115,7 @@ export function AuthProvider({ children }) {
     setLoading(false);
 
     return () => {
-      window.removeEventListener("buildcity_auth_expired", handleExpiredEvent);
+      window.removeEventListener("buildcity_auth_expired", handleAuthExpired);
     };
   }, []);
 
@@ -155,6 +150,7 @@ export function AuthProvider({ children }) {
       const err = new Error(data.error || "Failed to dispatch OTP");
       err.notRegistered = data.notRegistered;
       err.alreadyRegistered = data.alreadyRegistered;
+      err.isStaffBlocked = data.isStaffBlocked;
       throw err;
     }
 
@@ -166,6 +162,20 @@ export function AuthProvider({ children }) {
     }
 
     return data;
+  };
+
+  // New and returning customers use the same form: the server wants to be told which one it is, so on "not registered"
+  // the OTP is asked for as a new customer. Returns the type that worked, to use again for a resend.
+  const requestCustomerOtp = async (phone, type = "login") => {
+    try {
+      await requestOtp(phone, type);
+      return type;
+    } catch (err) {
+      const other = err.notRegistered ? "register" : err.alreadyRegistered ? "login" : type;
+      if (other === type) throw err;
+      await requestOtp(phone, other);
+      return other;
+    }
   };
 
   const verifyOtp = async ({ phone, otp, role = "customer", name, referralCode = null }) => {
@@ -187,7 +197,7 @@ export function AuthProvider({ children }) {
     } catch {}
 
     if (localVendor) {
-      throw new Error("Vendor accounts cannot log in using Mobile OTP. Please click 'Login as a Vendor Partner' at the bottom right!");
+      throw Object.assign(new Error("Vendor accounts can't log in with an OTP. Please use the partner sign in."), { isStaffBlocked: true });
     }
 
     const endpoint = getOtpEndpoint("/api/v1/auth/otp/verify");
@@ -199,6 +209,7 @@ export function AuthProvider({ children }) {
 
     const apiData = await apiRes.json().catch(() => ({}));
     if (!apiRes.ok || !apiData.success) {
+      if (apiData.isStaffBlocked) throw Object.assign(new Error(apiData.error), { isStaffBlocked: true });
       throw new Error(apiData.error || "Incorrect OTP. Please enter the valid code sent to your mobile number.");
     }
 
@@ -235,7 +246,7 @@ export function AuthProvider({ children }) {
       fetchedDbUser?.role === "VENDOR";
 
     if (isStaffOrPartner) {
-      throw new Error("Admin, DR, and Vendor accounts cannot log in using Mobile OTP. Please click 'Partner Login (Password)' at the bottom right!");
+      throw Object.assign(new Error("Partner accounts can't log in with an OTP. Please use the partner sign in."), { isStaffBlocked: true });
     }
 
     let savedCustomerName = "";
@@ -311,6 +322,13 @@ export function AuthProvider({ children }) {
     const updatedUser = { ...user, name: saved.user.name, email: saved.user.email };
     persist(updatedUser);
     return updatedUser;
+  };
+
+  // The name (and referral code) a new customer gives after the OTP. Throws an Error to show; err.field says which box.
+  const completeOnboarding = async ({ name, referralCode }) => {
+    const saved = await saveToServer("POST", "/api/v1/users/onboarding", { name, ...(referralCode ? { referralCode } : {}) });
+    persist({ ...user, name: saved.user.name });
+    return saved.user;
   };
 
   const login = async ({ email, password }) => {
@@ -410,8 +428,9 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
-        requestOtp,
+        requestCustomerOtp,
         verifyOtp,
+        completeOnboarding,
         vendorLogin,
         login,
         logout,

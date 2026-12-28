@@ -23,11 +23,13 @@ import TmtDeliveryNote from "../../components/tmt/TmtDeliveryNote";
 import TmtMinimumNote from "../../components/tmt/TmtMinimumNote";
 import LooseMinimumNote from "../../components/tmt/LooseMinimumNote";
 import { TMT_SHOP_PATH } from "../../config/marts";
+import { useOpenLogin } from "../../components/auth/openLogin";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import TmtQtyInput from "../../components/tmt/TmtQtyInput";
 
 export default function Cart() {
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const { 
     items, 
     tmtVendors,
@@ -208,7 +210,7 @@ export default function Cart() {
       }
     }
     if (!user) {
-      navigate("/login?redirect=/checkout");
+      openLogin({ redirect: "/checkout" });
       return;
     }
     navigate("/checkout");

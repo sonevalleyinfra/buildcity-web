@@ -1,6 +1,6 @@
 import QtyStepper from "../../components/ui/QtyStepper";
 import { useMemo, useRef, useState, useEffect } from "react";
-import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
@@ -12,6 +12,7 @@ import { useCart } from "../../context/CartContext";
 import { useRegion } from "../../context/RegionContext";
 import { useStorefront } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
+import { useOpenLogin } from "../../components/auth/openLogin";
 import { useOrders } from "../../context/OrderContext";
 import { authFetch } from "../../config/authFetch";
 import { API_BASE_URL } from "../../config/api";
@@ -52,8 +53,8 @@ function filterOutDemoReviews(list) {
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const userRole = String(user?.role || "").toLowerCase();
   const isPartner = ["admin", "dr", "district_rep", "vendor"].includes(userRole) || Boolean(user?.drInfo) || Boolean(user?.vendorInfo);
   const isCustomer = Boolean(user && !isPartner);
@@ -812,7 +813,8 @@ export default function ProductDetail() {
       diameter: chosenDiameter || undefined,
     };
     // Cart ke purane items ko touch kiye bina direct checkout me bhejte hain
-    navigate("/checkout", { state: { directItem } });
+    if (!user) openLogin({ redirect: "/checkout", state: { directItem } });
+    else navigate("/checkout", { state: { directItem } });
   };
 
   const handleAddReview = async (e) => {
@@ -820,7 +822,7 @@ export default function ProductDetail() {
     setReviewError("");
 
     if (!user) {
-      navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`);
+      openLogin();
       return;
     }
 
@@ -1278,7 +1280,7 @@ export default function ProductDetail() {
             {!user ? (
               <button
                 type="button"
-                onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}
+                onClick={() => openLogin()}
                 className="h-10 border border-slate-200 bg-white hover:bg-slate-50 text-navy-950 text-sm font-semibold px-4 rounded-xl transition-colors active:scale-[0.98] cursor-pointer shrink-0"
               >
                 Log in to review

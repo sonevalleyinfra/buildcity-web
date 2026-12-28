@@ -2,7 +2,7 @@
 import path from "node:path";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
 import { ADMIN, REGION_NAME, apiFetch, customerToken, passwordFor } from "../api.mjs";
-import { STATE_DIR, customerPhone } from "../state.mjs";
+import { OTP, STATE_DIR, customerPhone } from "../state.mjs";
 
 const myAddresses = async () => (await apiFetch("/api/v1/addresses/me", { token: customerToken() })).json;
 const block = (page, url, method) => page.route(url, (route) => (route.request().method() === method ? route.abort() : route.fallback()));
@@ -63,14 +63,20 @@ test.describe("customer", () => {
 });
 
 test("sign-up accepts a Hindi name and questions an unknown referral code", async ({ page }) => {
-  await page.goto("/register");
+  await autoPickRegion(page, REGION_NAME);
+  await page.goto("/register?phone=1000099887");
+  await page.getByRole("button", { name: "Continue with OTP" }).click();
+  await page.getByPlaceholder("Enter 6-digit OTP").fill(OTP);
   const name = page.getByPlaceholder("e.g. Ramesh Kumar");
   await name.fill("मोहम्मद Irfan");
-  await expect(name).toHaveValue("मोहम्मद Irfan");
-  await page.getByPlaceholder("10-digit mobile number").fill("1000099887");
+  await page.getByRole("button", { name: "Have a referral code?" }).click();
   await page.getByPlaceholder("e.g. BC7842").fill("ZZZ999");
-  await page.getByRole("button", { name: /Send Verification OTP/ }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page.getByText(/This referral code was not found/)).toBeVisible();
+  await expect(name).toHaveValue("मोहम्मद Irfan");
+  await page.getByPlaceholder("e.g. BC7842").fill("");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByText("You're all set, मोहम्मद")).toBeVisible();
 });
 
 test("a wallet credit whose answer is lost is added once", async ({ page }) => {
@@ -87,6 +93,7 @@ test("a wallet credit whose answer is lost is added once", async ({ page }) => {
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("dialog", { name: "Admin menu" }).getByRole("button", { name: /^Wallet/ }).click();
   await page.getByPlaceholder("Search phone or name...").fill(customerPhone());
+  await page.getByPlaceholder("Search phone or name...").press("Enter");
 
   // The server gets the first request, but its answer is thrown away, so the admin presses the button again
   let calls = 0;
@@ -96,7 +103,8 @@ test("a wallet credit whose answer is lost is added once", async ({ page }) => {
     const response = await route.fetch();
     return calls === 1 ? route.abort("connectionreset") : route.fulfill({ response });
   });
-  await page.getByRole("button", { name: "Adjust", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Adjust", exact: true })).toHaveCount(1); // the search has answered
+  await page.getByRole("button", { name: "Adjust", exact: true }).click();
   await page.getByPlaceholder("e.g. 100").fill("7");
   await page.getByPlaceholder("e.g. Compensation for dispatch delay").fill("Lost answer");
   await page.getByRole("button", { name: "Confirm Adjustment" }).click();

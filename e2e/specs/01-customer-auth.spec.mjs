@@ -20,14 +20,12 @@ test("customer registers, logs out and logs back in with OTP", async ({ page, co
   await page.goto("/register");
   await expectRegionWithoutPrompt(page);
 
+  // The number and the OTP come first, the name after that
+  await page.getByPlaceholder("Enter 10-digit mobile number").fill(phone);
+  await page.getByRole("button", { name: "Continue with OTP" }).click();
+  await page.getByPlaceholder("Enter 6-digit OTP").fill(OTP); // the sixth digit submits it
   await page.getByPlaceholder("e.g. Ramesh Kumar").fill(CUSTOMER_NAME);
-  await page.getByPlaceholder("10-digit mobile number").fill(phone);
-  const registerOtpSent = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/auth/otp/request");
-  await page.getByRole("button", { name: /Send Verification OTP/ }).click();
-  expect((await registerOtpSent).ok()).toBeTruthy();
-
-  await page.getByPlaceholder("Enter 6-digit SMS OTP").fill(OTP);
-  await page.getByRole("button", { name: /Verify OTP & Create Account/ }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
 
   const logout = page.getByRole("button", { name: "Logout" });
   await expect(page).toHaveURL(/\/$/);
@@ -38,12 +36,9 @@ test("customer registers, logs out and logs back in with OTP", async ({ page, co
   await expect(logout).toBeHidden();
 
   await page.getByPlaceholder("Enter 10-digit mobile number").fill(phone);
-  // Wait for the OTP to be stored before typing it: filling early races the request on a slow runner.
-  const otpSent = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/auth/otp/request");
   await page.getByRole("button", { name: "Continue with OTP" }).click();
-  expect((await otpSent).ok()).toBeTruthy();
   await page.getByPlaceholder("Enter 6-digit OTP").fill(OTP);
-  await page.getByRole("button", { name: "Verify & Login" }).click();
+  await expect(page.getByText("Welcome back, Playwright")).toBeVisible();
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("banner").getByText(CUSTOMER_NAME)).toBeVisible();

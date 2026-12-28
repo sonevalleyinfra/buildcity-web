@@ -22,6 +22,7 @@ import { lowestPackRate } from "../../utils/productPacks";
 import { lowestSize } from "../../utils/steelPricing";
 import SectionHeader from "../../components/ui/SectionHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import { LoginLink } from "../../components/auth/LoginLink";
 import CatalogRetry from "../../components/CatalogRetry";
 import {
   ArrowRightIcon,
@@ -263,12 +264,9 @@ export default function Home() {
           {/* Right side login aur notification button */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!user && (
-              <Link
-                to="/login"
-                className="inline-flex h-9 items-center rounded-xl bg-navy-950 px-3 text-[13px] font-semibold text-white active:scale-[0.97] transition-transform shrink-0"
-              >
+              <LoginLink className="inline-flex h-9 items-center rounded-xl bg-navy-950 px-3 text-[13px] font-semibold text-white active:scale-[0.97] transition-transform shrink-0">
                 Log in
-              </Link>
+              </LoginLink>
             )}
 
             <NotificationPanel className="relative flex h-10 w-10 items-center justify-center rounded-xl text-navy-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0" />

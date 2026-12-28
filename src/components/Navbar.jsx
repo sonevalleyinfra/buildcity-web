@@ -6,6 +6,8 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import NotificationPanel from "./NotificationPanel";
 import useSearchText from "./ui/useSearchText";
+import { LoginLink, useLoginFirst } from "./auth/LoginLink";
+import { loginPathFor } from "../utils/loginPath";
 import { Capacitor } from "@capacitor/core";
 import {
   CartIcon,
@@ -20,6 +22,7 @@ import {
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { count } = useCart();
+  const loginFirst = useLoginFirst();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // On the Search page the results follow what is typed; elsewhere the box searches when submitted
@@ -35,7 +38,7 @@ export default function Navbar() {
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate(loginPathFor(user));
   };
 
   const handleSearch = (e) => {
@@ -104,7 +107,7 @@ export default function Navbar() {
             Categories
           </NavLink>
           {user && (
-            <NavLink to="/orders" className={navLinkClass}>
+            <NavLink to="/orders" onClick={loginFirst("/orders")} className={navLinkClass}>
               Orders
             </NavLink>
           )}
@@ -129,12 +132,9 @@ export default function Navbar() {
             <AccountMenu user={user} onLogout={handleLogout} />
           ) : (
             <div className="ml-2 hidden items-center gap-1 lg:flex">
-              <Link
-                to="/login"
-                className="inline-flex h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]"
-              >
+              <LoginLink className="inline-flex h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]">
                 Log in
-              </Link>
+              </LoginLink>
               {!Capacitor.isNativePlatform() && (
                 <Link
                   to="/vendor/login"

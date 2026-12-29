@@ -8,14 +8,19 @@ const WIDTHS = [480, 720, 960, 1280];
 const ARROW =
   "absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white text-navy-950 opacity-0 shadow-md transition-opacity group-hover:opacity-100 focus-visible:opacity-100 disabled:hidden lg:flex";
 
-/** The photos of a product: swipe through them, tap one to look closer. dimmed: it can't be bought now. */
+/**
+ * The photos of a product: swipe through them, tap one to look closer. dimmed: it can't be bought now.
+ * A photo that can't be loaded is left out. When none is left, the picture of the material is shown.
+ */
 export default function ProductGallery({ photos, name, category, dimmed = false }) {
-  const fallback = cleanProductImage(null, category, name);
-  const list = photos.length > 0 ? photos : [fallback];
+  const [missing, setMissing] = useState([]);
+  const own = photos.filter((url) => !missing.includes(url));
+  const list = own.length > 0 ? own : [cleanProductImage(null, category, name)];
   const row = useRef(null);
   const [at, setAt] = useState(0);
   const [zoomFrom, setZoomFrom] = useState(null);
 
+  const leaveOut = (url) => setMissing((before) => (before.includes(url) ? before : [...before, url]));
   const show = (i, behavior = "smooth") => row.current.scrollTo({ left: i * row.current.clientWidth, behavior });
   const closeZoom = (last) => {
     setZoomFrom(null);
@@ -39,11 +44,7 @@ export default function ProductGallery({ photos, name, category, dimmed = false 
                 src={cldImage(url, 960)} srcSet={cldSrcSet(url, WIDTHS)} sizes="(min-width: 1024px) 44vw, 100vw" alt="" draggable={false}
                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} decoding="async"
                 className={`h-full w-full select-none object-contain mix-blend-multiply ${dimmed ? "opacity-60 grayscale" : ""}`}
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.removeAttribute("srcset");
-                  e.currentTarget.src = fallback;
-                }}
+                onError={() => leaveOut(url)}
               />
             </button>
           ))}
@@ -67,7 +68,7 @@ export default function ProductGallery({ photos, name, category, dimmed = false 
                 type="button" onClick={() => show(i)} aria-label={`Photo ${i + 1}`} aria-current={i === at || undefined}
                 className={`block aspect-square w-full cursor-pointer overflow-hidden rounded-xl bg-cement-100 p-1 transition-shadow ${i === at ? "ring-2 ring-navy-950" : "hover:ring-1 hover:ring-slate-400"}`}
               >
-                <img src={cldImage(url, 160)} alt="" loading="lazy" className="h-full w-full object-contain mix-blend-multiply" />
+                <img src={cldImage(url, 160)} alt="" loading="lazy" onError={() => leaveOut(url)} className="h-full w-full object-contain mix-blend-multiply" />
               </button>
             </li>
           ))}

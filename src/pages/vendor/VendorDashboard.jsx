@@ -74,7 +74,7 @@ export default function VendorDashboard() {
   useEffect(() => {
     requestOrderNotificationPermission().catch(() => {});
   }, []);
-  usePhoneMessages(vendorId, user?.phone || vendor.phone || "", setTab);
+  const messages = usePhoneMessages(vendorId, user?.phone || vendor.phone || "", setTab);
 
   const changeStatus = (order, status) => {
     const step = nextStep(statusOf(order));
@@ -134,7 +134,7 @@ export default function VendorDashboard() {
 
   return (
     <PartnerShell
-      role="Partner" name={shopName} place={districtName} person={ownerName} tab={tab} onTab={setTab}
+      role="Partner" name={shopName} place={districtName} person={ownerName} tab={tab} onTab={setTab} messages={messages}
       tabs={[
         { key: "orders", label: "Orders", icon: OrdersIcon, count: stats.activeCount },
         { key: "products", label: "Products", icon: PackageIcon, count: view.problems.size, tone: "amber" },

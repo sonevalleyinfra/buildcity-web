@@ -1,5 +1,6 @@
 // Messages in the partner app, on phones that stand in for Android (phone.mjs): a rep hears of a new shop and a tap leads
-// to it, the shop hears that it is approved and of its first order, and a phone rings for one person at a time.
+// to it, the shop hears that it is approved and of its orders, a phone rings for one person at a time, and the app says
+// when the phone keeps its messages back.
 import { randomInt } from "node:crypto";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
 import { ADMIN, DR, REGION_NAME, VENDOR, apiFetch, customerToken, passwordFor } from "../api.mjs";
@@ -100,6 +101,40 @@ test("a new order rings once on the open app, and a tap leads the admin and the 
   await tabOf(shop, /^Products/).click();
   await shop.tap(toShop);
   await expect(shop.page.getByText(`#${orderNumber}`).first()).toBeVisible();
+});
+
+test("messages switched off on the phone: the app says so until they are on again", async ({ browser }, info) => {
+  const phone = await newPhone(browser, { address: "quiet", answer: "denied" });
+  const { page } = phone;
+  const notice = page.getByRole("status").filter({ hasText: "Messages are off on this phone." });
+  const turnOn = notice.getByRole("button", { name: "Turn on" });
+  await signIn(phone, VENDOR.phone, passwordFor(VENDOR));
+  await expect(notice).toContainText("It won't ring when an order comes in.");
+  await page.screenshot({ path: info.outputPath("off.png"), animations: "disabled" });
+
+  // Android asks twice at most; after that only its settings help
+  expect(phone.asked).toBe(2);
+  await turnOn.click();
+  await expect(notice).toContainText("Settings, then Apps, BuildCity Partner, Notifications");
+  await expect(turnOn).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("settings.png"), animations: "disabled" });
+  await order();
+  expect((await sentTo(phone.address)).length).toBe(0);
+
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  phone.allowed = "granted";
+  await comeBack();
+  await expect(notice).toHaveCount(0);
+  await expect.poll(() => phone.listeners.some((l) => l.event === "pushNotificationReceived")).toBe(true);
+  await expect.poll(async () => {
+    await order();
+    return (await sentTo(phone.address)).length;
+  }).toBeGreaterThan(0);
+
+  // Only the order alerts are switched off
+  phone.channel = 0;
+  await comeBack();
+  await expect(turnOn).toBeVisible();
 });
 
 test("the phone rings for the person signed in on it, and for nobody after that", async ({ browser }) => {

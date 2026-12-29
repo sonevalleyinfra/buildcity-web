@@ -64,7 +64,7 @@ export default function AdminDashboard() {
     if (nextTab === "listings") setListingFilter(filter || "ALL");
     setTab(nextTab);
   };
-  usePhoneMessages(user?.id, user?.phone, open);
+  const messages = usePhoneMessages(user?.id, user?.phone, open);
 
   const saveShop = async (values) => {
     const { shop } = form;
@@ -116,7 +116,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <AdminShell tab={tab} onTabChange={setTab} user={user} onLogout={logout} badges={badges}>
+    <AdminShell tab={tab} onTabChange={setTab} user={user} onLogout={logout} badges={badges} messages={messages}>
       {tab === "overview" && (
         <OverviewTab
           name={user?.name?.split(" ")[0]} orders={newestFirst} isLoading={ordersState === "loading"} onOpen={open}

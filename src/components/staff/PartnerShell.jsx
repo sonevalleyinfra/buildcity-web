@@ -3,6 +3,7 @@ import { PlusIcon } from "../../pages/vendor/ui/icons";
 import { Button } from "../../pages/vendor/ui/primitives";
 import usePageTitle from "../../utils/usePageTitle";
 import Logo from "../Logo";
+import MessagesOff from "./MessagesOff";
 import SyncNotice from "./SyncNotice";
 
 function Count({ count, tone, className }) {
@@ -18,9 +19,9 @@ function Count({ count, tone, className }) {
  * The frame of the shop's and the district rep's dashboard: a menu on the left on computers; on phones a bar on top and
  * the tabs at the bottom. tabs: [{ key, label, icon, count, tone, onlyMenu }]; tone "amber" for what needs a decision,
  * onlyMenu: not among the tabs at the bottom. The round button on top of a phone opens the tab "profile".
- * person: whose initial it shows. adds: [{ label, onClick }], the buttons under the menu.
+ * person: whose initial it shows. adds: [{ label, onClick }], the buttons under the menu. messages: from usePhoneMessages.
  */
-export default function PartnerShell({ role, name, place, person, tabs, tab, onTab, adds, children }) {
+export default function PartnerShell({ role, name, place, person, tabs, tab, onTab, adds, messages, children }) {
   const bar = tabs.filter((t) => !t.onlyMenu);
   usePageTitle(`${tabs.find((t) => t.key === tab).label}, ${name}`);
   const props = (t) => ({ type: "button", onClick: () => onTab(t.key), "aria-current": t.key === tab ? "page" : undefined, "aria-label": t.count ? `${t.label}, ${t.count}` : undefined });
@@ -76,7 +77,7 @@ export default function PartnerShell({ role, name, place, person, tabs, tab, onT
       </header>
 
       <main className="md:pl-64">
-        <div key={tab} className="vd-page mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8"><SyncNotice />{children}</div>
+        <div key={tab} className="vd-page mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8 lg:px-8"><MessagesOff {...messages} /><SyncNotice />{children}</div>
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

@@ -59,7 +59,7 @@ export default function DrDashboard() {
     setOrderFilter(filter);
     setTab("orders");
   };
-  usePhoneMessages(user?.id, user?.phone, (next) => {
+  const messages = usePhoneMessages(user?.id, user?.phone, (next) => {
     setOrderFilter("OPEN");
     setListingFilter("ALL"); // those to review come first
     setTab(next);
@@ -75,7 +75,7 @@ export default function DrDashboard() {
 
   return (
     <PartnerShell
-      role="District rep" name={name} place={`${district} district`} tab={tab} onTab={setTab}
+      role="District rep" name={name} place={`${district} district`} tab={tab} onTab={setTab} messages={messages}
       tabs={[
         { key: "orders", label: "Orders", icon: OrdersIcon, count: open },
         { key: "listings", label: "Listings", icon: PackageIcon, count: toReview, tone: "amber" },

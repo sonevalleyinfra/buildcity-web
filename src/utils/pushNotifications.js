@@ -7,7 +7,7 @@ import { openMessage } from "./messageTap";
 import { playOrderAlertChime, triggerOrderVibration } from "./orderAlertSound";
 
 const LOUD = { importance: 5, visibility: 1, vibration: true };
-const PARTNER_CHANNEL = { id: "vendor_order_alerts", name: "Customer Order Alerts", description: "Loud notifications when a new customer order arrives", ...LOUD };
+export const PARTNER_CHANNEL = { id: "vendor_order_alerts", name: "Customer Order Alerts", description: "Loud notifications when a new customer order arrives", ...LOUD };
 const CUSTOMER_CHANNEL = { id: "customer_order_updates", name: "Order Updates & Tracking", description: "Alerts when your order status updates (Confirmed, Shipped, Out for Delivery, Delivered)", ...LOUD };
 
 // What Android needs before it shows a message, for those the server sends and for those the app shows itself

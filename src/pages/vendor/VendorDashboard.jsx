@@ -44,7 +44,7 @@ function formNotices(listing, master) {
 export default function VendorDashboard() {
   const { user, logout } = useAuth();
   const { showAlert, showConfirm } = useAlert();
-  const { masterProducts, vendors, products, productsLoading, categories, assignMasterProductToVendor, updateVendorProductListing, saveListingRates, setListingActive } = useAdmin();
+  const { masterProducts, vendors, products, productsLoading, categories, fetchCloudData, assignMasterProductToVendor, updateVendorProductListing, saveListingRates, setListingActive } = useAdmin();
   const { orders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary } = useOrders();
   const { vendor, shopName, ownerName, vendorPhone, districtName, vendorId, isItemForThisVendor } = useVendorIdentity(user, vendors);
 
@@ -145,7 +145,7 @@ export default function VendorDashboard() {
           more={{ has: feed.hasMore, loading: feed.loadingMore, load: feed.loadMore }}
         />
       )}
-      {tab === "products" && <ProductsTab view={view} vendorId={vendorId} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} />}
+      {tab === "products" && <ProductsTab view={view} vendorId={vendorId} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} onColorantSaved={() => fetchCloudData && fetchCloudData(true)} />}
       {tab === "overview" && (
         <OverviewTab
           ownerName={ownerName} stats={stats} orders={feed.vendorOrders} products={view.vendorProducts} problems={view.problems} isLoading={feed.state === "loading" || productsLoading}

@@ -3310,15 +3310,22 @@ app.put("/api/v1/vendor/colorant-rates", requireAuth, requireRole("VENDOR", "ADM
     const vendorId = vendor?.id || req.body?.vendorId;
     if (!vendorId) return res.status(404).json({ error: "Vendor not found" });
 
-    const { normalizeShadeRates } = require("./paintPricing");
+    const { normalizeShadeRates, parseTinMl } = require("./paintPricing");
     const shadeRates = normalizeShadeRates(req.body);
     const listings = await prisma.vendorProduct.findMany({ where: { vendorId } });
     let updated = 0;
 
     for (const item of listings) {
+      const isPaint = String(item.categoryName || "").toLowerCase().includes("paint");
       const paint = readPaintRates(item.customPacks);
-      if (!paint) continue;
-      const nextPaint = { sizes: paint.sizes, ...(shadeRates ? { shadeRates } : {}) };
+      if (!paint && !isPaint) continue;
+      const ml = !paint ? parseTinMl(item.unit) : null;
+      const price = Number(item.price) || 0;
+      const mrp = Math.max(price, Number(item.mrp) || price);
+      const nextPaint = paint
+        ? { sizes: paint.sizes, ...(shadeRates ? { shadeRates } : {}) }
+        : (ml && price > 0 ? { sizes: [{ ml, price, mrp, active: true }], ...(shadeRates ? { shadeRates } : {}) } : null);
+      if (!nextPaint) continue;
       await prisma.vendorProduct.update({
         where: { id: item.id },
         data: { customPacks: { ...plainObject(item.customPacks), paintRates: nextPaint } },

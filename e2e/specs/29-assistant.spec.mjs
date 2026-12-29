@@ -48,7 +48,7 @@ test("a typed list becomes a list with today's prices, and one tap puts it into 
       next: ["Delivery kab hogi?"],
     });
   await page.goto("/");
-  await page.getByRole("link", { name: "Or write your list or a question" }).click();
+  await page.getByRole("navigation", { name: "Rates and calculator" }).getByRole("link", { name: /^Send your list/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ask BuildCity" })).toBeVisible();
   await box(page).fill("20 bori cement, cement, binding wire 5 kg. Call 98765 43210");
   await send(page);
@@ -84,20 +84,18 @@ test("a typed list becomes a list with today's prices, and one tap puts it into 
   await emptied;
 });
 
-test("a photo of a list goes from the home page to the assistant, small and as JPEG", async ({ page }) => {
+test("a photo of a list goes to the assistant small and as JPEG", async ({ page }) => {
   await autoPickRegion(page, REGION_NAME);
   service.respond = () => says({ ...NOTHING, list: [line("सीमेंट 50 बोरी", "cement", 50, "bag")], reply: "आपकी पर्ची पढ़ ली है।" });
-  await page.goto("/");
-  const section = page.getByRole("region", { name: /Got a list from your mason/ });
-  const choose = section.getByLabel("Choose a photo");
+  await page.goto("/ask");
+  const choose = page.locator("main").getByLabel("Choose a photo");
   await choose.setInputFiles({ name: "list.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") });
-  await expect(section.getByRole("alert")).toContainText("This photo can't be opened.");
+  await expect(page.locator("main").getByRole("alert")).toContainText("This photo can't be opened.");
   await choose.setInputFiles({ name: "list.png", mimeType: "image/png", buffer: await page.screenshot() });
-  await expect(page).toHaveURL(/\/ask$/);
   await expect(page.getByAltText("Your photo")).toBeVisible();
   // A note already written stays when another photo is chosen
   await box(page).fill("Sirf cement chahiye");
-  await page.getByLabel("Choose a photo").first().setInputFiles({ name: "list.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await choose.setInputFiles({ name: "list.png", mimeType: "image/png", buffer: await page.screenshot() });
   await send(page);
   await expect(page.getByText("आपकी पर्ची पढ़ ली है।")).toBeVisible();
   expect(JSON.stringify(lastRequest().messages.at(-1).content.filter((c) => c.type === "text"))).toContain("Sirf cement chahiye");
@@ -151,15 +149,14 @@ test("while it is switched off, nothing on the site leads to it", async ({ page 
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), assistant: false } });
   });
-  await page.goto("/");
-  await expect(page.getByTestId("todays-rates")).toBeVisible();
   await page.goto("/ask");
   await expect(page.getByRole("heading", { name: "This isn't open yet" })).toBeVisible();
   await expect(page.locator('main a[href="tel:+919956886527"]')).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "How much do you need?" })).toBeVisible();
-  await expect(page.getByRole("region", { name: /Got a list from your mason/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Help" }).locator("visible=true").first().click();
+  await expect(page.getByText(/^\d+ live$/)).toBeVisible(); // the answer of the server is in
+  await expect(page.getByRole("navigation", { name: "Rates and calculator" }).getByRole("link")).toHaveCount(2);
+  await expect(page.locator('a[href^="/ask"]')).toHaveCount(0);
+  await page.getByRole("button", { name: /^Help/ }).locator("visible=true").first().click();
   const help = page.getByRole("dialog", { name: "How can we help?" });
   await expect(help.getByRole("link", { name: "How delivery works" })).toBeVisible();
   await expect(help.getByRole("link", { name: "Ask about materials and prices" })).toHaveCount(0);

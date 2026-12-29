@@ -20,7 +20,7 @@ export function ComingSoon() {
   return <p className="text-[13px] leading-snug text-slate-600 lg:text-sm">Coming soon: {listOf(soon.map((m) => m.name.toLowerCase().replace("tmt", "TMT")))}.</p>;
 }
 
-/** The categories on the home page. Each one on sale here opens its mart; the rest are named in one line. */
+/** The categories on the Search page. Each one on sale here opens its mart; the rest are named in one line. */
 export default function ShopByCategory() {
   const { products, productsLoading } = useStorefront();
   const { region } = useRegion();

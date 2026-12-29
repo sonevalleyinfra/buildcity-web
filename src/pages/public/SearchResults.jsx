@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AskForIt from "../../components/AskForIt";
+import BrandChips from "../../components/BrandChips";
 import CatalogRetry from "../../components/CatalogRetry";
 import Navbar from "../../components/Navbar";
 import ShopByCategory from "../../components/ShopByCategory";
-import BrandChips from "../../components/home/BrandChips";
 import CategoryRow from "../../components/mart/CategoryRow";
 import { ChatIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";

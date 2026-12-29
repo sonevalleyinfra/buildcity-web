@@ -5,7 +5,6 @@ import Answer, { Reply } from "../../components/ask/Answer";
 import Composer from "../../components/ask/Composer";
 import ListSlip from "../../components/ask/ListSlip";
 import PhotoButtons from "../../components/ask/PhotoButtons";
-import { handOverPhoto, waitingPhoto } from "../../components/ask/photo";
 import useAsk from "../../components/ask/useAsk";
 import { LoginLink } from "../../components/auth/LoginLink";
 import CatalogRetry from "../../components/CatalogRetry";
@@ -113,13 +112,12 @@ export default function Ask() {
   // Coming back to an earlier conversation opens its latest answer; Back returns to where the visitor was
   const navigationType = useNavigationType();
   const [opensAtEnd] = useState(turns.length > 0 && navigationType !== "POP");
-  // The writing box starts with words from the search page, a photo from the home page, or a question that was stopped
+  // The writing box starts with words from the search page, or with a question that was stopped
   const [draft, setDraft] = useState(() => ({ key: 0, text: params.get("q") || "" }));
-  const [photo, setPhoto] = useState(waitingPhoto);
+  const [photo, setPhoto] = useState(null);
   usePageTitle("Ask BuildCity");
-  // Both are in the box now; coming back to this page must not put them there again
+  // The words are in the box now; coming back to this page must not put them there again
   useEffect(() => {
-    handOverPhoto(null);
     if (params.has("q")) setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

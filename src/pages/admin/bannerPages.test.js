@@ -9,6 +9,8 @@ const wrong = (changes) => Object.entries(bannerProblems({ ...good, ...changes }
 test("pages are named, and an address nobody named is shown as it is", () => {
   assert.equal(pageName("/mart/cement", services), "Cement");
   assert.equal(pageName("/services/painting", services), "Painting services");
+  assert.equal(pageName("/rates", services), "Aaj ka rate");
+  assert.equal(pageName("/calculator", services), "Home price calculator");
   assert.equal(pageName("/search?q=primer", services), "/search?q=primer");
   const paths = bannerPages(services).flatMap((g) => g.pages.map((p) => p.path));
   assert.equal(new Set(paths).size, paths.length);

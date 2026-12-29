@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GRADES, constructionServices, materialsOf } from "../data/servicesData.js";
-import { areaProblem, bookingMessage, bookingRows, findService, lakhText, newReference, serviceEstimate, visitDays, visitProblems, wayText } from "./serviceBooking.js";
+import { areaFrom, areaProblem, bookingMessage, bookingRows, findService, lakhText, newReference, serviceEstimate, visitDays, visitProblems, wayText } from "./serviceBooking.js";
 
 const house = findService("construction");
 const map = findService("architect");
@@ -23,6 +23,13 @@ test("any size from the service's smallest one on is fine", () => {
   assert.match(areaProblem(house, 499), /from 500 sq ft/);
   assert.match(areaProblem(house, ""), /Enter the size/);
   assert.match(areaProblem(house, 100001), /Up to 1,00,000 sq ft/);
+});
+
+test("the size in an address is used only when it is one", () => {
+  assert.equal(areaFrom("2000"), 2000);
+  assert.equal(areaFrom("1200.4"), 1200);
+  assert.equal(areaFrom("100000"), 100000);
+  for (const text of [null, "", "0", "-5", "100001", "1e99", "abc", "Infinity"]) assert.equal(areaFrom(text), 0, String(text));
 });
 
 test("amounts are said the way people say them", () => {

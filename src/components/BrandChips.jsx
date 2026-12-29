@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import SectionHeader from "../ui/SectionHeader";
-import { BRANDS } from "../../data/brands";
-import { brandsToShow } from "../../utils/availability";
-import { isLoose } from "../../utils/steelPricing";
+import SectionHeader from "./ui/SectionHeader";
+import { BRANDS } from "../data/brands";
+import { brandsToShow } from "../utils/availability";
+import { isLoose } from "../utils/steelPricing";
 
-/** The brands on sale here today; a tap searches for one. `products` are the district's listings. */
+/** The brands on sale here today, on the Search page; a tap searches for one. `products` are the district's listings. */
 export default function BrandChips({ products }) {
   // What sand and gitti carry as a brand is the river or quarry they come from
   const brands = useMemo(() => brandsToShow(BRANDS, products.filter((p) => !isLoose(p.tmt))).filter((b) => b.available), [products]);

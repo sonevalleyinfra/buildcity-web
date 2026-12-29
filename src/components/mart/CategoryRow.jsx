@@ -6,7 +6,7 @@ import { WorkIcon } from "../../data/works";
 import { brandCount } from "../../utils/martListings";
 import { countLabel, rupees } from "../../utils/priceDisplay";
 
-// The job in the material calculator that tells how much one needs of what this category sells
+// The job in the home price calculator that tells how much one needs of what this category sells
 const WORK = { cement: "slab", sand: "slab", paints: "paint" };
 
 /** What helps to choose in a category, above its products: TMT rates side by side, or how much to buy. slug: utils/categoryMarts.js */

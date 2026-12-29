@@ -212,7 +212,7 @@ The page works out every quantity, price and sum itself (utils/askedList.js, est
 - **The model reads and writes words; the site does the numbers.** It says "50 bags of cement" or "slab, 20 × 15 feet". Bags, bars, prices and the cart come from the same tested code as the calculator.
 - **It can only read.** No customer, order or cart goes to it, and it has no tools. What the customer sees of orders is the site's own list.
 - **Nothing is stored.** The conversation is in the browser tab (`sessionStorage`), and the log has times and token counts only. A reported answer goes to the admins as a notification.
-- **Switch:** on while `ANTHROPIC_API_KEY` is set (`server/.env.example`). The public catalogue says `assistant: true`, and the home page, menu, help sheet, empty search and the admin's "Write a draft" button follow it.
+- **Switch:** on while `ANTHROPIC_API_KEY` is set (`server/.env.example`). The public catalogue says `assistant: true`, and the landing page's "Send your list" button, the menu, help sheet, empty search and the admin's "Write a draft" button follow it.
 - **Cost:** a daily budget for everybody, a quarter of it for visitors who are not logged in, 20 questions an hour for each customer (`allowance.js`). The instructions and the price list are kept by the service for a few minutes, so questions close together cost less.
 - **Admin:** `POST /api/v1/assistant/description` writes a first draft of a product description. The admin reads it and saves the product, or doesn't.
 - **After changing the model or the instructions:** `node server/scripts/tryAssistant.js` asks staging 22 typical questions and checks the answers. In the tests a stand-in answers instead of the service (`server/tests/claudeStandIn.js`).

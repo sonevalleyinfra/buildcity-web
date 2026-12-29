@@ -31,6 +31,7 @@ import {
   Orders,
   PartnerLogin,
   Profile,
+  Rates,
   ServiceBooking,
   ServicesHub,
   VendorDashboard,
@@ -245,6 +246,7 @@ export default function App() {
                   <Route path="/product/:id" element={isVendorApp ? <VendorRoot /> : <ProductDetail />} />
                   <Route path="/search" element={isVendorApp ? <VendorRoot /> : <SearchResults />} />
                   <Route path="/mart/:slug" element={isVendorApp ? <VendorRoot /> : <Mart />} />
+                  <Route path="/rates" element={isVendorApp ? <VendorRoot /> : <Rates />} />
                   <Route path="/calculator" element={isVendorApp ? <VendorRoot /> : <Calculator />} />
                   <Route path="/ask" element={isVendorApp ? <VendorRoot /> : <Ask />} />
                   <Route path="/cart" element={isVendorApp ? <VendorRoot /> : <Cart />} />

@@ -94,8 +94,8 @@ export default function Navbar() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               type="search"
-              placeholder="Search materials"
-              className="h-full w-full min-w-0 bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-600 [&::-webkit-search-cancel-button]:hidden"
+              placeholder="Search cement, TMT…"
+              className="h-full w-full min-w-0 text-ellipsis bg-transparent text-sm text-navy-950 outline-none placeholder:text-slate-600 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button
@@ -114,6 +114,9 @@ export default function Navbar() {
           <NavLink to="/categories" className={navLinkClass}>
             Categories
           </NavLink>
+          <NavLink to="/rates" className={navLinkClass}>
+            Rates
+          </NavLink>
           <NavLink to="/calculator" className={navLinkClass}>
             Calculator
           </NavLink>
@@ -130,9 +133,12 @@ export default function Navbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" onClick={openHelp} aria-label="Help" title="Help" className={ICON_BUTTON}>
-            <HeadsetIcon className="h-[22px] w-[22px]" />
-          </button>
+          {/* The landing page has a round help button of its own */}
+          {pathname !== "/" && (
+            <button type="button" onClick={openHelp} aria-label="Help" title="Help" className={ICON_BUTTON}>
+              <HeadsetIcon className="h-[22px] w-[22px]" />
+            </button>
+          )}
           <NotificationPanel className={ICON_BUTTON} />
           <Link
             to="/cart"

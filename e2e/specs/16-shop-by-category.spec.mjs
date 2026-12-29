@@ -26,9 +26,11 @@ test("a category opens its mart, which lists its products and remembers the sub-
   const section = page.getByTestId("shop-by-category");
   const tiles = section.locator('a[href^="/mart/"]');
   await expect(section.getByRole("link", { name: /^Steel & TMT \d+ products/ })).toBeVisible();
-  // Only what is on sale is a tile; the rest is named in one line
-  await expect(tiles.filter({ hasText: "Hardware" })).toHaveCount(0);
-  await expect(section.getByText(/^Coming soon: .*hardware/)).toBeVisible();
+  // What is on sale comes first, then others marked "Soon" until the rows of four are full
+  await expect(section.getByRole("link", { name: "Electrical Soon" })).toBeVisible();
+  const isSoon = (await section.getByRole("link", { name: /\d products?$|Soon$/ }).allInnerTexts()).map((text) => text.trim().endsWith("Soon"));
+  expect(isSoon.length % 4).toBe(0);
+  expect(isSoon.indexOf(true)).toBeGreaterThan(isSoon.lastIndexOf(false));
   await page.screenshot({ path: info.outputPath("home-phone.png"), animations: "disabled" });
   // Every name fits its tile on a small phone
   await page.setViewportSize({ width: 320, height: 640 });

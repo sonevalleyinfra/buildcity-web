@@ -1,4 +1,4 @@
-// "Today's rates": for each main material, the lowest price a customer in this district can order at right now.
+// "Today's rates": for each main material, the lowest prices a customer in this district can order at right now.
 // Display only. The price of an order is always worked out by the server.
 import { HINDI } from "../data/hindiWords.js";
 import { isAvailable } from "./availability.js";
@@ -51,28 +51,28 @@ const MATERIALS = [
 ];
 
 /**
- * The board: [{ key, name, hindi, unit, unitName, to, rate, min, count, product }], only materials on sale here.
- * product is the one with the lowest rate. tmtMart is the TMT mart's settings: while it is on, an order needs its minimum.
+ * What can be ordered here today, by material: [{ key, name, hindi, unit, unitName, to, count, offers: [{ product, rate, min }] }],
+ * only materials on sale here, the lowest rate first. tmtMart is the TMT mart's settings: while it is on, an order needs its minimum.
  */
-export function todaysRates(products, region, tmtMart = null) {
+export function ratesByMaterial(products, region, tmtMart = null) {
   const options = { tmtMinKg: tmtMart?.isActive ? tmtMart.minQty : 0 };
   return MATERIALS.flatMap(({ offer, mart, alone, ...material }) => {
     const listed = martProducts(products, region, mart);
     const offers = listed
       .filter(isAvailable)
       .map((product) => ({ product, ...offer(product, options) }))
-      .filter((o) => o.rate > 0);
+      .filter((o) => o.rate > 0)
+      .sort((a, b) => a.rate - b.rate);
     if (offers.length === 0) return [];
-    const best = offers.reduce((low, o) => (o.rate < low.rate ? o : low));
     // TMT Mart shows every brand side by side, so it is the better place to land while it is open
-    const to = material.key === "tmt" && options.tmtMinKg > 0 ? "/mart/tmt" : withSub(material, best.product, offers);
-    return [{ ...material, to, count: alone ? listed.length : offers.length, ...best }];
+    const to = material.key === "tmt" && options.tmtMinKg > 0 ? "/mart/tmt" : withSub(material, offers);
+    return [{ ...material, to, count: alone ? listed.length : offers.length, offers }];
   });
 }
 
 // Sand and gitti open their shared mart with the right half showing, when the catalogue tells the two apart
-function withSub(material, product, offers) {
-  const sub = product.subCategoryName;
+function withSub(material, offers) {
+  const sub = offers[0].product.subCategoryName;
   const isHalf = material.key === "sand" || material.key === "gitti";
   return isHalf && sub && offers.every((o) => o.product.subCategoryName === sub) ? `${material.to}?sub=${encodeURIComponent(sub)}` : material.to;
 }

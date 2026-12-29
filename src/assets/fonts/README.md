@@ -8,5 +8,5 @@ than in the original, where the two letters of "kg" touch.
 `anek-devanagari-words.woff2` holds only the words in `src/data/hindiWords.js`. After adding a word there, build the
 files again with `scripts/fonts/build.py`; the steps are at the top of that file. It stops if a word would be drawn wrongly.
 
-The hand-written list on the home page (`src/assets/slip`) is drawn from Kalam, under the same licence, with
+The hand-written list on the page "Ask BuildCity" (`src/assets/slip`) is drawn from Kalam, under the same licence, with
 `scripts/fonts/handwriting.py`. The files are outlines, so the font itself is not part of the site.

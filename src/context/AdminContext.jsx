@@ -132,36 +132,7 @@ const loadInitialCoupons = () => {
 
 const BANNERS_STORAGE_KEY = STORAGE_KEYS.banners;
 
-const seedBanners = [
-  {
-    id: "b-1",
-    tag: "",
-    title: "",
-    imageUrl: "https://res.cloudinary.com/lbwxvqmg/image/upload/v1788936739/buildcitybanner.jpg",
-    targetUrl: "/categories",
-    isActive: true,
-    displayOrder: 1,
-  },
-  {
-    id: "b-2",
-    tag: "",
-    title: "",
-    imageUrl: "https://res.cloudinary.com/lbwxvqmg/image/upload/v1788938503/banner3.png",
-    targetUrl: "/categories",
-    isActive: true,
-    displayOrder: 2,
-  },
-  {
-    id: "b-3",
-    tag: "",
-    title: "",
-    imageUrl: "https://res.cloudinary.com/pvzxcmsk/image/upload/v1791021553/banner_6.png.png",
-    targetUrl: "/categories",
-    isActive: true,
-    displayOrder: 3,
-  },
-];
-
+// Those of the last visit. A first visit has none until the server sends them: a set of our own would only flash by.
 const loadInitialBanners = () => {
   try {
     const saved = localStorage.getItem(BANNERS_STORAGE_KEY);
@@ -172,7 +143,7 @@ const loadInitialBanners = () => {
       }
     }
   } catch {}
-  return seedBanners;
+  return [];
 };
 
 const PRODUCTS_STORAGE_KEY = STORAGE_KEYS.products;

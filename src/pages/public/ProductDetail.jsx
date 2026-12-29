@@ -31,7 +31,7 @@ import { goesWith, listingFor, productFacts, productPhotos, ratingOf, similarTo 
 import { isLoose, lowestSize } from "../../utils/steelPricing";
 import usePageTitle from "../../utils/usePageTitle";
 
-// The job in the material calculator that tells how much of this one needs
+// The job in the home price calculator that tells how much of this one needs
 const CALCULATOR_WORK = { cement: "slab", steel: "slab", sand: "slab", paints: "paint" };
 
 export default function ProductDetail() {

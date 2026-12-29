@@ -46,6 +46,7 @@ function page(load, { shop = false } = {}) {
 }
 
 export const TmtMart = page(() => import("./public/TmtMart"), { shop: true });
+export const Rates = page(() => import("./public/Rates"), { shop: true });
 export const Calculator = page(() => import("./public/Calculator"), { shop: true });
 export const Ask = page(() => import("./public/Ask"), { shop: true });
 export const Checkout = page(() => import("./customer/Checkout"), { shop: true });

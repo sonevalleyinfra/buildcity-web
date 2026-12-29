@@ -4,7 +4,7 @@ import { REGION_NAME } from "../api.mjs";
 
 const CALCULATOR = /\/assets\/Calculator-[^/]+\.js$/;
 const calculatorLink = (page) => page.locator('main a[href^="/calculator"]').first();
-const title = (page) => page.getByRole("heading", { level: 1, name: "How much do you need?" });
+const title = (page) => page.getByRole("heading", { level: 1, name: "Home price calculator" });
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

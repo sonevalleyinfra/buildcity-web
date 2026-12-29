@@ -47,8 +47,3 @@ export async function preparePhoto(file) {
 
 /** What goes to the server: the picture without the words in front */
 export const photoToSend = (photo) => photo.slice(PREFIX.length);
-
-// A photo chosen on the home page waits here until the page that sends it has opened
-let waiting = null;
-export const handOverPhoto = (photo) => { waiting = photo; };
-export const waitingPhoto = () => waiting;

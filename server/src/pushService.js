@@ -471,14 +471,18 @@ async function sendVendorOrderPushNotification({ vendorId, phone, amount, itemCo
   });
 }
 
-/**
- * Sends a high-priority background push notification to every phone of a vendor.
- * Wakes up the device even if the app is killed or swiped away.
- */
 async function sendVendorPush({ vendorId, phone, orderId, orderNumber, type, title, body }) {
-  const tokens = await getTokensForVendor(vendorId, phone);
+  return sendPartnerPush({ ownerId: vendorId, phone, kind: "vendor_order", title, body, data: { orderId: String(orderId || ""), orderNumber: orderCode({ id: orderId, orderNumber }), type } });
+}
+
+/**
+ * One message to every phone of a shop, or of a rep or the admin (staffNotices.js).
+ * Wakes up the device even if the app is killed or swiped away. data: strings only.
+ */
+async function sendPartnerPush({ ownerId, phone = null, kind, title, body, data }) {
+  const tokens = await getTokensForVendor(ownerId, phone);
   if (tokens.length === 0) {
-    console.log(`ℹ️ No FCM push token registered for vendor: ${vendorId}. Skipping push.`);
+    console.log(`ℹ️ No phone registered for ${ownerId}. Skipping push (${kind}).`);
     return { success: false, reason: "no_fcm_token" };
   }
 
@@ -486,13 +490,7 @@ async function sendVendorPush({ vendorId, phone, orderId, orderNumber, type, tit
     const message = {
       token,
       notification: { title, body },
-      data: {
-        orderId: String(orderId || ""),
-        orderNumber: orderCode({ id: orderId, orderNumber }),
-        type,
-        title,
-        body,
-      },
+      data: { ...data, title, body },
       android: {
         priority: "high", // ⚡ High priority wakes up sleeping/killed Android device immediately
         notification: {
@@ -507,7 +505,7 @@ async function sendVendorPush({ vendorId, phone, orderId, orderNumber, type, tit
         },
       },
     };
-    const result = await dispatchFcm("vendor_order", message, `vendor ${vendorId}`);
+    const result = await dispatchFcm(kind, message, ownerId);
     // The app was removed from that phone: stop sending to it
     if (result.code === "messaging/registration-token-not-registered") await removeToken(null, token);
     return result;
@@ -717,6 +715,7 @@ module.exports = {
   getTokenForVendor,
   getTokensForVendor,
   sendVendorPush,
+  sendPartnerPush,
   sendVendorOrderPushNotification,
   saveCustomerToken,
   removeCustomerToken,

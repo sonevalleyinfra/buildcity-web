@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { formatOrderNumber } from "./formatId";
+import { openMessage } from "./messageTap";
 
 // AudioContext singleton for zero-latency alert sounds
 let audioCtx = null;
@@ -218,6 +219,7 @@ export async function notifyVendorNewOrder(order) {
 if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
   LocalNotifications.addListener("localNotificationActionPerformed", (action) => {
     const orderId = action.notification?.extra?.orderId;
+    openMessage(action.notification?.extra);
     if (orderId) {
       window.dispatchEvent(new CustomEvent("buildcity_order_highlight", { detail: { orderId } }));
     }

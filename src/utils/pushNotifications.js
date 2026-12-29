@@ -3,9 +3,17 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import { API_BASE_URL } from "../config/api";
 import { getToken } from "../config/authFetch";
+import { openMessage } from "./messageTap";
 import { playOrderAlertChime, triggerOrderVibration } from "./orderAlertSound";
 
-let isRegistered = false;
+const LOUD = { importance: 5, visibility: 1, vibration: true };
+const PARTNER_CHANNEL = { id: "vendor_order_alerts", name: "Customer Order Alerts", description: "Loud notifications when a new customer order arrives", ...LOUD };
+const CUSTOMER_CHANNEL = { id: "customer_order_updates", name: "Order Updates & Tracking", description: "Alerts when your order status updates (Confirmed, Shipped, Out for Delivery, Delivered)", ...LOUD };
+
+// What Android needs before it shows a message, for those the server sends and for those the app shows itself
+async function createChannel(channel) {
+  for (const plugin of [PushNotifications, LocalNotifications]) await plugin.createChannel(channel).catch((err) => console.warn("Notification channel note:", err.message));
+}
 
 // FCM token endpoints are bound to the logged-in vendor's session
 const pushApiHeaders = () => {
@@ -15,7 +23,8 @@ const pushApiHeaders = () => {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
-let currentRegisteredVendorId = null;
+// Who is signed in on this phone, and the setup that is running or done for them
+let partnerSetup = { id: null, done: null };
 // `${vendorId}|${token}` last sent to the backend, so the same pair isn't re-sent (and re-saved
 // with several DB writes) by the login request, the login page and the dashboard in turn
 let lastSyncedTokenKey = null;
@@ -76,27 +85,7 @@ export async function preRegisterDeviceTokenOnBoot() {
     }
 
     if (perm.receive === "granted") {
-      try {
-        await PushNotifications.createChannel({
-          id: "vendor_order_alerts",
-          name: "Customer Order Alerts",
-          description: "Loud notifications when a new customer order arrives",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-        });
-      } catch {}
-
-      try {
-        await LocalNotifications.createChannel({
-          id: "vendor_order_alerts",
-          name: "Customer Order Alerts",
-          description: "Loud notifications when a new customer order arrives",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-        });
-      } catch {}
+      await createChannel(PARTNER_CHANNEL);
 
       await PushNotifications.addListener("registration", (token) => {
         if (!token?.value) return;
@@ -150,7 +139,8 @@ export async function getDeviceFcmToken(maxWaitMs = 2000) {
 }
 
 /**
- * Initializes and registers FCM Push Notifications for the logged-in vendor.
+ * Makes this phone ring for the person signed in to the partner app: a shop for its orders, a rep or the admin for new
+ * orders, shops and products (vendorId: the shop's id, or the rep's or admin's own user id).
  * Works even when the app is completely killed or swiped away.
  */
 export async function initVendorPushNotifications(vendorId, meta = {}) {
@@ -165,9 +155,18 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
     }
   } catch {}
 
-  if (isRegistered && currentRegisteredVendorId === vendorId) return;
-  currentRegisteredVendorId = vendorId;
+  // The sign-in form and the dashboard both ask. While Android's question is still open, they share one setup.
+  if (partnerSetup.id !== vendorId) {
+    const done = setUpPartnerMessages(vendorId, phone);
+    partnerSetup = { id: vendorId, done };
+    // Messages are not allowed yet: the next time asks again
+    if (!(await done) && partnerSetup.done === done) partnerSetup = { id: null, done: null };
+  }
+  await partnerSetup.done;
+}
 
+// True once this phone listens and has asked for its address
+async function setUpPartnerMessages(vendorId, phone) {
   try {
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive !== "granted") {
@@ -176,30 +175,7 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
 
     if (perm.receive === "granted") {
       // 1. Create high-priority notification channel for Android heads-up alerts
-      try {
-        await PushNotifications.createChannel({
-          id: "vendor_order_alerts",
-          name: "Customer Order Alerts",
-          description: "Loud notifications when a new customer order arrives",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-        });
-      } catch (chErr) {
-        console.warn("FCM channel create note:", chErr.message);
-      }
-
-      // Also ensure LocalNotifications channel exists
-      try {
-        await LocalNotifications.createChannel({
-          id: "vendor_order_alerts",
-          name: "Customer Order Alerts",
-          description: "Loud notifications when a new customer order arrives",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-        });
-      } catch {}
+      await createChannel(PARTNER_CHANNEL);
 
       // 2. Attach listeners FIRST before calling register()
       await PushNotifications.addListener("registration", async (token) => {
@@ -264,7 +240,7 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
       await PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
         const data = action.notification?.data || {};
         const orderId = data.orderId || data.id || data.orderNumber;
-        const cleanOrderNumber = data.orderNumber || orderId;
+        openMessage(data);
         if (orderId) {
           try {
             localStorage.setItem("buildcity_pending_highlight_order", String(orderId));
@@ -277,11 +253,12 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
 
       // 3. Register with FCM on Google Play Services
       await PushNotifications.register();
-      isRegistered = true;
+      return true;
     }
   } catch (err) {
     console.warn("Push notification setup note:", err.message);
   }
+  return false;
 }
 
 /**
@@ -289,6 +266,11 @@ export async function initVendorPushNotifications(vendorId, meta = {}) {
  * Ensures the logged-out vendor will NEVER receive notifications on this phone!
  */
 export async function unregisterVendorPushNotifications(vendorId) {
+  partnerSetup = { id: null, done: null };
+  lastSyncedTokenKey = null;
+  // The next person may sign in without restarting the app: nothing listens for this one any more
+  if (Capacitor.isNativePlatform()) PushNotifications.removeAllListeners().catch(() => {});
+
   try {
     const cachedToken = localStorage.getItem("buildcity_permanent_device_token") || localStorage.getItem("vendor_fcm_token");
     // Without a device token (a browser) there is nothing to unlink
@@ -306,10 +288,6 @@ export async function unregisterVendorPushNotifications(vendorId) {
     // Note: We deliberately KEEP buildcity_permanent_device_token so that
     // the next vendor logging into this physical phone gets instant 0ms token sync!
   } catch {}
-
-  isRegistered = false;
-  currentRegisteredVendorId = null;
-  lastSyncedTokenKey = null;
 }
 
 let isCustomerRegistered = false;
@@ -346,27 +324,7 @@ export async function initCustomerPushNotifications(userId, meta = {}) {
     }
 
     if (perm.receive === "granted") {
-      try {
-        await PushNotifications.createChannel({
-          id: "customer_order_updates",
-          name: "Order Updates & Tracking",
-          description: "Alerts when your order status updates (Confirmed, Shipped, Out for Delivery, Delivered)",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-        });
-      } catch {}
-
-      try {
-        await LocalNotifications.createChannel({
-          id: "customer_order_updates",
-          name: "Order Updates & Tracking",
-          description: "Alerts when your order status updates (Confirmed, Shipped, Out for Delivery, Delivered)",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-        });
-      } catch {}
+      await createChannel(CUSTOMER_CHANNEL);
 
       await PushNotifications.addListener("registration", async (token) => {
         if (!token?.value) return;
@@ -424,6 +382,10 @@ export async function initCustomerPushNotifications(userId, meta = {}) {
  * Ensures the logged-out customer will NEVER receive notifications on this phone!
  */
 export async function unregisterCustomerPushNotifications(userId) {
+  isCustomerRegistered = false;
+  currentRegisteredCustomerId = null;
+  lastSyncedCustomerTokenKey = null;
+
   try {
     const cachedToken =
       localStorage.getItem("customer_fcm_token") ||
@@ -440,9 +402,5 @@ export async function unregisterCustomerPushNotifications(userId) {
   try {
     localStorage.removeItem("customer_fcm_token");
   } catch {}
-
-  isCustomerRegistered = false;
-  currentRegisteredCustomerId = null;
-  lastSyncedCustomerTokenKey = null;
 }
 

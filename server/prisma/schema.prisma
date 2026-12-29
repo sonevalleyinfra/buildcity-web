@@ -499,3 +499,14 @@ model Mart {
 
   @@map("marts")
 }
+
+// 22. Orders that nobody had accepted: who was reminded of one ("shop" or "staff"), so each hears it once.
+// Table created by server/src/lateOrders.js.
+model OrderReminder {
+  orderId String   @map("order_id")
+  who     String
+  sentAt  DateTime @map("sent_at")
+
+  @@id([orderId, who])
+  @@map("order_reminders")
+}

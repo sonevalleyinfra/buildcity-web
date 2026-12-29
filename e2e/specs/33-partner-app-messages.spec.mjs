@@ -82,15 +82,17 @@ test("a new order rings once on the open app, and a tap leads the admin and the 
   await expect(admin.page).toHaveURL(/\/admin/);
   await expect.poll(() => [shop, admin].map((p) => p.listeners.filter((l) => l.event === "pushNotificationReceived").length)).toEqual([1, 1]);
 
-  const { orderNumber } = await order();
-  await expect.poll(async () => (await sentTo(shop.address)).length).toBe(1);
-  const [toShop] = await sentTo(shop.address);
+  // Orders of earlier tests may be late by now and ring as well (server/src/lateOrders.js)
+  const newOrders = async ({ address }) => (await sentTo(address)).filter((m) => /NEW_ORDER$/.test(m.data.type));
+  const { id: orderId, orderNumber } = await order();
+  await expect.poll(async () => (await newOrders(shop)).length).toBe(1);
+  const [toShop] = await newOrders(shop);
   expect(toShop.data.orderNumber).toBe(orderNumber);
   await shop.receive(toShop);
   await expect.poll(() => shop.shown.length).toBe(1);
 
-  await expect.poll(async () => (await sentTo(admin.address)).length).toBe(1);
-  const [toAdmin] = await sentTo(admin.address);
+  await expect.poll(async () => (await newOrders(admin)).length).toBe(1);
+  const [toAdmin] = await newOrders(admin);
   expect(toAdmin.notification.body).toContain(`#${orderNumber}`);
   await admin.receive(toAdmin);
   await expect.poll(() => admin.shown.length).toBe(1);
@@ -98,9 +100,13 @@ test("a new order rings once on the open app, and a tap leads the admin and the 
   await expect(admin.page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
   await expect(admin.page.getByText(`#${orderNumber}`).first()).toBeVisible();
 
-  await tabOf(shop, /^Products/).click();
-  await shop.tap(toShop);
-  await expect(shop.page.getByText(`#${orderNumber}`).first()).toBeVisible();
+  // A tap on the message of the new order, and on the one that says it is still waiting
+  for (const data of [toShop.data, { type: "ORDER_WAITING", tab: "orders", orderId, orderNumber }, { type: "ORDER_WAITING", tab: "orders" }]) {
+    await tabOf(shop, /^Products/).click();
+    await expect(shop.page.getByText(`#${orderNumber}`)).toHaveCount(0);
+    await shop.tap({ data });
+    await expect(shop.page.getByText(`#${orderNumber}`).first()).toBeVisible();
+  }
 });
 
 test("messages switched off on the phone: the app says so until they are on again", async ({ browser }, info) => {

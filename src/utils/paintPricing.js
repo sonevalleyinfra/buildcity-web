@@ -41,14 +41,34 @@ export function offeredTins(master) {
 }
 
 // The shop's own price for each tin, or null for a listing that has one price only
+export function normalizeShadeRates(raw) {
+  const obj = plain(raw);
+  const light = Math.max(0, paise(obj.light || 0));
+  const medium = Math.max(0, paise(obj.medium || 0));
+  const dark = Math.max(0, paise(obj.dark || 0));
+  return light || medium || dark ? { light, medium, dark } : null;
+}
+
+export function tintedTinPrice(basePrice, ml, tier = "white", shadeRates = null) {
+  const base = Number(basePrice) || 0;
+  if (!base || !tier || tier === "white" || !shadeRates) return base;
+  const extraPerLitre = Number(shadeRates[tier]) || 0;
+  if (extraPerLitre <= 0) return base;
+  const litres = (Number(ml) || 1000) / 1000;
+  return Math.round(base + litres * extraPerLitre);
+}
+
 export function readPaintRates(customPacks) {
-  const sizes = plain(plain(customPacks).paintRates).sizes;
+  const rawRates = plain(plain(customPacks).paintRates);
+  const sizes = rawRates.sizes;
   if (!Array.isArray(sizes) || sizes.length === 0) return null;
+  const shadeRates = normalizeShadeRates(rawRates.shadeRates);
   return {
     sizes: sizes
       .map((s) => ({ ml: Number(s?.ml), price: Number(s?.price) || 0, mrp: Number(s?.mrp) || 0, active: s?.active !== false }))
       .filter((s) => s.ml > 0)
       .sort((a, b) => a.ml - b.ml),
+    ...(shadeRates ? { shadeRates } : {}),
   };
 }
 
@@ -84,5 +104,6 @@ export function validatePaintRates(input, allowedMl) {
     sizes.push({ ml, price: price > 0 ? price : 0, mrp: mrp > 0 ? mrp : 0, active });
   }
   if (!sizes.some((s) => s.active)) return { error: "Tick at least one tin size you sell." };
-  return { value: { sizes: sizes.sort((a, b) => a.ml - b.ml) } };
+  const shadeRates = normalizeShadeRates(plain(input).shadeRates);
+  return { value: { sizes: sizes.sort((a, b) => a.ml - b.ml), ...(shadeRates ? { shadeRates } : {}) } };
 }

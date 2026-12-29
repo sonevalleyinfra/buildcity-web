@@ -514,7 +514,7 @@ export function AdminProvider({ children }) {
   };
 
   // supabase cloud db se live data sync karne ka main logic (admin, dr aur vendor ke liye)
-  const fetchCloudData = async () => {
+  const fetchCloudData = async (forceFresh = false) => {
     if (isFetchingRef.current) {
       syncQueuedRef.current = true;
       return;
@@ -548,7 +548,8 @@ export function AdminProvider({ children }) {
     let failed = false;
     try {
       // fast cached cloud sync endpoint se data la rahe hai
-      const syncRes = await authFetch(`${API_BASE_URL}/api/v1/cloud-sync`)
+      const syncUrl = forceFresh === true ? `${API_BASE_URL}/api/v1/cloud-sync?fresh=1` : `${API_BASE_URL}/api/v1/cloud-sync`;
+      const syncRes = await authFetch(syncUrl)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 

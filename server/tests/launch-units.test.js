@@ -1,8 +1,9 @@
 // Launch safety, parts that need no server: catalogue cache, session guard, health check, SMS replies and the SMS cap.
 const { createCatalogCache } = require("../src/catalogCache");
+const { fewAtOnce } = require("../src/fewAtOnce");
 const { createSessionGuard } = require("../src/sessions");
 const { createHealthCheck } = require("../src/health");
-const { createSmsCap } = require("../src/limits");
+const { createCheckoutLimiter, createSmsCap } = require("../src/limits");
 const { readReply, sendByRoutes, hider } = require("../src/smsService");
 let pass = 0, fail = 0;
 const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail++; console.log("FAIL", n, x !== undefined ? JSON.stringify(x).slice(0, 300) : ""); } };
@@ -114,6 +115,10 @@ async function sms() {
   ok(taken.filter(Boolean).length === 10 && !taken[11] && alerts.length === 2, "SMS cap: stops at the cap, warns at 80% and at the cap", { taken, alerts });
   t += 3600001;
   ok(cap.take() === true, "SMS cap: starts again the next hour");
+  const shared = createSmsCap({ max: 10, now: () => t, log: { error() {} } });
+  const fresh = Array.from({ length: 12 }, () => shared.take({ isNew: true })).filter(Boolean).length;
+  const known = Array.from({ length: 12 }, () => shared.take()).filter(Boolean).length;
+  ok(fresh === 8 && known === 2, "SMS cap: new numbers can't use up the part of those with an account", { fresh, known });
 }
 
 // The real send function, with both gateway addresses pointed at a local server
@@ -145,7 +150,30 @@ async function smsRoutes() {
   }
 }
 
+async function takingTurns() {
+  const run = fewAtOnce({ atOnce: 2, waiting: 3 });
+  let now = 0, most = 0;
+  const work = (n) => async () => { most = Math.max(most, ++now); await sleep(10); now -= 1; if (n === 1) throw new Error("no"); return n; };
+  const all = await Promise.allSettled(Array.from({ length: 7 }, (_, n) => run(work(n))));
+  const busy = all.filter((r) => r.value?.busy).length;
+  ok(most === 2 && busy === 2 && all[1].status === "rejected" && all[4].value.value === 4, "few at once: 2 run, 3 wait, the rest are turned away", { most, busy, all });
+  ok((await run(work(9))).value === 9 && now === 0, "few at once: open again afterwards, also after an error");
+}
+
+async function orderLimit() {
+  const app = require("express")();
+  app.post("/", (req, res, next) => { req.auth = { userId: req.get("who") }; next(); }, createCheckoutLimiter(2), (req, res) => res.status(Number(req.get("answer"))).end());
+  const server = await new Promise((r) => { const s = app.listen(0, "127.0.0.1", () => r(s)); });
+  const order = async (who, answer) => (await fetch(`http://127.0.0.1:${server.address().port}/`, { method: "POST", headers: { who, answer } })).status;
+  const got = [];
+  for (const [who, answer] of [["a", 400], ["a", 409], ["a", 201], ["a", 201], ["a", 201], ["b", 201]]) got.push(await order(who, answer));
+  server.close();
+  ok(got.join() === "400,409,201,201,429,201", "orders: a limit for each customer, refused tries don't count", got);
+}
+
 (async () => {
+  await takingTurns();
+  await orderLimit();
   await catalogue();
   await sessionGuard();
   await health();

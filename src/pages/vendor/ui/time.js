@@ -52,3 +52,10 @@ export const ordinal = (n) => {
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 };
 
+/** "28 Dec, 11:23 pm", with the year only when it isn't this one */
+export const shortDateTime = (value, now = Date.now()) => {
+  const d = value ? new Date(value) : null;
+  if (!d || isNaN(d.getTime())) return "";
+  const isThisYear = istDayKey(d).slice(0, 4) === istDayKey(new Date(now)).slice(0, 4);
+  return d.toLocaleString("en-IN", { timeZone: IST, day: "numeric", month: "short", ...(!isThisYear && { year: "numeric" }), hour: "numeric", minute: "2-digit", hour12: true });
+};

@@ -21,7 +21,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
     const r = await fetch(BASE + p, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json().catch(() => null) };
   };
-  const buy = (token, items, extra = {}) => req("POST", "/orders/checkout", token, { items, regionId: ids.reg, ...extra });
+  const buy = (token, items, extra = {}) => req("POST", "/orders/checkout", token, { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" }, ...extra });
   const a = (quantity) => ({ id: ids.la, name: "Cement Bag", quantity });
   const b = (quantity) => ({ id: ids.lb, name: "Cement Bag", quantity });
   const setStatus = (id, status, token = admin) => req("PATCH", `/orders/${id}/status`, token, { status });
@@ -62,7 +62,9 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
     await Promise.all([setStatus(id, "DELIVERED", vA), setStatus(id, "DELIVERED"), setStatus(id, "DELIVERED")]);
     const end = [await balance(ids.c1), await balance(ids.c2)];
     const rows = [(await ledger(id, "ORDER_CASHBACK")).length, (await ledger(id, "REFERRAL_BONUS")).length];
-    return end[0] - start[0] === 24 && end[1] - start[1] === 12 && rows.join() === "1,1" ? null : { start, end, rows };
+    const told = await notices(ids.c1, short(id));
+    const saysSo = told.length === 1 && told[0].title === "📦 Order delivered" && /has been delivered\. ₹24 cashback is in your BuildCity wallet\.$/.test(told[0].message);
+    return end[0] - start[0] === 24 && end[1] - start[1] === 12 && rows.join() === "1,1" && saysSo ? null : { start, end, rows, told };
   });
   await several("cancel and delivered together: one wins, and money and stock match it", async () => {
     const start = await stock(ids.la);
@@ -125,6 +127,10 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   ok(stranger.status === 400 && /not found in this order/.test(stranger.body.error), "a line that is not in the order is refused, not swapped for another size", stranger);
   ok((await back({ returnQty: 10 })).status === 201, "without a line id the listing still finds a line");
 
+  const paise = await prisma.order.create({ data: { customerId: ids.c1, totalAmount: 932, deliveryFee: 0, status: "DELIVERED", items: { create: [line(8, 310.55, 3)] } }, include: { items: true } });
+  const paiseBack = await req("POST", "/returns", admin, { orderId: paise.id, items: [{ itemId: paise.items[0].id, returnQty: 3 }] });
+  ok(paiseBack.status === 201 && paiseBack.body.returnRecord.returnItems[0].total === 931.65, "a line total is kept in paise, without a long tail", paiseBack.body);
+
   // ---- 11. The return is told and shown
   const custNotice = (await notices(ids.c1, short(tmt.id)))[0];
   const shopNotice = (await notices(ids.ua, short(tmt.id)))[0];
@@ -142,7 +148,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const spare = (await req("POST", "/addresses", c1, { ...site, street: "9 Unused Lane" })).body;
   const delivery = async (id) => { const { address: d } = await prisma.order.findUnique({ where: { id }, include: { address: true } }); return d && [d.fullName, d.phone, d.street, d.pincode].join("|"); };
   const original = "Site One|8000000001|1 Old Road|221001";
-  const list = async () => (await req("GET", "/addresses/me", c1)).body.map((x) => x.street).filter((x) => !x.startsWith("Main Site")).sort().join(); // checkouts without an address save that one
+  const list = async () => (await req("GET", "/addresses/me", c1)).body.map((x) => x.street).filter((x) => !x.startsWith("12 Test Road")).sort().join(); // where buy() sends its orders
   ok((await delivery(sent)) === original, "the order is sent to the saved address", await delivery(sent));
   const edited = await req("PUT", `/addresses/${saved.id}`, c1, { street: "2 New Road", phone: "8111111111" });
   ok(edited.status === 200 && edited.body.id === saved.id && edited.body.street === "2 New Road" && (await delivery(sent)) === original, "editing the address leaves the order as it was", await delivery(sent));

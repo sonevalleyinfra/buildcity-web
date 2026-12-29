@@ -1,4 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import useBackCloses from "../../../components/ui/useBackCloses";
+import useCoversPage from "../../../components/ui/useCoversPage";
+import "../vendor.css";
 import { CheckIcon, ClockIcon, CloseIcon, SearchIcon } from "./icons";
 import { cx, ORDER_STATUS } from "./format";
 
@@ -86,15 +90,16 @@ export function Card({ className = "", children, ...rest }) {
   );
 }
 
+/** The heading of a page, with its buttons beside it and a line below that says what the page is for */
 export function PageHeader({ title, subtitle, actions }) {
   return (
-    <div className="flex items-end justify-between gap-3 mb-5">
-      <div className="min-w-0">
-        <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-slate-500 truncate">{subtitle}</p>}
+    <header className="mb-5">
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <h1 className="min-w-0 text-xl font-semibold tracking-tight text-navy-950 md:text-2xl">{title}</h1>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-    </div>
+      {subtitle && <p className="mt-0.5 max-w-prose text-sm leading-snug text-slate-600">{subtitle}</p>}
+    </header>
   );
 }
 
@@ -144,13 +149,13 @@ export function Chip({ active, onClick, children, count, dot }) {
       aria-pressed={active}
       className={cx(
         "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer",
-        active ? "bg-navy-950 text-white shadow-[0_4px_12px_-4px_rgba(7,19,43,0.45)]" : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+        active ? "bg-navy-950 text-white" : "bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
       )}
     >
       {dot && <span className={cx("h-2 w-2 rounded-full", dot, active && "ring-2 ring-white/25")} aria-hidden="true" />}
       {children}
       {count !== undefined && (
-        <span className={cx("tabular-nums text-xs", active ? "text-slate-300" : "text-slate-400")}>{count}</span>
+        <span className={cx("tabular-nums text-xs", active ? "text-slate-300" : "text-slate-500")}>{count}</span>
       )}
     </button>
   );
@@ -158,40 +163,6 @@ export function Chip({ active, onClick, children, count, dot }) {
 
 export function ChipRow({ children }) {
   return <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">{children}</div>;
-}
-
-export function Segmented({ options, value, onChange, label }) {
-  return (
-    <div role="tablist" aria-label={label} className="relative grid rounded-xl bg-slate-100 p-1 sm:max-w-sm" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-1 left-1 rounded-lg bg-white shadow-[0_1px_3px_rgba(15,23,42,0.1)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        style={{
-          width: `calc((100% - 0.5rem) / ${options.length})`,
-          transform: `translateX(${Math.max(0, options.findIndex((o) => o.value === value)) * 100}%)`,
-        }}
-      />
-      {options.map((opt) => {
-        const active = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(opt.value)}
-            className={cx(
-              "relative z-10 flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer",
-              active ? "text-slate-900" : "text-slate-500 hover:text-slate-800"
-            )}
-          >
-            {opt.label}
-            {opt.count !== undefined && <span className={cx("tabular-nums text-xs", active ? "text-slate-500" : "text-slate-400")}>{opt.count}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export function EmptyState({ icon: IconCmp, title, description, action, tone = "bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100" }) {
@@ -213,46 +184,92 @@ export function Spinner({ className = "h-4 w-4" }) {
   return <span className={cx("inline-block shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin", className)} aria-hidden="true" />;
 }
 
-export function Field({ label, prefix, suffix, hint, className = "", inputClassName = "", ...inputProps }) {
+/**
+ * One labelled box. prefix and suffix sit inside it ("₹", "bags"). error shows under the box and takes the place of the
+ * hint. rows makes it a box for several lines; children a select.
+ */
+export function Field({ label, optional, prefix, suffix, hint, error, action, className = "", rows, children, ...input }) {
   const id = useId();
+  const note = error || hint;
+  const wired = { id, "aria-invalid": error ? true : undefined, "aria-describedby": note ? `${id}-note` : undefined, ...input };
+  const text = "min-w-0 bg-transparent text-base font-medium text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 disabled:text-slate-500";
   return (
-    <div className={className}>
+    <div className={cx("min-w-0", className)}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
         {label}
+        {optional && <span className="font-normal text-slate-500"> (optional)</span>}
       </label>
-      <div className="flex h-11 items-center rounded-xl border border-slate-200 bg-white transition-[border-color,box-shadow] focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10">
-        {prefix && <span className="pl-3.5 text-sm text-slate-400">{prefix}</span>}
-        <input
-          id={id}
-          {...inputProps}
-          className={cx("h-full w-full min-w-0 bg-transparent px-3.5 text-base sm:text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400", prefix && "pl-1.5", inputClassName)}
-        />
-        {suffix && <span className="pr-3.5 text-sm text-slate-400">{suffix}</span>}
+      <div className="flex gap-2">
+        <div
+          className={cx(
+            "flex min-h-12 min-w-0 flex-1 items-center rounded-xl border bg-white transition-[border-color,box-shadow] focus-within:ring-4",
+            error ? "border-rose-500 focus-within:border-rose-600 focus-within:ring-rose-500/10" : "border-cement-200 focus-within:border-brand-500 focus-within:ring-brand-500/10"
+          )}
+        >
+          {prefix && <span className="shrink-0 pl-3.5 text-base text-slate-500" aria-hidden="true">{prefix}</span>}
+          {children ? (
+            <select {...wired} className={cx(text, "select-arrow h-12 w-full cursor-pointer truncate rounded-xl pl-3.5")}>{children}</select>
+          ) : rows ? (
+            <textarea rows={rows} {...wired} className={cx(text, "w-full resize-none px-3.5 py-3 leading-snug")} />
+          ) : (
+            <input {...wired} className={cx(text, "h-12 w-full tabular-nums", prefix ? "pl-1.5 pr-3" : "px-3.5")} />
+          )}
+          {suffix && <span className="shrink-0 pr-3.5 text-sm text-slate-500" aria-hidden="true">{suffix}</span>}
+        </div>
+        {action}
       </div>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {note && <p id={`${id}-note`} role={error ? "alert" : undefined} className={cx("mt-1.5 text-[13px] leading-snug", error ? "font-medium text-rose-700" : "text-slate-600")}>{note}</p>}
     </div>
   );
 }
 
-// Bottom sheet on phones, centred dialog from sm: up
-// `hero` gives the header the navy landing-page surface (used for the catalogue)
-export function Sheet({ open, onClose, title, subtitle, leading, footer, children, size = "md", fullHeightMobile = false, hero = false }) {
+/** On or off, with what it means beside it */
+export function Switch({ label, hint, checked, onChange }) {
+  const id = useId();
+  return (
+    <label className="relative flex min-h-11 items-start justify-between gap-4">
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold text-navy-950">{label}</span>
+        {hint && <span id={`${id}-hint`} className="mt-0.5 block text-[13px] leading-snug text-slate-600">{hint}</span>}
+      </span>
+      <input
+        type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} aria-describedby={hint ? `${id}-hint` : undefined}
+        className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+      />
+      <span
+        aria-hidden="true"
+        className="relative mt-0.5 h-7 w-12 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-6 after:w-6 after:rounded-full after:bg-white after:shadow-[0_1px_3px_rgba(15,23,42,0.3)] after:transition-transform peer-checked:bg-emerald-600 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600"
+      />
+    </label>
+  );
+}
+
+function SheetPanel({ onClose, title, subtitle, leading, footer, children, size = "md", fullHeightMobile = false }) {
   const titleId = useId();
+  const ref = useRef(null);
+  useBackCloses(true, onClose);
+  useCoversPage(ref);
 
+  const latest = useRef(onClose);
   useEffect(() => {
-    if (!open) return;
+    latest.current = onClose;
+  });
+  // On the whole page, for when the box that had the focus is gone. The topmost sheet answers: those below are inert.
+  useEffect(() => {
+    const layer = ref.current;
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape" || e.defaultPrevented || layer.inert) return;
+      if (!layer.contains(e.target) && e.target !== document.body) return;
+      e.preventDefault();
+      latest.current();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-6">
-      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px] vd-scrim" onClick={onClose} aria-hidden="true" />
+    <div ref={ref} data-sheet data-vendor-app tabIndex={-1} className="fixed inset-0 z-50 flex flex-col justify-end text-slate-900 outline-none sm:items-center sm:justify-center sm:p-6">
+      <div className="absolute inset-0 bg-slate-950/45 vd-scrim" onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
@@ -263,21 +280,13 @@ export function Sheet({ open, onClose, title, subtitle, leading, footer, childre
           size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md"
         )}
       >
-        <div className={cx("relative flex shrink-0 items-center gap-3 overflow-hidden px-4 py-3 sm:px-5 sm:py-4", hero ? "vd-hero text-white" : "border-b border-slate-100")}>
+        <div className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4">
           {leading}
-          <div className="relative min-w-0 flex-1">
-            <h2 id={titleId} className={cx("truncate text-base font-semibold", hero ? "text-white" : "text-slate-900")}>{title}</h2>
-            {subtitle && <p className={cx("truncate text-sm", hero ? "text-slate-300" : "text-slate-500")}>{subtitle}</p>}
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="line-clamp-2 text-base font-semibold leading-snug text-slate-900">{title}</h2>
+            {subtitle && <p className="truncate text-sm text-slate-600">{subtitle}</p>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className={cx(
-              "relative -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 cursor-pointer",
-              hero ? "text-slate-300 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            )}
-          >
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900">
             <CloseIcon className="h-5 w-5" />
           </button>
         </div>
@@ -288,36 +297,10 @@ export function Sheet({ open, onClose, title, subtitle, leading, footer, childre
   );
 }
 
-// Eased count-up for headline figures (jumps straight to the value under reduced motion)
-function useCountUp(value, duration = 900) {
-  const target = Number(value) || 0;
-  const [display, setDisplay] = useState(0);
-  const currentRef = useRef(0);
-
-  useEffect(() => {
-    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const from = currentRef.current;
-    if (reduce || from === target) {
-      currentRef.current = target;
-      const raf = requestAnimationFrame(() => setDisplay(target));
-      return () => cancelAnimationFrame(raf);
-    }
-    const start = performance.now();
-    let raf;
-    const tick = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const next = Math.round(from + (target - from) * (1 - Math.pow(1 - t, 3)));
-      currentRef.current = next;
-      setDisplay(next);
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
-
-  return display;
-}
-
-export function CountUp({ value, format = (n) => n.toLocaleString("en-IN") }) {
-  return <>{format(useCountUp(value))}</>;
+/**
+ * Bottom sheet on phones, centred dialog from sm: up. Escape, Back, the button and a tap outside call onClose; it may
+ * return false to stay open (when it asks first).
+ */
+export function Sheet({ open = true, ...props }) {
+  return open ? createPortal(<SheetPanel {...props} />, document.body) : null;
 }

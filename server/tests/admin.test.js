@@ -69,6 +69,8 @@ const req = async (method, url, { token, body } = {}) => {
   ok(unpriced.status === 400 && /selling price/.test(unpriced.body.error), "a listing without any price is refused, never sold at ₹100", unpriced);
   const own = await req("POST", "/vendor/listings", { token: admin, body: { masterProductId: noPrice.id, vendorId: ids.va, price: 70, mrp: 80, stockQty: 5 } });
   ok(own.status === 201 && Number(own.body.price) === 70 && Number(own.body.mrp) === 80, "the shop's own price is used", own);
+  const noMrp = await req("POST", "/vendor/listings", { token: admin, body: { masterProductId: noPrice.id, vendorId: ids.va, price: 70, stockQty: 5 } });
+  ok(noMrp.status === 201 && Number(noMrp.body.mrp) === 70, "without an MRP no discount is made up", noMrp);
   await req("PATCH", `/master-products/${noPrice.id}`, { token: admin, body: { suggestedPrice: 90 } });
   const cleared = await req("PATCH", `/master-products/${noPrice.id}`, { token: admin, body: { suggestedPrice: 0 } });
   ok(Number(cleared.body.suggestedPrice) === 0, "a suggested price can be removed again", cleared);
@@ -142,7 +144,7 @@ const req = async (method, url, { token, body } = {}) => {
   ok(saved.status === 200 && Object.keys(zero).every((k) => Number(now[k]) === 0) && now.cashbackValue === before.cashbackValue, "zeros are saved and the rest is untouched", now);
   await prisma.user.update({ where: { id: ids.c2 }, data: { walletBalance: 500 } });
   await prisma.walletTransaction.create({ data: { userId: ids.c2, amount: 500, type: "ADMIN_ADJUST", description: "Test" } });
-  const buy = (token, extra = {}) => req("POST", "/orders/checkout", { token, body: { items: [{ id: ids.la, name: "Cement Bag", quantity: 1 }], regionId: ids.reg, ...extra } });
+  const buy = (token, extra = {}) => req("POST", "/orders/checkout", { token, body: { items: [{ id: ids.la, name: "Cement Bag", quantity: 1 }], regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" }, ...extra } });
   const order = await buy(session(ids.c2, "CUSTOMER", "8000000002"), { useWallet: true, walletDiscount: 50 });
   ok(order.status === 201 && Number(order.body.order.walletDiscount) === 0 && Number(order.body.order.deliveryFee) === 0, "wallet limit 0 takes nothing; free delivery from ₹0 charges no delivery", order.body);
   const bad = await req("PUT", "/admin/wallet-settings", { token: admin, body: { cashbackValue: "" } });

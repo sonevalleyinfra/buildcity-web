@@ -33,31 +33,7 @@ const afterSeen = (fn, ms) => {
 
 const PENDING_HIGHLIGHT_KEY = "buildcity_pending_highlight_order";
 const PENDING_HIGHLIGHT_TIME_KEY = "buildcity_pending_highlight_time";
-const INSTANT_ORDER_KEY = "buildcity_instant_incoming_order";
-const LAST_ORDERS_KEY = "buildcity_last_vendor_orders";
 const cacheKey = (vendorId) => `buildcity_vendor_orders_${vendorId}`;
-
-// Placeholder shown the instant a push notification is tapped, before the real order is fetched
-const makeInstantStub = (id, data) => ({
-  id: String(id),
-  orderNumber: String(data.orderNumber || id),
-  status: "PENDING",
-  totalAmount: Number(data.amount || 0),
-  total: Number(data.amount || 0),
-  createdAt: new Date().toISOString(),
-  items: [],
-  customer: { name: "Customer", phone: "" },
-  address: { street: "Site Delivery Address" },
-  _isInstantStub: true,
-});
-
-const readInstantOrder = (orderId) => {
-  try {
-    const data = JSON.parse(localStorage.getItem(INSTANT_ORDER_KEY) || "null");
-    if (data && (String(data.orderId) === String(orderId) || String(data.id) === String(orderId))) return data;
-  } catch {}
-  return null;
-};
 
 const readPendingHighlight = () => {
   try {
@@ -68,44 +44,13 @@ const readPendingHighlight = () => {
   return null;
 };
 
-// ⚡ 0-delay first frame: previously cached orders so the screen is never blank
+// The shop's own orders from the last visit, so the screen is never blank
 const readCachedOrders = (vendorId) => {
   try {
-    let list = [];
-    const saved = localStorage.getItem(cacheKey(vendorId)) || localStorage.getItem(LAST_ORDERS_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
-    }
-    if (list.length === 0) {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith("buildcity_vendor_orders_")) {
-          const p = JSON.parse(localStorage.getItem(k) || "null");
-          if (Array.isArray(p) && p.length > 0) {
-            list = p;
-            break;
-          }
-        }
-      }
-    }
-    // App opened from a push notification: show the incoming order immediately
-    const pendingId = localStorage.getItem(PENDING_HIGHLIGHT_KEY);
-    const instant = pendingId && readInstantOrder(pendingId);
-    if (instant && !list.some((o) => String(o.id) === String(pendingId) || String(o.orderNumber) === String(pendingId))) {
-      return [makeInstantStub(pendingId, instant), ...list];
-    }
-    return list;
+    const saved = JSON.parse(localStorage.getItem(cacheKey(vendorId)) || "null");
+    return Array.isArray(saved) ? saved : [];
   } catch {}
   return [];
-};
-
-const hasCachedOrders = (vendorId) => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(cacheKey(vendorId)) || localStorage.getItem(LAST_ORDERS_KEY) || "null");
-    return Array.isArray(parsed) && parsed.length > 0;
-  } catch {}
-  return false;
 };
 
 /**
@@ -117,7 +62,6 @@ export default function useVendorOrders({
   shopName,
   isItemForThisVendor,
   contextOrders,
-  fetchVendorOrders,
   fetchVendorOrdersPage,
   updateOrderStatus,
   ordersSummary,
@@ -125,7 +69,8 @@ export default function useVendorOrders({
   showAlert,
 }) {
   const [fetchedVendorOrders, setFetchedVendorOrders] = useState(() => readCachedOrders(vendorId));
-  const [ordersLoaded, setOrdersLoaded] = useState(() => hasCachedOrders(vendorId));
+  const [state, setState] = useState(() => (fetchedVendorOrders.length > 0 ? "ready" : "loading")); // or "failed"
+  const ordersLoaded = state === "ready";
 
   // Older (mostly completed) orders beyond the first page, loaded on demand
   const [olderVendorOrders, setOlderVendorOrders] = useState([]);
@@ -136,7 +81,7 @@ export default function useVendorOrders({
 
   const [newOrderAlert, setNewOrderAlert] = useState(null);
   const [highlightedOrderId, setHighlightedOrderId] = useState(null);
-  const [statusTransition, setStatusTransition] = useState(null); // { orderId, targetStatus }
+  const [saving, setSaving] = useState(null); // { orderId, status, from } while a change is on its way
 
   const highlightTimerRef = useRef(null);
   const knownOrderIdsRef = useRef(new Set());
@@ -144,6 +89,7 @@ export default function useVendorOrders({
   const lastStatusRef = useRef(new Map());
   const changedHereRef = useRef(new Set());
   const optimisticStatusMapRef = useRef(new Map());
+  const syncRef = useRef(null);
   const onHighlightRef = useRef(onHighlight);
   onHighlightRef.current = onHighlight;
 
@@ -171,7 +117,6 @@ export default function useVendorOrders({
       setHighlightedOrderId((curr) => (curr === orderId ? null : curr));
       try {
         if (localStorage.getItem(PENDING_HIGHLIGHT_KEY) === String(orderId)) localStorage.removeItem(PENDING_HIGHLIGHT_KEY);
-        localStorage.removeItem(INSTANT_ORDER_KEY);
       } catch {}
     }, 5000);
   };
@@ -182,18 +127,13 @@ export default function useVendorOrders({
 
     const syncVendorOrders = async () => {
       try {
-        let vOrds;
-        try {
-          const page = await fetchVendorOrdersPage(vendorId);
-          vOrds = page.orders;
-          if (isMounted && !olderPagesLoadedRef.current) {
-            setCursor(page.nextCursor);
-            setHasMore(page.hasMore);
-          }
-        } catch {
-          vOrds = await fetchVendorOrders(vendorId);
-        }
+        const page = await fetchVendorOrdersPage(vendorId);
+        const vOrds = page.orders;
         if (!isMounted || !Array.isArray(vOrds)) return;
+        if (!olderPagesLoadedRef.current) {
+          setCursor(page.nextCursor);
+          setHasMore(page.hasMore);
+        }
 
         if (initialLoadDoneRef.current) {
           const newlyArrived = vOrds.filter((o) => o?.id && !knownOrderIdsRef.current.has(o.id));
@@ -238,16 +178,17 @@ export default function useVendorOrders({
         );
         try {
           localStorage.setItem(cacheKey(vendorId), JSON.stringify(cleanVOrds));
-          localStorage.setItem(LAST_ORDERS_KEY, JSON.stringify(cleanVOrds));
         } catch {}
-        setOrdersLoaded(true);
+        setState("ready");
 
         const pendingId = readPendingHighlight();
         if (pendingId) triggerOrderHighlight(pendingId);
       } catch {
-        if (isMounted) setOrdersLoaded(true);
+        // What is on screen stays; the next poll tries again
+        if (isMounted) setState((s) => (s === "ready" ? s : "failed"));
       }
     };
+    syncRef.current = syncVendorOrders;
 
     const pendingId = readPendingHighlight();
     if (pendingId) triggerOrderHighlight(pendingId);
@@ -264,18 +205,8 @@ export default function useVendorOrders({
       if (document.visibilityState === "visible") syncVendorOrders();
     };
     const handleOrderEvent = () => syncVendorOrders();
-    const handleHighlightEvent = (e) => {
-      const oId = e.detail?.orderId;
-      if (!oId) return;
-      // Inject the incoming order immediately if it isn't in the list yet
-      const instant = readInstantOrder(oId);
-      if (instant) {
-        setFetchedVendorOrders((prev) =>
-          prev.some((o) => String(o.id) === String(oId) || String(o.orderNumber) === String(oId)) ? prev : [makeInstantStub(oId, instant), ...prev]
-        );
-      }
-      triggerOrderHighlight(oId);
-    };
+    // The notification asks for a sync as well, so an order that isn't in the list yet follows at once
+    const handleHighlightEvent = (e) => e.detail?.orderId && triggerOrderHighlight(e.detail.orderId);
 
     window.addEventListener("focus", handleFocus);
     window.addEventListener("visibilitychange", handleFocus);
@@ -353,6 +284,7 @@ export default function useVendorOrders({
 
         return {
           ...o,
+          status: saving?.orderId === o.id ? saving.from : o.status,
           items: myItems,
           totalAmount: orderTotal,
           total: orderTotal,
@@ -362,22 +294,17 @@ export default function useVendorOrders({
         };
       })
       .filter(Boolean);
-  }, [fetchedVendorOrders, olderVendorOrders, ordersLoaded, contextOrders, isItemForThisVendor]);
+  }, [fetchedVendorOrders, olderVendorOrders, ordersLoaded, contextOrders, isItemForThisVendor, saving]);
 
-  // Live status change: server first, then a 2.5s visible "moving" state before the tile relocates
-  const changeStatus = async (orderId, newStatus) => {
-    if (!orderId || !newStatus) return;
-    const cleanId = String(orderId);
-    setStatusTransition({ orderId: cleanId, targetStatus: newStatus });
-    const startTime = Date.now();
+  // The card stays where it is until this is over, also when the answer comes at once: otherwise the second tap of a
+  // double tap would accept the next order, which moves up into its place
+  const changeStatus = async (orderId, status) => {
+    setSaving({ orderId, status, from: statusOf(vendorOrders.find((o) => o.id === orderId)) });
     changedHereRef.current.add(orderId);
     try {
-      await updateOrderStatus(orderId, newStatus);
-      const remaining = Math.max(0, 2500 - (Date.now() - startTime));
-      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-
-      optimisticStatusMapRef.current.set(orderId, { status: newStatus, timestamp: Date.now() });
-      const apply = (list) => list.map((o) => (String(o.id) === cleanId ? { ...o, status: newStatus } : o));
+      await Promise.all([updateOrderStatus(orderId, status), new Promise((resolve) => setTimeout(resolve, 700))]);
+      optimisticStatusMapRef.current.set(orderId, { status, timestamp: Date.now() });
+      const apply = (list) => list.map((o) => (o.id === orderId ? { ...o, status } : o));
       setFetchedVendorOrders((prev) => {
         const updated = apply(prev);
         try {
@@ -386,13 +313,13 @@ export default function useVendorOrders({
         return updated;
       });
       setOlderVendorOrders(apply);
+      return true;
     } catch (err) {
-      console.warn("Status change error:", err);
-      optimisticStatusMapRef.current.delete(orderId);
       changedHereRef.current.delete(orderId);
       showAlert({ title: "Couldn't update status", message: err.message || "Please try again.", type: "warning" });
+      return false;
     } finally {
-      setStatusTransition(null);
+      setSaving(null);
     }
   };
 
@@ -419,13 +346,17 @@ export default function useVendorOrders({
 
   return {
     vendorOrders,
+    state,
+    retry: () => {
+      setState("loading");
+      syncRef.current();
+    },
     stats,
     hasMore,
     loadingMore,
     loadMore,
     changeStatus,
-    statusTransition,
-    updatingOrderId: statusTransition?.orderId || null,
+    saving,
     highlightedOrderId,
     triggerOrderHighlight,
     newOrderAlert,

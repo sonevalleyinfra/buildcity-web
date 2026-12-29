@@ -2,7 +2,7 @@
 export default function LoadMoreButton({ hasMore, loading, onClick, label = "Load older orders", shown, total }) {
   if (!hasMore) {
     return shown > 0 && total > 0 ? (
-      <p className="text-center text-[11px] font-semibold text-slate-400 py-3">Showing all {total}</p>
+      <p className="py-3 text-center text-[13px] text-slate-600">Showing all {total}</p>
     ) : null;
   }
 
@@ -12,12 +12,12 @@ export default function LoadMoreButton({ hasMore, loading, onClick, label = "Loa
         type="button"
         onClick={onClick}
         disabled={loading}
-        className="bg-white hover:bg-slate-50 text-navy-900 font-semibold text-xs px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        className="h-11 cursor-pointer rounded-xl bg-white px-5 text-sm font-semibold text-navy-950 ring-1 ring-inset ring-cement-200 transition-colors hover:bg-cement-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? "Loading…" : label}
       </button>
       {shown > 0 && total > 0 && (
-        <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+        <span className="text-[13px] text-slate-600 tabular-nums">
           Showing {Math.min(shown, total)} of {total}
         </span>
       )}

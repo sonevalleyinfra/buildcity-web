@@ -4,7 +4,7 @@ import { barsFor, isTmtItem, maxTmtQty } from "./tmtCart.js";
 
 // "Fe 550D (High Ductility)", "FE550D" and "Fe-550 D" are one grade to a customer. Null when no Fe grade is given.
 export function gradeName(grade) {
-  const match = /fe\s*-?\s*(\d{3})\s*(d|s)?(?![a-z])/i.exec(grade || "");
+  const match = /fe\s*-?\s*(\d{3})\s*(sd|d|s)?(?![a-z])/i.exec(grade || "");
   return match ? `Fe ${match[1]}${(match[2] || "").toUpperCase()}` : null;
 }
 
@@ -31,9 +31,6 @@ export const sizesOf = (listings) =>
 // Two shops selling the same brand count once
 const brandKey = (p) => p.masterProductId || p.name;
 export const brandCount = (listings) => new Set(listings.map(brandKey)).size;
-
-// One offer per brand, keeping the first: after compareBrands that is the brand's cheapest shop
-export const onePerBrand = (offers) => [...new Map([...offers].reverse().map((o) => [brandKey(o.product), o])).values()].reverse();
 
 // What one tap on "Add" puts in the load, in the unit the brand is sold by
 export const addStep = (tmt) => (tmt.sellBy === "PIECE" ? 10 : 100);

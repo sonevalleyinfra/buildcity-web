@@ -41,7 +41,7 @@ test("customer registers, logs out and logs back in with OTP", async ({ page, co
   await expect(page.getByText("Welcome back, Playwright")).toBeVisible();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("banner").getByText(CUSTOMER_NAME)).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: `Profile and wallet, ${CUSTOMER_NAME}` })).toBeVisible();
   await expect(logout).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("buildcity_token"))).toBeTruthy();
 

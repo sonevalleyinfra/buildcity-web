@@ -1,17 +1,8 @@
 /* Vendor app motion — calm, purposeful, and off under prefers-reduced-motion */
 
-/* Headline surfaces share the storefront navy */
+/* The message of a new order stands on the storefront navy */
 .vd-hero {
   background-color: var(--color-navy-950, #0f172a);
-}
-
-/* Soft ring pulse for the one thing that needs the vendor right now */
-@keyframes vd-ring {
-  0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55); }
-  70%, 100% { box-shadow: 0 0 0 7px rgba(251, 191, 36, 0); }
-}
-.vd-ring {
-  animation: vd-ring 1.8s ease-out infinite;
 }
 
 [data-vendor-app] {
@@ -27,12 +18,6 @@
 /* Tab content entrance */
 .vd-page {
   animation: vd-rise 0.42s var(--vd-ease) both;
-}
-
-/* Lists: children rise in sequence; set --i on each child */
-.vd-stagger > * {
-  animation: vd-rise 0.48s var(--vd-ease) both;
-  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
 }
 
 /* Sheets: slide up on phones, lift in on larger screens */
@@ -86,15 +71,6 @@
   animation: vd-locate 1.4s var(--vd-ease) 2;
 }
 
-/* Status update in flight */
-@keyframes vd-indeterminate {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
-}
-.vd-indeterminate {
-  animation: vd-indeterminate 1.2s var(--vd-ease) infinite;
-}
-
 /* Loading placeholders */
 @keyframes vd-shimmer {
   from { background-position: 150% 0; }
@@ -126,8 +102,7 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  [data-vendor-app] .vd-countdown,
-  [data-vendor-app] .vd-ring {
+  [data-vendor-app] .vd-countdown {
     animation: none !important;
   }
 }

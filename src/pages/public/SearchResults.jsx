@@ -1,33 +1,36 @@
 import { useMemo } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import AskForIt from "../../components/AskForIt";
+import BrandChips from "../../components/BrandChips";
+import CatalogRetry from "../../components/CatalogRetry";
 import Navbar from "../../components/Navbar";
-import ProductCard from "../../components/ProductCard";
+import ShopByCategory from "../../components/ShopByCategory";
+import CategoryRow from "../../components/mart/CategoryRow";
+import { ChatIcon } from "../../components/ui/Icons";
 import MobileHeader from "../../components/ui/MobileHeader";
-import { realMrp } from "../../utils/priceDisplay";
+import ProductGrid from "../../components/ui/ProductGrid";
+import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
 import SearchField from "../../components/ui/SearchField";
 import useSearchText from "../../components/ui/useSearchText";
-import EmptyState from "../../components/ui/EmptyState";
-import CatalogRetry from "../../components/CatalogRetry";
-import ProductGridSkeleton from "../../components/ui/ProductGridSkeleton";
-import { SearchIcon } from "../../components/ui/Icons";
-import MartCard from "../../components/mart/MartCard";
-import { useRegion } from "../../context/RegionContext";
 import { useStorefront } from "../../context/AdminContext";
-import { cleanProductImage } from "../../utils/productImage";
+import { useRegion } from "../../context/RegionContext";
 import { availableFirst, isAvailable } from "../../utils/availability";
+import { districtProducts } from "../../utils/categoryMarts";
+import { countLabel } from "../../utils/priceDisplay";
 import { searchProducts, searchSuggestions } from "../../utils/productSearch";
 import { isLoose } from "../../utils/steelPricing";
+import usePageTitle from "../../utils/usePageTitle";
 
 // Things on sale here that a customer can tap instead of typing
 function Suggestions({ names }) {
   if (names.length === 0) return null;
   return (
-    <ul className="mt-4 flex max-w-sm flex-wrap justify-center gap-2" aria-label="Suggested searches">
+    <ul className="flex flex-wrap gap-2" aria-label="Suggested searches">
       {names.map((name) => (
         <li key={name}>
           <Link
             to={`/search?q=${encodeURIComponent(name)}`}
-            className="inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-semibold text-navy-950 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 active:scale-[0.97]"
+            className="inline-flex h-11 items-center rounded-full bg-cement-100 px-4 text-sm font-semibold text-navy-950 transition-colors hover:bg-cement-200 active:scale-[0.98]"
           >
             {name}
           </Link>
@@ -38,108 +41,82 @@ function Suggestions({ names }) {
 }
 
 export default function SearchResults() {
-  const [searchParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { region } = useRegion();
-  const { products = [], productsLoading, catalogFailed } = useStorefront();
+  const { products, productsLoading, catalogFailed, assistantOpen } = useStorefront();
   const [query, setQuery, searchNow] = useSearchText();
-  const shownQuery = (searchParams.get("q") || "").trim();
-
-  // Every approved listing in the chosen district
-  const inDistrict = useMemo(() => {
-    const activeRegName = (region?.name || "Varanasi").toLowerCase().trim();
-    return products.filter((p) => {
-      if (p.approvalStatus !== "APPROVED" || p.isActive === false || p.isVendorSuspended) return false;
-      const pRegName = (p.regionName || p.districtName || p.vendor?.region?.name || "").toLowerCase().trim();
-      if (!pRegName || !activeRegName) return true;
-      return pRegName === activeRegName || pRegName.includes(activeRegName) || activeRegName.includes(pRegName);
-    });
-  }, [products, region]);
-
+  const asked = (params.get("q") || "").trim();
+  const district = region?.name || "your district";
+  const listings = useMemo(() => districtProducts(products, region), [products, region]);
   const { results, corrected } = useMemo(() => {
-    const found = searchProducts(inDistrict, shownQuery);
-    // Each listing with its shop name and the price a card shows
-    const cards = availableFirst(found.results).map((p) => {
-      const itemPrice = Math.round(Number(p.price) || 100);
-      return {
-        ...p,
-        brand: p.brand || "",
-        vendorName: p.vendorName || p.vendor?.shopName || "District Vendor",
-        img: cleanProductImage(p, p.categoryName || p.category, p.name),
-        mrp: realMrp(itemPrice, p.mrp),
-        price: itemPrice,
-      };
-    });
-    return { results: cards, corrected: found.corrected };
-  }, [inDistrict, shownQuery]);
-
-  const suggestions = useMemo(() => searchSuggestions(inDistrict.filter(isAvailable)), [inDistrict]);
+    const found = searchProducts(listings, asked);
+    return { ...found, results: availableFirst(found.results) };
+  }, [listings, asked]);
+  const suggestions = useMemo(() => searchSuggestions(listings.filter(isAvailable), 10), [listings]);
+  usePageTitle(asked ? `${asked} in ${district}` : "Search");
 
   // Enter searches at once and closes the phone keyboard, so the results are not hidden behind it
-  const handleSubmit = (e) => {
+  const submit = (e) => {
     e.preventDefault();
     searchNow(query);
     document.activeElement?.blur?.();
   };
 
-  return (
-    <div data-storefront className="min-h-screen bg-surface pb-24 lg:pb-12">
-      <div className="hidden lg:block">
-        <Navbar />
-      </div>
-      <MobileHeader title="Search">
-        <SearchField value={query} onChange={setQuery} onSubmit={handleSubmit} autoFocus={!shownQuery} />
-      </MobileHeader>
-
-      <main className="bc-fade-in max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
-        <div className="mb-5">
-          <nav aria-label="Breadcrumb" className="hidden lg:block text-sm text-slate-500 mb-1.5">
-            <Link to="/" className="hover:text-navy-950">Home</Link>
-            <span className="mx-1.5 text-slate-300">/</span>
-            <span className="text-navy-950">Search</span>
-          </nav>
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-navy-950 break-words">
-            {shownQuery ? <>Results for “{corrected || shownQuery}”</> : "Search products"}
-          </h1>
-          {shownQuery && !productsLoading && results.length > 0 && (
-            <p className="mt-0.5 text-sm text-slate-500 tabular-nums" role="status">
-              {corrected && <>Nothing matched “{shownQuery}”. </>}
-              {results.length} {results.length === 1 ? "product" : "products"} in {region.name}
-            </p>
-          )}
+  const title = "display break-words text-[28px] text-navy-950 lg:text-[42px]";
+  let content;
+  if (productsLoading && listings.length === 0) content = <ProductGridSkeleton />;
+  else if (catalogFailed && products.length === 0) content = <CatalogRetry />;
+  else if (!asked) {
+    content = (
+      <div className="space-y-10">
+        <div>
+          <h1 className={title}>What are you looking for?</h1>
+          <p className="mt-2 text-sm text-slate-600 lg:text-[15px]">Type a product, brand, thickness or shop, in English or Hindi.</p>
         </div>
+        <ShopByCategory />
+        <BrandChips products={listings} />
+      </div>
+    );
+  } else if (results.length === 0) {
+    content = (
+      <>
+        <h1 className={title}>No results for “{asked}”</h1>
+        <p className="mb-5 mt-2 text-sm text-slate-600 lg:text-[15px]">
+          Nothing on sale in {district} matches. {suggestions.length > 0 ? "Check the spelling, or try one of these." : "Check the spelling."}
+        </p>
+        <Suggestions names={suggestions} />
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          {assistantOpen && (
+            <Link to={`/ask?q=${encodeURIComponent(asked)}`} className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-navy-950 px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-navy-900 active:scale-[0.98]">
+              <ChatIcon className="h-5 w-5" /> Ask BuildCity
+            </Link>
+          )}
+          <AskForIt what={`“${asked}”`} />
+        </div>
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <h1 className={title}>Results for “{corrected || asked}”</h1>
+        <p role="status" className="mb-5 mt-2 text-sm text-slate-600 tabular-nums lg:mb-8 lg:text-[15px]">
+          {corrected && <>Nothing matched “{asked}”. </>}
+          {countLabel(results.length, "product")} in {district}
+        </p>
+        {/* A search that found TMT: every brand's rates are side by side in the mart */}
+        {results.some((p) => p.tmt && !isLoose(p.tmt)) && <CategoryRow slug="steel" className="mb-6 lg:max-w-md" />}
+        <ProductGrid products={results} />
+      </>
+    );
+  }
 
-        {productsLoading && shownQuery ? (
-          <ProductGridSkeleton className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" />
-        ) : catalogFailed && products.length === 0 ? (
-          <CatalogRetry />
-        ) : results.length === 0 ? (
-          <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
-            <EmptyState
-              icon={SearchIcon}
-              title={shownQuery ? `No results for “${shownQuery}”` : "What are you looking for?"}
-              description={
-                shownQuery
-                  ? `Nothing on sale in ${region.name} matches. ${suggestions.length > 0 ? "Check the spelling, or try one of these." : "Check the spelling."}`
-                  : `Search by product, brand, thickness or shop.${suggestions.length > 0 ? ` On sale in ${region.name}:` : ""}`
-              }
-              actionLabel={shownQuery ? "Browse categories" : undefined}
-              actionTo={shownQuery ? "/categories" : undefined}
-            >
-              {!productsLoading && <Suggestions names={suggestions} />}
-            </EmptyState>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* A search that found TMT: offer the mart, where every brand's rates are side by side */}
-            {results.some((p) => p.tmt && !isLoose(p.tmt)) && <MartCard />}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
-              {results.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        )}
-      </main>
+  return (
+    <div data-storefront className="min-h-screen bg-white pb-24 lg:pb-16">
+      <div className="hidden lg:block"><Navbar /></div>
+      <MobileHeader title="Search" titleAs="p">
+        <SearchField value={query} onChange={setQuery} onSubmit={submit} autoFocus={!asked} />
+      </MobileHeader>
+      <main className="bc-fade-in mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:pt-10">{content}</main>
     </div>
   );
 }

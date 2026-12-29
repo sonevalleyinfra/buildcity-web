@@ -25,15 +25,15 @@ test("vendor accepts the customer order and the customer push lands in the outbo
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/vendor\/dashboard/);
 
-    // The order from spec 2 is on the vendor's board, still pending.
+  // The order from spec 2 is on the vendor's board, still pending.
   const card = page.locator(`#vendor-order-${orderId}`);
   await expect(card).toBeVisible();
   await expect(card).toContainText("E2E Test Cement 50kg");
   const status = card.getByLabel("Order status");
   await expect(status).toHaveValue("PENDING");
 
-  // Accept = move it to Processing.
-  await status.selectOption("PROCESSING");
+  // Accept = move it to Processing, with the one big button
+  await card.getByRole("button", { name: "Accept order" }).click();
   await expect(status).toHaveValue("PROCESSING");
 
   // The accept is saved server-side, not just in the UI, and the customer push is in the outbox.

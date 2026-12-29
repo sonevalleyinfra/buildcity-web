@@ -9,9 +9,10 @@ export default function FloatingCartBar() {
   const [isVisible, setIsVisible] = useState(false);
   const timerRef = useRef(null);
 
-  // Hide on cart, checkout, auth, or dashboard pages, and in TMT Mart, which shows its own load
+  // Hide on cart, checkout, auth, or dashboard pages, in TMT Mart, which shows its own load, and over the assistant's writing box
   const isHiddenPage =
     pathname === "/cart" ||
+    pathname === "/ask" ||
     pathname === "/checkout" ||
     pathname.startsWith("/mart/tmt") ||
     pathname.startsWith("/admin") ||
@@ -44,7 +45,10 @@ export default function FloatingCartBar() {
   return (
     <div
       data-storefront
-      className="pointer-events-none fixed inset-x-0 z-40 bottom-[calc(4rem+max(0.25rem,env(safe-area-inset-bottom)))] px-3 sm:px-6 lg:bottom-6"
+      data-cart-bar
+      className={`pointer-events-none fixed inset-x-0 z-40 px-3 sm:px-6 lg:bottom-6 ${
+        pathname.startsWith("/product/") ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))]" : "bottom-[calc(4rem+max(0.25rem,env(safe-area-inset-bottom)))]"
+      }`}
     >
       <div className="bc-sheet-up pointer-events-auto mx-auto max-w-md">
         <Link

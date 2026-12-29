@@ -56,7 +56,7 @@ const req = async (method, p, { token, body } = {}) => {
   ok(edit.status === 200 && (await stock(gittiL)) === 10000 && Number(edit.body.price) === 58, "an edit can't set a stock count or a price outside the rates", edit.body);
 
   // ---- Checkout
-  const buy = (items, extra = {}) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, ...extra } });
+  const buy = (items, extra = {}) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" }, ...extra } });
   const gitti = (mm, quantity, extra = {}) => ({ id: gittiL.body.id, sizeMm: mm, quantity, ...extra });
   const sand = (quantity, extra = {}) => ({ id: sandL.body.id, quantity, ...extra });
   const cement = (quantity) => ({ id: ids.la, quantity });

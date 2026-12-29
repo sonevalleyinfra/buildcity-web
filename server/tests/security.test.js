@@ -73,9 +73,9 @@ function otpUnit() {
 
   const L = (o) => planOtpRequest({ phone10: "1000000999", type: "login", existingRole: null, isSpecial: false, legacyHints: true, ...o });
   const sp = L({ isSpecial: true });
-  ok(sp.status === 403 && !sp.issue && sp.body.isStaffBlocked === true && /Special Admin and DR/.test(sp.body.error), "legacy: special number -> 403 isStaffBlocked", sp);
+  ok(sp.status === 403 && !sp.issue && sp.body.isStaffBlocked === true && /partner sign in/.test(sp.body.error), "legacy: special number -> 403 isStaffBlocked", sp);
   const st = L({ existingRole: "VENDOR" });
-  ok(st.status === 403 && !st.issue && st.body.isStaffBlocked === true && /Vendor, DR, and Admin/.test(st.body.error), "legacy: staff -> 403 isStaffBlocked", st);
+  ok(st.status === 403 && !st.issue && st.body.isStaffBlocked === true && /partner sign in/.test(st.body.error), "legacy: staff -> 403 isStaffBlocked", st);
   const nr = L({});
   ok(nr.status === 200 && !nr.issue && nr.body.success === false && nr.body.notRegistered === true, "legacy: login unknown -> notRegistered", nr);
   const ar = L({ type: "register", existingRole: "CUSTOMER" });
@@ -96,7 +96,7 @@ async function startFlag0Server() {
   const stubLog = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "otpflag0-")), "net.log");
   const env = {
     ...process.env, PORT: FLAG0_PORT, TEST_PORT: FLAG0_PORT, APP_ENV: "test", NODE_ENV: "test",
-    LEGACY_OTP_HINTS: "0", OTP_PLAINTEXT_COMPAT_MS: "0", SMS_RELAY_SECRET: "", STUB_LOG: stubLog,
+    LEGACY_OTP_HINTS: "0", SMS_RELAY_SECRET: "", STUB_LOG: stubLog,
     NODE_OPTIONS: `-r ${path.join(__dirname, "stubnet.js")}`,
   };
   const server = spawn("node", ["src/index.js"], { cwd: path.join(__dirname, ".."), env, stdio: ["ignore", "ignore", "inherit"] });
@@ -173,11 +173,11 @@ async function otpHardening() {
     ok(v.status === 200 && !!v.body.token, "g1) hashed OTP verifies", v.status);
   });
 
-  await scenario("g2) plaintext compat window open", async () => {
+  await scenario("g2) a code that isn't stored hashed", async () => {
     const P = "8100000004";
     await otpRow(P, "123456");
     const v = await req("POST", "/auth/otp/verify", { body: { phone: P, otp: "123456" } });
-    ok(v.status === 200, "g2) legacy plaintext row verifies inside the compat window", v.status);
+    ok(v.status === 401 && !v.body.token, "g2) a plaintext row never verifies", v.status);
   });
 
   let flag0;
@@ -215,13 +215,6 @@ async function otpHardening() {
       const rows = [...(await rowsFor("9999999999")), ...(await rowsFor("7777777777"))];
       ok(outs.every((o) => o.status === ref.status && JSON.stringify(o.body) === JSON.stringify(ref.body)) && rows.length === 0,
         "f2) special numbers look like any other non-test number off-prod, no row", { ref, outs, rows: rows.length });
-    });
-
-    await scenario("g3) plaintext compat window closed", async () => {
-      const P = "8100000005";
-      await otpRow(P, "123456");
-      const v = await r0("POST", "/auth/otp/verify", { body: { phone: P, otp: "123456" } });
-      ok(v.status === 401, "g3) plaintext row rejected once the compat window is closed", v.status);
     });
   } catch (e) {
     ok(false, "flag-0 server scenarios", e && e.message);
@@ -541,7 +534,7 @@ async function staffLifecycle(ids, { admin, mzp }) {
     ok((await prisma.vendor.count({ where: { phone: "9999999999" } })) === 0 && (await prisma.dR.count({ where: { phone: { in: ["9999999999", "9200000001", "9200000002", "9200000003"] } } })) === 0, "a) no staff rows created on refused phones");
   });
 
-  // Customer with an order and a wallet, converted to a vendor by the Varanasi DR
+  // Customer with an order and a wallet, converted to a vendor by the admin
   const conv = await prisma.user.create({ data: { phone: "9200000010", name: "Conv Customer", role: "CUSTOMER", walletBalance: 150 } });
   await prisma.walletTransaction.create({ data: { userId: conv.id, amount: 150, type: "ADMIN_ADJUST", description: "seed" } });
   const convOrder = await prisma.order.create({ data: { customerId: conv.id, totalAmount: 100, items: { create: [{ vendorId: ids.va, productName: "Cement Bag", priceAtPurchase: 100, quantity: 1, totalPrice: 100 }] } } });
@@ -551,13 +544,15 @@ async function staffLifecycle(ids, { admin, mzp }) {
   await scenario("b) customer -> vendor conversion needs an explicit confirm", async () => {
     const body = { shopName: "Conv Shop", ownerName: "Conv Owner", phone: "9200000010", password: STRONG, regionName: "Varanasi" };
     const before = await userSnap("9200000010");
-    const noConfirm = await req("POST", "/vendors", { token: drTok, body });
+    const byDr = await req("POST", "/vendors", { token: drTok, body: { ...body, confirmConvert: true } });
+    ok(byDr.status === 409 && byDr.body.code === "CUSTOMER_NUMBER" && before === await userSnap("9200000010"), "b) a DR can't turn a customer's account into a shop -> 409, unchanged", byDr.body);
+    const noConfirm = await req("POST", "/vendors", { token: admin, body });
     ok(noConfirm.status === 409 && noConfirm.body.code === "CONVERT_CONFIRM_REQUIRED" && /vendor/.test(noConfirm.body.error) && before === await userSnap("9200000010"),
       "b) POST /vendors on a customer without confirmConvert -> 409 CONVERT_CONFIRM_REQUIRED, unchanged", noConfirm.body);
     const other = await req("POST", "/vendors", { token: drTok, body: { ...body, regionName: mzp.name, regionId: mzp.id, confirmConvert: true } });
     ok(other.status === 403 && before === await userSnap("9200000010"), "b) DR converting into another district -> 403, unchanged", { s: other.status, b: other.body });
     const walletBefore = await prisma.walletTransaction.findMany({ where: { userId: conv.id }, orderBy: { id: "asc" } });
-    const yes = await req("POST", "/vendors", { token: drTok, body: { ...body, confirmConvert: true } });
+    const yes = await req("POST", "/vendors", { token: admin, body: { ...body, confirmConvert: true } });
     convVendorId = yes.body && yes.body.id;
     const u = await prisma.user.findUnique({ where: { id: conv.id } });
     ok(yes.status === 201 && !hasPasswordField(yes.body) && u.role === "VENDOR" && u.tokenVersion === conv.tokenVersion + 1 && u.name === "Conv Customer",
@@ -630,6 +625,9 @@ async function staffLifecycle(ids, { admin, mzp }) {
     const list = await req("GET", "/vendors", { token: admin });
     const sync = await req("GET", "/cloud-sync", { token: admin });
     ok(!list.body.some((v) => v.id === vid) && !sync.body.vendors.some((v) => v.id === vid), "d2) deleted vendor not in GET /vendors or cloud-sync");
+    const drSync = await req("GET", "/cloud-sync", { token: drTok });
+    const catalog = await req("GET", "/vendor/listings", { token: admin });
+    ok([sync.body.listings, drSync.body.listings, catalog.body].every((rows) => Array.isArray(rows) && rows.length > 0 && !rows.some((row) => row.vendorId === vid)), "d2) the products of a deleted vendor leave the admin's and the rep's lists");
     const re = await req("POST", "/vendors", { token: admin, body: { shopName: "Again", ownerName: "Again", phone: "9200000020", password: STRONG, regionName: "Varanasi" } });
     ok(re.status === 409 && re.body.code === "PHONE_IN_USE_STAFF", "d2) re-adding a deleted staff-only phone -> 409 PHONE_IN_USE_STAFF", re.body);
     const nf = await req("DELETE", "/vendors/no-such-vendor", { token: admin });
@@ -965,14 +963,14 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
       ok(lids.includes(ids.la) && (r.body.listings || []).every((l) => l.approvalStatus === "APPROVED" && l.isActive === true), "PR5 f) catalog still has approved active listings only", lids);
       const expected = await prisma.vendorProduct.findUnique({
         where: { id: ids.la },
-        include: { vendor: { select: { id: true, shopName: true, status: true, regionId: true, region: true } }, masterProduct: true },
+        include: { vendor: { select: { id: true, shopName: true, status: true, regionId: true, region: true, colorantRates: true } }, masterProduct: true },
       });
       const got = r.body.listings.find((l) => l.id === ids.la);
       const keys = (o) => Object.keys(JSON.parse(JSON.stringify(o))).sort();
       ok(deepEqual(keys(got), keys(expected)) && deepEqual(keys(got.vendor), keys(expected.vendor)), "PR5 f) listing keeps the same field set", { got: keys(got), want: keys(expected) });
       const codes = (r.body.coupons || []).map((c) => c.code);
       ok(codes.includes("PR5ON") && !codes.includes("PR5OFF"), "PR5 f) catalog coupons: active in, inactive out", codes);
-      ok(deepEqual(["categories", "subCategories", "regions", "listings", "coupons", "masterProducts", "banners", "marts"].sort(), Object.keys(r.body).sort()), "PR5 f) catalog top-level keys are exactly the public ones", Object.keys(r.body));
+      ok(deepEqual(["categories", "subCategories", "regions", "listings", "coupons", "masterProducts", "banners", "marts", "assistant"].sort(), Object.keys(r.body).sort()), "PR5 f) catalog top-level keys are exactly the public ones", Object.keys(r.body));
       const pub = await req("GET", "/coupons");
       const pubCodes = (pub.body || []).map((c) => c.code);
       ok(pub.status === 200 && pubCodes.includes("PR5ON") && !pubCodes.includes("PR5OFF"), "PR5 f) GET /coupons excludes inactive coupons", pubCodes);
@@ -1027,9 +1025,17 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
   ok(c2row.name === "Cust Two", "customer cannot rename another user via /users/profile", c2row.name);
   const selfUpd = await req("PUT", "/users/profile", { token: c1, body: { phone: "8000000001", name: "Cust One Updated" } });
   ok(selfUpd.status === 200 && selfUpd.body.user?.name === "Cust One Updated", "customer can still update own profile", selfUpd.body);
+  for (const [why, body] of [["an empty name", { name: " " }], ["a name that is no text", { name: { a: 1 } }], ["a name of 5,000 letters", { name: "a".repeat(5000) }], ["a wrong email", { email: "not an email" }]]) {
+    const bad = await req("PUT", "/users/profile", { token: c1, body });
+    ok(bad.status === 400 && bad.body.error, `profile refuses ${why}`, bad.status);
+  }
+  const mail = await req("PUT", "/users/profile", { token: c1, body: { name: "Cust One Updated", email: " one@example.com " } });
+  ok(mail.body.user?.email === "one@example.com" && mail.body.user?.name === "Cust One Updated", "profile saves a trimmed email", mail.body);
+  const noMail = await req("PUT", "/users/profile", { token: c1, body: { email: "" } });
+  ok(noMail.status === 200 && noMail.body.user?.email === null, "an email can be taken out again", noMail.body);
 
   // --- Checkout impersonation + stock
-  const co = await req("POST", "/orders/checkout", { token: c1, body: { customerId: ids.c2, items: [{ id: ids.la, name: "Cement Bag", quantity: 3 }], address: { street: "1 Road", fullName: "X", phone: "8000000001" }, regionId: ids.reg, idempotencyKey: "k-1" } });
+  const co = await req("POST", "/orders/checkout", { token: c1, body: { customerId: ids.c2, items: [{ id: ids.la, name: "Cement Bag", quantity: 3 }], address: { street: "1 Road", fullName: "X", phone: "8000000001", pincode: "221005" }, regionId: ids.reg, idempotencyKey: "k-1" } });
   ok(co.status === 201, "checkout succeeds", co.body);
   const orderId = co.body.order?.id;
   const created = orderId && await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });

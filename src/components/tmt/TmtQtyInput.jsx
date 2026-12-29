@@ -12,11 +12,11 @@ export default function TmtQtyInput({ value, max, perKg, label, onChange, disabl
     const n = Math.floor(Number(raw));
     if (n >= 1) onChange(Math.min(n, top));
   };
-  const box = size === "sm" ? "h-9 w-9" : "h-11 w-11";
-  const button = `${box} flex shrink-0 items-center justify-center text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`;
+  const box = size === "sm" ? "h-10 w-10" : "h-11 w-11";
+  const button = `${box} flex shrink-0 items-center justify-center text-navy-950 hover:bg-cement-100 transition-colors cursor-pointer disabled:text-slate-400 disabled:hover:bg-transparent disabled:cursor-not-allowed`;
 
   return (
-    <div className="inline-flex items-center rounded-xl bg-white ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500">
+    <div className="inline-flex items-center rounded-xl bg-white ring-1 ring-cement-200 focus-within:ring-2 focus-within:ring-brand-500">
       <button
         type="button" disabled={disabled || value <= 1} onClick={() => onChange(Math.max(1, value - step))}
         aria-label={`Decrease ${label}`} className={`${button} rounded-l-xl`}
@@ -31,9 +31,9 @@ export default function TmtQtyInput({ value, max, perKg, label, onChange, disabl
           commit(digits);
         }}
         onBlur={() => setText(String(value))}
-        className={`${size === "sm" ? "h-9 w-14" : "h-11 w-20"} bg-transparent text-center text-base sm:text-sm font-semibold text-navy-950 tabular-nums outline-none`}
+        className={`${size === "sm" ? "h-10 w-13" : "h-11 w-20"} bg-transparent text-center text-base sm:text-[15px] font-semibold text-navy-950 tabular-nums outline-none`}
       />
-      <span className="pr-1 text-sm text-slate-500">{unit}</span>
+      <span className="pr-1 text-sm text-slate-600">{unit}</span>
       <button
         type="button" disabled={disabled || value >= top} onClick={() => onChange(Math.min(top, value + step))}
         aria-label={`Increase ${label}`} className={`${button} rounded-r-xl`}

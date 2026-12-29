@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { authFetch, saveToken, getToken, clearToken } from "../config/authFetch";
 import { saveToServer } from "../config/saveToServer";
+import { forgetTurns } from "../utils/askTurns";
+import { forgetPerson } from "../utils/personalKeys";
 import { unregisterVendorPushNotifications, unregisterCustomerPushNotifications } from "../utils/pushNotifications";
 
 // ye auth context hai, yaha user ka login status, otp verification aur supabase sync sab manage hota hai
@@ -32,6 +34,8 @@ export function AuthProvider({ children }) {
     const handleAuthExpired = () => {
       setUser(null);
       clearToken();
+      forgetTurns();
+      forgetPerson();
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch {}
@@ -178,7 +182,7 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const verifyOtp = async ({ phone, otp, role = "customer", name, referralCode = null }) => {
+  const verifyOtp = async ({ phone, otp, name, referralCode = null }) => {
     const cleanPhone = phone.trim().replace(/\D/g, "").slice(-10);
     const cleanOtp = otp.trim();
     let storedOtpToken = currentOtpToken;
@@ -186,18 +190,6 @@ export function AuthProvider({ children }) {
       try {
         storedOtpToken = sessionStorage.getItem("buildcity_otp_token") || "";
       } catch {}
-    }
-
-    // vendor account ko check karte hai taaki vendor direct otp se customer jaisa login na kare
-    let localVendor = null;
-    try {
-      const savedVendors = localStorage.getItem("buildcity_admin_vendors");
-      const vendors = savedVendors ? JSON.parse(savedVendors) : [];
-      localVendor = vendors.find((v) => (v.phone || "").trim() === cleanPhone);
-    } catch {}
-
-    if (localVendor) {
-      throw Object.assign(new Error("Vendor accounts can't log in with an OTP. Please use the partner sign in."), { isStaffBlocked: true });
     }
 
     const endpoint = getOtpEndpoint("/api/v1/auth/otp/verify");
@@ -214,55 +206,10 @@ export function AuthProvider({ children }) {
     }
 
     const fetchedDbUser = apiData.user;
-    let assignedRole = role;
-    let drMatch = null;
-    let vendorMatch = null;
-
-    try {
-      const savedDrs = localStorage.getItem("buildcity_admin_drs");
-      const drs = savedDrs ? JSON.parse(savedDrs) : [];
-      drMatch = drs.find((d) => d.phone.trim() === cleanPhone && d.status === "ACTIVE");
-    } catch {
-      drMatch = null;
-    }
-
-    try {
-      const savedVendors = localStorage.getItem("buildcity_admin_vendors");
-      const vendors = savedVendors ? JSON.parse(savedVendors) : [];
-      vendorMatch = vendors.find((v) => (v.phone || "").trim() === cleanPhone || (v.user?.phone || "").trim() === cleanPhone);
-    } catch {}
-
-    if (!vendorMatch) {
-      vendorMatch = localVendor;
-    }
-
-    const isStaffOrPartner =
-      cleanPhone === "9999999999" ||
-      cleanPhone === "7777777777" ||
-      drMatch ||
-      vendorMatch ||
-      fetchedDbUser?.role === "ADMIN" ||
-      fetchedDbUser?.role === "DR" ||
-      fetchedDbUser?.role === "VENDOR";
-
-    if (isStaffOrPartner) {
+    // The server already refuses partner numbers here; this only makes sure no partner ever gets a customer login
+    if (fetchedDbUser?.role && fetchedDbUser.role !== "CUSTOMER") {
       throw Object.assign(new Error("Partner accounts can't log in with an OTP. Please use the partner sign in."), { isStaffBlocked: true });
     }
-
-    let savedCustomerName = "";
-    try {
-      const savedUsers = localStorage.getItem("buildcity_admin_users");
-      const usersList = savedUsers ? JSON.parse(savedUsers) : [];
-      const found = usersList.find((u) => (u.phone || "").trim() === cleanPhone);
-      if (found && found.name && found.name !== "Customer") savedCustomerName = found.name;
-    } catch {}
-
-    const resolvedName =
-      (fetchedDbUser?.name && fetchedDbUser.name !== "Customer" && !/^customer\s*\d*$/i.test(fetchedDbUser.name) ? fetchedDbUser.name : "") ||
-      (name && name !== "Customer" && !/^customer\s*\d*$/i.test(name) ? name.trim() : "") ||
-      (savedCustomerName && !/^customer\s*\d*$/i.test(savedCustomerName) ? savedCustomerName : "") ||
-      fetchedDbUser?.name ||
-      `Customer ${cleanPhone.slice(-4)}`;
 
     if (apiData.token) {
       saveToken(apiData.token);
@@ -300,15 +247,13 @@ export function AuthProvider({ children }) {
     }
 
     const userObj = {
-      id: fetchedDbUser?.id || drMatch?.id || vendorMatch?.id || "user-" + Date.now(),
-      name: resolvedName,
+      id: fetchedDbUser?.id,
+      name: fetchedDbUser?.name || `Customer ${cleanPhone.slice(-4)}`,
       email: fetchedDbUser?.email || "",
       phone: cleanPhone,
-      role: assignedRole,
+      role: "customer",
       preferredRegionId: fetchedDbUser?.preferredRegionId || guestRegion?.id || null,
       preferredRegionName: fetchedDbUser?.preferredRegionName || guestRegion?.name || null,
-      drInfo: drMatch || null,
-      vendorInfo: vendorMatch || null,
       token: apiData.token || undefined,
     };
     persist(userObj);
@@ -331,36 +276,12 @@ export function AuthProvider({ children }) {
     return saved.user;
   };
 
-  const login = async ({ email, password }) => {
-    await new Promise((r) => setTimeout(r, 600));
-    let role = "customer";
-    if (email.toLowerCase().includes("admin")) role = "admin";
-    else if (email.toLowerCase().includes("vendor")) role = "vendor";
-
-    const userObj = {
-      id: "user-" + Date.now(),
-      name: email.split("@")[0] || "User",
-      email,
-      role,
-    };
-    persist(userObj);
-    return userObj;
-  };
-
   const vendorLogin = async ({ phone, password, fcmToken }) => {
     const cleanPhone = phone.trim().replace(/\D/g, "");
     const cleanPassword = password.trim();
 
-    const response = await authFetch(`/api/v1/auth/vendor/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: cleanPhone, password: cleanPassword, fcmToken }),
-    });
-
-    const data = await response.json();
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || "Authentication failed. Incorrect Mobile or Password.");
-    }
+    const data = await saveToServer("POST", "/api/v1/auth/vendor/login", { phone: cleanPhone, password: cleanPassword, fcmToken });
+    if (!data?.success) throw new Error("We couldn't sign you in. Please try again.");
 
     if (data.token) {
       saveToken(data.token);
@@ -403,22 +324,8 @@ export function AuthProvider({ children }) {
     setUser(null);
     clearToken();
     localStorage.removeItem(STORAGE_KEY);
-    try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (
-          k &&
-          (k.startsWith("buildcity_vendor_orders_") ||
-            k === "buildcity_last_vendor_orders" ||
-            k === "vendor_fcm_token" ||
-            k === "customer_fcm_token" ||
-            k.startsWith("buildcity_notifs_") ||
-            k.startsWith("buildcity_order_notifs_"))
-        ) {
-          localStorage.removeItem(k);
-        }
-      }
-    } catch {}
+    forgetTurns();
+    forgetPerson();
     window.dispatchEvent(new CustomEvent("buildcity_notifications_updated"));
     window.dispatchEvent(new CustomEvent("buildcity_orders_updated"));
   };
@@ -432,7 +339,6 @@ export function AuthProvider({ children }) {
         verifyOtp,
         completeOnboarding,
         vendorLogin,
-        login,
         logout,
         updateProfile,
       }}

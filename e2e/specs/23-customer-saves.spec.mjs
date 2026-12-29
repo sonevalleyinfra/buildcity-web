@@ -14,19 +14,19 @@ test.describe("customer", () => {
   test("an edited street is saved, and a failed save says so", async ({ page }) => {
     const [saved] = await myAddresses();
     const street = `Edited House ${Date.now()}, Lane 4`;
-    const dialog = page.getByRole("dialog");
+    const sheet = page.getByRole("dialog", { name: "Edit address" });
+    const line = sheet.getByLabel("Site address");
 
     await page.goto("/addresses");
     await page.getByRole("button", { name: "Edit address" }).first().click();
-    await page.getByPlaceholder("House / Plot no, street, landmark, area").fill(street);
+    await line.fill(street);
     await block(page, "**/api/v1/addresses/**", "PUT");
-    await page.getByRole("button", { name: /Update address|Save address|Save changes/ }).click();
-    await expect(page.getByText("Address not saved")).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
-    await expect(dialog.getByPlaceholder("House / Plot no, street, landmark, area")).toHaveValue(street);
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await expect(sheet.getByRole("alert")).toContainText("Address not saved");
+    await expect(line).toHaveValue(street);
 
     await page.unroute("**/api/v1/addresses/**");
-    await page.getByRole("button", { name: /Update address|Save address|Save changes/ }).click();
+    await sheet.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Address updated")).toBeVisible();
     await page.reload();
     await expect(page.getByText(street)).toBeVisible();
@@ -45,17 +45,17 @@ test.describe("customer", () => {
   test("a profile that was not saved keeps the form open", async ({ page }) => {
     await page.goto("/profile");
     await page.getByRole("button", { name: /Edit/ }).first().click();
-    const name = page.getByPlaceholder("Enter your name");
+    const name = page.getByLabel("Full name");
     const before = await name.inputValue();
     await name.fill("");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Please enter your full name.")).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
 
     await block(page, "**/api/v1/users/profile", "PUT");
     await name.fill("Not Saved Name");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Profile not saved")).toBeVisible();
+    await expect(name).toHaveValue("Not Saved Name");
     await expect(page.getByText("Profile saved")).toHaveCount(0);
     const me = (await apiFetch("/api/v1/users/me", { token: customerToken() })).json;
     expect((me.user || me).name).toBe(before);
@@ -91,9 +91,12 @@ test("a wallet credit whose answer is lost is added once", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/admin/);
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("dialog", { name: "Admin menu" }).getByRole("button", { name: /^Wallet/ }).click();
-  await page.getByPlaceholder("Search phone or name...").fill(customerPhone());
-  await page.getByPlaceholder("Search phone or name...").press("Enter");
+  await page.getByRole("dialog", { name: "Admin menu" }).getByRole("button", { name: /^Customers/ }).click();
+  await page.getByPlaceholder("Search name, number or code").fill(customerPhone());
+  const row = page.getByTestId("customer-row");
+  await expect(row).toHaveCount(1); // the search has answered
+  await expect(row).toContainText(customerPhone());
+  await row.getByRole("button").click();
 
   // The server gets the first request, but its answer is thrown away, so the admin presses the button again
   let calls = 0;
@@ -103,17 +106,17 @@ test("a wallet credit whose answer is lost is added once", async ({ page }) => {
     const response = await route.fetch();
     return calls === 1 ? route.abort("connectionreset") : route.fulfill({ response });
   });
-  await expect(page.getByRole("button", { name: "Adjust", exact: true })).toHaveCount(1); // the search has answered
-  await page.getByRole("button", { name: "Adjust", exact: true }).click();
-  await page.getByPlaceholder("e.g. 100").fill("7");
-  await page.getByPlaceholder("e.g. Compensation for dispatch delay").fill("Lost answer");
-  await page.getByRole("button", { name: "Confirm Adjustment" }).click();
-  await expect(page.getByText("Adjustment failed")).toBeVisible();
+  await page.getByRole("button", { name: "Change balance" }).click();
+  const form = page.getByRole("dialog", { name: "Change the wallet balance" });
+  await form.getByLabel("Amount").fill("7");
+  await form.getByLabel("What it is for").fill("Lost answer");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toContainText("Not saved.");
+  await expect(form.getByLabel("Amount")).toHaveValue("7");
   expect(await balance()).toBe(before + 7);
-  await page.getByRole("alertdialog").getByRole("button").first().click();
-  await page.getByRole("button", { name: "Confirm Adjustment" }).click();
-  await expect(page.getByText("Already done the first time")).toBeVisible();
-  await expect(page.getByText(`New balance: ₹${(before + 7).toLocaleString("en-IN")}`)).toBeVisible();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`Already done the first time: it was counted once, not twice. The wallet has ₹${(before + 7).toLocaleString("en-IN")}.`)).toBeVisible();
+  await expect(form).toHaveCount(0);
   expect(calls).toBe(2);
   expect(await balance()).toBe(before + 7);
 });

@@ -154,6 +154,14 @@ async function walk(p, token, limit) {
   let uAll = [...u1.body.users], uc = u1.body.nextCursor;
   while (uc) { const r = await get(`/users?limit=3&cursor=${uc}`, admin); uAll.push(...r.body.users); uc = r.body.nextCursor; }
   ok(uAll.length === userCount && new Set(uAll.map((u) => u.id)).size === userCount && !JSON.stringify(uAll).includes('"password"'), "walking users returns each user once, no hashes");
+  // Looking for a customer: in all of them, by part of the name, the number as people write it, or the referral code
+  const found = async (text) => (await get(`/users?limit=50&role=CUSTOMER&search=${encodeURIComponent(text)}`, admin)).body.users.map((u) => u.phone);
+  const someone = await prisma.user.findFirst({ where: { role: "CUSTOMER", phone: "8000000002" } });
+  await prisma.user.update({ where: { id: someone.id }, data: { name: "Sunita Devi Verma", referralCode: "BCQ7Z9" } });
+  ok((await found("devi ver")).join() === "8000000002" && (await found("bcq7")).join() === "8000000002", "users can be searched by name and referral code");
+  ok((await found("+91 80000 00002")).join() === "8000000002" && (await found("nobody at all")).length === 0, "users can be searched by number, also with spaces and +91");
+  ok(!(await found("")).some((phone) => !phone) && (await get("/users?limit=50&role=CUSTOMER", admin)).body.users.every((u) => u.role === "CUSTOMER"), "role=CUSTOMER leaves staff out");
+  ok((await get("/users?limit=5&search=devi", vA)).status === 403, "a shop can't search customers");
   const uLegacy = await get("/users", admin);
   ok(Array.isArray(uLegacy.body) && uLegacy.body.length === userCount, "legacy /users still returns an array");
 

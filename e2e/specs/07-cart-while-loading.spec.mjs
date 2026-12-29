@@ -29,7 +29,7 @@ async function savedAfter(page, release) {
 
 test("changes made while the cart is loading are kept", async ({ page }) => {
   await autoPickRegion(page, REGION_NAME);
-  await page.goto("/categories?cat=Cement");
+  await page.goto("/categories");
   const href = await page.locator('a[href*="/product/"]').filter({ hasText: PRODUCT_NAME }).first().getAttribute("href");
 
   // Add, then open the cart page, all before the server has answered
@@ -69,7 +69,7 @@ test("a change made just before leaving the page is kept (issue #192)", async ({
   };
   const stopSaves = () => page.route((url) => isCart(url.href), (route) => (route.request().method() === "PUT" ? route.abort() : route.continue()));
 
-  await page.goto("/categories?cat=Cement");
+  await page.goto("/categories");
   await page.locator('a[href*="/product/"]').filter({ hasText: PRODUCT_NAME }).first().click();
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();

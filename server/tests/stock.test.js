@@ -14,7 +14,7 @@ const ok = (c, n, x) => { if (c) { pass++; console.log("PASS", n); } else { fail
   const c1 = session(ids.c1, "8000000001");
   const c2 = session(ids.c2, "8000000002");
   const buy = async (token, items, extra = {}) => {
-    const r = await fetch(`${BASE}/orders/checkout`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ items, regionId: ids.reg, ...extra }) });
+    const r = await fetch(`${BASE}/orders/checkout`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" }, ...extra }) });
     return { status: r.status, body: await r.json() };
   };
   const a = (quantity) => ({ id: ids.la, name: "Cement Bag", quantity });

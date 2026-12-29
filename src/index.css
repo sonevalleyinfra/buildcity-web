@@ -1,7 +1,49 @@
 @import "tailwindcss";
 
+/* Our own font files, cut down to the characters we use (how: src/assets/fonts/README.md).
+   Inter is for reading and forms; Anek, drawn in India for Indian scripts, is for headings and rates. */
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/fonts/inter-rupee.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+@font-face {
+  font-family: "Anek Latin";
+  src: url("./assets/fonts/anek-latin.woff2") format("woff2");
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Anek Latin";
+  src: url("./assets/fonts/anek-rupee.woff2") format("woff2");
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+/* Holds only the words in src/data/hindiWords.js. Other Hindi text must use the phone's own font. */
+@font-face {
+  font-family: "Anek Devanagari";
+  src: url("./assets/fonts/anek-devanagari-words.woff2") format("woff2");
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  unicode-range: U+0900-097F;
+}
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-anek: "Anek Latin", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anek);
 
   --color-navy-950: #0F172A;
   --color-navy-900: #1E293B;
@@ -24,12 +66,50 @@
   --color-coral-300: #FF9C87;
   --color-coral-500: #FF5533;
   --color-coral-600: #E8461F;
-  --color-coral-700: #D23A1B;
+  --color-coral-700: #C73619;
 
   --color-success: #16A34A;
   --color-warning: #F59E0B;
 
   --color-surface: #F8FAFC;
+
+  /* Cement: the ground behind product photos and quiet panels on the white shop pages */
+  --color-cement-50: #F5F6F8;
+  --color-cement-100: #EDEFF2;
+  --color-cement-200: #DDE1E7;
+}
+
+/* Headings on the shop pages */
+
+/* A dropdown with an arrow of its own, at the same distance from the edge everywhere */
+@utility select-arrow {
+  appearance: none;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1.25rem;
+  padding-right: 2.5rem;
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-stretch: 88%;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+/* A price or a quantity that has to be read from arm's length */
+@utility rate {
+  font-family: var(--font-display);
+  font-stretch: 80%;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  font-variant-numeric: tabular-nums;
+}
+/* Only for the words in src/data/hindiWords.js */
+@utility hindi {
+  font-family: "Anek Devanagari", "Noto Sans Devanagari", var(--font-sans);
+  font-stretch: 88%;
+  font-weight: 600;
 }
 
 html {
@@ -101,85 +181,19 @@ input, textarea, [contenteditable="true"], .selectable-text, article, .prose {
   scrollbar-color: #cbd5e1 #f1f5f9;
 }
 
-/* Splash Screen Animations */
-@keyframes splash-pulse {
-  0%, 100% {
-    transform: scale(1);
-    filter: drop-shadow(0 0 20px rgba(234, 88, 12, 0.45));
-  }
-  50% {
-    transform: scale(1.06);
-    filter: drop-shadow(0 0 45px rgba(249, 115, 22, 0.75));
-  }
+/* A page torn from an exercise book */
+.slip-paper {
+  clip-path: polygon(
+    0 0, 100% 0, 100% calc(100% - 9px), 95% calc(100% - 3px), 91% calc(100% - 8px), 84% calc(100% - 4px), 79% calc(100% - 10px),
+    71% calc(100% - 5px), 66% 100%, 59% calc(100% - 6px), 52% calc(100% - 2px), 47% calc(100% - 9px), 39% calc(100% - 4px),
+    33% calc(100% - 8px), 25% calc(100% - 1px), 19% calc(100% - 6px), 12% calc(100% - 3px), 6% calc(100% - 9px), 0 calc(100% - 4px)
+  );
 }
 
-@keyframes splash-beam {
-  0% {
-    transform: translateX(-100%);
-  }
-  50% {
-    transform: translateX(100%);
-  }
-  100% {
-    transform: translateX(-100%);
-  }
-}
-
-.animate-splash-logo {
-  animation: splash-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.animate-splash-beam {
-  animation: splash-beam 1.6s ease-in-out infinite;
-}
-
-/* Delivery Progress Beam (Flipkart style moving beam) */
-@keyframes delivery-beam {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.animate-delivery-beam {
-  animation: delivery-beam 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* Centered Modal Pop-up Animation */
-@keyframes modal-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-modal-pop {
-  animation: modal-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-
-
-
-
-/* Vendor app: quiet entrance motion + visible keyboard focus */
-@keyframes vendor-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
+/* The short message after a save */
 @keyframes vendor-rise-in {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.vendor-fade {
-  animation: vendor-fade-in 180ms ease-out both;
 }
 
 .vendor-rise {
@@ -212,7 +226,6 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vendor-fade,
   .vendor-rise {
     animation: none;
   }
@@ -229,24 +242,24 @@ textarea:focus-visible {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes bc-pop-in {
-  from { opacity: 0; transform: translateY(6px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @keyframes bc-sheet-up {
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes bc-drop-in {
-  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @keyframes bc-drawer-in {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
+}
+
+@keyframes tracker-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.tracker-fill {
+  transform-origin: left;
+  animation: tracker-fill 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 /* backwards, never both: an animation that stays applied traps pop-ups inside the page, under the bottom menu */
@@ -262,21 +275,13 @@ textarea:focus-visible {
   animation: bc-rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-.bc-pop-in {
-  animation: bc-pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-
 .bc-sheet-up {
   animation: bc-sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-.bc-drop-in {
-  animation: bc-drop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  transform-origin: top right;
-}
-
 /* The page stays put while a dialog covers it */
-html:has(dialog[open]) {
+html:has(dialog[open]),
+html:has([data-sheet]) {
   overflow: hidden;
 }
 /* With a mouse the scrollbar takes up room: hiding it would move the page sideways, so SlideSheet stops the wheel instead */
@@ -394,51 +399,6 @@ html:has(dialog[open]) {
   animation: bc-shimmer 1.4s linear infinite;
 }
 
-/* Admin tables: a row becomes a card where the columns don't fit, so its status and buttons never scroll away */
-@media (max-width: 79.99rem) {
-  .admin-table,
-  .admin-table tbody,
-  .admin-table td {
-    display: block;
-  }
-  .admin-table thead {
-    display: none;
-  }
-  .admin-table tr {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 0.625rem 1rem;
-    padding: 0.875rem 0.75rem;
-  }
-  .admin-table td {
-    order: 1;
-    max-width: none;
-    min-width: 0;
-    padding: 0;
-    text-align: left;
-  }
-  .admin-table td:first-child {
-    order: -1;
-  }
-  .admin-table td.admin-table-top {
-    order: 0;
-  }
-  .admin-table td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 0.3125rem;
-    font-size: 0.6875rem;
-    font-weight: 500;
-    color: var(--color-slate-500);
-  }
-  .admin-table td > .justify-end {
-    justify-content: flex-start;
-  }
-  .admin-table td[data-empty] {
-    text-align: center;
-  }
-}
-
 /* Keyboard focus ring for storefront controls (mouse/touch clicks stay clean) */
 [data-storefront] a:focus-visible,
 [data-storefront] button:focus-visible,
@@ -450,13 +410,12 @@ html:has(dialog[open]) {
 @media (prefers-reduced-motion: reduce) {
   .bc-fade-in,
   .bc-rise-in,
-  .bc-pop-in,
   .bc-sheet-up,
-  .bc-drawer-in,
-  .bc-drop-in {
+  .bc-drawer-in {
     animation: none;
   }
-  .bc-skeleton {
+  .bc-skeleton,
+  .tracker-fill {
     animation: none;
   }
   .slide-sheet,

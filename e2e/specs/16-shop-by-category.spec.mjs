@@ -25,14 +25,20 @@ test("a category opens its mart, which lists its products and remembers the sub-
   await page.goto("/");
   const section = page.getByTestId("shop-by-category");
   const tiles = section.locator('a[href^="/mart/"]');
-  await expect(tiles).toHaveCount(8);
   await expect(section.getByRole("link", { name: /^Steel & TMT \d+ products/ })).toBeVisible();
-  // Nothing on sale: last, and marked
-  await expect(tiles.last()).toContainText("Soon");
+  // Only what is on sale here has a tile. The others are named in one line.
+  await expect(section.getByText(/^Coming soon: .*electrical/)).toBeVisible();
+  await expect(section.getByRole("link", { name: /^Electrical/ })).toHaveCount(0);
+  // Every tile has a picture, also a category of the admin's own whose product photo can't be loaded
+  const withoutPicture = () => section.locator("img").evaluateAll((all) => all.filter((img) => !img.complete || img.naturalWidth === 0).length);
+  await expect.poll(withoutPicture).toBe(0);
   await page.screenshot({ path: info.outputPath("home-phone.png"), animations: "disabled" });
-  // Nothing is wider than a small phone
+  // Every name fits its tile on a small phone
   await page.setViewportSize({ width: 320, height: 640 });
-  expect(await tiles.evaluateAll((all) => all.some((a) => a.scrollWidth > a.clientWidth))).toBe(false);
+  const cutOff = await tiles.evaluateAll((all) =>
+    all.flatMap((a) => [...a.querySelectorAll("span")].filter((text) => text.scrollWidth > text.clientWidth + 1 || text.getBoundingClientRect().right > a.getBoundingClientRect().right)).map((text) => text.innerText)
+  );
+  expect(cutOff).toEqual([]);
   await page.screenshot({ path: info.outputPath("home-small.png"), animations: "disabled" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: info.outputPath("home-computer.png"), animations: "disabled", fullPage: true });

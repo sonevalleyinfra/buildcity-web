@@ -16,7 +16,7 @@ function TinRow({ tin, onMrp, onPrice, onActive }) {
     ? "Your price is higher than the MRP"
     : !tin.active
     ? "Not sold. Enter an MRP to sell this tin."
-    : [mrp > price && price > 0 && `${Math.round(((mrp - price) / mrp) * 100)}% off`, tin.ml !== 1000 && perLitre > 0 && `₹${rupees(perLitre)} a litre`].filter(Boolean).join(" · ");
+    : [mrp > price && price > 0 && `${Math.round(((mrp - price) / mrp) * 100)}% off`, tin.ml !== 1000 && perLitre > 0 && `₹${rupees(perLitre)} a litre`].filter(Boolean).join(", ");
   return (
     <div className="py-2.5" data-testid={`tin-row-${tin.ml}`}>
       <div className="grid grid-cols-[84px_1fr_1fr] items-center gap-2">

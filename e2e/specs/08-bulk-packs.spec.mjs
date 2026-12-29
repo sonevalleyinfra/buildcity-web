@@ -56,7 +56,7 @@ test("cement in packs: lowest price per bag, and no way to add a single bag", as
   await card.screenshot({ path: info.outputPath("card.png") });
   await card.getByRole("link", { name: /Select a quantity/ }).click();
 
-  await expect(page.getByRole("heading", { name: CEMENT })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: CEMENT, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select quantity" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Add to Cart|Buy Now/ })).toHaveCount(0);
   await expect(page.getByTestId("pack-list").getByRole("button")).toHaveCount(5);
@@ -101,19 +101,19 @@ test("a single bag already in the cart must be swapped for a pack", async ({ pag
 
 test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
   await autoPickRegion(page, REGION_NAME);
-  const open = async (category, name) => {
-    await page.goto(`/categories?cat=${category}`);
+  const open = async (name) => {
+    await page.goto(`/search?q=${encodeURIComponent(name)}`);
     await page.locator('a[href*="/product/"]').filter({ hasText: name }).first().click();
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
   };
   const add = async () => {
     await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
     await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
   };
-  await open("Cement", PRODUCT_NAME);
+  await open(PRODUCT_NAME);
   await page.getByRole("button", { name: /^5 bags/ }).click();
   await add();
-  await open("Steel", WIRE);
+  await open(WIRE);
   await add();
 
   await page.goto("/cart");
@@ -127,7 +127,7 @@ test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
   const lines = body.order.items.map((i) => [i.productName, i.quantity, Number(i.totalPrice)]);
   expect(lines).toEqual(expect.arrayContaining([[PRODUCT_NAME, 5, 1862], [WIRE, 1, 80]]));
 
-  await page.getByRole("button", { name: "View order" }).click();
+  await page.getByRole("link", { name: "View order" }).click();
   await expect(page.getByText("5 × ₹372.40")).toBeVisible();
   await expect(page.getByText("₹1,862").first()).toBeVisible();
 });

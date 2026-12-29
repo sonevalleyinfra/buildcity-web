@@ -5,8 +5,8 @@ import { useAuth } from "./AuthContext";
 import { API_BASE_URL } from "../config/api";
 import { cleanProductImage } from "../utils/productImage";
 import { findSize, resolveTmt, round2 } from "../utils/steelPricing";
-import { findTin, readPaintRates } from "../utils/paintPricing";
-import { isPaintItem, makePaintCartItem } from "../utils/paintCart";
+import { readPaintRates } from "../utils/paintPricing";
+import { isPaintItem, samePaintFrom } from "../utils/paintCart";
 import { finishCartLoad, keepUnsaved, mergeCarts } from "../utils/cartMerge";
 import { generateProductPacks, isPackOnly } from "../utils/productPacks";
 import { isTmtItem, makeTmtCartItem, priceCartItems, tmtLineId, withLivePrice } from "../utils/tmtCart";
@@ -366,13 +366,20 @@ export function CartProvider({ children }) {
           removedItems.push(i.name);
         }
       } else if (matchingListing && (isPaintItem(i) || readPaintRates(matchingListing.customPacks) || matchingListing.paint)) {
-        // The same tin from the new district's vendor, at that vendor's price
+        // The same tin in the same colour from the new district's vendor, at that vendor's price
         const l = matchingListing;
-        const tin = isPaintItem(i) ? findTin(l.paint || readPaintRates(l.customPacks), i.sizeMl) : null;
-        if (tin) {
+        const line = isPaintItem(i)
+          ? samePaintFrom({
+              ...l,
+              paint: l.paint || readPaintRates(l.customPacks),
+              colorantRates: l.colorantRates || l.vendor?.colorantRates,
+              vendorName: l.vendor?.shopName || l.vendorName || i.vendorName,
+            }, i)
+          : null;
+        if (line) {
           updatedItems.push({
             ...i,
-            ...makePaintCartItem({ ...l, vendorName: l.vendor?.shopName || l.vendorName || i.vendorName }, tin),
+            ...line,
             img: i.img,
             addedRegionId: activeRegion.id,
             addedRegionName: activeRegion.name,

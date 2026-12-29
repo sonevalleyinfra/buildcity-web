@@ -23,16 +23,16 @@ export const martOfCategory = (categoryName) => {
 
 const lower = (s) => String(s || "").trim().toLowerCase();
 
-/** What a customer in this district finds in a mart. An exact district match, as in TMT Mart. */
-export const martProducts = (products, region, slug) =>
-  (products || []).filter(
-    (p) =>
-      p.approvalStatus === "APPROVED" &&
-      p.isActive !== false &&
-      !p.isVendorSuspended &&
-      ((region?.id && p.regionId === region.id) || lower(p.regionName || p.vendor?.region?.name) === lower(region?.name)) &&
-      martOfCategory(p.categoryName)?.slug === slug
-  );
+/** From a shop in this district. An exact match, as in TMT Mart: "Varanasi" must not match "Varanasi Rural". */
+export const inDistrict = (p, region) =>
+  Boolean((region?.id && p.regionId === region.id) || (region?.name && lower(p.regionName || p.vendor?.region?.name) === lower(region.name)));
+
+/** Everything a customer in this district can see: approved, switched on, and from a shop in it */
+export const districtProducts = (products, region) =>
+  (products || []).filter((p) => p.approvalStatus === "APPROVED" && p.isActive !== false && !p.isVendorSuspended && inDistrict(p, region));
+
+/** What a customer in this district finds in a mart */
+export const martProducts = (products, region, slug) => districtProducts(products, region).filter((p) => martOfCategory(p.categoryName)?.slug === slug);
 
 export const subCategoryOf = (p) => p.subCategoryName || p.masterProduct?.subCategoryName || inferSubCategoryName(p.categoryName, p) || "";
 

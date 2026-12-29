@@ -30,7 +30,7 @@ function SizeRow({ size, perKg, onChange }) {
           ? "Not sold"
           : tooHigh
           ? "Your rate is higher than the MRP"
-          : [`1 bar = ${size.kgPerBar} kg`, other && `${other}`, off > 0 && `${off}% off MRP`].filter(Boolean).join(" · ")}
+          : [`1 bar = ${size.kgPerBar} kg`, other && `${other}`, off > 0 && `${off}% off MRP`].filter(Boolean).join(", ")}
       </p>
     </div>
   );

@@ -69,6 +69,7 @@ BuildCity is an on-demand, hyperlocal marketplace designed to modernize the frag
   - Dynamic delivery charge calculation based on district base rate (e.g. ₹49/₹56) with auto-free delivery threshold (e.g. orders > ₹25,000).
   - Multi-item checkout grouped by vendor.
   - Cart automatic price-adjustment or item-removal if user switches districts.
+- **Ask BuildCity (assistant):** The customer writes or photographs a list, or asks a question, in Hindi or English, and gets today's prices with one button for the cart. Off until the API has a key (`docs/architecture.md`, section 5).
 - **Customer Checkout:**
   - Saved addresses with default selection and inline new address modal.
   - Single-click coupon validation (only coupons the admin created).

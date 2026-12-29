@@ -241,13 +241,6 @@ export const TrashIcon = (p) => (
   </Svg>
 );
 
-export const EditIcon = (p) => (
-  <Svg {...p}>
-    <path d="M12 20h9" />
-    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z" />
-  </Svg>
-);
-
 export const CopyIcon = (p) => (
   <Svg {...p}>
     <rect x="9" y="9" width="12" height="12" rx="2" />
@@ -269,27 +262,6 @@ export const AlertIcon = (p) => (
   </Svg>
 );
 
-export const BoltIcon = (p) => (
-  <Svg {...p}>
-    <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
-  </Svg>
-);
-
-export const HardHatIcon = (p) => (
-  <Svg {...p}>
-    <path d="M3 18h18" />
-    <path d="M4 18v-2a8 8 0 0 1 16 0v2" />
-    <path d="M10 9V5h4v4" />
-  </Svg>
-);
-
-export const MonitorIcon = (p) => (
-  <Svg {...p}>
-    <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
-    <path d="M8 20.5h8M12 16.5v4" />
-  </Svg>
-);
-
 export const RupeeIcon = (p) => (
   <Svg {...p}>
     <path d="M6 4h12M6 9h12" />
@@ -301,13 +273,6 @@ export const MailIcon = (p) => (
   <Svg {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="m3.5 6.5 8.5 6 8.5-6" />
-  </Svg>
-);
-
-export const FileTextIcon = (p) => (
-  <Svg {...p}>
-    <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" />
-    <path d="M14 3v5h5M9 13h6M9 17h6" />
   </Svg>
 );
 
@@ -334,6 +299,26 @@ export const UsersIcon = (p) => (
     <circle cx="9" cy="8" r="3.5" />
     <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
     <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.6 3.5 5.7" />
+  </Svg>
+);
+
+export const CameraIcon = (p) => (
+  <Svg {...p}>
+    <path d="M4 8h3l1.6-2.5h6.8L17 8h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 8Z" />
+    <circle cx="12" cy="13" r="3.4" />
+  </Svg>
+);
+
+export const ArrowUpIcon = (p) => (
+  <Svg {...p}>
+    <path d="M12 19V5" />
+    <path d="m6 11 6-6 6 6" />
+  </Svg>
+);
+
+export const StopIcon = (p) => (
+  <Svg {...p}>
+    <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
   </Svg>
 );
 
@@ -365,29 +350,9 @@ export const LayersIcon = (p) => (
   </Svg>
 );
 
-export const ChartIcon = (p) => (
-  <Svg {...p}>
-    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-  </Svg>
-);
-
 export const BadgeCheckIcon = (p) => (
   <Svg {...p}>
     <path d="M12 2.5 14.4 4l2.8-.2.9 2.7 2.3 1.6-.9 2.7.9 2.7-2.3 1.6-.9 2.7-2.8-.2L12 21.5 9.6 20l-2.8.2-.9-2.7-2.3-1.6.9-2.7-.9-2.7 2.3-1.6.9-2.7 2.8.2L12 2.5Z" />
     <path d="m8.8 12 2.2 2.2 4.2-4.4" />
-  </Svg>
-);
-
-export const SettingsIcon = (p) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
-  </Svg>
-);
-
-export const LinkIcon = (p) => (
-  <Svg {...p}>
-    <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
-    <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
   </Svg>
 );

@@ -15,12 +15,12 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Choose Delivery Location" })).toHaveCount(0);
 
   // Home -> category -> product
-  await page.locator('a[href*="/categories?cat=Cement"]').first().click();
-  await expect(page).toHaveURL(/\/categories\?cat=Cement/);
+  await page.getByTestId("shop-by-category").getByRole("link", { name: /^E2E Category/ }).click();
+  await expect(page).toHaveURL(/\/categories\?cat=E2E/);
 
   await page.getByRole("link").filter({ hasText: PRODUCT_NAME }).first().click();
   await expect(page).toHaveURL(/\/product\//);
-  await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: PRODUCT_NAME, exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
@@ -32,14 +32,18 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
   await page.getByRole("button", { name: /Proceed to Checkout/ }).click();
   await expect(page).toHaveURL(/\/checkout$/);
 
-  // New delivery address in the selected region (city is locked to it).
+  // New delivery address in the selected region (city is locked to it). Addresses on Lanka Road used to vanish here (#224).
+  const street = `House No. 12, Lanka Road, ${runId()}`;
   await page.getByPlaceholder("e.g. Ramesh Kumar").fill("Playwright Customer");
   await page.getByPlaceholder("10-digit mobile number").fill(customerPhone());
-  await page.getByPlaceholder(/Plot No\. 45/).fill(`Plot ${runId()}, E2E Site Road`);
+  await page.getByPlaceholder(/Plot No\. 45/).fill(street);
   await expect(page.locator('input[type="text"][readonly]')).toHaveValue(REGION_NAME);
-  await page.getByRole("button", { name: /Save & Select Delivery Address/ }).click();
-  await expect(page.getByText(`Plot ${runId()}, E2E Site Road`).first()).toBeVisible();
-  await expect(page.getByText("Deliverable", { exact: true }).first()).toBeVisible();
+  // The pincode is still missing: the page says so under that field
+  await page.getByRole("button", { name: "Save this address" }).click();
+  await expect(page.getByText("Please enter a 6-digit pincode.")).toBeVisible();
+  await page.getByLabel("Pincode").fill("221005");
+  await page.getByRole("button", { name: "Save this address" }).click();
+  await expect(page.getByText(street).first()).toBeVisible();
   await expect(page.locator('input[name="address"]:checked')).toHaveCount(1);
 
   // Pay with COD (the only method) and place the order.
@@ -56,7 +60,7 @@ test("customer browses, adds to cart and places a COD order", async ({ page }) =
   await expect(page.getByText("Order placed", { exact: true })).toBeVisible();
   expect(created.order.orderNumber).toMatch(/^\d{6}-\d{4}$/);
   await expect(page.getByText(`#${created.order.orderNumber}`, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "View order" }).click();
+  await page.getByRole("link", { name: "View order" }).click();
   await expect(page).toHaveURL(/\/orders\/[^/]+$/);
   const orderId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
   expect(orderId).toBe(created.order.id);

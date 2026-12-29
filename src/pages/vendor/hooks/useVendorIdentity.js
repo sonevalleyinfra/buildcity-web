@@ -25,9 +25,9 @@ export default function useVendorIdentity(user, vendors) {
 
   const shopName = vendor.shopName || user?.vendorInfo?.shopName || user?.shopName || user?.name || "Distributor Store";
   const ownerName = vendor.ownerName || user?.vendorInfo?.ownerName || user?.name || "Vendor Owner";
-  const vendorPhone = vendor.phone || user?.phone || user?.vendorInfo?.phone || "9876543210";
+  const vendorPhone = vendor.phone || user?.phone || user?.vendorInfo?.phone || "";
   const districtName =
-    vendor.region?.name || vendor.regionName || vendor.districtName || user?.vendorInfo?.region?.name || user?.vendorInfo?.regionName || "Mirzapur";
+    vendor.region?.name || vendor.regionName || vendor.districtName || user?.vendorInfo?.region?.name || user?.vendorInfo?.regionName || "Varanasi";
   const vendorId = vendor.id || user?.vendorInfo?.id || user?.vendorId || user?.id || (user?.phone ? `v-${user.phone}` : `v-${Date.now()}`);
 
   // Does an order item belong to this vendor? (id, phone, then shop / owner name heuristics)

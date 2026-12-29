@@ -19,9 +19,7 @@ async function signIn(page, account, home) {
 
 async function addToCart(page, productId, mm, kg) {
   await page.goto(`/product/${productId}`);
-  const size = page.getByLabel("Thickness");
-  const value = await size.locator("option").filter({ hasText: `${mm} mm` }).getAttribute("value");
-  await size.selectOption(value);
+  await page.getByRole("group", { name: "Thickness" }).getByRole("radio", { name: new RegExp(`^${mm} mm`) }).check();
   await page.getByLabel("quantity in kg", { exact: true }).fill(String(kg));
   await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
   await expect(page.getByRole("button", { name: /Added/ }).first()).toBeVisible();
@@ -98,8 +96,8 @@ test("vendor sets a rate for each thickness, a bulk discount and delivery by wei
   await form.getByLabel("Step 1 weight in kg").fill("1000");
   await form.getByLabel("Step 1 discount percent").fill("2");
   await form.getByLabel("Delivery charge below the limit").fill("600");
-  await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page.getByText(`${NAME} will go live once`)).toBeVisible();
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByText(`${NAME} is sent for review.`)).toBeVisible();
 
   // Still there after a reload: it now comes from the server's sync, not from what this page remembers
   await page.evaluate(() => localStorage.removeItem("buildcity_admin_products"));
@@ -111,7 +109,7 @@ test("vendor sets a rate for each thickness, a bulk discount and delivery by wei
 
 test("DR sees the rates and approves", async ({ page }) => {
   await signIn(page, DR, /\/dr\/dashboard/);
-  await page.getByRole("button", { name: /Approvals/ }).first().click();
+  await page.getByRole("button", { name: /^Listings/ }).locator("visible=true").first().click();
   await page.getByPlaceholder(/Search product, vendor/).fill(NAME);
   await expect(page.getByText("₹62.50").locator("visible=true").first()).toBeVisible();
   await expect(page.getByText(/₹600 under 1,000 kg, free from 1,000 kg/).locator("visible=true").first()).toBeVisible();
@@ -130,7 +128,7 @@ test.describe("customer", () => {
     await expect(card).toBeVisible();
     const productId = (await card.getAttribute("href")).split("/product/")[1].split(/[?#]/)[0];
     await page.goto(`/product/${productId}`);
-    await expect(page.getByLabel("Thickness").locator("option")).toHaveCount(2); // 16 mm is switched off
+    await expect(page.getByRole("group", { name: "Thickness" }).getByRole("radio")).toHaveCount(2); // 16 mm is switched off
 
     await addToCart(page, productId, 12, 400);
     await addToCart(page, productId, 8, 300);
@@ -166,11 +164,12 @@ test.describe("minimum order", () => {
     await page.getByRole("button", { name: "Categories", exact: true }).locator("visible=true").first().click();
     const mart = page.getByRole("switch", { name: /TMT Mart/ });
     await expect(mart).not.toBeChecked();
-    await expect(page.getByLabel("Minimum order")).toHaveValue("500");
+    await expect(page.getByText("each shop's part of an order must reach 500 kg.")).toBeVisible(); // known before it is switched on
     const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/api/v1/marts/tmt"));
     await mart.click();
     expect((await saved).ok()).toBeTruthy();
     await expect(mart).toBeChecked();
+    await expect(page.getByLabel("Minimum order")).toHaveValue("500");
   });
 
   test.describe("customer", () => {

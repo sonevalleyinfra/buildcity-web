@@ -200,7 +200,7 @@ const TABLES = ["regions", "users", "vendors", "district_representatives", "orde
 async function snapshot(db) {
   const out = {};
   for (const t of TABLES) {
-    out[t] = (await db.$queryRawUnsafe(`SELECT (to_jsonb(t) - 'disabled_at' - '{size_mm,sell_unit,weight_kg,size_ml,orderNumber}'::text[])::text AS j FROM ${t} t ORDER BY id`)).map((r) => r.j);
+    out[t] = (await db.$queryRawUnsafe(`SELECT (to_jsonb(t) - 'disabled_at' - '{size_mm,sell_unit,weight_kg,size_ml,orderNumber,colorant_rates}'::text[])::text AS j FROM ${t} t ORDER BY id`)).map((r) => r.j);
   }
   return out;
 }

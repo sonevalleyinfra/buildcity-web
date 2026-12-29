@@ -15,5 +15,7 @@ test("an old broadcast without a category is never shown as an order update", ()
 });
 
 test("a notice about the customer's own order is an order update", () => {
-  assert.deepEqual(readNotice({ title: "📦 Order delivered" }), { type: "order", title: "📦 Order delivered" });
+  assert.deepEqual(readNotice({ title: "📦 Order delivered" }), { type: "order", title: "Order delivered" });
+  assert.deepEqual(readNotice({ title: "📦 Out for Delivery! 🚚" }), { type: "order", title: "Out for Delivery!" });
+  assert.deepEqual(readNotice({ title: "📦 Order Cancelled ⚠️" }), { type: "order", title: "Order Cancelled" });
 });

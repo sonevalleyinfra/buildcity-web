@@ -23,3 +23,8 @@ test("choosing All takes the choice out of the address", () => {
 test("choosing a sub-category keeps the category and anything else in the address", () => {
   assert.equal(withChoice(params("cat=Cement&ref=banner"), { sub: "PPC" }).toString(), "cat=Cement&ref=banner&sub=PPC");
 });
+
+test("a sort stays when another category is chosen, and the usual order leaves the address", () => {
+  assert.equal(withChoice(params("cat=Cement&sub=PPC&sort=low"), { cat: "Steel" }).toString(), "cat=Steel&sort=low");
+  assert.equal(withChoice(params("cat=Cement&sort=low"), { sort: "" }).toString(), "cat=Cement");
+});

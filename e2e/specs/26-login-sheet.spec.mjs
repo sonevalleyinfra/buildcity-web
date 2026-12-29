@@ -1,6 +1,6 @@
 // Logging in over the page, giving the name later, and where each role lands after logging out.
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
-import { ADMIN, DR, REGION_NAME, VENDOR, passwordFor } from "../api.mjs";
+import { ADMIN, DR, REGION_NAME, VENDOR, apiFetch, passwordFor } from "../api.mjs";
 import { OTP, PRODUCT_NAME, customerPhone } from "../state.mjs";
 
 const nextPhone = (n) => `10000${String((Number(customerPhone().slice(5)) + n) % 100000).padStart(5, "0")}`;
@@ -15,22 +15,54 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 } });
   test.beforeEach(({ page }) => autoPickRegion(page, REGION_NAME));
 
-  test("a new customer skips the details, and must give a name to place the order", async ({ page }) => {
+  // Opens the seeded product, taps Buy Now, and signs up without giving a name
+  const buyAndSkip = async (page, phone) => {
     await page.goto(`/search?q=${encodeURIComponent(PRODUCT_NAME)}`);
     await page.getByRole("link").filter({ hasText: PRODUCT_NAME }).first().click();
     await page.getByRole("button", { name: "Buy Now" }).click();
     await expect(sheet(page)).toBeVisible();
     await expect(page).toHaveURL(/\/product\//); // the product is still there behind the sheet
-    await logIn(page, nextPhone(1));
+    await logIn(page, phone);
     await page.getByRole("button", { name: "Skip for now" }).click();
-
     await expect(page).toHaveURL(/\/checkout/);
     await expect(sheet(page)).toHaveCount(0);
-    await expect(page.getByPlaceholder("e.g. Ramesh Kumar")).toHaveValue(""); // never "Customer 1234"
-    await page.getByPlaceholder(/Plot No\. 45/).fill("12 Ghat Road, Assi");
+  };
+  const checkoutPath = (r) => new URL(r.url()).pathname === "/api/v1/orders/checkout";
+  const placeOrder = (page) => page.getByRole("button", { name: "Place Order (Cash on Delivery)" });
+
+  test("a new customer skips the details; the order then asks for the name in the address form", async ({ page }) => {
+    await buyAndSkip(page, nextPhone(1));
+    const name = page.getByLabel("Full name");
+    await expect(name).toHaveValue(""); // never "Customer 1234"
+    await page.getByLabel("Site address").fill("12 Ghat Road, Assi");
+    await page.getByLabel("Pincode").fill("221005");
     let sent = 0;
-    page.on("request", (r) => new URL(r.url()).pathname === "/api/v1/orders/checkout" && sent++);
-    await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
+    page.on("request", (r) => checkoutPath(r) && sent++);
+    await placeOrder(page).click();
+    await expect(page.getByText("Please enter your full name.")).toBeVisible();
+    await expect(name).toBeFocused();
+    expect(sent).toBe(0);
+
+    await name.fill("Asha Devi");
+    const placed = page.waitForResponse(checkoutPath);
+    await placeOrder(page).click();
+    const response = await placed;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON().address).toMatchObject({ fullName: "Asha Devi", pincode: "221005" });
+    await expect(page.getByText("Order placed", { exact: true })).toBeVisible();
+    expect(sent).toBe(1);
+  });
+
+  test("an address saved without a name: the name is asked for before the order goes out", async ({ page }) => {
+    await buyAndSkip(page, nextPhone(5));
+    const token = await page.evaluate(() => localStorage.getItem("buildcity_token"));
+    const address = { phone: nextPhone(5), street: "Plot 8, Nagwa", city: REGION_NAME, pincode: "221005" };
+    expect((await apiFetch("/api/v1/addresses", { method: "POST", token, body: address })).ok).toBe(true);
+    await page.reload();
+    await expect(page.locator('input[name="address"]:checked')).toHaveCount(1);
+    let sent = 0;
+    page.on("request", (r) => checkoutPath(r) && sent++);
+    await placeOrder(page).click();
 
     const details = page.getByRole("dialog", { name: "One last detail" });
     await expect(details).toBeVisible();
@@ -41,9 +73,9 @@ test.describe("on a phone", () => {
     await expect(details).toHaveCount(0);
     expect(sent).toBe(0);
 
-    await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
+    await placeOrder(page).click();
     await details.getByPlaceholder("e.g. Ramesh Kumar").fill("Asha Devi");
-    const placed = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/orders/checkout");
+    const placed = page.waitForResponse(checkoutPath);
     await details.getByRole("button", { name: "Save and place order" }).click();
     const response = await placed;
     expect(response.status()).toBe(201);

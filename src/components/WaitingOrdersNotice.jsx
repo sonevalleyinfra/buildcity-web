@@ -1,17 +1,11 @@
-import { useEffect, useState } from "react";
 import { AlertIcon, ChevronRightIcon } from "./ui/Icons";
 import { formatOrderNumber } from "../utils/formatId";
 import { WAITING_MINUTES, waitingOrders } from "../utils/orderActions";
+import useNow from "../utils/useNow";
 
 // DR and admin: orders no shop has accepted yet. The count goes up by itself while the page is open.
 export default function WaitingOrdersNotice({ orders, onOpen }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const waiting = waitingOrders(orders, now);
+  const waiting = waitingOrders(orders, useNow());
   if (waiting.length === 0) return null;
   const shown = waiting.slice(0, 3).map((o) => {
     const shop = o.items?.find((it) => it.vendorName || it.vendor?.shopName);

@@ -81,7 +81,7 @@ async function schemaTests() {
 
   // ---- Checkout
   const stock = async (l) => (await prisma.vendorProduct.findUnique({ where: { id: l.body.id } })).stockQty;
-  const buy = (items, extra = {}) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, ...extra } });
+  const buy = (items, extra = {}) => req("POST", "/orders/checkout", { token: customer, body: { items, regionId: ids.reg, address: { street: "12 Test Road", pincode: "221005" }, ...extra } });
   const kg = (mm, quantity, extra = {}) => ({ id: kgL.body.id, sizeMm: mm, quantity, ...extra });
   const bars = (quantity) => ({ id: barL.body.id, sizeMm: 12, quantity });
   const cement = (quantity) => ({ id: ids.la, quantity });

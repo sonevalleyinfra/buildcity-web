@@ -20,18 +20,24 @@ const {
   partnerOtpLimiter,
   partnerOtpIpLimiter,
   partnerLoginLimiter,
+  partnerLoginIpLimiter,
   reviewLimiter,
+  checkoutLimiter,
+  MAX_WAITING_ORDERS,
   smsCap,
 } = require("./limits");
+const { fewAtOnce } = require("./fewAtOnce");
+const { ASSISTANT_PATH, createAssistant } = require("./assistant");
 const { createCatalogCache } = require("./catalogCache");
 const { createHealthCheck } = require("./health");
 const { createSessionGuard, isCurrent } = require("./sessions");
 const { ReviewError, saveReview } = require("./reviews");
-const { realName, nameError } = require("./customerName");
+const { realName, nameError, emailError } = require("./customerName");
 const { WalletAdjustError, adjustWallet, readWalletBalance } = require("./walletAdjust");
 const {
   OTP_TTL_MS,
   OTP_GENERIC_ERROR,
+  STAFF_NUMBER_ERROR,
   ALLOWED_OTP_TYPES,
   normalizePhone,
   isValidPhoneInput,
@@ -82,10 +88,12 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
-const { cheapestTin, findTin, offeredTins, readPaintRates, tinLabel, tinLitres, tinName, validatePaintRates } = require("./paintPricing");
+const { cheapestTin, offeredTins, readPaintRates, tinLabel, tinLitres, validatePaintRates } = require("./paintPricing");
+const { paintLine } = require("./paintOrder");
+const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
-const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
+const { ORDER_STATUSES, RETURN_REFUND_TEXT, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
 const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
 const { noticeStatusChange, noticeReturn } = require("./orderNotices");
 const { orderLabel, nextOrderNumbers, ensureOrderNumbers } = require("./orderNumber");
@@ -102,6 +110,7 @@ try {
   const { setPrismaClient } = require("./pushService");
   setPrismaClient(prisma);
 } catch {}
+const assistant = createAssistant();
 const sessions = createSessionGuard(prisma);
 setSessionCheck(sessions.check);
 const PORT = process.env.PORT || 5000;
@@ -130,6 +139,8 @@ app.use(
       : {}
   )
 );
+// A photo of a list is larger than anything else that is sent as JSON
+app.use(ASSISTANT_PATH, express.json({ limit: "1mb" }));
 app.use(express.json());
 app.use(createRepeatGuard());
 
@@ -350,14 +361,17 @@ const CACHE_NEUTRAL_PREFIXES = [
   "/api/v1/reviews",
   "/api/v1/users",
   "/api/v1/vendor/fcm-token",
+  ASSISTANT_PATH,
 ];
 app.use((req, res, next) => {
   if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    // Read now: a mounted router shortens req.path while it answers
+    const { path } = req;
     res.on("finish", () => {
       if (res.statusCode >= 400 || !req.auth) return;
       // An admin or DR may just have changed a staff account (password, status, role)
       if (["ADMIN", "DR"].includes(req.auth.role)) sessions.clear();
-      if (!CACHE_NEUTRAL_PREFIXES.some((p) => req.path.startsWith(p))) invalidateCache();
+      if (!CACHE_NEUTRAL_PREFIXES.some((p) => path.startsWith(p))) invalidateCache();
     });
   }
   next();
@@ -506,6 +520,7 @@ async function buildPublicCatalog() {
             id: true,
             shopName: true,
             status: true,
+            colorantRates: true,
             regionId: true,
             region: true,
           },
@@ -529,6 +544,7 @@ async function buildPublicCatalog() {
     masterProducts,
     banners: dbBanners.length > 0 ? dbBanners : bannersList,
     marts,
+    assistant: assistant.isOn,
   };
 }
 const publicCatalog = createCatalogCache({ build: buildPublicCatalog, ttlMs: () => 15 * 60 * 1000 });
@@ -546,8 +562,11 @@ app.get("/api/v1/public-catalog", async (req, res) => {
   }
 });
 
+// The listings of a deleted shop stay in the database for its past orders; nobody works with them any more
+const OF_A_KEPT_SHOP = { vendor: { disabledAt: null } };
 // A listing belongs to a district through its shop or its own region
 const listingsInRegionsWhere = (regionIds) => ({
+  ...OF_A_KEPT_SHOP,
   OR: [{ vendor: { regionId: { in: regionIds } } }, { regionId: { in: regionIds } }],
 });
 
@@ -601,23 +620,25 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
 
     // DRs see only their own DR record; vendors see none
     const drsWhere = role === "DR" ? drSelfWhere(req.auth) : undefined;
+    // A list that can't be read fails the sync: an empty one would look like "no products". The dashboard keeps what it
+    // has and asks again. Only the orders and totals, which it also loads by themselves, may be missing.
     const fetchPromises = [
       isVendor || (role === "DR" && !drsWhere) ? Promise.resolve([]) : prisma.dR.findMany({
         where: drsWhere ? { AND: [drsWhere, { disabledAt: null }] } : { disabledAt: null },
         include: { region: true, user: { select: { id: true, name: true, phone: true, email: true, role: true } } },
         orderBy: { joinedOn: "desc" },
-      }).then(list => list.map(d => { const { password, ...safe } = d; return safe; })).catch(() => []),
+      }).then((list) => list.map(({ password, ...safe }) => safe)),
       prisma.vendor.findMany({
         where: { ...(isVendor ? { id: ownVendor.id } : drRegionIds ? { regionId: { in: drRegionIds } } : {}), disabledAt: null },
         include: { region: true, user: { select: { id: true, name: true, phone: true, email: true, role: true } } },
         orderBy: { joinedOn: "desc" },
-      }).then(list => list.map(v => { const { password, ...safe } = v; return safe; })).catch(() => []),
-      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }).catch(() => []),
-      prisma.category.findMany({ include: { subCategories: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }).catch(() => []),
-      prisma.region.findMany({ orderBy: { name: "asc" } }).catch(() => []),
+      }).then((list) => list.map(({ password, ...safe }) => safe)),
+      prisma.productMaster.findMany({ include: { category: true, subCategory: true }, orderBy: { createdAt: "desc" } }),
+      prisma.category.findMany({ include: { subCategories: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }),
+      prisma.region.findMany({ orderBy: { name: "asc" } }),
       // Orders: newest page plus every still-open order; older ones load via GET /orders?cursor=
       // Vendors and DRs skip this: their dashboards load orders and totals themselves
-      // (/orders/vendor/:id, /orders?regionId=, /orders/summary), so computing them here too
+      // (/orders/vendor/:id, /orders, /orders/summary), so computing them here too
       // only slowed down the sync right after login.
       skipsSyncOrders ? Promise.resolve({ orders: [], nextCursor: null, hasMore: false }) : listOrders(
         { query: { limit: String(SYNC_ORDERS_PAGE_SIZE), includeOpen: "1" } },
@@ -639,13 +660,14 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       prisma.vendorProduct.findMany({
         where: isVendor
           ? { vendorId: ownVendor.id }
-          : drRegionIds ? listingsInRegionsWhere(drRegionIds) : undefined,
+          : drRegionIds ? listingsInRegionsWhere(drRegionIds) : OF_A_KEPT_SHOP,
         include: {
           vendor: {
             select: {
               id: true,
               shopName: true,
               status: true,
+              colorantRates: true,
               regionId: true,
               region: true,
             },
@@ -653,11 +675,11 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
           masterProduct: true,
         },
         orderBy: { submittedOn: "desc" },
-      }).catch(() => []),
+      }),
       // Coupons and banners are unused on the vendor and DR dashboards
-      skipsSyncOrders ? Promise.resolve([]) : prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }).catch(() => []),
-      skipsSyncOrders ? Promise.resolve([]) : prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }).catch(() => []),
-      listMarts(prisma).catch(() => []),
+      skipsSyncOrders ? Promise.resolve([]) : prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }),
+      skipsSyncOrders ? Promise.resolve([]) : prisma.banner.findMany({ orderBy: { displayOrder: "asc" } }),
+      listMarts(prisma),
     ];
 
     fetchPromises.push(
@@ -706,6 +728,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
       usersPage: usersPage ? { nextCursor: usersPage.nextCursor, hasMore: usersPage.hasMore, total: usersTotal, customers: customersTotal, withAddress, withOrders } : null,
       banners: skipsSyncOrders ? [] : dbBanners && dbBanners.length > 0 ? dbBanners : bannersList,
       marts,
+      assistant: assistant.isOn,
     };
 
     setCached(cacheKey, data, CLOUD_SYNC_CACHE_TTL_MS);
@@ -716,8 +739,10 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
   }
 });
 
+const checkPassword = fewAtOnce({ atOnce: 2, waiting: 40 });
+
 // Password Login Endpoint — Phone & Password Login for Admin, DR, and Vendor Partners
-app.post("/api/v1/auth/vendor/login", partnerLoginLimiter, async (req, res) => {
+app.post("/api/v1/auth/vendor/login", partnerLoginIpLimiter, partnerLoginLimiter, async (req, res) => {
   try {
     const { phone, password, fcmToken } = req.body;
     if (!phone || !password) {
@@ -755,7 +780,8 @@ app.post("/api/v1/auth/vendor/login", partnerLoginLimiter, async (req, res) => {
 
     // One generic 401 for every failure: unknown phone, wrong password, disabled/deleted/suspended accounts.
     // Only the right password learns that the shop is waiting for approval.
-    const decision = await decidePartnerLogin({ phone10, password: cleanPassword, user, dr, vendor }, (p, h) => bcrypt.compare(p, h));
+    const { busy, value: decision } = await checkPassword(() => decidePartnerLogin({ phone10, password: cleanPassword, user, dr, vendor }, (p, h) => bcrypt.compare(p, h)));
+    if (busy) return res.status(503).json({ error: "Many people are signing in right now. Please try again in a moment." });
     if (decision.pending) {
       return res.status(403).json({ error: "Your BuildCity Partner application is waiting for approval. You can sign in once our team approves it.", code: "PENDING_APPROVAL" });
     }
@@ -928,8 +954,9 @@ app.post("/api/v1/banners", requireAuth, requireRole("ADMIN"), async (req, res) 
     const cleanOrder = Number(displayOrder) || (await prisma.banner.count()) + 1;
     const created = await prisma.banner.create({
       data: {
-        tag: tag ? tag.trim() : "BUILD YOUR DREAM SPACE",
-        title: title ? title.trim() : "Quality Products. Best Prices.",
+        // Shown over the picture only when the admin wrote something
+        tag: String(tag ?? "").trim(),
+        title: String(title ?? "").trim(),
         imageUrl: imageUrl.trim(),
         targetUrl: targetUrl ? targetUrl.trim() : "/categories",
         isActive: isActive !== false,
@@ -1469,6 +1496,7 @@ app.get("/api/v1/wallet", requireAuth, async (req, res) => {
         cashbackType: settings.cashbackType,
         cashbackValue: settings.cashbackValue,
         minOrderForCashback: settings.minOrderForCashback,
+        maxCashbackCap: settings.maxCashbackCap,
         referralRewardType: settings.referralRewardType,
         referrerReward: settings.referrerReward,
         maxReferralRewardCap: settings.maxReferralRewardCap,
@@ -1501,7 +1529,7 @@ app.post("/api/v1/wallet/validate-code", async (req, res) => {
     const clean = String(code).trim().toUpperCase();
     const referrer = await prisma.user.findFirst({
       where: { referralCode: clean },
-      select: { id: true, name: true, phone: true },
+      select: { id: true },
     }).catch(() => null);
 
     if (!referrer) {
@@ -1513,7 +1541,8 @@ app.post("/api/v1/wallet/validate-code", async (req, res) => {
     res.json({
       valid: true,
       code: clean,
-      referrerName: referrer.name || "BuildCity Member",
+      // Never the customer's name: anybody can ask this. Older apps show the text.
+      referrerName: "BuildCity Member",
       rewardAmount: settings.refereeReward,
     });
   } catch (err) {
@@ -1572,7 +1601,7 @@ app.post("/api/v1/auth/otp/request", otpRequestIpLimiter, otpRequestLimiter, asy
       return res.status(plan.status).json(plan.body);
     }
 
-    if (!smsCap.take()) {
+    if (!smsCap.take({ isNew: !existingUser })) {
       return res.status(503).json({ error: "We can't send OTPs right now. Please try again after some time." });
     }
 
@@ -1604,6 +1633,8 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
   const phone10 = normalizePhone(phone);
   if (phone10.length !== 10) return res.status(400).json({ error: "Phone and OTP required" });
   const code = String(otp).trim();
+  // Older apps send the name along. One that can't be used is left out: the customer is asked for it afterwards.
+  const newName = nameError(name) ? "" : realName(name);
 
   try {
     const row = await checkOtp(prisma, phone10, code);
@@ -1624,18 +1655,13 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
 
     // Block Staff accounts if found
     if (user && ["ADMIN", "DR", "VENDOR"].includes(user.role)) {
-      return res.status(403).json({
-        error: "Vendor, DR, and Admin accounts cannot log in using Mobile OTP. Please click 'Partner Login (Password)' at the bottom.",
-        isStaffBlocked: true,
-      });
+      return res.status(403).json({ error: STAFF_NUMBER_ERROR, isStaffBlocked: true });
     }
 
     if (user) {
       // If customer provided a new/updated name during registration, save it
       const updates = {};
-      if (name && name.trim().length >= 2 && user.name !== name.trim()) {
-        updates.name = name.trim();
-      }
+      if (newName && user.name !== newName) updates.name = newName;
       if (req.body.preferredRegionId && !user.preferredRegionId) {
         updates.preferredRegionId = req.body.preferredRegionId;
         updates.preferredRegionName = req.body.preferredRegionName || "Varanasi";
@@ -1651,7 +1677,7 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
       }
     } else {
       // Create new user in DB with exact Name, preferred region, and referral code
-      const customerName = name && name.trim().length >= 2 ? name.trim() : `Customer ${phone10.slice(-4)}`;
+      const customerName = newName || `Customer ${phone10.slice(-4)}`;
       const myRefCode = await generateUniqueReferralCode();
 
       // Check if a valid referral code was passed during signup
@@ -1664,7 +1690,7 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
         }).catch(() => null);
         if (referrerUser && referrerUser.id) {
           referrerId = referrerUser.id;
-          console.log(`🤝 Linked new customer (${phone10}) to referrer ${referrerId}`);
+          console.log(`🤝 Linked a new customer to referrer ${referrerId}`);
         }
       }
 
@@ -1687,7 +1713,7 @@ app.post("/api/v1/auth/otp/verify", otpVerifyLimiter, async (req, res) => {
     return res.json({
       success: true,
       token,
-      user,
+      user: stripPasswords(user),
     });
   } catch (err) {
     sendServerError(res, err, "OTP verify");
@@ -1734,7 +1760,7 @@ app.get("/api/v1/users/me", requireAuth, async (req, res) => {
       if (!dr) return res.status(401).json(SESSION_EXPIRED_BODY);
 
       if (dr || user) {
-        const safeDr = dr ? (({ password, ...rest }) => rest)(dr) : null;
+        const safeDr = stripPasswords(dr);
         const baseUser = user || dr?.user || {};
         const { password: _dp, ...safeUser } = baseUser;
         const drPayload = {
@@ -1773,7 +1799,7 @@ app.get("/api/v1/users/me", requireAuth, async (req, res) => {
       if (!vendor) return res.status(401).json(SESSION_EXPIRED_BODY);
 
       if (vendor || user) {
-        const safeVendor = vendor ? (({ password, ...rest }) => rest)(vendor) : null;
+        const safeVendor = stripPasswords(vendor);
         const baseUser = user || vendor?.user || {};
         const { password: _vp, ...safeUser } = baseUser;
         const vendorPayload = {
@@ -1886,7 +1912,9 @@ app.get("/api/v1/users/by-phone/:phone", requireAuth, requireSelfOrAdmin((req) =
 // Update Profile (Name, Email, Preferred Region) in Supabase PostgreSQL
 app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
   try {
-    const { name, email, preferredRegionId, preferredRegionName } = req.body;
+    const { name, email, preferredRegionId, preferredRegionName } = req.body || {};
+    const problem = (name !== undefined && nameError(name)) || (email !== undefined && emailError(email));
+    if (problem) return res.status(400).json({ error: problem });
 
     // Always act on the authenticated account (never on a phone number from the request body)
     let user = await prisma.user.findUnique({ where: { id: req.auth.userId } });
@@ -1899,8 +1927,8 @@ app.put("/api/v1/users/profile", requireAuth, async (req, res) => {
       user = await prisma.user.update({
         where: { id: user.id },
         data: {
-          name: name !== undefined ? name : user.name,
-          email: email !== undefined ? email : user.email,
+          name: name !== undefined ? realName(name) : user.name,
+          email: email !== undefined ? String(email || "").trim() || null : user.email,
           ...(preferredRegionId ? { preferredRegionId } : {}),
           ...(preferredRegionName ? { preferredRegionName } : {}),
         },
@@ -1949,12 +1977,26 @@ app.post("/api/v1/users/onboarding", requireAuth, requireRole("CUSTOMER"), async
   }
 });
 
-// Supports ?limit=&cursor= (paginated envelope); without them returns the capped legacy array
+// People whose name, number or referral code contains what the admin typed; a number may have spaces or +91 in it
+function userMatching(typed) {
+  const text = typeof typed === "string" ? typed.trim().slice(0, 60) : "";
+  if (!text) return {};
+  const digits = text.replace(/\D/g, "").slice(-10);
+  return {
+    OR: [
+      { name: { contains: text, mode: "insensitive" } },
+      { referralCode: { contains: text, mode: "insensitive" } },
+      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+    ],
+  };
+}
+
+// Supports ?limit=&cursor= (paginated envelope), ?search= and ?role=CUSTOMER; without a limit it returns the capped legacy array
 app.get("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const page = getPageParams(req);
     const args = {
-      where: NOT_DELETED_USER,
+      where: { ...NOT_DELETED_USER, ...(req.query.role === "CUSTOMER" ? { role: "CUSTOMER" } : {}), ...userMatching(req.query.search) },
       include: {
         addresses: { where: { archivedAt: null }, orderBy: { createdAt: "desc" } },
         _count: { select: { orders: true } },
@@ -1963,6 +2005,8 @@ app.get("/api/v1/users", requireAuth, requireRole("ADMIN"), async (req, res) => 
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
+            orderNumber: true,
+            createdAt: true,
             totalAmount: true,
             status: true,
             address: true,
@@ -2267,7 +2311,7 @@ app.post("/api/v1/vendors", requireAuth, requireRole("ADMIN", "DR"), async (req,
     if (!pw.ok) return res.status(400).json({ error: pw.error, code: "WEAK_PASSWORD" });
     const st = parseStaffStatus(status, VENDOR_STATUSES);
     if (st.error) return res.status(400).json(st.error);
-    const reqRegName = regionName || districtName || "Mirzapur";
+    const reqRegName = regionName || districtName || "Varanasi";
 
     // 1. Try finding region by regionId UUID if valid
     let validRegion = null;
@@ -2308,7 +2352,7 @@ app.post("/api/v1/vendors", requireAuth, requireRole("ADMIN", "DR"), async (req,
       return res.status(400).json({ error: "Could not locate or create a valid Region in DB" });
     }
 
-    const plan = await planStaffAccount(prisma, { model: "vendor", phone10, confirmConvert: req.body.confirmConvert, label: "vendor" });
+    const plan = await planStaffAccount(prisma, { model: "vendor", phone10, confirmConvert: req.body.confirmConvert, label: "vendor", mayConvert: req.auth.role === "ADMIN" });
     if (plan.error) return res.status(409).json(plan.error);
 
     const cleanShopName = shopName.trim();
@@ -2571,7 +2615,8 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
       return vendor;
     });
 
-    console.log(`✅ New Partner Registration Request: ${newVendor.shopName} (${newVendor.phone}, Region: ${validRegion.name})`);
+    invalidateCache("cloud_sync_"); // the one change to the staff lists made by someone who isn't signed in
+    console.log(`✅ New Partner Registration Request: ${newVendor.shopName} (${newVendor.id}, Region: ${validRegion.name})`);
     return res.status(201).json({
       success: true,
       message: "Application submitted successfully! Your account will be activated once approved by BuildCity Admin.",
@@ -2625,7 +2670,7 @@ app.post("/api/v1/auth/vendor/forgot-password", partnerOtpIpLimiter, partnerOtpL
     });
 
     sessions.clear();
-    console.log(`🔐 Password successfully reset via OTP for mobile: ${phone10}`);
+    console.log(`🔐 Password reset with an OTP for user ${user.id}`);
     return res.json({ success: true, message: "Password reset successful! You can now log in with your new password." });
   } catch (err) {
     sendStaffError(res, err, "Reset Password");
@@ -2901,7 +2946,7 @@ app.get("/api/v1/vendor/listings", optionalAuth, async (req, res) => {
     const onSale = { approvalStatus: "APPROVED", isActive: true, vendor: { status: { not: "SUSPENDED" }, disabledAt: null } };
     let where = onSale;
     if (drRegionIds) where = listingsInRegionsWhere(drRegionIds);
-    else if (["ADMIN", "DR"].includes(req.auth?.role)) where = undefined;
+    else if (["ADMIN", "DR"].includes(req.auth?.role)) where = OF_A_KEPT_SHOP;
     else if (req.auth?.role === "VENDOR") {
       const own = await resolveOwnVendor(req);
       if (own) where = { OR: [{ vendorId: own.id }, onSale] };
@@ -3004,7 +3049,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
       else if (regionId === "r1" || regionId.toLowerCase().includes("varanasi")) targetRegName = "Varanasi";
     }
 
-    if (!targetRegName) targetRegName = "Mirzapur";
+    if (!targetRegName) targetRegName = "Varanasi";
 
     // Find matching region in DB (by UUID or name); vendor and DR listings always live in the shop's own district
     let matchedRegion = req.auth.role === "ADMIN" ? null : vendor.region;
@@ -3061,7 +3106,8 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     if (!(listingPrice > 0) || !Number.isInteger(listingStock) || listingStock < 0) {
       return res.status(400).json({ error: "Invalid price or stock quantity" });
     }
-    const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || Math.max(listingPrice, Math.round(listingPrice * 1.2));
+    // Without an MRP customers see no discount
+    const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || listingPrice;
     if (!tmtListing && !paintListing) {
       const sentPacks = req.body.customPacks ?? req.body.custom_packs;
       const customPacks = Array.isArray(sentPacks) ? { packs: sentPacks, mmRates: req.body.mmRates } : sentPacks;
@@ -3257,6 +3303,21 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
     res.status(404).json({ error: "Vendor product listing not found" });
   } catch (err) {
     sendServerError(res, err, "Patch listing");
+  }
+});
+
+// What a shop asks for a litre more in a light, medium and dark colour; all three empty: it mixes no colours (docs/rules.md 8.5).
+// A shop only ever sets its own, whatever it sends; the admin names the shop.
+app.put("/api/v1/vendor/colorant-rates", requireAuth, requireRole("VENDOR", "ADMIN"), async (req, res) => {
+  try {
+    const vendor = req.auth.role === "VENDOR" ? await resolveOwnVendor(req) : await findVendorByExactId(req.body?.vendorId);
+    if (!vendor) return res.status(404).json({ error: "Vendor not found" });
+    const { value, error, field } = await saveColorantRates(prisma, vendor.id, req.body);
+    if (error) return res.status(400).json({ error, field });
+    invalidateCache();
+    res.json({ colorantRates: value });
+  } catch (err) {
+    sendServerError(res, err, "Save colorant rates");
   }
 });
 
@@ -4334,7 +4395,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
         }
 
         const unitPrice = Number(orderItem.priceAtPurchase || 0);
-        const lineTotal = returnQty * unitPrice;
+        const lineTotal = roundPaise(returnQty * unitPrice); // 3 × 310.55 would be kept as 931.6500000000001
         totalReturnItemsValue += lineTotal;
 
         validatedReturnItems.push({
@@ -4485,7 +4546,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
             amount: walletToCredit,
             type: "ADMIN_ADJUST",
             orderId: order.id,
-            description: `Return Wallet Refund for Order ${orderLabel(order)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
+            description: `${RETURN_REFUND_TEXT} for Order ${orderLabel(order)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
           },
         });
       }
@@ -4596,8 +4657,8 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Authenticated user not found", invalidSession: true });
     }
 
-    const regName = city || "Mirzapur";
-    const streetClean = (street || "Main Delivery Address").trim();
+    const regName = String(city || "Varanasi");
+    const streetClean = String(street ?? "").trim();
     const existingAddr = await prisma.address.findFirst({
       where: {
         userId: targetUser.id,
@@ -4608,10 +4669,10 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
       include: { region: true },
     }).catch(() => null);
 
-    const badAddress = addressError(
-      { phone: phone || undefined, pincode: pincode || undefined, street: street ? streetClean : undefined },
-      existingAddr ? { ...existingAddr, street: streetClean } : {}
-    );
+    // The same place saved again may leave out what is already known; a new one needs all of it
+    const badAddress = existingAddr
+      ? addressError({ fullName, phone: phone || undefined, pincode: pincode || undefined }, existingAddr)
+      : addressError({ fullName, phone: phone || undefined, pincode: pincode ?? "", street: streetClean, city: regName, state });
     if (badAddress) return res.status(400).json({ error: badAddress });
 
     // Auto-update customer profile name in DB if name was previously default or placeholder
@@ -4682,13 +4743,13 @@ app.post("/api/v1/addresses", requireAuth, async (req, res) => {
         street: streetClean,
         city: regName,
         state: state || "Uttar Pradesh",
-        pincode: pincode || "221001",
+        pincode: String(pincode).trim(),
         isDefault: shouldBeDefault,
       },
       include: { region: true },
     });
 
-    console.log("✓ Address successfully saved into Supabase public.addresses table:", newAddress.id, newAddress.street);
+    console.log("✓ Address saved:", newAddress.id);
     res.status(201).json(newAddress);
   } catch (err) {
     console.error("POST /api/v1/addresses error:", err.message);
@@ -4767,7 +4828,7 @@ async function findOrdersByKey(idempotencyKey) {
   return withVendorNames(orders.sort((a, b) => a.idempotencyKey.length - b.idempotencyKey.length || (a.idempotencyKey < b.idempotencyKey ? -1 : 1)));
 }
 
-app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
+app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checkoutLimiter, async (req, res) => {
   let targetCustomerId = null;
   try {
     // Prices, coupon discount and delivery fee are always computed here; amounts sent by the client are ignored
@@ -4779,6 +4840,10 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (items.length > 100) {
       return res.status(400).json({ error: "Too many items in one order." });
     }
+    // The key is also searched for, so it may hold nothing that means something in a search
+    if (idempotencyKey && !/^[\w-]{1,100}$/.test(String(idempotencyKey))) {
+      return res.status(400).json({ error: "This order could not be read. Please open your cart and order again." });
+    }
 
     // 1. The order always belongs to the authenticated account (never a customerId from the body)
     // No .catch on the reads below: a database error must be a 5xx the customer can retry, never a logout or a changed order
@@ -4786,7 +4851,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     if (!targetUser && req.auth.phone) {
       targetUser = await prisma.user.findUnique({ where: { phone: req.auth.phone } });
     }
-    if (!targetUser || !isActiveStatus(targetUser.status)) {
+    if (!targetUser || !isActiveStatus(targetUser.status) || targetUser.role !== "CUSTOMER") {
       return res.status(401).json({ error: "Session expired. Please log in again.", invalidSession: true });
     }
     targetCustomerId = targetUser.id;
@@ -4804,6 +4869,11 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     const orderName = realName(sentAddress.fullName) || realName(sentAddress.name) || realName(targetUser.name);
     if (!orderName) {
       return res.status(400).json({ error: "Please add your name to place this order.", code: "DETAILS_REQUIRED" });
+    }
+
+    const waiting = await prisma.order.count({ where: { customerId: targetCustomerId, status: "PENDING" } });
+    if (waiting >= MAX_WAITING_ORDERS) {
+      return res.status(429).json({ error: `The shops haven't accepted ${waiting} of your orders yet. Please wait for them, or call or WhatsApp us to order more.` });
     }
 
     // Region list is near-static; cache briefly (catalog mutations clear it)
@@ -4838,7 +4908,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       },
       include: {
         vendor: {
-          select: { id: true, shopName: true, phone: true, ownerName: true, regionId: true, status: true },
+          select: { id: true, shopName: true, phone: true, ownerName: true, regionId: true, status: true, colorantRates: true },
         },
         masterProduct: { select: { customPacks: true } },
       },
@@ -4916,32 +4986,22 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
         continue;
       }
 
-      const paint = readPaintRates(liveVp.customPacks);
+      const paint = paintLine(liveVp, item, Boolean(packUnits));
+      if (paint?.error) throw new ClientError(paint.error, paint.status);
       if (paint) {
-        if (!item.sizeMl) throw new ClientError(`Please open ${liveVp.name} and choose a tin size before ordering.`);
-        const tin = findTin(paint, item.sizeMl);
-        if (!tin) {
-          throw new ClientError(`${liveVp.name}: that tin size is not available right now. Please remove it from your cart and choose another size.`);
-        }
-        const name = tinName(liveVp.name, tin.ml);
-        if (item.price !== undefined && Math.abs(Number(item.price) - tin.price) > 0.005) {
-          throw new ClientError(`${name} now costs ₹${tin.price.toLocaleString("en-IN")}. Please check the new price in your cart and order again.`, 409);
-        }
-        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + tinLitres(tin.ml, itemQty));
+        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + paint.stock);
         validatedItems.push({
           vendorProductId: liveVp.id,
-          productName: name,
-          priceAtPurchase: tin.price,
+          productName: paint.name,
+          priceAtPurchase: paint.price,
           quantity: itemQty,
-          totalPrice: round2(itemQty * tin.price),
-          sizeMl: tin.ml,
+          totalPrice: round2(itemQty * paint.price),
+          sizeMl: paint.sizeMl,
+          unit: liveVp.unit,
           vendorId: liveVp.vendorId,
           vendor: liveVp.vendor,
         });
         continue;
-      }
-      if (item.sizeMl) {
-        throw new ClientError(`${liveVp.name} is no longer sold by tin size. Please remove it from your cart and add it again.`);
       }
 
       const verifiedPrice = Number(liveVp.price);
@@ -5070,49 +5130,38 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
     // Whole paise, as the cart adds them up: 22.65 x 90 is 2038.50, not 2038.4999
     const materialsSubtotal = round2(validatedItems.reduce((sum, vi) => sum + vi.totalPrice, 0));
 
-    // 4. Address Save / Link Logic
+    // 4. Address: one the customer has saved, or a new one. The driver needs all of it, so nothing is filled in here.
     let addressId = null;
-    if (req.body.address || req.body.districtName || req.body.regionId) {
-      const addrObj = req.body.address || {};
-      const streetStr = String(typeof addrObj === "string" ? addrObj : (addrObj.street || addrObj.line || addrObj.address || "Main Site Delivery Address"));
-      const phoneStr = typeof addrObj === "object" ? (addrObj.phone || targetUser.phone || "") : (targetUser.phone || "");
-      const cityStr = targetRegionName;
+    const street = String(sentAddress.street || sentAddress.line || "").trim();
+    if (reg) {
+      const savedAddress = await prisma.address.findFirst({
+        where: {
+          userId: targetCustomerId,
+          archivedAt: null,
+          street: { equals: street, mode: "insensitive" },
+          city: { equals: targetRegionName, mode: "insensitive" },
+        },
+      });
 
-      if (reg && reg.id) {
-        let existingAddress = await prisma.address.findFirst({
-          where: {
-            userId: targetCustomerId,
-            archivedAt: null,
-            street: { equals: streetStr.trim(), mode: "insensitive" },
-            city: { equals: cityStr.trim(), mode: "insensitive" },
-          },
-        });
-
-        if (existingAddress) {
-          addressId = existingAddress.id;
-          // Saved before the customer gave a name; orders already placed keep the old details
-          if (!realName(existingAddress.fullName)) await editAddress(prisma, existingAddress, { fullName: orderName });
-        } else {
-          const badPhone = addressError({ phone: phoneStr || undefined });
-          if (badPhone) throw new ClientError(badPhone);
-          const createdAddress = await prisma.address.create({
-            data: {
-              userId: targetCustomerId,
-              regionId: reg.id,
-              fullName: orderName,
-              phone: String(phoneStr),
-              street: streetStr,
-              city: cityStr,
-              state: typeof addrObj === "object" ? (addrObj.state || "Uttar Pradesh") : "Uttar Pradesh",
-              pincode: typeof addrObj === "object" ? String(addrObj.pincode || "221001") : "221001",
-              isDefault: false,
-            },
-          });
-          addressId = createdAddress.id;
-        }
+      if (savedAddress) {
+        addressId = savedAddress.id;
+        // Saved before the customer gave a name; orders already placed keep the old details
+        if (!realName(savedAddress.fullName)) await editAddress(prisma, savedAddress, { fullName: orderName });
+      } else {
+        const place = {
+          fullName: orderName,
+          phone: String(sentAddress.phone || targetUser.phone || ""),
+          street,
+          city: targetRegionName,
+          state: String(sentAddress.state || "Uttar Pradesh"),
+          pincode: String(sentAddress.pincode ?? "").trim(),
+        };
+        const badAddress = addressError(place);
+        if (badAddress) throw new ClientError(badAddress);
+        addressId = (await prisma.address.create({ data: { ...place, userId: targetCustomerId, regionId: reg.id, isDefault: false } })).id;
       }
-      if (!addressId) throw new ClientError("Your delivery address could not be saved. Please try again.", 503);
     }
+    if (!addressId) throw new ClientError("Your delivery address could not be saved. Please try again.", 503);
 
     // Delivery fee: the district's base charge, same rule as the checkout screen (req.body.deliveryFee is ignored)
     let calculatedDeliveryFee = districtFee(reg);
@@ -5309,7 +5358,7 @@ app.post("/api/v1/orders/checkout", requireAuth, async (req, res) => {
       },
       address: {
         id: addressId,
-        street: req.body.address?.street || "Main Site Delivery Address",
+        street,
         city: targetRegionName,
         region: reg,
       },
@@ -5635,6 +5684,8 @@ app.delete("/api/v1/notifications/:id", requireAuth, requireRole("ADMIN"), async
   }
 });
 
+app.use(ASSISTANT_PATH, assistant.routes({ prisma, publicCatalog, walletSettings: getActiveWalletSettings }));
+
 // Unknown API routes return JSON instead of Express's HTML page
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Not found" });
@@ -5674,6 +5725,8 @@ enforceBoot(prisma).then(async () => {
   await ensureAddressSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureMartSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureColorantColumn(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureSubCategoriesAndBackfill(prisma).catch((err) => {
     console.warn("[boot] subcategories backfill skipped:", err?.message || err);

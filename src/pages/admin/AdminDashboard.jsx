@@ -14,7 +14,8 @@ import useNotice from "../../components/ui/useNotice";
 import { useAdmin } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
-import { isTintablePaint, readColorantRates } from "../../utils/colorantRates";
+import { readColorantRates } from "../../utils/colorantRates";
+import { canHaveColour } from "../../utils/paintCart";
 import { countLabel } from "../../utils/priceDisplay";
 import priceDoubts from "../../utils/priceDoubts";
 import useDashboardTab from "../vendor/hooks/useDashboardTab";
@@ -85,7 +86,7 @@ export default function AdminDashboard() {
     closeForm();
   };
 
-  const paintsOf = (shop) => products.filter((p) => p.vendorId === shop.id && isTintablePaint(p));
+  const paintsOf = (shop) => products.filter((p) => p.vendorId === shop.id && canHaveColour(p));
   const saveColours = async (rates) => {
     await saveColorantRates(form.colours.id, rates);
     say(`Saved. ${rates.dark ? `Customers can choose a colour for the paints of ${form.colours.shopName}.` : `Customers get the paints of ${form.colours.shopName} only in white.`}`);

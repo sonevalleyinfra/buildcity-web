@@ -54,7 +54,7 @@ function prices() {
 
   const paint = (id, shopName, colorantRates) => listing(id, { categoryName: "Paints", type: "Emulsion", vendor: { ...shop, shopName, colorantRates } });
   const mixed = { light: 15, medium: 50, dark: 150 };
-  const colours = priceList({ catalogue: catalogue([paint("emulsion", "Shop B", mixed), paint("enamel", "Shop B", mixed), paint("metal primer", "Shop C", mixed), paint("distemper", "Shop D", null)]), regionId: "r1", now }).text.split("\n").filter((t) => /mixed in a colour/.test(t));
+  const colours = priceList({ catalogue: catalogue([paint("emulsion", "Shop B", mixed), paint("enamel", "Shop B", mixed), paint("metal primer", "Shop C", mixed), paint("distemper", "Shop D", null), { ...paint("lustre", "Shop E", mixed), customPacks: [{ qty: 5, price: 900 }] }]), regionId: "r1", now }).text.split("\n").filter((t) => /mixed in a colour/.test(t));
   ok(colours.length === 1 && /^Paints from Shop B .* light ₹15, medium ₹50, dark ₹150\.$/.test(colours[0]), "prices: what a mixed colour costs more, once for each shop that mixes", colours);
 
   const many = Array.from({ length: 300 }, (_, i) => listing(`${i % 2 ? "Paint" : "Cement"} no${i}`, { categoryName: i % 2 ? "Paints" : "Cement", price: String(100 + i) }));

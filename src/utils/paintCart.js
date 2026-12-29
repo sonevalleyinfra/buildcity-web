@@ -27,9 +27,11 @@ export function tinChoices(product) {
   return price > 0 ? [{ ml: parseTinMl(product.unit), price, mrp: Number(product.mrp) || 0, single: true }] : [];
 }
 
+// Customers choose a colour together with the tin. Paint in packs of several tins has no tin picker and is sold as it comes.
+export const canHaveColour = (product) => isTintablePaint(product) && usesTinPicker(product) && tinChoices(product).some((tin) => tin.ml);
+
 // What the shop asks more for this paint in a colour, or null when customers get it only as it comes
-export const colourRates = (product) =>
-  isTintablePaint(product) && tinChoices(product).some((tin) => tin.ml) ? readColorantRates(product.colorantRates) : null;
+export const colourRates = (product) => (canHaveColour(product) ? readColorantRates(product.colorantRates) : null);
 
 // A tin as the shop sells it, in a colour. The mixing is no part of the MRP, so a dark colour can cost more than that.
 export function inColour(tin, shade, rates) {

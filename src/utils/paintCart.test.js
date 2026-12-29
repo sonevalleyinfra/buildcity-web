@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { colourRates, inColour, isPaintItem, livePaintFields, makePaintCartItem, samePaintFrom, shadeOf, tinChoices, tinsInCart, tinsLeft } from "./paintCart.js";
+import { canHaveColour, colourRates, inColour, isPaintItem, livePaintFields, makePaintCartItem, samePaintFrom, shadeOf, tinChoices, tinsInCart, tinsLeft } from "./paintCart.js";
 import { lineLimit, lineProblem } from "./cartProblems.js";
 import { readPaintRates } from "./paintPricing.js";
 import { findShade } from "../data/paintShades.js";
@@ -57,6 +57,8 @@ test("colours only from a shop that says what they cost, and only for paint that
   assert.equal(colourRates({ ...inTins, colorantRates: null }), null);
   assert.equal(colourRates({ ...single, name: "Red Oxide Primer" }), null);
   assert.equal(colourRates({ ...single, unit: "Can" }), null, "without the litres of the tin there is no price");
+  assert.equal(colourRates({ ...single, bulkEnabled: true }), null, "packs of several tins have no colour to choose");
+  assert.ok(canHaveColour({ ...single, colorantRates: null }), "a shop without rates is asked for them");
 });
 
 test("all colours of a paint come out of one stock", () => {

@@ -66,11 +66,11 @@ function rowOf(listing) {
   };
 }
 
-// Shops that mix colours. The prices in the list are for the paint as it comes.
+// Shops that mix colours. The prices in the list are for the paint as it comes, and so is paint in packs of several tins.
 function coloursOf(listings) {
   const shops = new Map();
   for (const l of listings) {
-    const rates = isTintablePaint(l) ? readColorantRates(l.vendor?.colorantRates) : null;
+    const rates = isTintablePaint(l) && packsOf(l).length === 0 ? readColorantRates(l.vendor?.colorantRates) : null;
     if (rates) shops.set(plain(l.vendor.shopName, 60), rates);
   }
   return [...shops].sort(([a], [b]) => a.localeCompare(b)).map(([shop, { light, medium, dark }]) =>

@@ -1,6 +1,6 @@
 import { Doubts, ListingPrice, ProductRowSkeleton, ProductThumb, stockText } from "../../../components/listing/ListingParts";
 import ColorantRatesCard from "../../../components/paint/ColorantRatesCard";
-import { isTintablePaint } from "../../../utils/colorantRates";
+import { canHaveColour } from "../../../utils/paintCart";
 import { countLabel } from "../../../utils/priceDisplay";
 import { cx } from "../ui/format";
 import { BadgeCheckIcon, PackageIcon, PlusIcon, SearchIcon } from "../ui/icons";
@@ -49,7 +49,7 @@ function ProductRow({ product, problem, image, isSwitching, onSwitch, onEdit }) 
 export default function ProductsTab({ view, loading, imageFor, switchingId, onSwitch, onEdit, onAdd, onColours }) {
   const { vendorProducts, shown, problems, categories, filter, setFilter, search, setSearch, hideDisabled, setHideDisabled, hiddenCount } = view;
   const disabledCount = vendorProducts.filter(isDisabled).length;
-  const paints = vendorProducts.filter(isTintablePaint);
+  const paints = vendorProducts.filter(canHaveColour);
   const addButton = (label, props) => <Button onClick={onAdd} {...props}><PlusIcon className="h-4 w-4" strokeWidth={2.25} />{label}</Button>;
 
   return (

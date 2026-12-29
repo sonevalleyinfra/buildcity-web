@@ -10,7 +10,7 @@ const { issueToken, setSessionCheck, requireAuth, optionalAuth, requireRole, req
 const appEnv = require("./appEnv");
 const { enforceBoot, getEnvInfo } = appEnv;
 const outbox = require("./outbox");
-const { createDrRegionResolver, drSelfWhere, DrScopeUnavailableError } = require("./drScope");
+const { canonicalDistrict, createDrRegionResolver, drSelfWhere, DrScopeUnavailableError } = require("./drScope");
 const { ensureSubCategoriesAndBackfill } = require("./subcategories");
 const { checkOtp, consumeOtp, saveOtp } = require("./otpAttempts");
 const {
@@ -91,6 +91,7 @@ const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs"
 const { cheapestTin, offeredTins, readPaintRates, tinLabel, tinLitres, validatePaintRates } = require("./paintPricing");
 const { paintLine } = require("./paintOrder");
 const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
+const staffNotices = require("./staffNotices");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_TEXT, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
@@ -2388,7 +2389,7 @@ app.post("/api/v1/vendors", requireAuth, requireRole("ADMIN", "DR"), async (req,
 // One transaction for a vendor edit: the row, its login, listing visibility on a status change, and the audit trail
 function updateVendorTx(req, vendor, { data, userData = {}, newStatus, passwordReset, include }) {
   const statusChanged = !!newStatus && newStatus !== vendor.status;
-  return prisma.$transaction(async (tx) => {
+  const saved = prisma.$transaction(async (tx) => {
     const updated = await tx.vendor.update({ where: { id: vendor.id }, data, include });
     await updateLinkedStaffUser(tx, vendor.userId, userData, statusChanged, "VENDOR");
 
@@ -2407,6 +2408,8 @@ function updateVendorTx(req, vendor, { data, userData = {}, newStatus, passwordR
     if (statusChanged) await writeAudit(tx, req, "STAFF_STATUS_CHANGE", { ...target, from: vendor.status, to: newStatus });
     return updated;
   });
+  if (vendor.status === "PENDING" && newStatus === "APPROVED") saved.then(staffNotices.noticeShopApproved, () => {});
+  return saved;
 }
 
 // Update Vendor Details & Password Endpoint (Supports PATCH and PUT)
@@ -2548,7 +2551,7 @@ app.delete("/api/v1/vendors/:id", requireAuth, requireRole("ADMIN", "DR"), async
 // Public Partner Self-Registration Endpoint — Naye Dealer / Vendor dwara app se sign up request bhejna
 app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter, async (req, res) => {
   try {
-    const { shopName, ownerName, phone, password, regionId, regionName, districtName, address, otp } = req.body || {};
+    const { shopName, ownerName, phone, password, regionId, regionName, districtName, address, otp, fcmToken } = req.body || {};
 
     if (typeof shopName !== "string" || !shopName.trim()) {
       return res.status(400).json({ error: "Shop / Business name is required." });
@@ -2592,6 +2595,10 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
     const cleanShopName = shopName.trim();
     const cleanOwnerName = typeof ownerName === "string" && ownerName.trim() ? ownerName.trim() : cleanShopName;
     const passwordHash = await bcrypt.hash(pw.value, 10);
+    // A shop of a district that isn't open is kept under one that is; whoever approves it sees where it is
+    const askedFor = String(regionName || districtName || "").trim().slice(0, 40);
+    const isElsewhere = askedFor && canonicalDistrict(askedFor) !== canonicalDistrict(validRegion.name);
+    const about = [address && String(address).trim(), isElsewhere && `${askedFor} (not open yet)`].filter(Boolean).join(", ");
 
     const newVendor = await prisma.$transaction(async (tx) => {
       const userId = await createOrConvertStaffUser(tx, plan.existing, { role: "VENDOR", name: cleanOwnerName, phone10, passwordHash });
@@ -2604,7 +2611,7 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
           password: passwordHash,
           regionId: validRegion.id,
           commissionRate: 10,
-          addedByDr: address ? `Self-Register: ${String(address).trim()}` : "Self-Register",
+          addedByDr: about ? `Self-Register: ${about}` : "Self-Register",
           status: "PENDING", // Super Admin approval required
         },
         include: { region: true, user: true },
@@ -2617,6 +2624,10 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
 
     invalidateCache("cloud_sync_"); // the one change to the staff lists made by someone who isn't signed in
     console.log(`✅ New Partner Registration Request: ${newVendor.shopName} (${newVendor.id}, Region: ${validRegion.name})`);
+    staffNotices.noticeNewShop(prisma, newVendor);
+    // Its phone rings once the shop is approved
+    const signUpDevice = cleanDeviceToken(fcmToken);
+    if (signUpDevice) require("./pushService").saveToken(newVendor.id, signUpDevice, phone10).catch((e) => console.warn("Sign-up device note:", e.message));
     return res.status(201).json({
       success: true,
       message: "Application submitted successfully! Your account will be activated once approved by BuildCity Admin.",
@@ -3172,12 +3183,20 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     }).catch(() => null);
 
     invalidateCache();
+    if (!isAutoApproved) staffNotices.noticeProductWaiting(prisma, vendor);
     res.status(201).json(newListing);
   } catch (err) {
     console.error("Vendor product listing error:", err);
     sendServerError(res, err);
   }
 });
+
+// A listing went to review, or came back from it: the other side is told
+function noticeReview(req, before, after, shop) {
+  if (before.approvalStatus === after.approvalStatus) return;
+  if (req.auth.role === "VENDOR") staffNotices.noticeProductWaiting(prisma, shop);
+  else if (after.approvalStatus !== "PENDING_REVIEW") staffNotices.noticeProductDecided(prisma, after);
+}
 
 // Vendor Update Product Listing (Price & Stock Live Update)
 app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR", "ADMIN"), async (req, res) => {
@@ -3296,6 +3315,7 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
       });
 
       invalidateCache();
+      noticeReview(req, listing, updatedListing, updatedListing.vendor);
       console.log(`✓ Live price update: Vendor listing ${listing.id} price set to ₹${updatedListing.price} in Supabase DB`);
       return res.json(updatedListing);
     }
@@ -3352,6 +3372,7 @@ app.patch("/api/v1/vendor/listings/:id/status", requireAuth, requireRole("ADMIN"
         },
       });
       console.log(`✓ Listing ${listing.id} status updated to ${approvalStatus} (isActive: ${isApproved})`);
+      noticeReview(req, listing, updatedListing);
       invalidateCache();
       return res.json(updatedListing);
     }
@@ -5387,6 +5408,7 @@ app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checko
             orderId: fullOrder.id,
             orderNumber: fullOrder.orderNumber,
           }).catch((e) => console.warn("FCM push send error:", e.message));
+          if (firstItem.vendor) await staffNotices.noticeNewOrder(prisma, fullOrder, firstItem.vendor);
         }
       } catch (pushErr) {
         console.warn("FCM push dispatch note:", pushErr.message);
@@ -5407,6 +5429,12 @@ app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checko
 app.post("/api/v1/vendor/fcm-token", requireAuth, requireRole("VENDOR", "DR", "ADMIN"), async (req, res) => {
   try {
     const token = cleanDeviceToken(req.body?.token);
+    const { saveToken } = require("./pushService");
+    // A rep's or the admin's own phone: it rings for new orders and new shops (staffNotices.js)
+    if (token && req.auth.role !== "VENDOR" && req.body?.vendorId === req.auth.userId) {
+      await saveToken(staffNotices.staffDevice(req.auth.userId), token);
+      return res.json({ success: true, message: "FCM token registered successfully" });
+    }
     let vendor;
     if (req.auth.role === "VENDOR") {
       // A device can only be bound to the logged-in vendor's own shop
@@ -5426,7 +5454,6 @@ app.post("/api/v1/vendor/fcm-token", requireAuth, requireRole("VENDOR", "DR", "A
     if (!token) {
       return res.status(400).json({ error: "vendorId and token are required" });
     }
-    const { saveToken } = require("./pushService");
     await saveToken(vendor.id, token, vendor.phone);
     res.json({ success: true, message: "FCM token registered successfully" });
   } catch (err) {

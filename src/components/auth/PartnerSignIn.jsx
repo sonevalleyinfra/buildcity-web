@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Capacitor } from "@capacitor/core";
 import Button from "../Button";
 import { AuthField, PasswordField, TextButton } from "../ui/AuthForm";
 import useCheckedForm from "../ui/useCheckedForm";
@@ -12,16 +11,6 @@ import FormError from "./FormError";
 import { signInProblems } from "./partnerCheck";
 
 const DASHBOARDS = { admin: "/admin/dashboard", dr: "/dr/dashboard" };
-
-// The phone's address for notifications, sent along so the shop hears of its next order at once
-async function deviceToken() {
-  try {
-    const kept = localStorage.getItem("buildcity_permanent_device_token") || localStorage.getItem("vendor_fcm_token");
-    return kept || (Capacitor.isNativePlatform() ? await getDeviceFcmToken(1500) : null);
-  } catch {
-    return null;
-  }
-}
 
 /** Number and password. The admin's page has no sign-up and no "Forgot password?": neither works for an admin. */
 export default function PartnerSignIn({ admin, phone, onForgot, onSignUp }) {
@@ -44,7 +33,7 @@ export default function PartnerSignIn({ admin, phone, onForgot, onSignUp }) {
     setError(null);
     setIsBusy(true);
     try {
-      const fcmToken = await deviceToken();
+      const fcmToken = await getDeviceFcmToken(1500); // so the shop hears of its next order at once
       const user = await vendorLogin({ phone: good.phone, password: good.password, fcmToken });
       const id = user.vendorInfo?.id || user.vendorId || user.id;
       if (id && fcmToken && user.role === "vendor") markFcmTokenSynced(id, fcmToken);

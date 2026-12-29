@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import Logo from "../../components/Logo";
+import MessagesOff from "../../components/staff/MessagesOff";
 import SyncNotice from "../../components/staff/SyncNotice";
 import { CloseIcon, LogOutIcon, MenuIcon } from "../../components/ui/Icons";
 import useBackCloses from "../../components/ui/useBackCloses";
@@ -107,8 +108,8 @@ function Menu({ tab, onSelect, badges, user, onLogout, onClose }) {
   );
 }
 
-// The admin's frame: a menu on the left on computers, a bar with a menu button on phones and tablets
-export default function AdminShell({ tab, onTabChange, user, onLogout, badges, children }) {
+// The admin's frame: a menu on the left on computers, a bar with a menu button on phones and tablets. messages: from usePhoneMessages.
+export default function AdminShell({ tab, onTabChange, user, onLogout, badges, messages, children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
   const current = ADMIN_ITEMS.find((i) => i.id === tab) || ADMIN_ITEMS[0];
@@ -156,6 +157,7 @@ export default function AdminShell({ tab, onTabChange, user, onLogout, badges, c
 
       <main className="lg:pl-64">
         <div key={tab} className="bc-fade-in mx-auto w-full max-w-7xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+          <MessagesOff {...messages} />
           <SyncNotice />
           {children}
         </div>

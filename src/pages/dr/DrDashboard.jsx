@@ -11,6 +11,7 @@ import ShopList from "../../components/staff/ShopList";
 import { shopStatus } from "../../components/staff/staffCheck";
 import StaffSheet from "../../components/staff/StaffSheet";
 import useConvertQuestion from "../../components/staff/useConvertQuestion";
+import usePhoneMessages from "../../components/staff/usePhoneMessages";
 import useShopActions from "../../components/staff/useShopActions";
 import useNotice from "../../components/ui/useNotice";
 import { useAdmin } from "../../context/AdminContext";
@@ -58,6 +59,11 @@ export default function DrDashboard() {
     setOrderFilter(filter);
     setTab("orders");
   };
+  const messages = usePhoneMessages(user?.id, user?.phone, (next) => {
+    setOrderFilter("OPEN");
+    setListingFilter("ALL"); // those to review come first
+    setTab(next);
+  });
   const saveShop = async (values) => {
     const { shop } = form;
     const data = { shopName: values.shopName, ownerName: values.ownerName, phone: values.phone, password: values.password };
@@ -69,7 +75,7 @@ export default function DrDashboard() {
 
   return (
     <PartnerShell
-      role="District rep" name={name} place={`${district} district`} tab={tab} onTab={setTab}
+      role="District rep" name={name} place={`${district} district`} tab={tab} onTab={setTab} messages={messages}
       tabs={[
         { key: "orders", label: "Orders", icon: OrdersIcon, count: open },
         { key: "listings", label: "Listings", icon: PackageIcon, count: toReview, tone: "amber" },

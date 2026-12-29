@@ -22,6 +22,7 @@ export function paintDraftForMaster(master) {
   return {
     tins,
     stockQty: "",
+    shadeRates: { light: "", medium: "", dark: "" },
     sizes: tins.map((ml) => (ml === base && suggested > 0 ? { ...withMrp(row(ml), suggested), active: true } : row(ml))),
   };
 }
@@ -35,11 +36,13 @@ export function paintDraftForListing(listing) {
   const price = Number(listing.price) || 0;
   const single = { price, mrp: Math.max(price, Number(listing.mrp) || 0) };
   const stock = Math.max(0, Number(listing.stockQty) || 0);
+  const sr = saved?.shadeRates || {};
   return {
     tins,
     isFirstTime: !saved,
     // Stock was counted in the listing's own tins; from now on it is in litres
     stockQty: saved || !base ? stock : Math.floor((stock * base) / 1000),
+    shadeRates: { light: sr.light || "", medium: sr.medium || "", dark: sr.dark || "" },
     sizes: tins.map((ml) => row(ml, saved ? saved.sizes.find((s) => s.ml === ml) : ml === base ? single : null)),
   };
 }
@@ -62,7 +65,7 @@ export function sharedDiscount(draft) {
 
 // { value: { paintRates, stockQty, price, mrp } } ready to save, or { error } to show
 export function checkPaintDraft(draft) {
-  const checked = validatePaintRates({ sizes: draft.sizes }, draft.tins);
+  const checked = validatePaintRates({ sizes: draft.sizes, shadeRates: draft.shadeRates }, draft.tins);
   if (checked.error) return checked;
   const stockQty = String(draft.stockQty).trim() === "" ? NaN : Number(draft.stockQty);
   if (!Number.isInteger(stockQty) || stockQty < 0) return { error: "Enter your total stock in whole litres. Use 0 if you have none." };

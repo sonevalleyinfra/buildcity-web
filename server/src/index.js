@@ -10,7 +10,7 @@ const { issueToken, setSessionCheck, requireAuth, optionalAuth, requireRole, req
 const appEnv = require("./appEnv");
 const { enforceBoot, getEnvInfo } = appEnv;
 const outbox = require("./outbox");
-const { createDrRegionResolver, drSelfWhere, DrScopeUnavailableError } = require("./drScope");
+const { canonicalDistrict, createDrRegionResolver, drSelfWhere, DrScopeUnavailableError } = require("./drScope");
 const { ensureSubCategoriesAndBackfill } = require("./subcategories");
 const { checkOtp, consumeOtp, saveOtp } = require("./otpAttempts");
 const {
@@ -2595,6 +2595,10 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
     const cleanShopName = shopName.trim();
     const cleanOwnerName = typeof ownerName === "string" && ownerName.trim() ? ownerName.trim() : cleanShopName;
     const passwordHash = await bcrypt.hash(pw.value, 10);
+    // A shop of a district that isn't open is kept under one that is; whoever approves it sees where it is
+    const askedFor = String(regionName || districtName || "").trim().slice(0, 40);
+    const isElsewhere = askedFor && canonicalDistrict(askedFor) !== canonicalDistrict(validRegion.name);
+    const about = [address && String(address).trim(), isElsewhere && `${askedFor} (not open yet)`].filter(Boolean).join(", ");
 
     const newVendor = await prisma.$transaction(async (tx) => {
       const userId = await createOrConvertStaffUser(tx, plan.existing, { role: "VENDOR", name: cleanOwnerName, phone10, passwordHash });
@@ -2607,7 +2611,7 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
           password: passwordHash,
           regionId: validRegion.id,
           commissionRate: 10,
-          addedByDr: address ? `Self-Register: ${String(address).trim()}` : "Self-Register",
+          addedByDr: about ? `Self-Register: ${about}` : "Self-Register",
           status: "PENDING", // Super Admin approval required
         },
         include: { region: true, user: true },

@@ -68,6 +68,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let got = await sent();
   ok(made.status === 201 && to(got) === "admin-phone,rep-phone" && got.every((m) => m.tab === "vendors" && m.body.startsWith("Ghat Traders waits for your approval")), "a new shop: the district's rep and the admin are told, no other rep and nobody who has left", got);
   const shop = made.body.vendor.id;
+  ok(made.body.vendor.addedByDr === "Self-Register", "a sign-up from an open district has nothing to add", made.body.vendor.addedByDr);
+  for (const [number, address, note] of [["9811100002", "Civil Lines", "Self-Register: Civil Lines, Prayagraj (not open yet)"], ["9811100003", "", "Self-Register: Prayagraj (not open yet)"]]) {
+    await prisma.oTPVerification.create({ data: { phone: number, otp: hashOtp(number, "123456"), expiresAt: new Date(Date.now() + 600000) } });
+    const away = await req("POST", "/auth/vendor/register", null, { ...signUp, phone: number, address, districtName: "Prayagraj", fcmToken: null, otp: "123456" });
+    ok(away.status === 201 && away.body.vendor.addedByDr === note, "one from a district that isn't open says so", away.body);
+  }
+  await sent();
   await req("PATCH", `/vendors/${shop}/status`, here.token, { status: "APPROVED" });
   got = await sent();
   ok(to(got) === device && got[0].title === "Your shop is approved", "once it is approved, the phone it signed up on is told", got);

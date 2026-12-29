@@ -11,8 +11,8 @@ import tenDigits from "../../utils/tenDigits";
 import DetailsForm from "./DetailsForm";
 import FormError from "./FormError";
 import OtpBoxes from "./OtpBoxes";
+import useSecondsUntil, { RESEND_AFTER_MS } from "./useSecondsUntil";
 
-const RESEND_AFTER_MS = 90 * 1000;
 const DONE_MS = 1000;
 
 const spaced = (phone) => `${phone.slice(0, 5)} ${phone.slice(5)}`;
@@ -26,20 +26,6 @@ function StaffMessage() {
       <Link to={PARTNER_LOGIN} className="font-semibold underline underline-offset-2">Go to partner sign in</Link>
     </>
   );
-}
-
-function useSecondsUntil(time) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    setNow(Date.now());
-    if (time <= Date.now()) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
-      if (Date.now() >= time) clearInterval(timer);
-    }, 500);
-    return () => clearInterval(timer);
-  }, [time]);
-  return Math.max(0, Math.ceil((time - now) / 1000));
 }
 
 /**

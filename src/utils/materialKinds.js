@@ -35,3 +35,14 @@ export function wallPaintPlace(product) {
   if (/exterior/i.test(text)) return "outside";
   return /interior/i.test(text) ? "inside" : null;
 }
+
+/** The job of the home price calculator that tells how much of this product is needed: a key of WORKS, or null. mart: the slug of its mart. */
+export function calculatorWork(mart, product) {
+  switch (mart) {
+    case "cement": return isBuildingCement(product) ? "slab" : null;
+    case "steel": return product.tmt && !isLoose(product.tmt) ? "slab" : null;
+    case "sand": return !looseKind(product) ? null : looseKind(product) === "sand" && sandGrade(product) === "fine" ? "plaster" : "slab";
+    case "paints": return wallPaintPlace(product) ? "paint" : null;
+    default: return null;
+  }
+}

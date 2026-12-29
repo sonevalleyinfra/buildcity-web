@@ -44,7 +44,8 @@ function LinkColumn({ title, links, className = "" }) {
 
 const actionClass =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white/5 text-sm font-semibold text-white ring-1 ring-inset ring-white/15 transition-colors hover:bg-white/10";
-const contactLink = "font-medium text-slate-200 transition-colors hover:text-white";
+// Taller than its text, so it is easy to tap; the margin takes the extra height back
+const contactLink = "-my-1.5 inline-block py-1.5 font-medium text-slate-200 transition-colors hover:text-white";
 
 export default function Footer() {
   const { grievanceOfficer: officer, email, address, city } = COMPANY_CONTACT;

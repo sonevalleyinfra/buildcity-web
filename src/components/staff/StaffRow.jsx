@@ -23,9 +23,9 @@ export function RowButton({ tone = "plain", working, icon, children, className, 
 /**
  * One entry of an admin's or a rep's list, such as a shop, a rep, a district or a coupon: what it is, how things stand and
  * how to call, with the buttons beside it (below on a phone). status: { label, tone } with a tone of TONES. icon: shown in
- * the place of the first letters of the name. children: RowButtons.
+ * the place of the first letters of the name. note: a second line, such as an address. children: RowButtons.
  */
-export default function StaffRow({ name, status, about, phone, icon, testId = "staff-row", children }) {
+export default function StaffRow({ name, status, about, note, phone, icon, testId = "staff-row", children }) {
   return (
     <li data-testid={testId} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-4">
       <span aria-hidden="true" className={cx("flex h-12 w-12 items-center justify-center rounded-xl text-sm font-semibold", avatarTone(name))}>{icon || initials(name)}</span>
@@ -35,6 +35,7 @@ export default function StaffRow({ name, status, about, phone, icon, testId = "s
           <span className={cx("rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", TONES[status.tone])}>{status.label}</span>
         </div>
         <p className="mt-0.5 text-[13px] leading-snug text-slate-600">{about}</p>
+        {note && <p className="mt-0.5 break-words text-[13px] leading-snug text-slate-600">{note}</p>}
         {phone && (
           <a href={`tel:+91${phone}`} className="-my-1 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold tabular-nums text-brand-700 hover:underline">
             <PhoneIcon className="h-4 w-4" />

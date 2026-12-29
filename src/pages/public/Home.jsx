@@ -80,7 +80,7 @@ export default function Home() {
                 See offers <ArrowRightIcon className="h-4 w-4" />
               </Link>
             </div>
-            <img src="/categories/cement.png" alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24" />
+            <img src="/categories/cement.webp" alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24" />
           </section>
         )}
       </main>

@@ -25,14 +25,15 @@ import { isAvailable } from "../../utils/availability";
 import { brandLogo } from "../../utils/brandLogo";
 import { cardFacts, specOf } from "../../utils/cardFacts";
 import { martOfCategory } from "../../utils/categoryMarts";
+import { calculatorWork } from "../../utils/materialKinds";
 import { usesTinPicker } from "../../utils/paintCart";
 import { rupees } from "../../utils/priceDisplay";
 import { goesWith, listingFor, productFacts, productPhotos, ratingOf, similarTo } from "../../utils/productPage";
 import { isLoose, lowestSize } from "../../utils/steelPricing";
 import usePageTitle from "../../utils/usePageTitle";
 
-// The job in the home price calculator that tells how much of this one needs
-const CALCULATOR_WORK = { cement: "slab", steel: "slab", sand: "slab", paints: "paint" };
+// What the home price calculator asks for, by the job that uses this material
+const WORK_HINTS = { slab: "Give the size of your slab or wall", plaster: "Give the size of your wall", paint: "Give the size of your room" };
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -74,7 +75,7 @@ function Product({ product, inDistrict }) {
   const rating = ratingOf(reviews);
   const similar = useMemo(() => similarTo(product, products, region), [product, products, region]);
   const alongside = useMemo(() => goesWith(product, products, region), [product, products, region]);
-  const work = CALCULATOR_WORK[mart?.slug];
+  const work = calculatorWork(mart?.slug, product);
   usePageTitle(product.name);
 
   const facts = cardFacts(product);
@@ -115,7 +116,7 @@ function Product({ product, inDistrict }) {
 
             {canBuy && work && (
               <RowLink to={`/calculator?work=${work}`} title="Not sure how much you need?" icon={<WorkIcon work={work} className="h-9 w-9" />}>
-                {work === "paint" ? "Give the size of your room" : "Give the size of your slab or wall"}
+                {WORK_HINTS[work]}
               </RowLink>
             )}
 

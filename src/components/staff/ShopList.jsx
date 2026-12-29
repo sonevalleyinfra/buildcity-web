@@ -3,7 +3,7 @@ import { countLabel } from "../../utils/priceDisplay";
 import { ProductRowSkeleton } from "../listing/ListingParts";
 import { CheckIcon, PlusIcon, SearchIcon, StoreIcon } from "../../pages/vendor/ui/icons";
 import { Button, Card, Chip, ChipRow, EmptyState, PageHeader, SearchField } from "../../pages/vendor/ui/primitives";
-import { shopStatus } from "./staffCheck";
+import { shopStatus, signUpAddress } from "./staffCheck";
 import StaffRow, { RowButton } from "./StaffRow";
 
 const STATUS = {
@@ -72,6 +72,7 @@ export default function ShopList({ subtitle, vendors, countOf, loading, showDist
                 <StaffRow
                   key={shop.id} name={shop.shopName} status={STATUS[status] || { label: status, tone: "waiting" }} phone={shop.phone}
                   about={[shop.ownerName, showDistrict && shop.regionName, countLabel(countOf(shop), "product"), showDistrict && `${shop.commissionRate ?? 10}% commission`].filter(Boolean).join(", ")}
+                  note={signUpAddress(shop) && `Address: ${signUpAddress(shop)}`}
                 >
                   {status === "APPROVED" ? (
                     <RowButton onClick={() => onAddProducts(shop)}>Add products</RowButton>

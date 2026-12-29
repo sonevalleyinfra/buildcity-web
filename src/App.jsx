@@ -71,7 +71,8 @@ function NativeBackButtonHandler() {
 
       const currentPath = pathnameRef.current;
       const exitRoutes = ["/", "/login", "/vendor/login", "/admin/login", "/vendor/dashboard"];
-      if (exitRoutes.includes(currentPath)) {
+      const isPartnerForm = new URLSearchParams(window.location.search).has("view"); // sign-up or new password, one step after the sign-in
+      if (exitRoutes.includes(currentPath) && !isPartnerForm) {
         CapApp.exitApp();
       } else if (canGoBack || window.history.length > 1) {
         navigateRef.current(-1);

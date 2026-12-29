@@ -11,7 +11,7 @@ test("a Cloudinary picture is asked for at the given width", () => {
 });
 
 test("other links are left exactly as they are", () => {
-  assert.equal(cldImage("/categories/cement.png", 400), "/categories/cement.png");
+  assert.equal(cldImage("/categories/cement.webp", 400), "/categories/cement.webp");
   assert.equal(cldImage("https://example.com/a.jpg", 400), "https://example.com/a.jpg");
   assert.equal(cldImage(`${base}w_200,c_fill/v1/a.jpg`, 400), `${base}w_200,c_fill/v1/a.jpg`); // already sized
   assert.equal(cldImage(undefined, 400), undefined);

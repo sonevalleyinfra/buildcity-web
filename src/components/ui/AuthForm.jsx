@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
 // Shared pieces of the sign-in, create-account and partner forms, so every one of them lines up the same way.
 
@@ -17,10 +17,10 @@ const WRONG = "border-rose-500 focus-within:border-rose-600 focus-within:ring-4 
 const INPUT_TEXT = "text-base text-slate-900 placeholder:text-slate-500 outline-none";
 
 /**
- * One labelled field. `prefix` puts a fixed label such as +91 inside the box; `action` sits beside it; `labelAction` beside the label.
+ * One labelled field. `prefix` puts a fixed label such as +91 inside the box, `inside` a button at its end; `action` sits beside it; `labelAction` beside the label.
  * `error` shows under the field and takes the place of the hint. `rows` makes it a box for several lines; `children` a select.
  */
-export function AuthField({ id, label, hint, error, optional, prefix, action, labelAction, className = "", inputRef, children, rows, ...input }) {
+export function AuthField({ id, label, hint, error, optional, prefix, inside, action, labelAction, className = "", inputRef, children, rows, ...input }) {
   const autoId = useId();
   const fieldId = id || autoId;
   const note = error || hint;
@@ -42,11 +42,16 @@ export function AuthField({ id, label, hint, error, optional, prefix, action, la
           </select>
         ) : rows ? (
           <textarea rows={rows} className={`${box} ${INPUT_TEXT} resize-none px-3.5 py-3 leading-snug ${className}`} {...wired} />
-        ) : prefix ? (
+        ) : prefix || inside ? (
           <div className={`${box} flex h-12 min-w-0 items-center gap-2.5 px-3.5`}>
-            <span className="shrink-0 text-base text-slate-600">{prefix}</span>
-            <span className="h-5 w-px shrink-0 bg-cement-200" aria-hidden="true" />
-            <input className={`w-full min-w-0 bg-transparent ${INPUT_TEXT}`} {...wired} />
+            {prefix && (
+              <>
+                <span className="shrink-0 text-base text-slate-600">{prefix}</span>
+                <span className="h-5 w-px shrink-0 bg-cement-200" aria-hidden="true" />
+              </>
+            )}
+            <input className={`h-full w-full min-w-0 bg-transparent ${INPUT_TEXT}`} {...wired} />
+            {inside}
           </div>
         ) : (
           <input className={`${box} ${INPUT_TEXT} h-12 min-w-0 px-3.5 read-only:border-transparent read-only:bg-cement-100 read-only:text-slate-700 ${className}`} {...wired} />
@@ -67,6 +72,24 @@ export function OtpField(props) {
       maxLength={6}
       className="text-center text-lg font-semibold tracking-[0.3em] placeholder:text-base placeholder:font-normal placeholder:tracking-normal"
       {...props}
+    />
+  );
+}
+
+/** A password that can be shown, so nobody has to type it twice */
+export function PasswordField(props) {
+  const [isShown, setIsShown] = useState(false);
+  return (
+    <AuthField
+      {...props}
+      type={isShown ? "text" : "password"}
+      autoCapitalize="none"
+      spellCheck={false}
+      inside={
+        <button type="button" onClick={() => setIsShown((on) => !on)} aria-label={isShown ? "Hide password" : "Show password"} className="-mr-2 h-10 shrink-0 cursor-pointer rounded-lg px-2 text-sm font-semibold text-slate-600 transition-colors hover:text-navy-950">
+          {isShown ? "Hide" : "Show"}
+        </button>
+      }
     />
   );
 }

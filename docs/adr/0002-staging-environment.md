@@ -1,6 +1,6 @@
 # ADR 0002: Staging environment and full-app test gate
 
-- Status: Proposed
+- Status: Built, with two changes: `e2e-staging` and `scripts/promote.sh` were never merged. A release is a pull request from `main` into `production` that the owner merges; the steps are in [STAGING.md](../STAGING.md).
 - Date: 2026-10-17
 - Kanban: t_9b3a4725 (plan t_06b42ebc)
 - Owner request: "setup staging and testing setup, so that we test full app before deployment"

@@ -47,8 +47,10 @@ function Rules({ settings, say }) {
             <Field label="Most reward per order" prefix="₹" hint="0 for no limit" {...number("maxReferralRewardCap")} />
           </Rule>
           {earns && (
-            <div className="border-t border-cement-200 pt-5 sm:w-1/2 sm:pr-2">
-              <Field label="Orders count from" prefix="₹" hint="Material only, without delivery. 0 for every order." {...number("minOrderForCashback")} />
+            <div className="border-t border-cement-200 pt-5">
+              <div className="sm:w-1/2 sm:pr-2">
+                <Field label="Orders count from" prefix="₹" hint="Material only, without delivery. 0 for every order." {...number("minOrderForCashback")} />
+              </div>
             </div>
           )}
         </Card>

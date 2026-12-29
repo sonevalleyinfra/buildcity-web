@@ -1,17 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useCart } from "../context/CartContext";
-import useTmtMinimum from "./mart/useTmtMinimum";
 import TinSheet from "./paint/TinSheet";
 import { MinusIcon, PlusIcon } from "./ui/Icons";
-import { isAvailable } from "../utils/availability";
-import { cardFacts } from "../utils/cardFacts";
-import { cldImage, cldSrcSet } from "../utils/cloudinary";
-import { tinsInCart, usesTinPicker } from "../utils/paintCart";
+import ProductPhoto from "./ui/ProductPhoto";
+import useProductCard from "./useProductCard";
 import { rupees } from "../utils/priceDisplay";
-import { cleanProductImage } from "../utils/productImage";
-import { isPackOnly } from "../utils/productPacks";
-import { isLoose } from "../utils/steelPricing";
 
 const PHOTO_WIDTHS = [240, 360, 480, 640];
 const PLUS =
@@ -19,54 +12,25 @@ const PLUS =
 const PlusMark = () => <PlusIcon className="h-5 w-5" strokeWidth={2.2} />;
 
 /**
- * A product on any shop page: the photo, its rate, its name. The whole card opens the product; the plus on the photo adds
- * it. What has to be chosen first (a thickness, a quantity, a tin) is chosen on the product page or in a sheet.
+ * A product on any shop page but the landing page (components/home/OfferCard.jsx): the photo, its rate, its name. The whole
+ * card opens the product; the plus on the photo adds it. What has to be chosen first (a thickness, a quantity, a tin) is
+ * chosen on the product page or in a sheet.
  */
 export default function ProductCard({ product, className = "" }) {
-  const { items, addItem, updateQty, removeItem } = useCart();
-  const tmtMinKg = useTmtMinimum();
+  const { available, facts, choice, byTin, qty, add, more, less } = useProductCard(product);
   const [picking, setPicking] = useState(false);
-  if (!product) return null;
-
-  const { tmt } = product;
-  const available = isAvailable(product);
-  const facts = cardFacts(product, { tmtMinKg });
-  const isPaint = usesTinPicker(product);
-  const qty = items.find((i) => i.id === product.id)?.qty || 0;
-  const paintInCart = isPaint ? tinsInCart(items, product.id) : 0;
-  const photo = cleanProductImage(product);
-
-  const add = () =>
-    addItem(
-      {
-        id: product.id,
-        name: product.name,
-        price: facts.price,
-        mrp: facts.mrp || undefined, // so the cart summary shows the same MRP discount as the item row
-        brand: product.brand,
-        img: photo,
-        vendorId: product.vendorId,
-        vendorName: product.vendorName || "District Vendor",
-        unit: product.unit,
-        isVendorSuspended: false,
-      },
-      1
-    );
 
   let action = null;
   if (!available) action = null;
-  else if (tmt) {
-    const what = isLoose(tmt) ? (facts.oneRate ? "a quantity" : "a size") : "a thickness";
-    action = <Link to={`/product/${product.id}`} aria-label={`Choose ${what} of ${product.name}`} className={PLUS}><PlusMark /></Link>;
-  } else if (isPackOnly(product)) {
-    action = <Link to={`/product/${product.id}`} aria-label={`Select a quantity of ${product.name}`} className={PLUS}><PlusMark /></Link>;
-  } else if (isPaint) {
+  else if (choice) {
+    action = <Link to={`/product/${product.id}`} aria-label={choice.label} className={PLUS}><PlusMark /></Link>;
+  } else if (byTin) {
     action = (
       <button type="button" onClick={() => setPicking(true)} aria-label={`Select a tin size of ${product.name}`} className={PLUS}>
         <PlusMark />
-        {paintInCart > 0 && (
+        {qty > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[11px] font-semibold text-white ring-2 ring-white tabular-nums">
-            {paintInCart}<span className="sr-only"> in cart</span>
+            {qty}<span className="sr-only"> in cart</span>
           </span>
         )}
       </button>
@@ -74,9 +38,9 @@ export default function ProductCard({ product, className = "" }) {
   } else if (qty > 0) {
     action = (
       <div className="flex h-11 select-none items-center rounded-xl bg-brand-600 text-white shadow-[0_4px_12px_rgba(15,23,42,0.18)]" aria-label={`${qty} in cart`} role="group">
-        <Step label="Decrease quantity" onClick={() => (qty <= 1 ? removeItem(product.id) : updateQty(product.id, qty - 1))}><MinusIcon className="h-4 w-4" strokeWidth={2.2} /></Step>
+        <Step label="Decrease quantity" onClick={less}><MinusIcon className="h-4 w-4" strokeWidth={2.2} /></Step>
         <span className="min-w-7 text-center text-sm font-semibold tabular-nums">{qty}</span>
-        <Step label="Increase quantity" onClick={() => updateQty(product.id, qty + 1)}><PlusIcon className="h-4 w-4" strokeWidth={2.2} /></Step>
+        <Step label="Increase quantity" onClick={more}><PlusIcon className="h-4 w-4" strokeWidth={2.2} /></Step>
       </div>
     );
   } else {
@@ -118,24 +82,14 @@ export default function ProductCard({ product, className = "" }) {
       </div>
 
       <div className="relative order-1 aspect-square w-full overflow-hidden rounded-2xl bg-cement-100">
-        <img
-          src={cldImage(photo, 480)}
-          srcSet={cldSrcSet(photo, PHOTO_WIDTHS)}
-          sizes="(min-width: 1280px) 208px, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 46vw"
-          alt=""
-          loading="lazy"
-          decoding="async"
+        <ProductPhoto
+          product={product} widths={PHOTO_WIDTHS} sizes="(min-width: 1280px) 208px, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 46vw"
           className={`h-full w-full object-contain mix-blend-multiply transition-transform duration-500 ease-out group-hover:scale-[1.04] ${available ? "" : "opacity-50 grayscale"}`}
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.removeAttribute("srcset");
-            e.currentTarget.src = cleanProductImage(null, product.categoryName || product.category, product.name);
-          }}
         />
         {!available && <span className="absolute inset-x-0 bottom-0 bg-white/90 py-1.5 text-center text-xs font-medium text-slate-700">Not available now</span>}
         {action && <div className="absolute bottom-2 right-2 z-10">{action}</div>}
       </div>
-      {isPaint && <TinSheet product={product} open={picking} onClose={() => setPicking(false)} />}
+      {byTin && <TinSheet product={product} open={picking} onClose={() => setPicking(false)} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// The jobs the material calculator works out, with their drawings (24px grid, one brand-coloured detail,
+// The jobs the home price calculator works out, with their drawings (24px grid, one brand-coloured detail,
 // like serviceIcons.jsx). The sums are in utils/materialEstimate.js.
 import { HINDI } from "./hindiWords";
 

@@ -55,7 +55,8 @@ export default function Footer() {
     () => [
       ...categoryGroups(products, region).map((g) => ({ name: g.name, path: g.to })),
       { name: "All materials", path: "/categories" },
-      { name: "Material calculator", path: "/calculator" },
+      { name: "Aaj ka rate", path: "/rates" },
+      { name: "Home price calculator", path: "/calculator" },
     ],
     [products, region]
   );

@@ -9,6 +9,9 @@ import { isLoose, lowestSize, NO_SIZE, unitWord } from "./steelPricing.js";
 const EMPTY_WORDS = /^(standard|standard grade|generic|general|na|n\/a|none|-)?$/i;
 const real = (text) => (EMPTY_WORDS.test(String(text || "").trim()) ? "" : String(text).trim());
 
+/** The brand, or "" when the shop left a word that names none */
+export const brandOf = (product) => real(product.brand);
+
 // The unit after a price: "kg", "bag", "4 L", "piece". A quantity in the unit is kept ("100 CFT", "1kg Pouch"),
 // or the price would look like the price of less. Everyone knows a cement bag holds 50 kg. What a box holds is said apart (unitHolds).
 export function priceUnit(product) {
@@ -30,7 +33,7 @@ export function specOf(product) {
   const name = String(product.name || "").toLowerCase();
   const sub = real(product.subCategoryName);
   if (sub) return sub;
-  const brand = real(product.brand);
+  const brand = brandOf(product);
   return brand && !name.includes(brand.toLowerCase()) ? brand : "";
 }
 

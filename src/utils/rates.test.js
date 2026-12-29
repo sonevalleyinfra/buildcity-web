@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boardRate, indiaDate, perKgRate, todaysRates } from "./rates.js";
+import { boardRate, indiaDate, perKgRate, ratesByMaterial } from "./rates.js";
+
+// A row of the board: the material with its lowest offer
+const todaysRates = (...args) => ratesByMaterial(...args).map(({ offers, ...material }) => ({ ...material, ...offers[0] }));
 
 const varanasi = { id: "r1", name: "Varanasi" };
 const mart = { slug: "tmt", isActive: true, minQty: 500 };
@@ -38,6 +41,11 @@ test("each material shows the lowest rate a customer can order at, and how much 
       ["paint", 180, "litre", "1 L tin", 2, "Emulsion", "/mart/paints"],
     ]
   );
+});
+
+test("every product that can be ordered is in its material's list, the lowest rate first", () => {
+  const [bags] = ratesByMaterial([cement("Dear", 400), cement("Same, first", 380), cement("Packs", 390, packs([10, 3650])), cement("Same, second", 380), cement("Sold out", 300, { stockQty: 0 })], varanasi, mart);
+  assert.deepEqual(bags.offers.map((o) => [o.product.name, o.rate, o.min]), [["Packs", 365, "10 bags"], ["Same, first", 380, null], ["Same, second", 380, null], ["Dear", 400, null]]);
 });
 
 test("a material nobody can order here is left off the board", () => {

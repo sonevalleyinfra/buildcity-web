@@ -31,6 +31,12 @@ export function areaProblem(service, area) {
   return "";
 }
 
+/** The size in an address (?area=1200), or 0 when there is none that can be used */
+export function areaFrom(text) {
+  const area = Math.round(Number(text));
+  return area > 0 && area <= MAX_AREA ? area : 0;
+}
+
 /** The way people say an amount here: "₹17.8 lakh", "₹1.24 crore", "₹18,000" */
 export function lakhText(amount) {
   if (amount >= 9_995_000) return `₹${+(amount / 10_000_000).toFixed(2)} crore`;

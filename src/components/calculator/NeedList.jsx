@@ -2,17 +2,16 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import OfferSheet from "./OfferSheet";
 import { CheckIcon, WhatsAppIcon } from "../ui/Icons";
+import ProductPhoto from "../ui/ProductPhoto";
 import { TMT_SHOP_PATH } from "../../config/marts";
 import { whatsAppShare } from "../../config/site";
 import { useStorefront } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
 import { useRegion } from "../../context/RegionContext";
 import { HINDI } from "../../data/hindiWords";
-import { cldImage } from "../../utils/cloudinary";
 import { needKey, needName, needOffers, needQty } from "../../utils/estimateOffers";
 import { findMart } from "../../utils/martMinimum";
 import { rupees } from "../../utils/priceDisplay";
-import { cleanProductImage } from "../../utils/productImage";
 
 const HINDI_OF = { cement: HINDI.cement, tmt: HINDI.tmt, sand: HINDI.sand, gitti: HINDI.gitti, bricks: HINDI.bricks, paint: HINDI.paint };
 const SHORT_NAME = { cement: "cement", tmt: "TMT", sand: "sand", gitti: "gitti", bricks: "bricks", paint: "paint" };
@@ -21,10 +20,11 @@ const inWords = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1
 const MOST_NAMED = 4;
 
 /**
- * What a job or a list needs (utils/estimateOffers.js), what each part costs here today, and the way to order it.
- * title: the job and its size in words, for the message to send. A need's `said` is how the customer wrote it.
+ * What a job or a list costs here today, then what it needs (utils/estimateOffers.js) with the way to order each part.
+ * title: the job and its size in words, for the message to send. size: how much it is for. children: more under the price.
+ * A need's `said` is how the customer wrote it.
  */
-export default function NeedList({ needs, title, link }) {
+export default function NeedList({ needs, title, link, size, children }) {
   const { products, marts, productsLoading } = useStorefront();
   const { region } = useRegion();
   const { addItem, addTmt } = useCart();
@@ -70,6 +70,20 @@ export default function NeedList({ needs, title, link }) {
 
   return (
     <div data-testid="need-list">
+      {(cost > 0 || loading) && (
+        <div className="mb-6 rounded-2xl bg-navy-950 px-4 pb-3.5 pt-3 text-white sm:px-5 sm:pb-4 sm:pt-4">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-base font-semibold">Material cost</h2>
+            <p className="rate shrink-0 text-[38px]" aria-live="polite" data-testid="need-total">
+              {loading ? <span className="block h-[38px] w-28 animate-pulse rounded-lg bg-white/10" /> : whole(cost)}
+            </p>
+          </div>
+          <p className="mt-1.5 text-[13px] leading-snug text-slate-300 tabular-nums">
+            {size ? `For ${size}, at` : "At"} today's rates in {district}{loading ? "" : without}. Delivery is added in the cart.
+          </p>
+          {children}
+        </div>
+      )}
       <ul className="divide-y divide-cement-200">
         {rows.map((row) => (
           <Need
@@ -81,16 +95,7 @@ export default function NeedList({ needs, title, link }) {
       </ul>
 
       <div className="mt-1 border-t-2 border-navy-950 pt-4">
-        {cost > 0 && (
-          <div className="flex items-end justify-between gap-4">
-            <p className="text-sm leading-snug text-slate-600">
-              <span className="block text-base font-semibold text-navy-950">Material cost</span>
-              At today's rates in {district}{without}. Delivery is added in the cart.
-            </p>
-            <p className="rate shrink-0 text-[36px] text-navy-950" data-testid="need-total">{whole(cost)}</p>
-          </div>
-        )}
-        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+        <div className="flex flex-col gap-2.5 sm:flex-row">
           {left.length > 1 && (
             <button type="button" onClick={() => add(left)} className="min-h-12 flex-1 cursor-pointer rounded-xl bg-brand-600 px-4 py-2 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]">
               {mainNames ? `Add ${shortNames(left)} to cart` : `Add all ${left.length} to cart`}
@@ -146,7 +151,7 @@ function Need({ row, loading, district, added, onAdd, onChange, tmtPath }) {
       {offer && (
         <div className="mt-3 flex items-center gap-3">
           <Link to={`/product/${offer.product.id}`} className="block h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cement-100" tabIndex={-1} aria-hidden="true">
-            <img src={cldImage(cleanProductImage(offer.product), 160)} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain mix-blend-multiply" />
+            <ProductPhoto product={offer.product} widths={[112, 160]} sizes="56px" className="h-full w-full object-contain mix-blend-multiply" />
           </Link>
           <div className="min-w-0 flex-1 text-sm leading-snug">
             <p className="line-clamp-2 font-medium text-navy-950">{offer.product.name}</p>

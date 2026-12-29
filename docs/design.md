@@ -1,6 +1,6 @@
 # BuildCity — Design System & UI/UX Guidelines
 
-**Design philosophy:** a rate board and a slip of paper. BuildCity shows the day's price first, big enough to read in the sun, and everything around it stays quiet.
+**Design philosophy:** the landing page is a shop window: offers, categories, brands and products in white cards. Behind it, every page shows the day's price first, big enough to read in the sun, and keeps everything around it quiet.
 Built for home owners, masons and contractors on low-cost phones, half of them reading Hindi.
 
 ---
@@ -12,23 +12,33 @@ Built for home owners, masons and contractors on low-cost phones, half of them r
 | `navy-950` | `#0F172A` | Text, the rate board, a chosen chip or tab, the 2 px rule above a list |
 | `brand-600` | `#C2410C` | The one main action of a screen, totals, Hindi names, links (`brand-700`) |
 | `cement-50 / 100 / 200` | `#F5F6F8` `#EDEFF2` `#DDE1E7` | Tiles behind pictures, quiet buttons, hairlines |
-| white | `#FFFFFF` | Every page |
+| white | `#FFFFFF` | Every page but the landing page |
+| `surface` | `#F8FAFC` | The ground of the landing page, under its white cards |
 | emerald, amber, rose | Tailwind 600–700 | Only a state: delivered or saved, waiting, failed or cancelled |
 
 No gradients, no coloured shadows, no second accent. Text on white is at least `slate-600`.
 
 ## 2. Type
 
-- **Anek Latin** for headings (`display`) and prices (`rate`), **Inter** for everything else, **Anek Devanagari** for the Hindi names (`hindi`).
+- **Anek Latin** for headings (`display`) and prices (`rate`), **Inter** for everything else, **Anek Devanagari** for the Hindi names (`hindi`). The landing page uses Inter only.
 - The Hindi font file holds only the words in `src/data/hindiWords.js`. After adding one, build the fonts again (`src/assets/fonts/README.md`). Any other Hindi text uses the phone's own font.
 - Prices and quantities use `rate`, which has figures of equal width; other numbers get `tabular-nums`.
 - Sentence case. No capitals for labels, no small line above a heading, no single coloured word in a heading.
 
 ## 3. Pages
 
+**The landing page** (`src/pages/public/Home.jsx`, parts in `src/components/home/`) has a look of its own, which the owner chose on 29 December 2026. Keep it, and don't bring it to other pages:
+
+- The admin's banners on top, then the buttons "Aaj ka rate" and "Home price calculator", then categories, brands, services and the best offers.
+- White cards (`rounded-2xl bg-white ring-1 ring-slate-200/80`) that lift a little under the mouse, round brand logos, outlined buttons (`OfferCard.jsx`).
+- What isn't on sale here yet is shown pale and marked "Soon".
+- Rates and the calculator stay on their own pages. The buttons to them are on the first screen of a phone.
+
+**Every other page:**
+
 - The price comes first on a card, then the pack, then the name.
 - A list starts with a 2 px navy rule and has hairlines between its rows. No boxes in boxes.
-- The rate board is the one loud thing on the home page. Below it, the slip (`src/components/ask/ListSlip.jsx`) is the second: a list written by hand, with today's prices typed next to it.
+- One loud thing on a page: the rate board on "Aaj ka rate" (`/rates`), the price panel on "Home price calculator" (`/calculator`), and on "Ask BuildCity" the slip (`src/components/ask/ListSlip.jsx`), a list written by hand with today's prices typed next to it.
 - Phones: one main button at the bottom of the screen where a decision is due (product, cart, checkout, assistant), and the bottom bar gives way to it.
 
 ## 4. Touch and movement
@@ -51,7 +61,8 @@ Every interactive button, pill, and card must obey tactile mobile standards:
 | A sheet or dialog on the storefront | `src/components/ui/SlideSheet.jsx` |
 | A question or a message that has to be answered | `useAlert()` (`showAlert`, `showConfirm`), never `window.alert` |
 | A short "saved" message | `src/components/ui/useNotice.jsx` |
-| Products | `ProductCard.jsx`, `ProductGrid.jsx` |
+| Products | `ProductCard.jsx`, `ProductGrid.jsx`; on the landing page `home/OfferCard.jsx`. Both get what they say and do from `useProductCard.js` |
+| A product's photo | `src/components/ui/ProductPhoto.jsx`, which shows the material when the photo is gone |
 | The top bar on phones | `src/components/ui/MobileHeader.jsx` |
 | Icons | `src/components/ui/Icons.jsx`, no emoji |
 

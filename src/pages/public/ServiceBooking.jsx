@@ -12,7 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { GRADES } from "../../data/servicesData";
 import { realName } from "../../utils/customerName";
 import { rupees } from "../../utils/priceDisplay";
-import { VISIT_TIMES, bookingMessage, findService, lakhText, newReference, serviceEstimate, visitDays, visitProblems, wayText } from "../../utils/serviceBooking";
+import { VISIT_TIMES, areaFrom, bookingMessage, findService, lakhText, newReference, serviceEstimate, visitDays, visitProblems, wayText } from "../../utils/serviceBooking";
 import tenDigits from "../../utils/tenDigits";
 import usePageTitle from "../../utils/usePageTitle";
 
@@ -25,7 +25,8 @@ function openWhatsApp(url) {
 
 /**
  * Books the visit of an engineer: see the price, say where and when, send it on WhatsApp.
- * The step and the price choices are in the address (?step=details&mode=without_material&tier=basic), so Back and a refresh keep them.
+ * The step and the price choices are in the address (?step=details&mode=with_material&tier=basic&area=2000), so Back and a
+ * refresh keep them, and the home price calculator can fill them in.
  */
 export default function ServiceBooking() {
   const { serviceId } = useParams();
@@ -46,7 +47,7 @@ function Booking({ service }) {
   const [chosen, setChosen] = useState(() => ({
     withMaterial: params.get("mode") !== "without_material",
     grade: GRADES.some((g) => g.id === params.get("tier")) ? params.get("tier") : "premium",
-    area: earlier?.area || service.defaultArea,
+    area: earlier?.area || areaFrom(params.get("area")) || service.defaultArea,
     works: earlier?.works || [],
     brands: earlier?.brands || {},
   }));
@@ -67,8 +68,8 @@ function Booking({ service }) {
     if (navType === "PUSH") window.scrollTo(0, 0);
   }, [step, navType]);
 
-  const addressOf = (to, { withMaterial: material, grade: tier } = chosen) =>
-    `?${new URLSearchParams({ ...(to === "price" ? {} : { step: to }), mode: material ? "with_material" : "without_material", ...(material ? { tier } : {}) })}`;
+  const addressOf = (to, { withMaterial: material, grade: tier, area } = chosen) =>
+    `?${new URLSearchParams({ ...(to === "price" ? {} : { step: to }), mode: material ? "with_material" : "without_material", ...(material ? { tier } : {}), ...(area > 0 && area !== service.defaultArea ? { area } : {}) })}`;
   const change = (part) => {
     const next = { ...chosen, ...part };
     setChosen(next);

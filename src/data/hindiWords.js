@@ -2,7 +2,7 @@
 // needs a new file: see src/assets/fonts/README.md. Hindi typed by people or by the assistant uses the phone's font.
 export const HINDI = {
   todaysRate: "आज का भाव",
-  howMuch: "कितना माल लगेगा",
+  homePrice: "घर बनाने का खर्च",
   ask: "पूछिए",
   cement: "सीमेंट",
   tmt: "सरिया",

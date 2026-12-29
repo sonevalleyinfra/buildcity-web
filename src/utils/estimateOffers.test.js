@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cheapestCover, needKey, needName, needOffers, needQty } from "./estimateOffers.js";
+import { cheapestCover, leftOut, needKey, needName, needOffers, needQty } from "./estimateOffers.js";
 import { estimateMaterials } from "./materialEstimate.js";
 import { resolveTmt } from "./steelPricing.js";
 
@@ -200,4 +200,15 @@ test("names and quantities", () => {
   assert.equal(needQty({ unit: "pouch", qty: 5 }), "5 pouches");
   assert.equal(needName({ material: "other", name: "Binding Wire" }, []), "Binding Wire");
   assert.equal(needName({ material: "paint" }, []), "Wall paint");
+});
+
+test("what a price leaves out: the material, or only the kind of it that is missing", () => {
+  const { needs } = estimateMaterials("house", { area: 1000, floors: 1 });
+  const without = (...missing) => leftOut(needs.map((need) => ({ need, name: needName(need, needs), offer: missing.includes(need.kind || need.material) ? null : { cost: 1 } })));
+  assert.deepEqual(without(), []);
+  assert.deepEqual(without("bricks"), ["bricks"]);
+  assert.deepEqual(without("fine", "bricks", "inside"), ["plaster sand", "bricks", "inside paint"]);
+  assert.deepEqual(without("coarse", "fine", "tmt", "inside", "outside"), ["TMT", "sand", "paint"]);
+  // A product from a list has only its own name
+  assert.deepEqual(leftOut([{ need: { material: "other", name: "Wall Putty 40 kg" }, name: "Wall Putty 40 kg", offer: null }]), ["Wall Putty 40 kg"]);
 });

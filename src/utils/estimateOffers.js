@@ -191,6 +191,17 @@ export function needName(need, needs) {
   return MATERIAL_NAMES[need.material] || "Sand";
 }
 
+/** The materials in the middle of a sentence. A product that is none of them has only its own name. */
+export const SHORT_NAMES = { cement: "cement", tmt: "TMT", sand: "sand", gitti: "gitti", bricks: "bricks", paint: "paint" };
+const SHORT_KINDS = { coarse: "concrete sand", fine: "plaster sand", inside: "inside paint", outside: "outside paint" };
+
+/** What a price leaves out: ["sand", "bricks"], but "plaster sand" while the other sand is in it. rows: [{ need, name, offer }] */
+export function leftOut(rows) {
+  const isPartlyIn = ({ material }) => rows.some((row) => row.offer && row.need.material === material);
+  const names = rows.filter((row) => !row.offer).map(({ need, name }) => (isPartlyIn(need) && SHORT_KINDS[need.kind]) || SHORT_NAMES[need.material] || name);
+  return [...new Set(names)];
+}
+
 /** "29 bags", "285 kg", "8 litres" */
 export const needQty = ({ qty, unit }) => (unit === "kg" || unit === "CFT" ? `${rupees(qty)} ${unit}` : unitCount(qty, unit));
 

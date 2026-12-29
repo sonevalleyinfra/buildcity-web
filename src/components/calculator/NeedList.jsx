@@ -9,12 +9,11 @@ import { useStorefront } from "../../context/AdminContext";
 import { useCart } from "../../context/CartContext";
 import { useRegion } from "../../context/RegionContext";
 import { HINDI } from "../../data/hindiWords";
-import { needKey, needName, needOffers, needQty } from "../../utils/estimateOffers";
+import { SHORT_NAMES, leftOut, needKey, needName, needOffers, needQty } from "../../utils/estimateOffers";
 import { findMart } from "../../utils/martMinimum";
 import { rupees } from "../../utils/priceDisplay";
 
 const HINDI_OF = { cement: HINDI.cement, tmt: HINDI.tmt, sand: HINDI.sand, gitti: HINDI.gitti, bricks: HINDI.bricks, paint: HINDI.paint };
-const SHORT_NAME = { cement: "cement", tmt: "TMT", sand: "sand", gitti: "gitti", bricks: "bricks", paint: "paint" };
 const whole = (n) => `₹${rupees(Math.round(n))}`;
 const inWords = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
 const MOST_NAMED = 4;
@@ -54,11 +53,12 @@ export default function NeedList({ needs, title, link, size, children }) {
 
   const toAdd = rows.filter(canAdd);
   const left = toAdd.filter((row) => !isAdded(row));
-  const priced = rows.filter((row) => row.offer);
-  const cost = priced.reduce((sum, row) => sum + row.offer.cost, 0);
-  const shortNames = (list) => inWords([...new Set(list.map((row) => SHORT_NAME[row.need.material] || row.name))]);
-  const mainNames = left.every((row) => SHORT_NAME[row.need.material]) && new Set(left.map((row) => row.need.material)).size <= MOST_NAMED;
-  const without = priced.length < rows.length ? `, without ${shortNames(rows.filter((row) => !row.offer))}` : "";
+  // "Add sand and paint to cart", as long as that stays short
+  const leftNames = [...new Set(left.map((row) => SHORT_NAMES[row.need.material]))];
+  const canName = leftNames.every(Boolean) && leftNames.length <= MOST_NAMED;
+  const cost = rows.reduce((sum, row) => sum + (row.offer?.cost || 0), 0);
+  const missing = leftOut(rows);
+  const without = missing.length > 0 ? `, without ${inWords(missing)}` : "";
   const open = rows.find((row) => row.key === choosing);
 
   const message = [
@@ -98,7 +98,7 @@ export default function NeedList({ needs, title, link, size, children }) {
         <div className="flex flex-col gap-2.5 sm:flex-row">
           {left.length > 1 && (
             <button type="button" onClick={() => add(left)} className="min-h-12 flex-1 cursor-pointer rounded-xl bg-brand-600 px-4 py-2 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]">
-              {mainNames ? `Add ${shortNames(left)} to cart` : `Add all ${left.length} to cart`}
+              {canName ? `Add ${inWords(leftNames)} to cart` : `Add all ${left.length} to cart`}
             </button>
           )}
           {left.length === 0 && toAdd.length > 0 && (

@@ -7,47 +7,8 @@ import { STORAGE_KEYS, createAdminSaves, storeList } from "./adminSaves";
 import { API_BASE_URL } from "../config/api";
 import { DEFAULT_SUBCATEGORIES, inferSubCategoryName } from "../data/subcategoriesData";
 import { masterFieldsForListing } from "../utils/masterEdit";
-import { resolveTmt, lowestSize, unitWord, readSizeRates } from "../utils/steelPricing";
-import { cheapestTin, offeredTins, readPaintRates, tinLabel } from "../utils/paintPricing";
-
-// Paint listing: the tins it comes in and, once the shop has set them, its price for each (docs/rules.md section 8)
-const withPaint = (item, masterCustomPacks, listingCustomPacks) => {
-  const offered = offeredTins({ customPacks: masterCustomPacks || listingCustomPacks, unit: item.unit });
-  const tins = offered.length > 0 ? offered : item.tins;
-  const paint = readPaintRates(listingCustomPacks) || item.paint;
-  const cheapest = cheapestTin(paint);
-  if (!cheapest) return tins ? { ...item, tins } : item;
-  return {
-    ...item,
-    tins,
-    paint,
-    unit: tinLabel(cheapest.ml),
-    price: cheapest.price,
-    mrp: cheapest.mrp,
-    customPacks: null,
-    bulkEnabled: false,
-    mmPricingEnabled: false,
-    mmRates: null,
-  };
-};
-
-// TMT listing: attach the resolved sizes and rates, and let unit and headline price follow them (docs/rules.md section 6)
-const withTmt = (item, listingId, masterCustomPacks, listingCustomPacks) => {
-  const tmt = resolveTmt(masterCustomPacks, listingCustomPacks);
-  if (!tmt) return withPaint(item, masterCustomPacks, listingCustomPacks);
-  const lowest = lowestSize(tmt);
-  return {
-    ...item,
-    id: listingId,
-    tmt,
-    unit: unitWord(tmt.sellBy),
-    customPacks: null,
-    bulkEnabled: false,
-    mmPricingEnabled: false,
-    mmRates: null,
-    ...(lowest ? { price: lowest.rate, mrp: lowest.mrp } : {}),
-  };
-};
+import { readSizeRates } from "../utils/steelPricing";
+import { withRates } from "./listingPrices";
 
 // The same list again must not draw every screen anew
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -425,6 +386,7 @@ export function AdminProvider({ children }) {
             mmRates: resolvedMmRates,
             vendorId: l.vendorId,
             vendorName: l.vendor?.shopName || l.vendorName || "District Vendor",
+            colorantRates: l.vendor?.colorantRates || null,
             regionId: resolvedRegionId,
             regionName: resolvedRegionName,
             districtName: resolvedRegionName,
@@ -443,7 +405,7 @@ export function AdminProvider({ children }) {
             isVendorSuspended: Boolean(isVendorSuspended),
             addedBy: l.addedBy || "Vendor",
           };
-          return withTmt(item, l.id, l.masterProduct?.customPacks || matchedMaster.customPacks, rawCp);
+          return withRates(item, l.id, l.masterProduct?.customPacks || matchedMaster.customPacks, rawCp);
         });
         if (forStorefront) {
           loaded.products = formattedListings;
@@ -514,7 +476,7 @@ export function AdminProvider({ children }) {
   };
 
   // supabase cloud db se live data sync karne ka main logic (admin, dr aur vendor ke liye)
-  const fetchCloudData = async (forceFresh = false) => {
+  const fetchCloudData = async () => {
     if (isFetchingRef.current) {
       syncQueuedRef.current = true;
       return;
@@ -548,8 +510,7 @@ export function AdminProvider({ children }) {
     let failed = false;
     try {
       // fast cached cloud sync endpoint se data la rahe hai
-      const syncUrl = forceFresh === true ? `${API_BASE_URL}/api/v1/cloud-sync?fresh=1` : `${API_BASE_URL}/api/v1/cloud-sync`;
-      const syncRes = await authFetch(syncUrl)
+      const syncRes = await authFetch(`${API_BASE_URL}/api/v1/cloud-sync`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
@@ -815,6 +776,7 @@ export function AdminProvider({ children }) {
             mmRates: resolvedMmRates,
             vendorId: l.vendorId,
             vendorName: l.vendor?.shopName || matchedVendor?.shopName || l.vendorName || "District Vendor",
+            colorantRates: l.vendor?.colorantRates || null,
             regionId: resolvedRegionId,
             regionName: resolvedRegionName,
             districtName: resolvedRegionName,
@@ -838,7 +800,7 @@ export function AdminProvider({ children }) {
           const masterCp = readSizeRates(recentMaster?.customPacks)
             ? recentMaster.customPacks
             : l.masterProduct?.customPacks || masterRes?.find?.((m) => m.id === l.masterProductId)?.customPacks;
-          return withTmt(item, l.id, masterCp, rawCp);
+          return withRates(item, l.id, masterCp, rawCp);
         });
         try {
           localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(formattedListings));
@@ -1041,7 +1003,7 @@ export function AdminProvider({ children }) {
       if (p.masterProductId !== id) return p;
       // Packs on screen are the vendor's own; the refresh below brings what the master changed in them.
       // The vendor's price never changes here: suggestedPrice is only a reference.
-      return withTmt({ ...p, ...masterFieldsForListing(updates), ...priced }, p.id, updates.customPacks, p.tmt ? { sizeRates: p.tmt } : null);
+      return withRates({ ...p, ...masterFieldsForListing(updates), ...priced }, p.id, updates.customPacks, p.tmt ? { sizeRates: p.tmt } : null);
     }));
     refreshAfterSave();
   };
@@ -1073,9 +1035,10 @@ export function AdminProvider({ children }) {
       addedBy,
     });
     const packs = created.customPacks || null;
-    const row = withTmt({
+    const row = withRates({
       ...created,
       vendorName: created.vendor?.shopName || vendorName || "District Vendor",
+      colorantRates: created.vendor?.colorantRates || null,
       regionName: created.regionName || regName,
       districtName: created.regionName || regName,
       price: Number(created.price),
@@ -1123,7 +1086,7 @@ export function AdminProvider({ children }) {
   const saveListingRates = async (id, changes) => {
     const saved = await saveToServer("PATCH", `/api/v1/vendor/listings/${id}`, changes);
     const { stockQty, approvalStatus, isActive } = savedListingFields(saved);
-    changeProducts((prev) => prev.map((p) => (p.id === id ? withTmt({ ...p, stockQty, approvalStatus, isActive }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
+    changeProducts((prev) => prev.map((p) => (p.id === id ? withRates({ ...p, stockQty, approvalStatus, isActive }, id, saved.masterProduct?.customPacks, saved.customPacks) : p)));
     refreshAfterSave();
     return saved;
   };

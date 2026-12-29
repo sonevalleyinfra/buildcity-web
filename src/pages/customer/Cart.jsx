@@ -28,7 +28,7 @@ import { lineLimit, lineProblem, listingOf, stockWarning } from "../../utils/car
 import { findCoupon, isLiveCoupon } from "../../utils/couponCheck";
 import { findMart, tmtShortfalls } from "../../utils/martMinimum";
 import { districtFee, orderTotals } from "../../utils/orderTotals";
-import { isPaintItem } from "../../utils/paintCart";
+import { colourRates, isPaintItem } from "../../utils/paintCart";
 import { realMrp, rupees } from "../../utils/priceDisplay";
 import { isPackLine, unitCount, unitWordOf } from "../../utils/productPacks";
 import { loadsText, shopLoads } from "../../utils/shopLoads";
@@ -53,7 +53,9 @@ function lineNotes(item, listing) {
     const unit = listing?.unit;
     return [{ text: `₹${rupees(item.price / item.packQty)} / ${unitWordOf(unit)}${item.qty > 1 ? `, ${unitCount(item.qty * item.packQty, unit)} in all` : ""}` }];
   }
-  return [item.qty > 1 && { text: `₹${rupees(item.price)} each` }];
+  // Said only where the customer could have chosen a colour
+  const isWhite = listing && !item.colorCode && colourRates(listing);
+  return [isWhite && { text: "White, as it comes" }, item.qty > 1 && { text: `₹${rupees(item.price)} each` }];
 }
 
 export default function Cart() {

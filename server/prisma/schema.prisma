@@ -141,6 +141,9 @@ model Vendor {
   joinedOn       DateTime     @default(now())
   // Soft delete: set together with status SUSPENDED (no new enum value, so an old client can still read the row)
   disabledAt     DateTime?    @map("disabled_at")
+  // What a litre of paint costs more in a light, medium and dark colour: { light, medium, dark }. NULL: the shop mixes no
+  // colours. Added at boot by ensureColorantColumn (src/shopColorants.js).
+  colorantRates  Json?        @map("colorant_rates")
 
   vendorProducts VendorProduct[]
   orderItems     OrderItem[]

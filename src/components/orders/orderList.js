@@ -51,7 +51,7 @@ export function ordersToShow(orders, filter, search) {
   const found = (order) => {
     if (!query) return true;
     const { party, items } = getOrderView(order);
-    const texts = [party.name, party.phone, order.customer?.name, order.customer?.phone, party.street, party.city, ...items.map((it) => it.name), ...(order.items || []).map(shopOf).map((s) => s.name)];
+    const texts = [party.name, party.phone, order.customer?.name, order.customer?.phone, party.street, party.city, ...items.map((it) => `${it.name} ${it.colour || ""}`), ...(order.items || []).map(shopOf).map((s) => s.name)];
     return String(order.id).toLowerCase().includes(query) || matchesOrderNumber(order, search) || texts.some((t) => String(t || "").toLowerCase().includes(query));
   };
   const placed = (order) => new Date(order.createdAt || order.date || 0).getTime();

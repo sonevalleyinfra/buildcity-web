@@ -21,9 +21,10 @@ const FILTERS = [
 /**
  * The shops a district rep or the admin looks after, those waiting for approval first.
  * countOf(shop): how many products it lists. busy: { id, action } of the save that is running, action a status or "DELETE".
- * showDistrict: the admin sees several districts, and the commission on record.
+ * showDistrict: the admin sees several districts, and the commission on record. mixesPaint(shop), onColours(shop): for the
+ * admin too, what a shop with paints asks for a mixed colour.
  */
-export default function ShopList({ subtitle, vendors, countOf, loading, showDistrict, emptyText, onAdd, onEdit, onAddProducts, onStatus, onDelete, busy }) {
+export default function ShopList({ subtitle, vendors, countOf, loading, showDistrict, emptyText, onAdd, onEdit, onAddProducts, mixesPaint, onColours, onStatus, onDelete, busy }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const isIn = (key) => (shop) => key === "ALL" || shopStatus(shop) === key;
@@ -82,6 +83,7 @@ export default function ShopList({ subtitle, vendors, countOf, loading, showDist
                     </RowButton>
                   )}
                   <RowButton onClick={() => onEdit(shop)} aria-label={`Edit ${shop.shopName}`}>Edit</RowButton>
+                  {mixesPaint?.(shop) && <RowButton onClick={() => onColours(shop)} aria-label={`Mixed colours of ${shop.shopName}`}>Mixed colours</RowButton>}
                   {status !== "SUSPENDED" && <RowButton {...row} tone="quiet" working={working("SUSPENDED")} onClick={() => onStatus(shop, "SUSPENDED")}>Suspend</RowButton>}
                   <RowButton {...row} tone="delete" working={working("DELETE")} onClick={() => onDelete(shop)} aria-label={`Delete ${shop.shopName}`}>Delete</RowButton>
                 </StaffRow>

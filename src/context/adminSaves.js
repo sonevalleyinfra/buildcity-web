@@ -130,6 +130,17 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
     refresh();
   };
 
+  // What the shop asks for a mixed colour goes with every product of the shop. rates: { light, medium, dark }, all empty for none.
+  const saveColorantRates = async (vendorId, rates) => {
+    const { colorantRates } = await saveToServer("PUT", "/api/v1/vendor/colorant-rates", { ...rates, vendorId });
+    change("products", (list) => list.map((p) => {
+      if (p.vendorId !== vendorId) return p;
+      markRecentEdit(p.id, { colorantRates });
+      return { ...p, colorantRates };
+    }));
+    refresh();
+  };
+
   const removeCustomer = async (id) => {
     await saveToServer("DELETE", `/api/v1/users/${idOf(id)}`);
     refresh();
@@ -260,7 +271,7 @@ export function createAdminSaves({ lists, set, refresh, markRecentEdit }) {
 
   return {
     addDr, updateDr, toggleDrActive, removeDr,
-    addVendor, updateVendor, setVendorStatus, removeVendor,
+    addVendor, updateVendor, setVendorStatus, removeVendor, saveColorantRates,
     removeCustomer,
     addCategory, updateCategory, toggleCategoryActive, removeCategory,
     addSubCategory, removeSubCategory, backfillSubCategories,

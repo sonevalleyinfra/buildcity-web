@@ -1,6 +1,5 @@
 // Why a cart line can't be ordered as it is, and how much of it the shop has.
-import { litresInCart, isPaintItem } from "./paintCart.js";
-import { maxTins } from "./paintPricing.js";
+import { isPaintItem, singleTinsInColour, tinsLeft } from "./paintCart.js";
 import { generateProductPacks, isPackLine, isPackOnly } from "./productPacks.js";
 import { formatQty, isLoose } from "./steelPricing.js";
 import { isTmtItem, maxTmtQty } from "./tmtCart.js";
@@ -17,6 +16,7 @@ export function lineProblem(item, products, vendors) {
   const gone = "Not on sale any more. Remove it to go on.";
   if (item.isVendorSuspended === true || item.inStock === false) return gone;
   if (item.sizeUnavailable) return `This ${isPaintItem(item) ? "tin size" : isLoose(item.tmt) ? "size" : "thickness"} is not sold now. Remove this and choose another.`;
+  if (item.colorUnavailable) return "The shop doesn't mix this colour now. Remove this and choose again.";
   if (vendors.find((v) => v.id === item.vendorId || same(v.shopName, item.vendorName))?.status === "SUSPENDED") return gone;
 
   const live = listingOf(item, products);
@@ -24,7 +24,7 @@ export function lineProblem(item, products, vendors) {
   if (live.isVendorSuspended === true || live.vendor?.status === "SUSPENDED" || live.vendorStatus === "SUSPENDED" || live.isActive === false) return gone;
   // Added before the shop changed how it sells this
   if (live.tmt && !isTmtItem(item)) return `Now sold by ${isLoose(live.tmt) ? "the CFT" : "thickness"}. Remove this and choose again.`;
-  if (live.paint && !isPaintItem(item)) return "Now sold by tin size. Remove this and choose a size.";
+  if (live.paint && !item.sizeMl) return "Now sold by tin size. Remove this and choose a size.";
   if (!isPackLine(item) && isPackOnly(live)) return "Sold only in packs now. Remove this and choose a pack.";
   if (isPackLine(item) && !generateProductPacks(live).some((pack) => item.id.endsWith(`-pack-${pack.qty}`))) return "This pack is not sold now. Remove this and choose another.";
   if (live.stockQty !== undefined && Number(live.stockQty) <= 0) return "Out of stock. Remove it to go on.";
@@ -44,8 +44,8 @@ export function lineLimit(item, items, products) {
   }
   const stock = Number(live.stockQty);
   if (!Number.isFinite(stock)) return undefined;
-  if (isPaintItem(item)) return maxTins(item.sizeMl, stock - litresInCart(items, item.productId, item.id));
-  return Math.floor(stock / (isPackLine(item) ? Number(item.packQty) || 1 : 1));
+  if (isPaintItem(item)) return tinsLeft(live, { ml: item.sizeMl, single: !item.sizeMl }, items, item.id);
+  return Math.floor((stock - singleTinsInColour(items, live.id)) / (isPackLine(item) ? Number(item.packQty) || 1 : 1));
 }
 
 /** "Only 40 kg left in stock" when more is asked for than there is, else "" */

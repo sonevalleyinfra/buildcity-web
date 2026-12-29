@@ -34,6 +34,8 @@ function Panel({ closing, onClose, backdropCloses, labelledBy, ownsBack, childre
     const dialog = ref.current;
     dialog.showModal();
     const holdPage = (e) => {
+      const over = e.target.closest?.("dialog");
+      if (over && over !== dialog) return; // a sheet on top of this one looks after itself
       const inside = e.target !== dialog && dialog.contains(e.target);
       if (!inside || dialog.scrollHeight <= dialog.clientHeight) e.preventDefault();
     };
@@ -96,6 +98,7 @@ function Panel({ closing, onClose, backdropCloses, labelledBy, ownsBack, childre
       data-storefront
       data-closing={closing || undefined}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return; // Escape in a sheet on top of this one: React passes it on
         e.preventDefault();
         onClose();
       }}

@@ -52,6 +52,11 @@ function prices() {
   ok(priceList({ catalogue: catalogue(list), regionId: "nowhere" }) === null, "prices: an unknown district has none");
   ok(/Nothing is on sale/.test(priceList({ catalogue: catalogue([]), regionId: "r1" }).text), "prices: an empty district says so");
 
+  const paint = (id, shopName, colorantRates) => listing(id, { categoryName: "Paints", type: "Emulsion", vendor: { ...shop, shopName, colorantRates } });
+  const mixed = { light: 15, medium: 50, dark: 150 };
+  const colours = priceList({ catalogue: catalogue([paint("emulsion", "Shop B", mixed), paint("enamel", "Shop B", mixed), paint("metal primer", "Shop C", mixed), paint("distemper", "Shop D", null)]), regionId: "r1", now }).text.split("\n").filter((t) => /mixed in a colour/.test(t));
+  ok(colours.length === 1 && /^Paints from Shop B .* light ₹15, medium ₹50, dark ₹150\.$/.test(colours[0]), "prices: what a mixed colour costs more, once for each shop that mixes", colours);
+
   const many = Array.from({ length: 300 }, (_, i) => listing(`${i % 2 ? "Paint" : "Cement"} no${i}`, { categoryName: i % 2 ? "Paints" : "Cement", price: String(100 + i) }));
   const long = priceList({ catalogue: catalogue(many), regionId: "r1", now, max: 20, said: "no298 ka rate?" });
   const count = (text) => (text.match(/^P\d+ \|/gm) || []).length;

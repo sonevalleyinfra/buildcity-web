@@ -1,73 +1,56 @@
-// Shop-wide Colorant Rates (₹ extra per litre for Light, Medium, Dark shades)
-// Saved both in localStorage (instant live preview on localhost/storefront) and synced to backend.
+// Paint mixed in a colour (docs/rules.md 8.5 to 8.7).
+// Same code as server/src/colorantRates.js, kept equal by src/utils/colorantRates.test.js.
 
-const STORAGE_KEY = "buildcity_colorant_rates_v1";
-const EVENT_NAME = "buildcity_colorant_rates_updated";
+// How dark a colour is. A darker one takes more colorant, and the shop asks for more money.
+export const SHADE_TIERS = ["light", "medium", "dark"];
 
-const NON_TINTABLE_WORDS = ["putty", "primer", "waterproof", "damp", "roof kool", "wallseal", "seal-o"];
+// ₹ more for a litre. A higher number is a typing mistake.
+export const MAX_COLORANT_RATE = 1000;
+
+// Sold as they come: no colour is mixed into these
+const NEVER_TINTED = /putty|primer|waterproof|damp|roof kool|wallseal|seal-o|spray|aerosol|texture|designer|thinner|varnish|polish|cement/;
 
 export function isTintablePaint(product) {
-  if (!product) return false;
-  const cat = String(product.category || product.categoryName || "").toLowerCase();
-  if (!cat.includes("paint") && !product.paint) return false;
-  const text = [product.subCategoryName, product.type, product.name].filter(Boolean).join(" ").toLowerCase();
-  return !NON_TINTABLE_WORDS.some((w) => text.includes(w));
+  const category = String(product?.categoryName || product?.category || "").toLowerCase();
+  const text = [product?.subCategoryName, product?.type, product?.name].filter(Boolean).join(" ").toLowerCase();
+  return category.includes("paint") && !NEVER_TINTED.test(text);
 }
 
-export function paintScope(product) {
-  if (!product) return "both";
-  const text = [product.subCategoryName, product.type, product.name].filter(Boolean).join(" ").toLowerCase();
-  const hasExt = /\b(exterior|apex|ultima|weathercoat|weather coat|ace)\b/.test(text);
-  const hasInt = /\b(interior|royale|tractor|calista|pure elegance|ever wash|ever clear|ever stay)\b/.test(text);
-  if (hasExt && !hasInt) return "exterior";
-  if (hasInt && !hasExt) return "interior";
-  return "both";
+const typedRate = (typed, tier) => String(typed?.[tier] ?? "").trim();
+const isBlank = (typed) => SHADE_TIERS.every((tier) => typedRate(typed, tier) === "");
+
+// What is wrong with one of the three numbers a shop typed, "" when it is fine. All three empty is fine too: no colours.
+export function colorantProblem(typed, tier) {
+  const text = typedRate(typed, tier);
+  if (text === "") return isBlank(typed) ? "" : `Enter the extra for ${tier} colours too. Enter 0 if they cost the same.`;
+  return /^\d+(\.\d+)?$/.test(text) && Number(text) <= MAX_COLORANT_RATE ? "" : `Enter a number from 0 to ${MAX_COLORANT_RATE}.`;
 }
 
-function readMap() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
+// { value } to save, null when the shop mixes no colours; or { error, field } to show
+export function checkColorantRates(typed) {
+  const field = SHADE_TIERS.find((tier) => colorantProblem(typed, tier));
+  if (field) return { field, error: colorantProblem(typed, field) };
+  if (isBlank(typed)) return { value: null };
+  return { value: Object.fromEntries(SHADE_TIERS.map((tier) => [tier, Math.round(Number(typedRate(typed, tier)) * 100) / 100])) };
 }
 
-export function normalizeColorantInput(rates = {}) {
-  const num = (v) => Math.max(0, Math.round((Number(v) || 0) * 100) / 100);
-  return { light: num(rates.light), medium: num(rates.medium), dark: num(rates.dark) };
+// What a shop has saved, or null while it sells its paints as they come
+export const readColorantRates = (saved) => (saved && typeof saved === "object" ? checkColorantRates(saved).value || null : null);
+
+// Price of one tin in a colour: its own price and the extra for each litre, in whole rupees. Without a tier: as it comes.
+export function tintedTinPrice(price, ml, tier, rates) {
+  const extra = (Number(ml) / 1000) * (Number(rates?.[tier]) || 0);
+  return extra > 0 ? Math.round(Number(price) + extra) : Number(price);
 }
 
-export function getShopColorantRates(vendorId) {
-  const map = readMap();
-  const entry = (vendorId && map[String(vendorId)]) || map.default || null;
-  if (!entry) return null;
-  const norm = normalizeColorantInput(entry);
-  return norm.light || norm.medium || norm.dark ? norm : null;
+// A colour from a shade card as it is written on the order: " yr  2052" is "YR 2052". "" when it can't be one.
+export function cleanShadeCode(text) {
+  const code = String(text ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  return /^[A-Z0-9][A-Z0-9 ./-]{1,19}$/.test(code) ? code : "";
 }
 
-export function resolveColorantRates(product) {
-  const fromProduct = product?.paint?.shadeRates;
-  if (fromProduct && (fromProduct.light || fromProduct.medium || fromProduct.dark)) {
-    return fromProduct;
-  }
-  return getShopColorantRates(product?.vendorId);
-}
+// "YR 2052 Deep Mustard", or "8765 (dark)" for a colour our list doesn't have: then the customer said how dark it is
+export const shadeLabel = ({ code, name, tier }) => (name ? `${code} ${name}` : `${code} (${tier})`);
 
-export function saveShopColorantRates(vendorId, rates) {
-  const norm = normalizeColorantInput(rates);
-  const map = readMap();
-  const key = vendorId ? String(vendorId) : "default";
-  map[key] = norm;
-  map.default = norm;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { vendorId: key, rates: norm } }));
-  } catch {
-    // ignore storage errors
-  }
-  return norm;
-}
-
-export const COLORANT_EVENT = EVENT_NAME;
+// The line on the cart and on the order. The shop mixes what it reads here.
+export const nameInColour = (productName, shade) => `${productName}, colour ${shadeLabel(shade)}`;

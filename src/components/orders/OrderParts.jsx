@@ -24,7 +24,10 @@ export function ItemRows({ items }) {
     <ul className="space-y-1">
       {items.map((it) => (
         <li key={it.key} className="flex items-baseline justify-between gap-3 text-sm text-navy-950">
-          <span className="min-w-0 break-words"><span className="font-semibold tabular-nums">{it.qtyText || `${it.qty} ×`}</span> {it.name}</span>
+          <span className="min-w-0 break-words">
+            <span className="font-semibold tabular-nums">{it.qtyText || `${it.qty} ×`}</span> {it.name}
+            {it.colour && <span className="mt-0.5 block font-semibold">Colour: {it.colour}</span>}
+          </span>
           <span className="shrink-0 tabular-nums">{inr(it.lineTotal)}</span>
         </li>
       ))}

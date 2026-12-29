@@ -34,6 +34,10 @@ const order = async () => {
   expect(res.status, JSON.stringify(res.json)).toBe(201);
   return res.json.order;
 };
+// What the server has sent to this phone about a new order. Other news comes at a time of its own: products that were
+// approved a while ago, or an order of an earlier test that is late by now.
+const sentAbout = async ({ address }, { orderNumber }) =>
+  (await sentTo(address)).filter((m) => /NEW_ORDER$/.test(m.data.type) && m.notification.body.includes(`#${orderNumber} `));
 
 test.afterEach(async () => {
   for (const { context } of phones.splice(0)) await context.close();
@@ -82,18 +86,16 @@ test("a new order rings once on the open app, and a tap leads the admin and the 
   await expect(admin.page).toHaveURL(/\/admin/);
   await expect.poll(() => [shop, admin].map((p) => p.listeners.filter((l) => l.event === "pushNotificationReceived").length)).toEqual([1, 1]);
 
-  // Orders of earlier tests may be late by now and ring as well (server/src/lateOrders.js)
-  const newOrders = async ({ address }) => (await sentTo(address)).filter((m) => /NEW_ORDER$/.test(m.data.type));
-  const { id: orderId, orderNumber } = await order();
-  await expect.poll(async () => (await newOrders(shop)).length).toBe(1);
-  const [toShop] = await newOrders(shop);
+  const made = await order();
+  const { id: orderId, orderNumber } = made;
+  await expect.poll(async () => (await sentAbout(shop, made)).length).toBe(1);
+  const [toShop] = await sentAbout(shop, made);
   expect(toShop.data.orderNumber).toBe(orderNumber);
   await shop.receive(toShop);
   await expect.poll(() => shop.shown.length).toBe(1);
 
-  await expect.poll(async () => (await newOrders(admin)).length).toBe(1);
-  const [toAdmin] = await newOrders(admin);
-  expect(toAdmin.notification.body).toContain(`#${orderNumber}`);
+  await expect.poll(async () => (await sentAbout(admin, made)).length).toBe(1);
+  const [toAdmin] = await sentAbout(admin, made);
   await admin.receive(toAdmin);
   await expect.poll(() => admin.shown.length).toBe(1);
   await admin.tapShown(admin.shown[0]);
@@ -144,21 +146,28 @@ test("messages switched off on the phone: the app says so until they are on agai
 
 test("the phone rings for the person signed in on it, and for nobody after that", async ({ browser }) => {
   const phone = await newPhone(browser, { address: "shared" });
+  const { page } = phone;
   await signIn(phone, VENDOR.phone, passwordFor(VENDOR));
-  await expect(phone.page).toHaveURL(/\/vendor\/dashboard/);
-  await order();
-  await expect.poll(async () => (await sentTo(phone.address)).map((m) => m.data.type)).toEqual(["NEW_ORDER"]);
+  await expect(page).toHaveURL(/\/vendor\/dashboard/);
+  // The shop's second phone stays signed in: all phones of a shop are sent an order together, so it shows when that was
+  const second = { address: `second-${RUN}` };
+  const session = await page.evaluate(() => localStorage.getItem("buildcity_token"));
+  expect((await apiFetch("/api/v1/vendor/fcm-token", { method: "POST", token: session, body: { token: second.address } })).status).toBe(200);
+  const rung = (who, made) => expect.poll(async () => (await sentAbout(who, made)).map((m) => m.data.type));
+  await rung(phone, await order()).toEqual(["NEW_ORDER"]);
 
-  await phone.page.getByRole("banner").getByRole("button", { name: "Account" }).click();
-  await phone.page.getByRole("button", { name: "Log out" }).click();
-  await expect(phone.page.getByPlaceholder("Enter password")).toBeVisible();
-  await expect.poll(() => phone.listeners.filter((l) => l.plugin === "PushNotifications").length).toBe(0);
-  await order();
-  await expect.poll(async () => (await sentTo(phone.address)).length).toBe(1);
+  const forgotten = page.waitForResponse(/\/vendor\/fcm-token\/deregister$/);
+  await page.getByRole("banner").getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByPlaceholder("Enter password")).toBeVisible();
+  expect((await forgotten).status()).toBe(200);
+  expect(phone.listeners.filter((l) => l.plugin === "PushNotifications")).toEqual([]);
+  const afterwards = await order();
+  await rung(second, afterwards).toEqual(["NEW_ORDER"]);
+  expect(await sentAbout(phone, afterwards)).toEqual([]);
 
   await signIn(phone, DR.phone, passwordFor(DR));
-  await expect(phone.page).toHaveURL(/\/dr\/dashboard/);
+  await expect(page).toHaveURL(/\/dr\/dashboard/);
   await expect.poll(() => phone.listeners.filter((l) => l.event === "pushNotificationReceived").length).toBe(1);
-  await order();
-  await expect.poll(async () => (await sentTo(phone.address)).map((m) => m.data.type)).toEqual(["STAFF_NEW_ORDER", "NEW_ORDER"]);
+  await rung(phone, await order()).toEqual(["STAFF_NEW_ORDER"]);
 });

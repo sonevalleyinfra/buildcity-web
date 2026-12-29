@@ -5,7 +5,7 @@ import { inferSubCategoryName } from "../data/subcategoriesData.js";
 export const CATEGORY_MARTS = [
   { slug: "cement", name: "Cement", img: "/categories/marts/cement.webp", words: ["cement"] },
   { slug: "steel", name: "Steel & TMT", img: "/categories/marts/steel.webp", words: ["steel", "tmt", "rebar"] },
-  { slug: "paints", name: "Paints", img: "/categories/marts/paints.svg", words: ["paint"] },
+  { slug: "paints", name: "Paints", img: "/categories/marts/paints.webp", words: ["paint"] },
   { slug: "sand", name: "Sand & Aggregates", img: "/categories/marts/sand.webp", words: ["sand", "gitti", "aggregate", "crushed"] },
   { slug: "electrical", name: "Electrical", img: "/categories/marts/electrical.webp", words: ["electric", "wire"] },
   { slug: "tiles", name: "Tiles & Sanitary", img: "/categories/marts/tiles.webp", words: ["tile", "marble", "granite", "sanitary", "bath"] },

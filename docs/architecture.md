@@ -226,10 +226,11 @@ The server sends them through Firebase (`server/src/pushService.js`). Outside pr
 | Who | Hears of | A tap opens |
 | :--- | :--- | :--- |
 | Customer | Each step of an order | The order |
-| Shop | A new order, its own approval, what became of a product it sent for review | The order, its products |
-| District rep (own district) and admin | A new order, a new shop, products to review | Orders, vendors, listings |
+| Shop | A new order, and once more if it isn't accepted after 10 minutes; its own approval; what became of a product it sent for review | The order, its products |
+| District rep (own district) and admin | A new order, one that no shop has accepted after 30 minutes, a new shop, products to review | Orders, vendors, listings |
 
 - **Phones:** `vendor_fcm_tokens` holds every phone signed in to the partner app, under the shop's id, or `staff:<user id>` for a rep or an admin. Signing out frees that phone.
+- **Late orders:** `server/src/lateOrders.js` looks once a minute, from 8 am to 8 pm India time, so an order of the night rings in the morning. `order_reminders` keeps who was told of which order.
 - **Never in the way:** a message that fails is logged and doesn't undo what it is about. Several of a kind in a row make one message (`server/src/staffNotices.js`).
 - **In the app:** `src/utils/pushNotifications.js` registers the phone. A tap is kept until a dashboard is there to open the screen (`src/utils/messageTap.js`). While the phone keeps messages back, the dashboard says so (`src/components/staff/MessagesOff.jsx`).
 - **Tests:** `e2e/phone.mjs` is a stand-in phone behind Capacitor's own bridge; what the server sent is read from its outbox.

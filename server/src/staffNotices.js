@@ -91,4 +91,4 @@ function noticeProductDecided(prisma, listing) {
   });
 }
 
-module.exports = { staffDevice, staffFor, tellStaff, noticeNewOrder, noticeNewShop, noticeShopApproved, noticeProductWaiting, noticeProductDecided };
+module.exports = { rupees, staffDevice, staffFor, tellStaff, noticeNewOrder, noticeNewShop, noticeShopApproved, noticeProductWaiting, noticeProductDecided };

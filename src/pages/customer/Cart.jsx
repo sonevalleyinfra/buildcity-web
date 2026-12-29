@@ -248,6 +248,7 @@ export default function Cart() {
         <MobileHeader title="Cart" showCart={false} />
         {cartReady && (
           <main className="mx-auto max-w-md px-4 pt-6 sm:pt-12">
+            <h1 className="hidden lg:block lg:sr-only">Cart</h1>
             <EmptyState
               icon={CartIcon} title="Your cart is empty" description="Cement, TMT, sand, gitti and paint from shops near you, brought to your site."
               actionLabel="Browse materials" actionTo="/categories"

@@ -92,6 +92,7 @@ const { cheapestTin, offeredTins, readPaintRates, tinLabel, tinLitres, validateP
 const { paintLine } = require("./paintOrder");
 const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
 const staffNotices = require("./staffNotices");
+const { startLateOrderReminders } = require("./lateOrders");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_TEXT, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
@@ -5765,6 +5766,7 @@ enforceBoot(prisma).then(async () => {
   // Longer than the proxy keeps an idle connection (Traefik: 90 s), so it never reuses one we are just closing
   server.keepAliveTimeout = 95 * 1000;
   server.headersTimeout = 100 * 1000;
+  startLateOrderReminders(prisma, { shouldStop: () => shuttingDown });
 }).catch(async (e) => {
   // Never listen with a half-provisioned schema: exit non-zero so the deploy stays on the old container.
   console.error("[boot] refusing to start: " + String((e && e.message) || e).replace(/\s+/g, " ").trim());

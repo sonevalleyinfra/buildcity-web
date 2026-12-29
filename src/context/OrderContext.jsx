@@ -22,19 +22,7 @@ export function OrderProvider({ children }) {
   const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
   // loading | ready | failed: "No orders yet" may only be shown once the orders have really been loaded
   const [ordersState, setOrdersState] = useState("loading");
-  const [ordersSummary, setOrdersSummary] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`${getRoleStorageKey()}_summary`);
-      const parsed = saved ? JSON.parse(saved) : null;
-      if (parsed?.revenueBasis === "all_orders_total") {
-        try { localStorage.removeItem(`${getRoleStorageKey()}_summary`); } catch {}
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
-  });
+  const [ordersSummary, setOrdersSummary] = useState(null);
   const olderPagesLoadedRef = useRef(false);
   const identityKeyRef = useRef(null);
 

@@ -10,9 +10,6 @@ const STAFF_ROLES = ["ADMIN", "DR", "VENDOR"];
 const STAFF_NUMBER_ERROR = "This number belongs to a partner account. Please use the partner sign in with your password.";
 const HASH_PREFIX = "h1$";
 
-const BOOT_MS = Date.now();
-const COMPAT_MAX_MS = 15 * 60 * 1000;
-
 function normalizePhone(raw) {
   return String(raw ?? "").replace(/\D/g, "").slice(-10);
 }
@@ -52,22 +49,7 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
-// OTP_PLAINTEXT_COMPAT_MS only exists so tests can close the window; it can only shorten it, never extend it.
-function plaintextCompatOpen(nowMs) {
-  const raw = Number(process.env.OTP_PLAINTEXT_COMPAT_MS ?? COMPAT_MAX_MS);
-  const compatMs = Number.isNaN(raw) ? COMPAT_MAX_MS : Math.min(Math.max(raw, 0), COMPAT_MAX_MS);
-  return nowMs < BOOT_MS + compatMs;
-}
-
-function otpMatches(row, phone10, code, nowMs) {
-  const stored = String(row?.otp ?? "");
-  if (stored.startsWith(HASH_PREFIX)) return safeEqual(stored, hashOtp(phone10, code));
-  // TEMPORARY (remove after 2026-11-15): plaintext OTP rows written by pre-hash pods.
-  // Rows expire after 10 min, so after the 15-min window none can match.
-  if (!plaintextCompatOpen(nowMs)) return false;
-  if (!/^\d{6}$/.test(stored)) return false;
-  return safeEqual(stored, String(code).trim());
-}
+const otpMatches = (row, phone10, code) => safeEqual(row?.otp ?? "", hashOtp(phone10, code));
 
 // Default ON so shipped APKs keep their registered / not-registered / staff messages; "0" turns them off.
 function legacyOtpHints() {
@@ -213,7 +195,6 @@ module.exports = {
   otpPepper,
   hashOtp,
   otpMatches,
-  plaintextCompatOpen,
   legacyOtpHints,
   planOtpRequest,
   ensureOtpSchema,

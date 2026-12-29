@@ -96,7 +96,7 @@ async function startFlag0Server() {
   const stubLog = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "otpflag0-")), "net.log");
   const env = {
     ...process.env, PORT: FLAG0_PORT, TEST_PORT: FLAG0_PORT, APP_ENV: "test", NODE_ENV: "test",
-    LEGACY_OTP_HINTS: "0", OTP_PLAINTEXT_COMPAT_MS: "0", SMS_RELAY_SECRET: "", STUB_LOG: stubLog,
+    LEGACY_OTP_HINTS: "0", SMS_RELAY_SECRET: "", STUB_LOG: stubLog,
     NODE_OPTIONS: `-r ${path.join(__dirname, "stubnet.js")}`,
   };
   const server = spawn("node", ["src/index.js"], { cwd: path.join(__dirname, ".."), env, stdio: ["ignore", "ignore", "inherit"] });
@@ -173,11 +173,11 @@ async function otpHardening() {
     ok(v.status === 200 && !!v.body.token, "g1) hashed OTP verifies", v.status);
   });
 
-  await scenario("g2) plaintext compat window open", async () => {
+  await scenario("g2) a code that isn't stored hashed", async () => {
     const P = "8100000004";
     await otpRow(P, "123456");
     const v = await req("POST", "/auth/otp/verify", { body: { phone: P, otp: "123456" } });
-    ok(v.status === 200, "g2) legacy plaintext row verifies inside the compat window", v.status);
+    ok(v.status === 401 && !v.body.token, "g2) a plaintext row never verifies", v.status);
   });
 
   let flag0;
@@ -215,13 +215,6 @@ async function otpHardening() {
       const rows = [...(await rowsFor("9999999999")), ...(await rowsFor("7777777777"))];
       ok(outs.every((o) => o.status === ref.status && JSON.stringify(o.body) === JSON.stringify(ref.body)) && rows.length === 0,
         "f2) special numbers look like any other non-test number off-prod, no row", { ref, outs, rows: rows.length });
-    });
-
-    await scenario("g3) plaintext compat window closed", async () => {
-      const P = "8100000005";
-      await otpRow(P, "123456");
-      const v = await r0("POST", "/auth/otp/verify", { body: { phone: P, otp: "123456" } });
-      ok(v.status === 401, "g3) plaintext row rejected once the compat window is closed", v.status);
     });
   } catch (e) {
     ok(false, "flag-0 server scenarios", e && e.message);

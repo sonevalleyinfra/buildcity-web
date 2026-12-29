@@ -18,7 +18,7 @@ async function checkOtp(db, phone10, code) {
   let match = null;
   for (const row of rows) {
     const slot = await db.oTPVerification.updateMany({ where: { id: row.id, ...live }, data: { attempts: { increment: 1 } } });
-    if (slot.count === 1 && !match && otpMatches(row, phone10, code, Date.now())) match = row;
+    if (slot.count === 1 && !match && otpMatches(row, phone10, code)) match = row;
   }
   return match;
 }

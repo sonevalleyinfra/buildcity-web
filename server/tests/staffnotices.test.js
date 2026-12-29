@@ -58,7 +58,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await prisma.dR.updateMany({ where: { userId: left.id }, data: { disabledAt: new Date(), status: "DISABLED" } });
 
   // ---- A new shop
-  const phone = "9811100001";
+  const phone = "9000000101";
   const device = "new-shop-phone";
   const password = `Ghat-${randomInt(1e8, 1e9)}`;
   await prisma.oTPVerification.create({ data: { phone, otp: hashOtp(phone, "123456"), expiresAt: new Date(Date.now() + 600000) } });
@@ -69,7 +69,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(made.status === 201 && to(got) === "admin-phone,rep-phone" && got.every((m) => m.tab === "vendors" && m.body.startsWith("Ghat Traders waits for your approval")), "a new shop: the district's rep and the admin are told, no other rep and nobody who has left", got);
   const shop = made.body.vendor.id;
   ok(made.body.vendor.addedByDr === "Self-Register", "a sign-up from an open district has nothing to add", made.body.vendor.addedByDr);
-  for (const [number, address, note] of [["9811100002", "Civil Lines", "Self-Register: Civil Lines, Prayagraj (not open yet)"], ["9811100003", "", "Self-Register: Prayagraj (not open yet)"]]) {
+  for (const [number, address, note] of [["9000000102", "Civil Lines", "Self-Register: Civil Lines, Prayagraj (not open yet)"], ["9000000103", "", "Self-Register: Prayagraj (not open yet)"]]) {
     await prisma.oTPVerification.create({ data: { phone: number, otp: hashOtp(number, "123456"), expiresAt: new Date(Date.now() + 600000) } });
     const away = await req("POST", "/auth/vendor/register", null, { ...signUp, phone: number, address, districtName: "Prayagraj", fcmToken: null, otp: "123456" });
     ok(away.status === 201 && away.body.vendor.addedByDr === note, "one from a district that isn't open says so", away.body);
@@ -126,7 +126,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   got = (await sent()).filter((m) => m.type === "STAFF_NEW_ORDER" && m.to === "admin-phone");
   ok(got.length === 2 && ["Shop A", "Shop B"].every((name) => got.some((m) => m.body.endsWith(`for ${name}.`))), "a cart from two shops is two orders", got);
 
-  // ---- Signed out
+  // ---- Two phones, one of them signed out
+  await register(here.token, here.id, "rep-phone-2");
+  await buy([{ id: ids.la, quantity: 1 }]);
+  got = (await sent()).filter((m) => m.type === "STAFF_NEW_ORDER");
+  ok(to(got) === "admin-phone,rep-phone,rep-phone-2", "somebody signed in on two phones hears it on both", got);
+  await signOut(here.token, here.id, "rep-phone-2");
+  await buy([{ id: ids.la, quantity: 1 }]);
+  got = (await sent()).filter((m) => m.type === "STAFF_NEW_ORDER");
+  ok(to(got) === "admin-phone,rep-phone", "signing out on one leaves the other", got);
   await signOut(here.token, here.id, "rep-phone");
   await buy([{ id: ids.la, quantity: 1 }]);
   got = await sent();

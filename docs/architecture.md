@@ -219,7 +219,24 @@ The page works out every quantity, price and sum itself (utils/askedList.js, est
 
 ---
 
-## 6. Security & Isolation Model
+## 6. Messages to Phones
+
+The server sends them through Firebase (`server/src/pushService.js`). Outside production nothing leaves it (`docs/STAGING.md`).
+
+| Who | Hears of | A tap opens |
+| :--- | :--- | :--- |
+| Customer | Each step of an order | The order |
+| Shop | A new order, its own approval, what became of a product it sent for review | The order, its products |
+| District rep (own district) and admin | A new order, a new shop, products to review | Orders, vendors, listings |
+
+- **Phones:** `vendor_fcm_tokens` holds every phone signed in to the partner app, under the shop's id, or `staff:<user id>` for a rep or an admin. Signing out frees that phone.
+- **Never in the way:** a message that fails is logged and doesn't undo what it is about. Several of a kind in a row make one message (`server/src/staffNotices.js`).
+- **In the app:** `src/utils/pushNotifications.js` registers the phone. A tap is kept until a dashboard is there to open the screen (`src/utils/messageTap.js`). While the phone keeps messages back, the dashboard says so (`src/components/staff/MessagesOff.jsx`).
+- **Tests:** `e2e/phone.mjs` is a stand-in phone behind Capacitor's own bridge; what the server sent is read from its outbox.
+
+---
+
+## 7. Security & Isolation Model
 
 1. **Role Separation:**
    - Customers log in **only** via 6-digit OTP. They have no passwords.

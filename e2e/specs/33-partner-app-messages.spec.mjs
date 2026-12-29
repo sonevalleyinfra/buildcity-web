@@ -118,18 +118,17 @@ test("messages switched off on the phone: the app says so until they are on agai
   await expect(notice).toContainText("Settings, then Apps, BuildCity Partner, Notifications");
   await expect(turnOn).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("settings.png"), animations: "disabled" });
-  await order();
-  expect((await sentTo(phone.address)).length).toBe(0);
+  const listens = () => phone.listeners.some((l) => l.event === "pushNotificationReceived");
+  expect(listens()).toBe(false);
 
+  // Switched on there. The server has known this phone since the sign-in, so the next order rings.
   const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   phone.allowed = "granted";
   await comeBack();
   await expect(notice).toHaveCount(0);
-  await expect.poll(() => phone.listeners.some((l) => l.event === "pushNotificationReceived")).toBe(true);
-  await expect.poll(async () => {
-    await order();
-    return (await sentTo(phone.address)).length;
-  }).toBeGreaterThan(0);
+  expect(listens()).toBe(true);
+  const { orderNumber } = await order();
+  await expect.poll(async () => (await sentTo(phone.address)).some((m) => m.data.orderNumber === orderNumber)).toBe(true);
 
   // Only the order alerts are switched off
   phone.channel = 0;

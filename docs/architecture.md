@@ -100,6 +100,7 @@
 - **ORM / Database Driver:** Prisma Client with PostgreSQL connection pooling (`@prisma/client`, `pg` `^8.13.1`)
 - **Security:** `jsonwebtoken` `^9.0.3` (HS256 tokens, 15-day sessions for everyone), `crypto` (HMAC OTP tokens)
 - **SMS Integration:** Native HTTPS agent with custom DLT payload targeting Aradhya SMS Gateway
+- **Link previews:** WhatsApp and others read a page without running it. `vercel.json` sends only them from `/product/<id>` to `server/src/sharePreview.js`, which answers with that product's photo and name. `npm run lint` checks that nobody else gets there
 
 ---
 

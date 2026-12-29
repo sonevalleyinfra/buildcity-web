@@ -43,6 +43,62 @@
       "destination": "https://api-staging.buildcity.cloud/api/v1/:path*"
     },
     {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot|LinkedInBot|Slackbot).*"
+        },
+        {
+          "type": "host",
+          "value": "www.buildcity.in"
+        }
+      ],
+      "destination": "https://api.buildcity.cloud/api/v1/share/product/:id"
+    },
+    {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot|LinkedInBot|Slackbot).*"
+        },
+        {
+          "type": "host",
+          "value": "buildcity.in"
+        }
+      ],
+      "destination": "https://api.buildcity.cloud/api/v1/share/product/:id"
+    },
+    {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot|LinkedInBot|Slackbot).*"
+        },
+        {
+          "type": "host",
+          "value": "buildcity-web-part-2.vercel.app"
+        }
+      ],
+      "destination": "https://api.buildcity.cloud/api/v1/share/product/:id"
+    },
+    {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot|LinkedInBot|Slackbot).*"
+        }
+      ],
+      "destination": "https://api-staging.buildcity.cloud/api/v1/share/product/:id"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

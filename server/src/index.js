@@ -91,6 +91,7 @@ const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs"
 const { cheapestTin, offeredTins, readPaintRates, tinLabel, tinLitres, validatePaintRates } = require("./paintPricing");
 const { paintLine } = require("./paintOrder");
 const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
+const { sharePreview } = require("./sharePreview");
 const staffNotices = require("./staffNotices");
 const { startLateOrderReminders } = require("./lateOrders");
 const { priceAboveMrp } = require("./listingPrice");
@@ -563,6 +564,8 @@ app.get("/api/v1/public-catalog", async (req, res) => {
     res.status(503).json({ error: "Products could not be loaded. Please try again in a moment." });
   }
 });
+
+app.get("/api/v1/share/product/:id", sharePreview(publicCatalog));
 
 // The listings of a deleted shop stay in the database for its past orders; nobody works with them any more
 const OF_A_KEPT_SHOP = { vendor: { disabledAt: null } };

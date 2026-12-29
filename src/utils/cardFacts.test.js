@@ -26,6 +26,11 @@ test("the price is the lowest one a customer can pay, with a real MRP only", () 
   assert.deepEqual(shown(wire), [false, 80, "kg", 0, 0, "", ""]);
 });
 
+test("cement with no pack on sale still has a price to show, and no smallest order", () => {
+  const facts = cardFacts({ name: "Prism OPC 43", categoryName: "Cement", unit: "50kg Bag", price: 270, mrp: 300, bulkEnabled: true, customPacks: [{ qty: 20, price: 51000 }] });
+  assert.deepEqual([facts.price, facts.from, facts.min], [270, false, ""]);
+});
+
 test("TMT has no minimum on the card while TMT Mart is off", () => {
   assert.equal(minimumOf(steel), "");
   assert.equal(minimumOf(steel, { tmtMinKg: 1000 }), "Min 1,000 kg");

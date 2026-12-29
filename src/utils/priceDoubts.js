@@ -1,8 +1,8 @@
 // Prices that look like a slip of the finger: a digit too many, a pack priced like a single bag. Shown to the people who
-// check listings and to the shop itself. Nothing is blocked, because a shop may have its reasons.
+// check listings and to the shop itself. A shop may have its reasons, so only a pack above its MRP is kept from customers.
 import { sellableTins, tinLabel } from "./paintPricing.js";
 import { rupees } from "./priceDisplay.js";
-import { generateProductPacks, isCement, unitCount } from "./productPacks.js";
+import { isAboveMrp, isCement, savedPacks, unitCount } from "./productPacks.js";
 import { readSizeRates, sellableSizes, sizeText } from "./steelPricing.js";
 
 const FAR = 0.25;
@@ -26,10 +26,9 @@ function tinDoubts(paint) {
 }
 
 function packDoubts(listing) {
-  return generateProductPacks(listing).filter((pack) => pack.isBulk).map((pack) => {
+  return savedPacks(listing).map((pack) => {
     const name = unitCount(pack.qty, listing.unit);
-    const mrp = Number(listing.mrp) * pack.qty;
-    if (mrp > 0 && pack.price > mrp) return `${name} for ₹${rupees(pack.price)} is more than their MRP of ₹${rupees(mrp)}.`;
+    if (isAboveMrp(listing, pack)) return `${name} for ₹${rupees(pack.price)} is more than their MRP of ₹${rupees(listing.mrp * pack.qty)}. Customers don't see this pack.`;
     const each = pack.price / pack.qty;
     if (!isCement(listing) && each > Number(listing.price)) return `${name} cost more each than a single one.`;
     return farFrom(each, Number(listing.price), "price", `In a pack of ${pack.qty}, `);

@@ -25,6 +25,7 @@ function prices() {
   const list = [
     listing("single"),
     listing("packs", { price: "290", mrp: "300", customPacks: { bulkEnabled: true, packs: [{ qty: 5, price: 1400 }, { qty: 20, price: 51000 }, { qty: 100, price: 28000 }] } }),
+    listing("no mrp", { price: "290", mrp: "290", customPacks: { bulkEnabled: true, packs: [{ qty: 5, price: 1500 }] } }),
     listing("few", { stockQty: 3, customPacks: { bulkEnabled: true, packs: [{ qty: 5, price: 1900 }] } }),
     listing("steel", { categoryName: "Steel", type: "Sariya", grade: "Fe 550D", masterProduct: { customPacks: tmtMaster }, customPacks: { sizeRates: { sizes: [{ mm: 8, rate: 60, mrp: 70 }, { mm: 12, rate: 58, mrp: 70, active: false }], slabs: [{ minKg: 2000, pct: 1 }], delivery: { limitKg: 1000, below: 500, above: 0 } } } }),
     listing("no rate yet", { categoryName: "Steel", masterProduct: { customPacks: tmtMaster } }),
@@ -41,6 +42,7 @@ function prices() {
   ok(/Coupon SAVE: ₹100 off from ₹1,000/.test(l.text) && !/OLD|OFF/.test(l.text), "prices: only coupons that still work");
   ok(/50kg Bag ₹400$/.test(lineOf("single")), "prices: one bag", lineOf("single"));
   ok(/only in packs: 5 for ₹1,400 \(₹280 each\), 100 for ₹28,000 \(₹280 each\)$/.test(lineOf("packs")), "prices: packs with the price of one bag; a pack above its MRP is left out", lineOf("packs"));
+  ok(/only in packs: 5 for ₹1,500 \(₹300 each\)$/.test(lineOf("no mrp")), "prices: a small pack may cost more for each bag when no MRP is known", lineOf("no mrp"));
   ok(/sold out today/.test(lineOf("few")), "prices: 3 bags left but only packs of 5 is sold out", lineOf("few"));
   ok(/per kg: 8 mm ₹60; 1% off from 2,000 kg; delivery ₹500 below 1,000 kg, free from 1,000 kg/.test(lineOf("steel")) && !/12 mm/.test(lineOf("steel")), "prices: TMT by thickness, only what is switched on", lineOf("steel"));
   ok(/per CFT: ₹62; smallest order 100 CFT; delivery ₹1,000 below 100 CFT, ₹200 from 100 CFT$/.test(lineOf("sand")), "prices: sand has no stock to run out of", lineOf("sand"));

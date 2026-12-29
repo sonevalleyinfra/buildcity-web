@@ -11,7 +11,7 @@ const DEFAULT_SUBCATEGORIES = {
     "Enamel & Wood",
     "Waterproofing",
   ],
-  cement: ["PPC", "OPC 53", "OPC 43", "White Cement"],
+  cement: ["PPC", "OPC 53", "OPC 43", "White Cement", "Adhesive & Grout"],
   steel: ["TMT Bars", "Binding Wire", "Structural Steel", "MS Pipes"],
   plumbing: ["CPVC Pipes", "UPVC & SWR", "Water Tanks", "Taps & Valves"],
   electrical: ["Wires & Cables", "Switches & Sockets", "MCB & Distribution", "Lighting & Fans"],
@@ -40,6 +40,7 @@ const SUBCATEGORY_RULES = {
     },
   ],
   cement: [
+    { name: "Adhesive & Grout", include: ["adhesive", "grout", "tilefixo", "tile fixo", "roff", "laticrete", "weber", "epoxy"] },
     { name: "White Cement", include: ["white cement", "birla white", "jk white"] },
     { name: "OPC 53", include: ["opc 53", "opc-53", "53 grade"] },
     { name: "OPC 43", include: ["opc 43", "opc-43", "43 grade"] },

@@ -6,6 +6,7 @@ import Choices from "../../../components/ui/Choices";
 import FormSheet from "../../../components/ui/FormSheet";
 import { AlertIcon, CloseIcon, ImageIcon, PlusIcon } from "../../../components/ui/Icons";
 import { useAdmin } from "../../../context/AdminContext";
+import { DEFAULT_SUBCATEGORIES } from "../../../data/subcategoriesData";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
 import { cementDetails, checkMasterDraft, masterDraft, productIssues, tidy } from "../../../utils/masterCatalog";
 import { readSizeRates, sizeText, unitWord } from "../../../utils/steelPricing";
@@ -112,11 +113,18 @@ function Form({ id, send, say, product, startCategory }) {
   const wired = (field, key = field) => ({ name: field, value: draft[key], onChange: (value) => set({ [key]: value }), error: problem.field === field ? problem.text : undefined });
 
   const category = categories.find((c) => c.id === draft.categoryId) || null;
-  const spec = getCategorySpec(category?.name || "");
+  const spec = getCategorySpec(category?.name || "", draft.subCategoryName);
   const isCement = spec.categoryType === "cement";
-  const subs = subCategories.filter(
+  const dbSubs = subCategories.filter(
     (s) => category && s.isActive !== false && (s.categoryId === category.id || tidy(s.categoryName).toLowerCase() === tidy(category.name).toLowerCase())
   );
+  const defaultSubs = category ? (DEFAULT_SUBCATEGORIES[tidy(category.name).toLowerCase()] || []) : [];
+  const subs = [
+    ...dbSubs,
+    ...defaultSubs
+      .filter((name) => !dbSubs.some((s) => tidy(s.name).toLowerCase() === name.toLowerCase()))
+      .map((name) => ({ id: `default-${name}`, name })),
+  ];
   const subLabel = isCement ? "Cement type" : "Sub-category";
   const cement = isCement ? cementDetails(draft.subCategoryName) : null;
   // Type and grade are only asked when the sub-category doesn't settle them
@@ -168,7 +176,14 @@ function Form({ id, send, say, product, startCategory }) {
         </Field>
         {category && (subs.length > 0 ? (
           <Field
-            label={subLabel} {...wired("sub", "subCategoryName")} onChange={(e) => set({ subCategoryName: e.target.value })}
+            label={subLabel} {...wired("sub", "subCategoryName")}
+            onChange={(e) => {
+              const nextSub = e.target.value;
+              const nextSpec = getCategorySpec(category.name, nextSub);
+              const prevDefault = getCategorySpec(category.name, draft.subCategoryName).defaultUnit;
+              const unitUpdate = !draft.unit || draft.unit === prevDefault ? { unit: nextSpec.defaultUnit || draft.unit } : {};
+              set({ subCategoryName: nextSub, ...unitUpdate });
+            }}
             hint={cement ? `Customers read: ${[...new Set([cement.type, cement.grade])].join(", ")}` : undefined}
           >
             <option value="">Choose one</option>

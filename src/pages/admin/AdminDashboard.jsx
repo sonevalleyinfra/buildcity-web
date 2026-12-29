@@ -4,6 +4,7 @@ import EditListing from "../../components/listing/EditListing";
 import ListingReview from "../../components/listing/ListingReview";
 import { isOpenOrder, salesOf, statusOf } from "../../components/orders/orderList";
 import StaffOrders from "../../components/orders/StaffOrders";
+import ColorantRatesSheet from "../../components/paint/ColorantRatesSheet";
 import ShopList from "../../components/staff/ShopList";
 import { shopStatus } from "../../components/staff/staffCheck";
 import StaffSheet from "../../components/staff/StaffSheet";
@@ -13,6 +14,7 @@ import useNotice from "../../components/ui/useNotice";
 import { useAdmin } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
 import { useOrders } from "../../context/OrderContext";
+import { isTintablePaint, readColorantRates } from "../../utils/colorantRates";
 import { countLabel } from "../../utils/priceDisplay";
 import priceDoubts from "../../utils/priceDoubts";
 import useDashboardTab from "../vendor/hooks/useDashboardTab";
@@ -35,7 +37,7 @@ import WalletTab from "./sections/WalletTab";
 /** Shops, orders, listings and settings of all districts. Each screen is a section of its own; this holds what they share. */
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
-  const { drs, vendors, regions, products, masterProducts, productsLoading, usersPage, addDr, updateDr, addVendor, updateVendor, updateListingApprovalStatus, fetchCloudData, fetchWalletSettings } = useAdmin();
+  const { drs, vendors, regions, products, masterProducts, productsLoading, usersPage, addDr, updateDr, addVendor, updateVendor, updateListingApprovalStatus, saveColorantRates, fetchCloudData, fetchWalletSettings } = useAdmin();
   const { orders, ordersState, ordersSummary, updateOrderStatus, fetchAllOrders, hasMoreOrders, loadingMoreOrders, loadMoreOrders } = useOrders();
 
   const [tab, setTab] = useDashboardTab(ADMIN_TABS);
@@ -44,7 +46,7 @@ export default function AdminDashboard() {
   const [notice, say] = useNotice();
   const confirmConvert = useConvertQuestion();
   const shopActions = useShopActions(say);
-  // The form that is open: { shop } or { rep }, {} in it for a new one, { adding: the shop to start with } or { listing }
+  // The form that is open: { shop } or { rep }, {} in it for a new one, { adding: the shop to start with }, { colours: the shop } or { listing }
   const [form, setForm] = useState({});
   const closeForm = () => setForm({});
 
@@ -80,6 +82,13 @@ export default function AdminDashboard() {
     if (rep.id) await updateDr(rep.id, data);
     else await addDr(data, { confirmConvert });
     say(rep.id ? "Saved." : `${values.name} can sign in now with ${values.phone}.`);
+    closeForm();
+  };
+
+  const paintsOf = (shop) => products.filter((p) => p.vendorId === shop.id && isTintablePaint(p));
+  const saveColours = async (rates) => {
+    await saveColorantRates(form.colours.id, rates);
+    say(`Saved. ${rates.dark ? `Customers can choose a colour for the paints of ${form.colours.shopName}.` : `Customers get the paints of ${form.colours.shopName} only in white.`}`);
     closeForm();
   };
 
@@ -148,7 +157,7 @@ export default function AdminDashboard() {
         <ShopList
           subtitle="They sell on BuildCity. You or the district rep approve them." emptyText="Add the first shop. It can sign in straight away." showDistrict
           vendors={vendors} countOf={(shop) => products.filter((p) => p.vendorId === shop.id).length} loading={productsLoading} busy={shopActions.busy}
-          onAdd={() => setForm({ shop: {} })} onEdit={(shop) => setForm({ shop })} onAddProducts={(shop) => setForm({ adding: shop })} onStatus={shopActions.setStatus} onDelete={shopActions.remove}
+          onAdd={() => setForm({ shop: {} })} onEdit={(shop) => setForm({ shop })} onAddProducts={(shop) => setForm({ adding: shop })} mixesPaint={(shop) => paintsOf(shop).length > 0} onColours={(shop) => setForm({ colours: shop })} onStatus={shopActions.setStatus} onDelete={shopActions.remove}
         />
       )}
 
@@ -166,6 +175,9 @@ export default function AdminDashboard() {
       {form.rep && <StaffSheet kind="rep" person={form.rep.id ? form.rep : undefined} regions={regions} onSend={saveRep} onClose={closeForm} />}
       {form.adding && <AddListing vendors={vendors} shop={form.adding} showDistrict addedBy="Admin" say={say} onClose={closeForm} />}
       {form.listing && <EditListing listing={form.listing} say={say} onClose={closeForm} />}
+      {form.colours && (
+        <ColorantRatesSheet subtitle={form.colours.shopName} paints={paintsOf(form.colours)} rates={readColorantRates(paintsOf(form.colours)[0]?.colorantRates)} onSave={saveColours} onClose={closeForm} />
+      )}
       {notice}
     </AdminShell>
   );

@@ -1,4 +1,5 @@
 import { formatOrderTime, formatAge } from "./ui/time.js";
+import { splitColour } from "../../utils/paintCart.js";
 import { orderQtyText } from "../../utils/tmtCart.js";
 import { unitWord } from "../../utils/steelPricing.js";
 
@@ -77,7 +78,7 @@ export function getOrderView(ord, districtName, now = Date.now()) {
     if (!lineTotal && itemsSubtotal > 0 && rawItems.length > 0) {
       lineTotal = Math.round(itemsSubtotal / rawItems.length);
     }
-    return { key: it.id || idx, name: it.productName || it.name || "Material", qty: itemQty(it), qtyText: orderQtyText(it, null), weightKg: Number(it.weightKg) || 0, unit: it.sellUnit ? unitWord(it.sellUnit) : null, unitPrice: unitPriceOf(it), lineTotal };
+    return { key: it.id || idx, ...splitColour(it.productName || it.name || "Material"), qty: itemQty(it), qtyText: orderQtyText(it, null), weightKg: Number(it.weightKg) || 0, unit: it.sellUnit ? unitWord(it.sellUnit) : null, unitPrice: unitPriceOf(it), lineTotal };
   });
 
   const placed = ord.createdAt || ord.date;

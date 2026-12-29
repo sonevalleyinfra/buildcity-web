@@ -14,6 +14,7 @@ import { cldImage } from "../../utils/cloudinary";
 import { formatDateTimeIST, formatOrderNumber } from "../../utils/formatId";
 import { canCustomerCancel, returnedItemText } from "../../utils/orderActions";
 import { orderStage } from "../../utils/orderProgress";
+import { splitColour } from "../../utils/paintCart";
 import { rupees } from "../../utils/priceDisplay";
 import { cleanProductImage } from "../../utils/productImage";
 import { orderQtyText } from "../../utils/tmtCart";
@@ -107,7 +108,7 @@ function OrderHelp({ order }) {
 
 /** One line of the order; it leads to the product as long as that is on sale, to look at it or order it again */
 function Line({ item, onSale }) {
-  const name = item.productName || item.name || "Material";
+  const { name, colour } = splitColour(item.productName || item.name || "Material");
   const qty = Number(item.quantity || item.qty || 1);
   const rate = Number(item.priceAtPurchase || item.unitPrice || item.price || 0);
   return (
@@ -126,6 +127,7 @@ function Line({ item, onSale }) {
         ) : (
           <p className="break-words text-[15px] font-medium text-navy-950">{name}</p>
         )}
+        {colour && <p className="mt-0.5 break-words">Colour: {colour}</p>}
         <p className="mt-0.5">{orderQtyText(item, qty)} × ₹{rupees(rate)}</p>
       </div>
       <p className="shrink-0 text-[15px] font-semibold text-navy-950 tabular-nums">₹{rupees(Number(item.totalPrice) || qty * rate)}</p>

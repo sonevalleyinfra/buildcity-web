@@ -44,7 +44,7 @@ function formNotices(listing, master) {
 export default function VendorDashboard() {
   const { user, logout } = useAuth();
   const { showAlert, showConfirm } = useAlert();
-  const { masterProducts, vendors, products, productsLoading, categories, assignMasterProductToVendor, updateVendorProductListing, saveListingRates, setListingActive } = useAdmin();
+  const { masterProducts, vendors, products, productsLoading, categories, assignMasterProductToVendor, updateVendorProductListing, saveListingRates, setListingActive, saveColorantRates } = useAdmin();
   const { orders, fetchVendorOrdersPage, updateOrderStatus, ordersSummary } = useOrders();
   const { vendor, shopName, ownerName, vendorPhone, districtName, vendorId, isItemForThisVendor } = useVendorIdentity(user, vendors);
 
@@ -105,6 +105,11 @@ export default function VendorDashboard() {
     );
   };
 
+  const saveColours = async (rates) => {
+    await saveColorantRates(vendorId, rates);
+    say(rates.dark ? "Saved. Customers can choose a colour for your paints." : "Saved. Customers get your paints only in white.");
+  };
+
   // Taking a product off sale needs a second tap; putting it back does not
   const switchListing = async (product, isActive) => {
     setSwitchingId(product.id);
@@ -145,7 +150,7 @@ export default function VendorDashboard() {
           more={{ has: feed.hasMore, loading: feed.loadingMore, load: feed.loadMore }}
         />
       )}
-      {tab === "products" && <ProductsTab view={view} vendorId={vendorId} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} />}
+      {tab === "products" && <ProductsTab view={view} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} onColours={saveColours} />}
       {tab === "overview" && (
         <OverviewTab
           ownerName={ownerName} stats={stats} orders={feed.vendorOrders} products={view.vendorProducts} problems={view.problems} isLoading={feed.state === "loading" || productsLoading}

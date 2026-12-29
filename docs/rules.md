@@ -247,3 +247,20 @@ A paint listing has a price for each tin once its shop saves them. Until then it
 - Stock is one total in litres for all tin sizes. An order takes tin size × number of tins; three 4 litre tins take 12 litres.
 - Tins under 1 litre are rounded up to a whole litre per order line.
 - Cancelling an order or returning tins puts the same litres back.
+
+### Rule 8.5: What a Shop Asks for a Colour
+- A shop that mixes colours saves three rates, the same for all its paints: what a litre costs more in a light, in a medium and in a dark colour (₹0 to ₹1,000).
+- A shop without these rates sells its paints as they come. Customers can't choose a colour there.
+- Never mixed: primer, putty, waterproofing, textures, designer finishes, spray cans, cement paint, thinner, varnish and polish.
+
+### Rule 8.6: Price of a Tin in a Colour
+- Price of the tin + litres in the tin × the shop's rate for that colour, rounded to whole rupees. A paint with one price counts as the tin in its unit.
+- The price can be above the MRP of the tin, because the mixing is not part of it. Then no discount is shown.
+- Every colour of our list is fixed as light, medium or dark. For any other colour the customer gives its code or name and says how dark it is; the order shows both.
+- The server decides the group and the price itself. An order at another price is refused.
+
+### Rule 8.7: Colours on an Order
+- Each colour is a line of its own and names the colour for the shop: "Style Emulsion (20L), colour YR 2052 Deep Mustard".
+- Stock, cancelling and returning work as in rule 8.4. A returned tin is refunded at its price with the colour.
+
+Rules 8.5 to 8.7 are from 29 December 2026 (issue #241) and wait for the owner's confirmation.

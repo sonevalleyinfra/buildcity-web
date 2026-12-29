@@ -3,6 +3,7 @@ import { ChevronRightIcon } from "../ui/Icons";
 import { cldImage } from "../../utils/cloudinary";
 import { formatOrderNumber } from "../../utils/formatId";
 import { orderStage } from "../../utils/orderProgress";
+import { splitColour } from "../../utils/paintCart";
 import { rupees } from "../../utils/priceDisplay";
 import { cleanProductImage } from "../../utils/productImage";
 
@@ -12,6 +13,8 @@ export default function OrderRow({ order }) {
   const [first] = items;
   const shop = first?.vendorName || first?.vendor?.shopName;
   const stage = orderStage(order);
+  const { name, colour } = splitColour(first?.productName || first?.name || "Building materials");
+  const under = items.length > 1 ? `and ${items.length - 1} more` : colour ? `Colour: ${colour}` : "";
   return (
     <li>
       <Link to={`/orders/${order.id}`} className="group flex gap-3.5 py-4 sm:gap-4">
@@ -25,9 +28,9 @@ export default function OrderRow({ order }) {
         />
         <div className="min-w-0 flex-1 text-[13px] leading-snug text-slate-600 tabular-nums">
           <h3 className="line-clamp-2 break-words text-[15px] font-semibold text-navy-950 group-hover:text-brand-700">
-            {first?.productName || first?.name || "Building materials"}
-            {items.length > 1 && <span className="font-normal text-slate-600"> and {items.length - 1} more</span>}
+            {name}
           </h3>
+          {under && <p className="mt-0.5 break-words">{under}</p>}
           {shop && <p className="mt-0.5 truncate">{shop}</p>}
           <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-navy-950">
             <span className={`h-2 w-2 shrink-0 rounded-full ${stage.dot}`} aria-hidden="true" />

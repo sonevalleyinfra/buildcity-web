@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
+import ColourDot from "../paint/ColourDot";
 import { AlertIcon, TrashIcon } from "../ui/Icons";
 import { cldImage } from "../../utils/cloudinary";
+import { splitColour } from "../../utils/paintCart";
 import { rupees } from "../../utils/priceDisplay";
 import { cleanProductImage } from "../../utils/productImage";
 
@@ -13,9 +15,10 @@ const inPaise = (n) => Math.round(n * 100) / 100;
 export default function CartLine({ item, to, mrp, notes, warning, unavailable, onRemove, children }) {
   const cost = inPaise(item.price * item.qty);
   const before = inPaise(mrp * item.qty);
+  const { name, colour } = splitColour(item.name);
   return (
     <li className="flex gap-3.5 py-4 sm:gap-4">
-      <Link to={to} tabIndex={-1} aria-hidden="true" className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-cement-100 sm:h-24 sm:w-24">
+      <Link to={to} tabIndex={-1} aria-hidden="true" className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-cement-100 sm:h-24 sm:w-24">
         <img
           src={cldImage(cleanProductImage(item), 240)} alt="" loading="lazy" decoding="async"
           onError={(e) => {
@@ -24,10 +27,11 @@ export default function CartLine({ item, to, mrp, notes, warning, unavailable, o
           }}
           className={`h-full w-full object-cover ${unavailable ? "opacity-50 grayscale" : ""}`}
         />
+        <ColourDot hex={item.colorHex} />
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <Link to={to} className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">{item.name}</Link>
+          <Link to={to} className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-navy-950 hover:text-brand-700">{name}</Link>
           <button
             type="button" onClick={onRemove} aria-label={`Remove ${item.name}`}
             className="-mb-3 -mr-2.5 -mt-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
@@ -35,6 +39,7 @@ export default function CartLine({ item, to, mrp, notes, warning, unavailable, o
             <TrashIcon className="h-[18px] w-[18px]" />
           </button>
         </div>
+        {colour && <p className="mt-0.5 break-words text-[13px] font-medium leading-snug text-navy-950">Colour: {colour}</p>}
         {!unavailable && notes?.filter(Boolean).map((note) => (
           <p key={note.text} className={`mt-0.5 text-[13px] leading-snug tabular-nums ${note.good ? "font-medium text-emerald-700" : "text-slate-600"}`}>{note.text}</p>
         ))}

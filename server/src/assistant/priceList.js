@@ -1,5 +1,6 @@
 // Today's prices of one district, as text for the assistant. Every product gets a short code ("P7"): the assistant names
 // products by code, and the site shows them from its own catalogue. Built from the public catalogue, so nothing in it is private.
+const { isTintablePaint, readColorantRates } = require("../colorantRates");
 const { indiaToday } = require("../coupons");
 const { districtFee } = require("../orderTotals");
 const { packsOf, soldInPacksOnly } = require("../packs");
@@ -65,6 +66,17 @@ function rowOf(listing) {
   };
 }
 
+// Shops that mix colours. The prices in the list are for the paint as it comes.
+function coloursOf(listings) {
+  const shops = new Map();
+  for (const l of listings) {
+    const rates = isTintablePaint(l) ? readColorantRates(l.vendor?.colorantRates) : null;
+    if (rates) shops.set(plain(l.vendor.shopName, 60), rates);
+  }
+  return [...shops].sort(([a], [b]) => a.localeCompare(b)).map(([shop, { light, medium, dark }]) =>
+    `Paints from ${shop} can be mixed in a colour, chosen on the paint's page. More for each litre: light ${rupees(light)}, medium ${rupees(medium)}, dark ${rupees(dark)}.`);
+}
+
 const wordsOf = (text) => new Set(String(text || "").toLowerCase().match(/[a-z0-9]{3,}/g) || []);
 
 function rulesOf(region, marts, wallet, coupons, today) {
@@ -91,8 +103,8 @@ function rulesOf(region, marts, wallet, coupons, today) {
 function priceList({ catalogue, regionId, wallet = null, said = "", now = Date.now(), max = MAX_PRODUCTS }) {
   const region = catalogue.regions.find((r) => r.id === regionId);
   if (!region) return null;
-  const rows = catalogue.listings
-    .filter((l) => (l.regionId || l.vendor?.regionId) === regionId)
+  const listings = catalogue.listings.filter((l) => (l.regionId || l.vendor?.regionId) === regionId);
+  const rows = listings
     .map(rowOf)
     .filter(Boolean)
     .sort((a, b) => a.group.localeCompare(b.group) || a.price - b.price || a.id.localeCompare(b.id));
@@ -111,6 +123,7 @@ function priceList({ catalogue, regionId, wallet = null, said = "", now = Date.n
   const text = [
     `District: ${plain(region.name, 40)}. Today: ${day}.`,
     ...rulesOf(region, catalogue.marts, wallet, catalogue.coupons, today),
+    ...coloursOf(listings),
     ...(rows.length > 0 ? ["\nEach line: code | product | kind | price today | stock"] : ["Nothing is on sale in this district today."]),
     ...lines(main),
   ].join("\n");

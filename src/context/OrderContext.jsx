@@ -275,6 +275,8 @@ export function OrderProvider({ children }) {
         // TMT: the thickness decides the rate on the server
         ...(it.sizeMm ? { sizeMm: it.sizeMm } : {}),
         ...(it.sizeMl ? { sizeMl: it.sizeMl } : {}),
+        // Paint: the colour the shop mixes, and how dark it is
+        ...(it.colorCode ? { colorCode: it.colorCode, colorTier: it.colorTier } : {}),
         vendorId: it.vendorId,
         vendorName: it.vendorName || "District Vendor",
         imageUrl: resolvedImg,

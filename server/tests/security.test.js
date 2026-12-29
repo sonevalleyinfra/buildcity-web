@@ -970,7 +970,7 @@ async function visibilityCleanups(ids, { admin, c1, c2 }) {
       ok(lids.includes(ids.la) && (r.body.listings || []).every((l) => l.approvalStatus === "APPROVED" && l.isActive === true), "PR5 f) catalog still has approved active listings only", lids);
       const expected = await prisma.vendorProduct.findUnique({
         where: { id: ids.la },
-        include: { vendor: { select: { id: true, shopName: true, status: true, regionId: true, region: true } }, masterProduct: true },
+        include: { vendor: { select: { id: true, shopName: true, status: true, regionId: true, region: true, colorantRates: true } }, masterProduct: true },
       });
       const got = r.body.listings.find((l) => l.id === ids.la);
       const keys = (o) => Object.keys(JSON.parse(JSON.stringify(o))).sort();

@@ -88,7 +88,9 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
-const { cheapestTin, findTin, offeredTins, readPaintRates, tinLabel, tinLitres, tinName, tintedTinPrice, validatePaintRates } = require("./paintPricing");
+const { cheapestTin, offeredTins, readPaintRates, tinLabel, tinLitres, validatePaintRates } = require("./paintPricing");
+const { paintLine } = require("./paintOrder");
+const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
@@ -518,6 +520,7 @@ async function buildPublicCatalog() {
             id: true,
             shopName: true,
             status: true,
+            colorantRates: true,
             regionId: true,
             region: true,
           },
@@ -605,7 +608,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
     // clears the cache (see invalidateCache middleware), so staff still see changes immediately.
     // A DR's sync includes its own DR record, so DR entries are also keyed by caller
     const cacheKey = `cloud_sync_${role}_${ownVendor ? ownVendor.id : ""}_${drRegionIds ? `${req.auth.userId}_${[...drRegionIds].sort().join(",")}` : ""}`;
-    const cached = req.query.fresh === "1" ? null : getCached(cacheKey);
+    const cached = getCached(cacheKey);
     if (cached) {
       res.setHeader("X-Cache", "HIT");
       return res.json(cached);
@@ -664,6 +667,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
               id: true,
               shopName: true,
               status: true,
+              colorantRates: true,
               regionId: true,
               region: true,
             },
@@ -3302,35 +3306,18 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
   }
 });
 
-// Update shop-wide Colorant Rates (Light/Medium/Dark extra ₹/L) across all paint listings of a vendor
+// What a shop asks for a litre more in a light, medium and dark colour; all three empty: it mixes no colours (docs/rules.md 8.5).
+// A shop only ever sets its own, whatever it sends; the admin names the shop.
 app.put("/api/v1/vendor/colorant-rates", requireAuth, requireRole("VENDOR", "ADMIN"), async (req, res) => {
   try {
-    const vendor = req.auth.role === "VENDOR"
-      ? (req.auth.vendorId ? { id: req.auth.vendorId } : await findVendorByExactId(req.auth.id))
-      : null;
-    const vendorId = vendor?.id || req.body?.vendorId;
-    if (!vendorId) return res.status(404).json({ error: "Vendor not found" });
-
-    const { normalizeShadeRates } = require("./paintPricing");
-    const shadeRates = normalizeShadeRates(req.body);
-    const listings = await prisma.vendorProduct.findMany({ where: { vendorId } });
-    let updated = 0;
-
-    for (const item of listings) {
-      const paint = readPaintRates(item.customPacks);
-      if (!paint) continue;
-      const nextPaint = { sizes: paint.sizes, ...(shadeRates ? { shadeRates } : {}) };
-      await prisma.vendorProduct.update({
-        where: { id: item.id },
-        data: { customPacks: { ...plainObject(item.customPacks), paintRates: nextPaint } },
-      });
-      updated++;
-    }
-
+    const vendor = req.auth.role === "VENDOR" ? await resolveOwnVendor(req) : await findVendorByExactId(req.body?.vendorId);
+    if (!vendor) return res.status(404).json({ error: "Vendor not found" });
+    const { value, error, field } = await saveColorantRates(prisma, vendor.id, req.body);
+    if (error) return res.status(400).json({ error, field });
     invalidateCache();
-    return res.json({ ok: true, updated, shadeRates });
+    res.json({ colorantRates: value });
   } catch (err) {
-    sendServerError(res, err, "Update colorant rates");
+    sendServerError(res, err, "Save colorant rates");
   }
 });
 
@@ -4921,7 +4908,7 @@ app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checko
       },
       include: {
         vendor: {
-          select: { id: true, shopName: true, phone: true, ownerName: true, regionId: true, status: true },
+          select: { id: true, shopName: true, phone: true, ownerName: true, regionId: true, status: true, colorantRates: true },
         },
         masterProduct: { select: { customPacks: true } },
       },
@@ -4999,36 +4986,22 @@ app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checko
         continue;
       }
 
-      const paint = readPaintRates(liveVp.customPacks);
+      const paint = paintLine(liveVp, item, Boolean(packUnits));
+      if (paint?.error) throw new ClientError(paint.error, paint.status);
       if (paint) {
-        if (!item.sizeMl) throw new ClientError(`Please open ${liveVp.name} and choose a tin size before ordering.`);
-        const tin = findTin(paint, item.sizeMl);
-        if (!tin) {
-          throw new ClientError(`${liveVp.name}: that tin size is not available right now. Please remove it from your cart and choose another size.`);
-        }
-        const baseName = tinName(liveVp.name, tin.ml);
-        const shadeCode = item.colorCode && String(item.colorCode).trim() !== "0001" ? String(item.colorCode).trim() : "";
-        const shadeName = shadeCode && item.colorName ? ` - ${String(item.colorName).trim()}` : "";
-        const name = shadeCode ? `${baseName} · ${shadeCode}${shadeName}` : baseName;
-        const unitPrice = shadeCode ? tintedTinPrice(tin.price, tin.ml, item.colorTier || "medium", paint.shadeRates) : tin.price;
-        if (item.price !== undefined && Math.abs(Number(item.price) - unitPrice) > 0.005) {
-          throw new ClientError(`${name} now costs ₹${unitPrice.toLocaleString("en-IN")}. Please check the new price in your cart and order again.`, 409);
-        }
-        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + tinLitres(tin.ml, itemQty));
+        stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + paint.stock);
         validatedItems.push({
           vendorProductId: liveVp.id,
-          productName: name,
-          priceAtPurchase: unitPrice,
+          productName: paint.name,
+          priceAtPurchase: paint.price,
           quantity: itemQty,
-          totalPrice: round2(itemQty * tin.price),
-          sizeMl: tin.ml,
+          totalPrice: round2(itemQty * paint.price),
+          sizeMl: paint.sizeMl,
+          unit: liveVp.unit,
           vendorId: liveVp.vendorId,
           vendor: liveVp.vendor,
         });
         continue;
-      }
-      if (item.sizeMl) {
-        throw new ClientError(`${liveVp.name} is no longer sold by tin size. Please remove it from your cart and add it again.`);
       }
 
       const verifiedPrice = Number(liveVp.price);
@@ -5752,6 +5725,8 @@ enforceBoot(prisma).then(async () => {
   await ensureAddressSchema(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureMartSchema(prisma, { shouldStop: () => shuttingDown });
+  if (shuttingDown) return;
+  await ensureColorantColumn(prisma, { shouldStop: () => shuttingDown });
   if (shuttingDown) return;
   await ensureSubCategoriesAndBackfill(prisma).catch((err) => {
     console.warn("[boot] subcategories backfill skipped:", err?.message || err);

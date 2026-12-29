@@ -88,7 +88,7 @@ const {
   validateListingSizeRates,
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
-const { cheapestTin, findTin, offeredTins, readPaintRates, tinLabel, tinLitres, tinName, tintedTinPrice, validatePaintRates } = require("./paintPricing");
+const { cheapestTin, findTin, offeredTins, readPaintRates, tinLabel, tinLitres, tinName, validatePaintRates } = require("./paintPricing");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
 const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
@@ -605,7 +605,7 @@ app.get("/api/v1/cloud-sync", requireAuth, requireRole("ADMIN", "DR", "VENDOR"),
     // clears the cache (see invalidateCache middleware), so staff still see changes immediately.
     // A DR's sync includes its own DR record, so DR entries are also keyed by caller
     const cacheKey = `cloud_sync_${role}_${ownVendor ? ownVendor.id : ""}_${drRegionIds ? `${req.auth.userId}_${[...drRegionIds].sort().join(",")}` : ""}`;
-    const cached = req.query.fresh === "1" ? null : getCached(cacheKey);
+    const cached = getCached(cacheKey);
     if (cached) {
       res.setHeader("X-Cache", "HIT");
       return res.json(cached);
@@ -3301,38 +3301,6 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
   }
 });
 
-// Update shop-wide Colorant Rates (Light/Medium/Dark extra ₹/L) across all paint listings of a vendor
-app.put("/api/v1/vendor/colorant-rates", requireAuth, requireRole("VENDOR", "ADMIN"), async (req, res) => {
-  try {
-    const vendor = req.auth.role === "VENDOR"
-      ? (req.auth.vendorId ? { id: req.auth.vendorId } : await findVendorByExactId(req.auth.id))
-      : null;
-    const vendorId = vendor?.id || req.body?.vendorId;
-    if (!vendorId) return res.status(404).json({ error: "Vendor not found" });
-
-    const { normalizeShadeRates } = require("./paintPricing");
-    const shadeRates = normalizeShadeRates(req.body);
-    const listings = await prisma.vendorProduct.findMany({ where: { vendorId } });
-    let updated = 0;
-
-    for (const item of listings) {
-      const paint = readPaintRates(item.customPacks);
-      if (!paint) continue;
-      const nextPaint = { sizes: paint.sizes, ...(shadeRates ? { shadeRates } : {}) };
-      await prisma.vendorProduct.update({
-        where: { id: item.id },
-        data: { customPacks: { ...plainObject(item.customPacks), paintRates: nextPaint } },
-      });
-      updated++;
-    }
-
-    invalidateCache();
-    return res.json({ ok: true, updated, shadeRates });
-  } catch (err) {
-    sendServerError(res, err, "Update colorant rates");
-  }
-});
-
 app.patch("/api/v1/vendor/listings/:id/status", requireAuth, requireRole("ADMIN", "DR"), async (req, res) => {
   try {
     const rawId = req.params.id;
@@ -5005,19 +4973,15 @@ app.post("/api/v1/orders/checkout", requireAuth, requireRole("CUSTOMER"), checko
         if (!tin) {
           throw new ClientError(`${liveVp.name}: that tin size is not available right now. Please remove it from your cart and choose another size.`);
         }
-        const baseName = tinName(liveVp.name, tin.ml);
-        const shadeCode = item.colorCode && String(item.colorCode).trim() !== "0001" ? String(item.colorCode).trim() : "";
-        const shadeName = shadeCode && item.colorName ? ` - ${String(item.colorName).trim()}` : "";
-        const name = shadeCode ? `${baseName} · ${shadeCode}${shadeName}` : baseName;
-        const unitPrice = shadeCode ? tintedTinPrice(tin.price, tin.ml, item.colorTier || "medium", paint.shadeRates) : tin.price;
-        if (item.price !== undefined && Math.abs(Number(item.price) - unitPrice) > 0.005) {
-          throw new ClientError(`${name} now costs ₹${unitPrice.toLocaleString("en-IN")}. Please check the new price in your cart and order again.`, 409);
+        const name = tinName(liveVp.name, tin.ml);
+        if (item.price !== undefined && Math.abs(Number(item.price) - tin.price) > 0.005) {
+          throw new ClientError(`${name} now costs ₹${tin.price.toLocaleString("en-IN")}. Please check the new price in your cart and order again.`, 409);
         }
         stockRequested.set(liveVp.id, (stockRequested.get(liveVp.id) || 0) + tinLitres(tin.ml, itemQty));
         validatedItems.push({
           vendorProductId: liveVp.id,
           productName: name,
-          priceAtPurchase: unitPrice,
+          priceAtPurchase: tin.price,
           quantity: itemQty,
           totalPrice: round2(itemQty * tin.price),
           sizeMl: tin.ml,

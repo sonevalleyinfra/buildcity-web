@@ -9,7 +9,7 @@ import { formatOrderNumber } from "../../utils/formatId";
 import { statusConfirm, WAITING_MINUTES } from "../../utils/orderActions";
 import useNow from "../../utils/useNow";
 import WaitingOrdersNotice from "../WaitingOrdersNotice";
-import OrderList from "./OrderList.jsx";
+import OrderList from "./OrderList";
 import { itemsByShop, nextStatuses, STAFF_FILTERS } from "./orderList";
 import { Bill, CallButton, DeliveryAddress, ItemRows, telLink } from "./OrderParts";
 

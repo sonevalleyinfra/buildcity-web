@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import OrderList from "../../../components/orders/OrderList.jsx";
+import OrderList from "../../../components/orders/OrderList";
 import { SHOP_FILTERS } from "../../../components/orders/orderList";
 import useNow from "../../../utils/useNow";
 import { customerKey } from "../orderView";

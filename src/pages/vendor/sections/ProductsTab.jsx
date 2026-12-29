@@ -1,6 +1,4 @@
 import { Doubts, ListingPrice, ProductRowSkeleton, ProductThumb, stockText } from "../../../components/listing/ListingParts";
-import ColorantRatesCard from "../../../components/paint/ColorantRatesCard";
-import { isTintablePaint } from "../../../utils/colorantRates";
 import { countLabel } from "../../../utils/priceDisplay";
 import { cx } from "../ui/format";
 import { BadgeCheckIcon, PackageIcon, PlusIcon, SearchIcon } from "../ui/icons";
@@ -46,18 +44,14 @@ function ProductRow({ product, problem, image, isSwitching, onSwitch, onEdit }) 
 }
 
 /** view: useVendorProducts(). imageFor(product) gives { src, fallback }; switchingId: the product being switched on or off */
-export default function ProductsTab({ view, vendorId, loading, imageFor, switchingId, onSwitch, onEdit, onAdd, onColorantSaved }) {
+export default function ProductsTab({ view, loading, imageFor, switchingId, onSwitch, onEdit, onAdd }) {
   const { vendorProducts, shown, problems, categories, filter, setFilter, search, setSearch, hideDisabled, setHideDisabled, hiddenCount } = view;
   const disabledCount = vendorProducts.filter(isDisabled).length;
-  const tintablePaints = vendorProducts.filter(isTintablePaint);
   const addButton = (label, props) => <Button onClick={onAdd} {...props}><PlusIcon className="h-4 w-4" strokeWidth={2.25} />{label}</Button>;
 
   return (
     <div>
       <PageHeader title="Products" subtitle={`${countLabel(vendorProducts.length, "product")} in your shop`} actions={<span className="md:hidden">{addButton("Add", { size: "sm" })}</span>} />
-      {tintablePaints.length > 0 && (
-        <ColorantRatesCard vendorId={vendorId} paintProducts={tintablePaints} onSaved={onColorantSaved} />
-      )}
       {vendorProducts.length > 0 && (
         <div className="mb-4 space-y-3">
           <SearchField value={search} onChange={setSearch} placeholder="Search name, brand or grade" />

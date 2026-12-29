@@ -352,7 +352,7 @@ export default function Checkout() {
         quantity: i.qty || i.quantity || 1,
         price: i.price || 100,
         ...(isTmtItem(i) ? { sizeMm: i.sizeMm } : {}),
-        ...(isPaintItem(i) ? { sizeMl: i.sizeMl, ...(i.colorCode ? { colorCode: i.colorCode, colorName: i.colorName, colorTier: i.colorTier } : {}) } : {}),
+        ...(isPaintItem(i) ? { sizeMl: i.sizeMl } : {}),
         img: i.img || i.imageUrl,
         vendorId: resolvedVendorId,
         vendorName: resolvedVendorName,
@@ -365,7 +365,7 @@ export default function Checkout() {
     // Only what is bought and where it goes: a first try that did reach the server also changes the wallet, coupon,
     // rates and address id shown here, and the second try must still count as the same order
     const idempotencyKey = getOrderKey(JSON.stringify({
-      items: orderItems.map((i) => [i.id, i.sizeMm || i.sizeMl || "", i.colorCode || "", Number(i.quantity)].join("|")).sort(),
+      items: orderItems.map((i) => [i.id, i.sizeMm || i.sizeMl || "", Number(i.quantity)].join("|")).sort(),
       street: (targetAddr.street || targetAddr.line || "").trim().toLowerCase(),
       region: activeRegionId,
     }));

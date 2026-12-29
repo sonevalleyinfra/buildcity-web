@@ -145,7 +145,7 @@ export default function VendorDashboard() {
           more={{ has: feed.hasMore, loading: feed.loadingMore, load: feed.loadMore }}
         />
       )}
-      {tab === "products" && <ProductsTab view={view} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} />}
+      {tab === "products" && <ProductsTab view={view} vendorId={vendorId} loading={productsLoading} imageFor={imageFor} switchingId={switchingId} onSwitch={requestSwitch} onEdit={setEditing} onAdd={() => setIsAdding(true)} />}
       {tab === "overview" && (
         <OverviewTab
           ownerName={ownerName} stats={stats} orders={feed.vendorOrders} products={view.vendorProducts} problems={view.problems} isLoading={feed.state === "loading" || productsLoading}

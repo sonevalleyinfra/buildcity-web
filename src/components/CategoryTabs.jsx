@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { GridIcon } from "./ui/Icons";
-import { cldImage } from "../utils/cloudinary";
-import { cleanProductImage } from "../utils/productImage";
+import ProductPhoto from "./ui/ProductPhoto";
 
 /**
  * The materials on sale, as pictures to switch between. groups: from utils/browse.js; chosen: a group's key, or null for all.
@@ -27,7 +26,7 @@ export default function CategoryTabs({ groups, chosen, onChoose }) {
       art: g.img ? (
         <img src={g.img} alt="" width="64" height="64" className="h-[62px] w-[62px] object-contain mix-blend-multiply lg:h-[76px] lg:w-[76px]" />
       ) : (
-        <img src={cldImage(cleanProductImage(g.products[0]), 240)} alt="" width="76" height="76" className="h-full w-full object-cover" />
+        <ProductPhoto product={g.products[0]} widths={[240]} width="76" height="76" className="h-full w-full object-cover" />
       ),
     })),
   ];

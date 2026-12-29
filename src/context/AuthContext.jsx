@@ -280,16 +280,8 @@ export function AuthProvider({ children }) {
     const cleanPhone = phone.trim().replace(/\D/g, "");
     const cleanPassword = password.trim();
 
-    const response = await authFetch(`/api/v1/auth/vendor/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: cleanPhone, password: cleanPassword, fcmToken }),
-    });
-
-    const data = await response.json();
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || "Authentication failed. Incorrect Mobile or Password.");
-    }
+    const data = await saveToServer("POST", "/api/v1/auth/vendor/login", { phone: cleanPhone, password: cleanPassword, fcmToken });
+    if (!data?.success) throw new Error("We couldn't sign you in. Please try again.");
 
     if (data.token) {
       saveToken(data.token);

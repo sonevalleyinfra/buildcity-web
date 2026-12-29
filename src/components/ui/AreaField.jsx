@@ -20,7 +20,7 @@ export default function AreaField({ label, value, problem, hint, onChange }) {
         />
         <span aria-hidden="true" className="whitespace-nowrap pl-1 text-sm text-slate-500">sq ft</span>
       </span>
-      {(problem || hint) && <p id={id} className={`mt-1 text-xs ${problem ? "text-rose-700" : "text-slate-500"}`}>{problem || hint}</p>}
+      {(problem || hint) && <p id={id} className={`mt-1 text-xs ${problem ? "text-rose-700" : "text-slate-600"}`}>{problem || hint}</p>}
     </div>
   );
 }

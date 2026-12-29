@@ -7,7 +7,7 @@ import RegionPicker from "../../components/RegionPicker";
 import MobileHeader from "../../components/ui/MobileHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import CatalogRetry from "../../components/CatalogRetry";
-import { AlertIcon, ChevronDownIcon, ChevronRightIcon, PinIcon, StoreIcon } from "../../components/ui/Icons";
+import { AlertIcon, ChevronDownIcon, ChevronRightIcon, PinIcon, SearchIcon, StoreIcon } from "../../components/ui/Icons";
 import SpecPicker from "../../components/mart/SpecPicker";
 import BrandRows from "../../components/mart/BrandRows";
 import RateBoard from "../../components/mart/RateBoard";
@@ -184,7 +184,15 @@ export default function TmtMart() {
   return (
     <div data-storefront className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-white">
       <div className="hidden lg:block"><Navbar /></div>
-      <MobileHeader title={MARTS.tmt.name} subtitle={<span lang="hi" className="hindi text-[14px]">{HINDI.tmt}</span>} fallback="/" />
+      <MobileHeader
+        title={MARTS.tmt.name} fallback="/" showBell={false}
+        subtitle={<span lang="hi" className="hindi text-[14px]">{HINDI.tmt}</span>}
+        actions={
+          <Link to="/search" aria-label="Search materials" className="flex h-10 w-10 items-center justify-center rounded-xl text-navy-900 transition-colors hover:bg-cement-100">
+            <SearchIcon className="h-[21px] w-[21px]" />
+          </Link>
+        }
+      />
 
       <main className={`bc-fade-in mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 pt-4 sm:px-6 lg:space-y-8 lg:pb-20 lg:pt-6 ${hasBoard ? "pb-60" : "pb-24"}`}>
         <div>

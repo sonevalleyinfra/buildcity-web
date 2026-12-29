@@ -63,7 +63,7 @@ test("the cement type decides type and grade, and text is tidied", () => {
 });
 
 test("the form says what is missing", () => {
-  const ask = (over, options) => checkMasterDraft({ ...masterDraft(cement({ imageUrl: "/categories/cement.png" })), ...over }, { category: CEMENT, subCategories: SUBS, ...options }).error;
+  const ask = (over, options) => checkMasterDraft({ ...masterDraft(cement({ imageUrl: "/categories/cement.webp" })), ...over }, { category: CEMENT, subCategories: SUBS, ...options }).error;
   assert.equal(ask({}), undefined);
   assert.equal(ask({}, { category: null }), "Choose a category.");
   assert.equal(ask({ subCategoryName: "" }), "Choose the cement type.");

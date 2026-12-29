@@ -10,14 +10,15 @@ import { getCategorySpec } from "../../../utils/categoryAttributes";
 import { cementDetails, checkMasterDraft, masterDraft, productIssues, tidy } from "../../../utils/masterCatalog";
 import { readSizeRates, sizeText, unitWord } from "../../../utils/steelPricing";
 import { Button, Field, Switch } from "../../vendor/ui/primitives";
+import { resolveProductImage } from "../../vendor/utils/productImage";
 
 const READY_PICTURES = [
-  { label: "Cement", url: "/categories/cement.png" },
-  { label: "Paint", url: "/categories/paints.png" },
-  { label: "Steel", url: "/categories/steel.png" },
-  { label: "Gitti", url: "/categories/crushed_stone.png" },
-  { label: "Plumbing", url: "/categories/plumbing.png" },
-  { label: "Tiles", url: "/categories/tiles.png" },
+  { label: "Cement", url: "/categories/cement.webp" },
+  { label: "Paint", url: "/categories/paints.webp" },
+  { label: "Steel", url: "/categories/steel.webp" },
+  { label: "Gitti", url: "/categories/crushed_stone.webp" },
+  { label: "Plumbing", url: "/categories/plumbing.webp" },
+  { label: "Tiles", url: "/categories/tiles.webp" },
 ];
 const MAX_PICTURES = 6;
 
@@ -63,7 +64,7 @@ function SuggestedField({ suggestions = [], value, onChange, className, ...field
 function Thumb({ url }) {
   const [broken, setBroken] = useState("");
   if (!url || broken === url) return <ImageIcon className="h-5 w-5 text-slate-400" />;
-  return <img src={url} alt="" className="-ml-1.5 h-9 w-9 rounded-lg object-cover" onError={() => setBroken(url)} />;
+  return <img src={resolveProductImage(url)} alt="" className="-ml-1.5 h-9 w-9 rounded-lg object-cover" onError={() => setBroken(url)} />;
 }
 
 function Pictures({ images, problem, onChange }) {

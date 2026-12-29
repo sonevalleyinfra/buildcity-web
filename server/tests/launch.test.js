@@ -126,6 +126,18 @@ async function otpGuessing() {
   ok(first.status === 200 && again.status === 401, "OTP: the earlier code still works, and one login uses up all codes", [first.status, again.status]);
 }
 
+// The team approves a shop from the list on its dashboard, often while the shop is on the phone
+async function newShop(admin) {
+  const phone = "1000070030";
+  const shops = async () => (await req("GET", "/cloud-sync", { token: admin })).body.vendors.filter((v) => v.phone === phone);
+  const before = await shops(), catalogueBefore = (await req("GET", "/public-catalog")).status;
+  await addOtp(phone);
+  const made = await req("POST", "/auth/vendor/register", { body: { shopName: "Ghat Traders", ownerName: "Suresh Gupta", phone, password: NEW_PASSWORD, districtName: "Varanasi", address: "Near Shiv Mandir, Lanka", otp: "123456" } });
+  const [shop] = await shops();
+  ok(made.status === 201 && before.length === 0 && shop?.status === "PENDING" && shop.addedByDr === "Self-Register: Near Shiv Mandir, Lanka", "new shop: on the admin's list at once, waiting, with its address", { made: made.status, before, shop });
+  ok(catalogueBefore === 200 && (await req("GET", "/public-catalog")).cache === "HIT", "new shop: customers' catalogue stays as it was");
+}
+
 async function catalogue(ids, admin, cust) {
   const get = () => req("GET", "/public-catalog");
   const price = (r) => Number(r.body.listings?.find((l) => l.id === ids.la)?.price);
@@ -236,6 +248,7 @@ async function walletAndReviews(ids, admin, cust, orderId) {
   const cust = await customer("8000000001");
   await passwordReset(ids);
   await otpGuessing();
+  await newShop(admin);
   await catalogue(ids, admin, cust);
   const orderId = await sessionsAndHiccups(ids, admin, cust);
   await walletAndReviews(ids, admin, cust, orderId);

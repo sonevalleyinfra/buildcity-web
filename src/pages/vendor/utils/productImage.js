@@ -10,30 +10,30 @@ const bundledAssetFor = (categoryName = "", productName = "") => {
   if (cat.includes("hardware")) return "/categories/hardware.webp";
 
   if (cat.includes("paint") || name.includes("paint") || name.includes("asian") || name.includes("berger") || name.includes("nerolac")) {
-    return "/categories/paints.png";
+    return "/categories/paints.webp";
   }
   // TMT bars are not the angle iron of the general steel picture
-  if (cat.includes("tmt") || name.includes("tmt") || name.includes("tmx")) return "/categories/rebars.png";
+  if (cat.includes("tmt") || name.includes("tmt") || name.includes("tmx")) return "/categories/rebars.webp";
   if (cat.includes("steel") || cat.includes("tmt") || name.includes("steel") || name.includes("tmt") || name.includes("jindal") || name.includes("tata tiscon")) {
-    return "/categories/steel.png";
+    return "/categories/steel.webp";
   }
   if (cat.includes("rebar") || name.includes("rebar") || name.includes("rod") || name.includes("sariya")) {
-    return "/categories/rebars.png";
+    return "/categories/rebars.webp";
   }
   if (cat.includes("tile") || cat.includes("marble") || name.includes("tile") || name.includes("kajaria") || name.includes("somany")) {
-    return "/categories/tiles.png";
+    return "/categories/tiles.webp";
   }
   if (cat.includes("plumb") || cat.includes("pipe") || name.includes("pipe") || name.includes("astral") || name.includes("ashirvad") || name.includes("supreme")) {
-    return "/categories/plumbing.png";
+    return "/categories/plumbing.webp";
   }
   if (cat.includes("stone") || cat.includes("sand") || cat.includes("aggregate") || cat.includes("gitti") || cat.includes("morang") || cat.includes("balu")) {
-    return "/categories/crushed_stone.png";
+    return "/categories/crushed_stone.webp";
   }
   if (cat.includes("cement") || name.includes("cement") || name.includes("birla") || name.includes("acc") || name.includes("ultratech") || name.includes("ambuja") || name.includes("shree") || name.includes("jk super")) {
-    return "/categories/cement.png";
+    return "/categories/cement.webp";
   }
   if (/\b(wire|cable|switch|mcb|havells|anchor|polycab)\b/.test(name)) return "/categories/electrical.webp";
-  return "/categories/cement.png";
+  return "/categories/cement.webp";
 };
 
 export const resolveProductImage = (imageUrl, categoryName = "", productName = "") => {
@@ -55,16 +55,13 @@ export const resolveProductImage = (imageUrl, categoryName = "", productName = "
   if (!clean) {
     return bundledAssetFor(categoryName, productName);
   }
-  // Already a local asset
-  if (clean.startsWith("/") || clean.startsWith("assets/")) {
-    return clean;
-  }
-  return clean;
+  // Older products were saved with the PNG of a ready picture
+  return clean.replace(/^(\/categories\/[a-z_]+)\.png$/, "$1.webp");
 };
 
 // Listed product image, falling back to its master-catalog image
 export const listingImage = (p, masterProducts = []) => {
-  if (!p) return "/categories/cement.png";
+  if (!p) return "/categories/cement.webp";
   let rawUrl = "";
   if (Array.isArray(p.images) && p.images.filter(Boolean).length > 0) {
     rawUrl = p.images.filter(Boolean)[0];

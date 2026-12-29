@@ -20,6 +20,7 @@ import {
   PinIcon,
   SearchIcon,
   CloseIcon,
+  UserIcon,
 } from "./ui/Icons";
 
 const ICON_BUTTON = "relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-navy-900 transition-colors hover:bg-cement-100";
@@ -32,6 +33,7 @@ export default function Navbar() {
   const loginFirst = useLoginFirst();
   const openHelp = useHelp();
   const { pathname } = useLocation();
+  const isLanding = pathname === "/";
   const navigate = useNavigate();
   // On the Search page the results follow what is typed; elsewhere the box searches when submitted
   const [query, setQuery] = useSearchText(pathname === "/search");
@@ -68,7 +70,7 @@ export default function Navbar() {
         isScrolled ? "shadow-[0_1px_0_rgba(15,23,42,0.06),0_8px_24px_-12px_rgba(15,23,42,0.12)]" : "shadow-[0_1px_0_rgba(15,23,42,0.08)]"
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 xl:gap-5">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 xl:gap-4">
         <Link to="/" aria-label="BuildCity home" className="shrink-0 rounded-lg">
           <Logo size="sm" />
         </Link>
@@ -114,16 +116,21 @@ export default function Navbar() {
           <NavLink to="/categories" className={navLinkClass}>
             Categories
           </NavLink>
-          <NavLink to="/rates" className={navLinkClass}>
-            Rates
-          </NavLink>
-          <NavLink to="/calculator" className={navLinkClass}>
-            Calculator
-          </NavLink>
-          {assistantOpen && (
-            <NavLink to="/ask" className={navLinkClass}>
-              Ask
-            </NavLink>
+          {/* The landing page has these as big buttons; the search box needs the room */}
+          {!isLanding && (
+            <>
+              <NavLink to="/rates" className={(link) => `${navLinkClass(link)} hidden xl:block`}>
+                Rates
+              </NavLink>
+              <NavLink to="/calculator" className={(link) => `${navLinkClass(link)} hidden xl:block`}>
+                Calculator
+              </NavLink>
+              {assistantOpen && (
+                <NavLink to="/ask" className={navLinkClass}>
+                  Ask
+                </NavLink>
+              )}
+            </>
           )}
           {user && (
             <NavLink to="/orders" onClick={loginFirst("/orders")} className={navLinkClass}>
@@ -134,7 +141,7 @@ export default function Navbar() {
 
         <div className="flex shrink-0 items-center gap-1">
           {/* The landing page has a round help button of its own */}
-          {pathname !== "/" && (
+          {!isLanding && (
             <button type="button" onClick={openHelp} aria-label="Help" title="Help" className={ICON_BUTTON}>
               <HeadsetIcon className="h-[22px] w-[22px]" />
             </button>
@@ -160,7 +167,8 @@ export default function Navbar() {
               <LoginLink className="inline-flex h-10 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.98]">
                 Log in
               </LoginLink>
-              {!Capacitor.isNativePlatform() && (
+              {/* On other pages it is in the footer and on the login page */}
+              {isLanding && !Capacitor.isNativePlatform() && (
                 <Link
                   to="/vendor/login"
                   className="hidden h-10 items-center rounded-xl px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-navy-950 xl:inline-flex"
@@ -178,12 +186,12 @@ export default function Navbar() {
 
 // Only the first letter of the name: the room is for the search box. On narrow screens Logout is on the profile page.
 function AccountMenu({ user, onLogout }) {
-  const name = realName(user.name) || "My account";
+  const name = realName(user.name);
   return (
     <div className="ml-1 hidden items-center gap-0.5 lg:flex">
-      <Link to="/profile" title={name} aria-label={`Profile and wallet, ${name}`} className={ICON_BUTTON}>
+      <Link to="/profile" title={name || "My account"} aria-label={`Profile and wallet, ${name || "My account"}`} className={ICON_BUTTON}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700 ring-1 ring-brand-100">
-          {name.trim()[0]?.toUpperCase() || "U"}
+          {name ? name[0].toUpperCase() : <UserIcon className="h-[18px] w-[18px]" />}
         </span>
       </Link>
       <button

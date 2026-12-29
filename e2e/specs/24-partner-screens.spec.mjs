@@ -104,8 +104,7 @@ test("registration without internet: the reason shows by the button and nothing 
   const [asked] = await Promise.all([page.waitForRequest(/auth\/otp\/request/), page.getByRole("button", { name: "Send OTP" }).click()]);
   expect(asked.url()).toBe(`${apiURL()}/api/v1/auth/otp/request`);
   await page.getByPlaceholder("Enter SMS OTP").fill("123456");
-  await page.getByPlaceholder("Min 8 characters").fill("Kashi-Shop#2027");
-  await page.getByPlaceholder("Re-enter password").fill("Kashi-Shop#2027");
+  await page.getByLabel("Choose a password").fill("Kashi-Shop#2027");
 
   await page.route("**/auth/vendor/register", (route) => route.abort());
   const submit = page.getByRole("button", { name: "Register as Partner" });

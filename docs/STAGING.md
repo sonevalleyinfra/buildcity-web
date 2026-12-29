@@ -1,8 +1,6 @@
 # Staging: testing a change end to end
 
-Design and reasons: [ADR 0002](adr/0002-staging-environment.md). This page is the how-to.
-
-Status: items marked **(PR #32)** are in the open PR "e2e-staging and preview-isolation workflows, promote.sh" and work once it is merged.
+Design and reasons: [ADR 0002](adr/0002-staging-environment.md). This page is the how-to, and it is right where the two differ.
 
 ## Environments
 
@@ -21,10 +19,27 @@ Every non-prod host (PR previews, staging) proxies `/api/v1` to `api-staging.bui
 
 1. Open a PR. `ci` (lint, build, server tests) and `e2e-local` (full stack on a throwaway Postgres) must pass.
 2. Merge to `main`. This deploys **staging only**; prod is untouched.
-3. `e2e-staging` runs on the merged SHA against `staging.buildcity.in` **(PR #32)**.
-4. When the owner says "ship", the Office Manager runs `scripts/promote.sh <40-char-sha>` **(PR #32)**. It refuses unless the SHA is on `main`, `e2e-staging` succeeded on it, and `production` can fast-forward to it. `--dry-run` runs the checks and prints the push. It then prints the read-only prod smoke commands.
+3. Look at the change on `staging.buildcity.in`. One to three minutes after the merge, `https://api-staging.buildcity.cloud/api/v1/env` shows its commit.
+4. Production moves only when the owner releases it (below).
 
-Bots never run `promote.sh`, merge to `production`, or deploy.
+## Release to production
+
+A release is a pull request from `main` into `production`, opened when the owner asks for it and merged by the owner. Bots never merge into `production`, push to it, or deploy.
+
+1. Staging runs the commit that is to go out: `https://api-staging.buildcity.cloud/api/v1/env` shows the newest commit of `main`, and the shop, an order and the partner screens were tried there.
+2. Open the pull request. Say in it what is new, what the server changes in the database when it starts (it adds missing columns itself), and which settings it needs:
+   ```bash
+   gh pr create --base production --head main --title "Release: <what is new>"
+   ```
+3. When `ci` is green, the owner presses **Merge pull request**, the button that makes a merge commit. Not "Squash and merge": the next release would then list all of this again and may not merge.
+4. Vercel and Coolify build it, which takes a few minutes. It is live when this shows the merge commit with `"env":"production","db":"production"`:
+   ```bash
+   curl -fsS https://www.buildcity.in/api/v1/env
+   ```
+   If the commit is still the old one after ten minutes, look at the last deployment of `buildcity-api` in Coolify and of the website in Vercel.
+5. Look at the live site: the landing page, one product, today's rates, log in with your own number, put something into the cart and open the checkout. Partners and the admin sign in once.
+
+The Android apps follow by themselves: the partner app shows the website, and the customer app downloads the new screens and uses them the next time it is opened. Only a change to the phone's own parts, such as a new plugin, needs a Play Store release ([android-release.md](android-release.md)).
 
 ## Test a PR preview
 
@@ -75,12 +90,13 @@ Entries have `kind` (`sms` or `push`) and `payload` (for SMS, the number and OTP
 
 ## Request a data refresh
 
-Staging data is an anonymised copy of prod, rebuilt only by the owner on the VPS: `bash scripts/staging/refresh.sh` from `server/`. It reads prod once, anonymises, verifies, seeds the test accounts, then swaps the database. Nothing flows from staging to prod. Until the first refresh, data routes on staging can return errors. To request one, ask the Office Manager. Steps and refusals: [`server/scripts/staging/README.md`](../server/scripts/staging/README.md).
+Staging data is an anonymised copy of prod, rebuilt only by the owner on the VPS: `bash scripts/staging/refresh.sh` from `server/`. It reads prod once, anonymises, verifies, seeds the test accounts, then swaps the database. Nothing flows from staging to prod. Until the first refresh, data routes on staging can return errors. To request one, ask the owner. Steps and refusals: [`server/scripts/staging/README.md`](../server/scripts/staging/README.md).
 
 ## Roll back
 
 - Staging: merge a `revert:` PR to `main`.
-- Production: ask the Office Manager. `production` only moves forward by `promote.sh`; a rollback is a revert on `main`, verified on staging, then promoted. Emergency only (owner/Office Manager): Vercel Instant Rollback and a Coolify redeploy of the previous deployment. `production` is never force-pushed.
+- Production, in a hurry (owner): in Vercel choose the previous deployment and "Instant Rollback", in Coolify redeploy the previous deployment of `buildcity-api`. Do both, the website and the API belong together. New database columns may stay: older versions don't look at them.
+- Production, for good: a `revert:` PR to `main`, looked at on staging, then a release. `production` is never force-pushed.
 - After either, confirm with `/api/v1/env` on the host (`commit` is the running SHA).
 
 ## What staging never does
@@ -95,4 +111,4 @@ No staging Android build exists yet. Phase 1 covers the partner app through the 
 
 ## Public-repo rules
 
-The repo is public. `e2e-staging` runs with traces off and uploads nothing. Do not add artifact uploads, or print passwords or the bypass secret, in staging workflows.
+The repo is public. A workflow that talks to staging must not upload artifacts or traces, and must not print passwords or the bypass secret.

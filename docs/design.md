@@ -20,7 +20,7 @@ No gradients, no coloured shadows, no second accent. Text on white is at least `
 
 ## 2. Type
 
-- **Anek Latin** for headings (`display`) and prices (`rate`), **Inter** for everything else, **Anek Devanagari** for the Hindi names (`hindi`). The landing page uses Inter only.
+- **Anek Latin** for headings (`display`) and prices (`rate`), **Inter** for everything else, **Anek Devanagari** for the Hindi names (`hindi`). The landing page uses Inter, except for the names on its category tiles.
 - The Hindi font file holds only the words in `src/data/hindiWords.js`. After adding one, build the fonts again (`src/assets/fonts/README.md`). Any other Hindi text uses the phone's own font.
 - Prices and quantities use `rate`, which has figures of equal width; other numbers get `tabular-nums`.
 - Sentence case. No capitals for labels, no small line above a heading, no single coloured word in a heading.
@@ -31,7 +31,8 @@ No gradients, no coloured shadows, no second accent. Text on white is at least `
 
 - The admin's banners on top, then the buttons "Aaj ka rate" and "Home price calculator", then categories, brands, services and the best offers.
 - White cards (`rounded-2xl bg-white ring-1 ring-slate-200/80`) that lift a little under the mouse, round brand logos, outlined buttons (`OfferCard.jsx`).
-- What isn't on sale here yet is shown pale and marked "Soon".
+- The categories are large grey tiles, the name on the left and the picture in the corner: the same part as on Search (`src/components/ShopByCategory.jsx`). The owner asked for them here on 29 December 2026. Only what is on sale has a tile; the rest is named in one line below.
+- A brand that isn't on sale here yet is shown pale and marked "Soon".
 - Rates and the calculator stay on their own pages. The buttons to them are on the first screen of a phone.
 
 **Every other page:**

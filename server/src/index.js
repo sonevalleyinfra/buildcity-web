@@ -2611,6 +2611,7 @@ app.post("/api/v1/auth/vendor/register", partnerOtpIpLimiter, partnerOtpLimiter,
       return vendor;
     });
 
+    invalidateCache("cloud_sync_"); // the one change to the staff lists made by someone who isn't signed in
     console.log(`✅ New Partner Registration Request: ${newVendor.shopName} (${newVendor.id}, Region: ${validRegion.name})`);
     return res.status(201).json({
       success: true,

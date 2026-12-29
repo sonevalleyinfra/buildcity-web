@@ -98,7 +98,7 @@
 - **Runtime:** Node.js LTS (ES Module / CommonJS hybrid)
 - **Web Framework:** Express `^4.x`
 - **ORM / Database Driver:** Prisma Client with PostgreSQL connection pooling (`@prisma/client`, `pg` `^8.13.1`)
-- **Security:** `jsonwebtoken` `^9.0.3` (HS256 tokens, 30-day customer / 7-day staff sessions), `crypto` (HMAC OTP tokens)
+- **Security:** `jsonwebtoken` `^9.0.3` (HS256 tokens, 15-day sessions for everyone), `crypto` (HMAC OTP tokens)
 - **SMS Integration:** Native HTTPS agent with custom DLT payload targeting Aradhya SMS Gateway
 
 ---

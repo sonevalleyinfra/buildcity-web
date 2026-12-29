@@ -93,7 +93,7 @@ const { paintLine } = require("./paintOrder");
 const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
 const { priceAboveMrp } = require("./listingPrice");
 const { districtFee, orderTotals } = require("./orderTotals");
-const { ORDER_STATUSES, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
+const { ORDER_STATUSES, RETURN_REFUND_TEXT, RETURN_REFUND_WHERE, OrderStatusError, changeOrderStatus, withWalletReturned } = require("./orderStatus");
 const { ensureAddressSchema, addressError, editAddress, removeAddress } = require("./orderAddress");
 const { noticeStatusChange, noticeReturn } = require("./orderNotices");
 const { orderLabel, nextOrderNumbers, ensureOrderNumbers } = require("./orderNumber");
@@ -4546,7 +4546,7 @@ app.post("/api/v1/returns", requireAuth, requireRole("DR", "ADMIN"), async (req,
             amount: walletToCredit,
             type: "ADMIN_ADJUST",
             orderId: order.id,
-            description: `Return Wallet Refund for Order ${orderLabel(order)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
+            description: `${RETURN_REFUND_TEXT} for Order ${orderLabel(order)} (+₹${walletToCredit} Wallet Used Added Back; ₹${cashbackDeductedFromCash} Cashback Already in Wallet = ₹${totalWalletSettled} Total Wallet)`,
           },
         });
       }

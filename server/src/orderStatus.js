@@ -12,8 +12,9 @@ const CUSTOMER_CANCEL_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING"];
 
 // Wallet money that came off an order's bill and went back when it was cancelled
 const ORDER_REFUND = "ORDER_REFUND";
-// Rows POST /returns writes when it gives wallet money back
-const RETURN_REFUND_WHERE = { type: "ADMIN_ADJUST", description: { startsWith: "Return Wallet Refund" } };
+// Rows POST /returns writes when it gives wallet money back. They are found again by these first words, so never reword them.
+const RETURN_REFUND_TEXT = "Return Wallet Refund";
+const RETURN_REFUND_WHERE = { type: "ADMIN_ADJUST", description: { startsWith: RETURN_REFUND_TEXT } };
 
 const TX_OPTIONS = { maxWait: 10000, timeout: 15000 };
 
@@ -207,6 +208,7 @@ async function withWalletReturned(prisma, orders) {
 module.exports = {
   ORDER_STATUSES,
   CUSTOMER_CANCEL_STATUSES,
+  RETURN_REFUND_TEXT,
   RETURN_REFUND_WHERE,
   OrderStatusError,
   changeOrderStatus,

@@ -31,6 +31,23 @@ test.beforeAll(async () => {
   await list(TWO, 250);
 });
 
+// A test that stopped halfway must not hand its cart to the next one
+test.beforeEach(async () => {
+  expect((await apiFetch("/api/v1/cart", { method: "PUT", token: customerToken(), body: { items: [] } })).status).toBe(200);
+});
+
+const isCatalogue = (url) => new URL(url).pathname === "/api/v1/public-catalog";
+/** The page reloads the catalogue whenever it gets the focus. Held back, it can't know a new price before it tries to order. */
+const holdCatalogue = async (page) => {
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  await page.route((url) => isCatalogue(url.href), async (route) => {
+    await released;
+    await route.continue().catch(() => {}); // the page may have given up on it
+  });
+  return release;
+};
+
 const addToCart = async (page, name) => {
   await page.goto(`/search?q=${encodeURIComponent(name)}`);
   await page.getByRole("link").filter({ hasText: name }).first().click();
@@ -72,16 +89,18 @@ test("a price raised while checkout is open: the order is refused, then goes thr
   await autoPickRegion(page, REGION_NAME);
   await addToCart(page, TWO);
   await addToCart(page, ONE);
-  const catalogue = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/public-catalog");
+  const catalogue = page.waitForResponse((r) => isCatalogue(r.url()));
   await page.goto("/checkout");
   await (await catalogue).finished();
   await expect(page.getByRole("button", { name: "Place Order (Cash on Delivery)" })).toBeEnabled();
+  const release = await holdCatalogue(page);
   await apiFetch(`/api/v1/vendor/listings/${first.id}`, { method: "PATCH", token: admin, body: { price: 360, mrp: 360 } });
 
   const answer = () => page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/orders/checkout");
   let response = answer();
   await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
   expect((await response).status()).toBe(409);
+  release();
   await expect(page.getByText(/Prices have changed/)).toBeVisible();
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText("₹360").first()).toBeVisible();
@@ -107,6 +126,7 @@ test("a coupon and the delivery fee change while checkout is open: the next try 
     await expect(page.getByText(`${code} applied`)).toBeVisible();
     await page.getByRole("button", { name: /Proceed to Checkout/ }).click();
     await expect(page.getByText(`₹${250 - 100 + fee}`).first()).toBeVisible();
+    const release = await holdCatalogue(page);
 
     expect((await apiFetch(`/api/v1/coupons/${made.json.id}`, { method: "PATCH", token: admin, body: { discountAmount: 50 } })).ok).toBe(true);
     expect((await setFee(fee + 11)).ok).toBe(true);
@@ -114,6 +134,7 @@ test("a coupon and the delivery fee change while checkout is open: the next try 
     let response = answer();
     await page.getByRole("button", { name: "Place Order (Cash on Delivery)" }).click();
     expect((await response).status()).toBe(409);
+    release();
     await page.getByRole("button", { name: "OK" }).click();
     const total = 250 - 50 + fee + 11;
     await expect(page.getByText(`₹${total}`).first()).toBeVisible();

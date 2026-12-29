@@ -2,7 +2,7 @@
 import { cx } from "../../pages/vendor/ui/format";
 import { priceUnit } from "../../utils/cardFacts";
 import { discountPercent, rupees } from "../../utils/priceDisplay";
-import { generateProductPacks, unitCount } from "../../utils/productPacks";
+import { savedPacks, unitCount } from "../../utils/productPacks";
 import { formatQty, isLoose } from "../../utils/steelPricing";
 import PaintRateSummary from "../paint/PaintRateSummary";
 import TmtRateSummary from "../tmt/TmtRateSummary";
@@ -38,7 +38,7 @@ export function ListingPrice({ listing, suggested = 0 }) {
   if (listing.tmt) return <TmtRateSummary tmt={listing.tmt} />;
   if (listing.paint) return <PaintRateSummary paint={listing.paint} />;
   const off = discountPercent(listing.price, listing.mrp);
-  const packs = generateProductPacks(listing).filter((pack) => pack.isBulk);
+  const packs = savedPacks(listing);
   return (
     <div className="text-[13px] tabular-nums text-slate-600">
       <p>

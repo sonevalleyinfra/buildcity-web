@@ -1,8 +1,9 @@
 // Cement with bulk rates on is sold only in packs (issue #174).
 // A customer orders a bulk pack and plain steel; the vendor gets the real number of bags (issue #96).
+// A pack above the MRP of its bags is not for customers, and its shop is told (issue #254).
 import path from "node:path";
 import { test, expect, autoPickRegion } from "../fixtures.mjs";
-import { ADMIN, REGION_NAME, VENDOR, apiFetch, partnerToken } from "../api.mjs";
+import { ADMIN, REGION_NAME, VENDOR, apiFetch, partnerToken, passwordFor } from "../api.mjs";
 import { PRODUCT_NAME, STATE_DIR, runId } from "../state.mjs";
 
 // The seeded product is not in the Cement category, so it still sells single units next to packs
@@ -130,4 +131,44 @@ test("a pack of 5 and binding wire can be ordered", async ({ page }) => {
   await page.getByRole("link", { name: "View order" }).click();
   await expect(page.getByText("5 × ₹372.40")).toBeVisible();
   await expect(page.getByText("₹1,862").first()).toBeVisible();
+});
+
+test("a pack above the MRP of its bags: customers don't get it, and the shop reads why", async ({ page, browser }, info) => {
+  const sellHundredFor = async (price) => {
+    const body = { bulkEnabled: true, customPacks: { bulkEnabled: true, packs: [{ qty: 10, price: 3900 }, { qty: 100, price }] } };
+    expect((await apiFetch(`/api/v1/vendor/listings/${packCement.id}`, { method: "PATCH", token: vendor, body })).status).toBe(200);
+  };
+  await sellHundredFor(37500);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await autoPickRegion(page, REGION_NAME);
+  await page.goto(`/product/${packCement.id}`);
+  await page.getByRole("button", { name: /^100 bags/ }).click();
+  await page.getByRole("button", { name: "Add to Cart", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Added to Cart/ })).toBeVisible();
+
+  await sellHundredFor(375000); // a zero too many
+  await page.goto("/cart");
+  await expect(page.getByText("This pack is not sold now. Remove this and choose another.")).toBeVisible();
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/api/v1/cart" && r.request().postDataJSON().items.length === 0);
+  await page.getByRole("button", { name: new RegExp(`^Remove ${CEMENT}`) }).click();
+  await saved;
+  await page.goto(`/product/${packCement.id}`);
+  await expect(page.getByText("This shop sells it 10 bags at a time.")).toBeVisible();
+  await expect(page.getByText(/100 bags|3,75,000/)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("customer.png"), animations: "disabled" });
+
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+  const shop = await context.newPage();
+  await autoPickRegion(shop, REGION_NAME);
+  await shop.goto("/vendor/login");
+  await shop.getByPlaceholder("10-digit number").fill(VENDOR.phone);
+  await shop.getByPlaceholder("Enter password").fill(passwordFor(VENDOR));
+  await shop.getByRole("button", { name: "Sign in" }).click();
+  await shop.getByRole("button", { name: /^Products/ }).locator("visible=true").first().click();
+  const row = shop.getByTestId("vendor-product").filter({ hasText: CEMENT });
+  await expect(row).toContainText("100 bags ₹3,75,000");
+  await expect(row).toContainText("100 bags for ₹3,75,000 is more than their MRP of ₹42,000. Customers don't see this pack.");
+  await row.scrollIntoViewIfNeeded();
+  await shop.screenshot({ path: info.outputPath("shop.png"), animations: "disabled" });
+  await context.close();
 });

@@ -24,7 +24,9 @@ test("a price above the MRP", () => {
 
 test("a pack with a digit too many, or too few", () => {
   const prism = { price: 270, mrp: 300 };
-  assert.deepEqual(priceDoubts(cement({ ...prism, ...packs([5, 1300], [20, 51000]) }), { suggestedPrice: 360 }), ["20 bags for ₹51,000 is more than their MRP of ₹6,000."]);
+  assert.deepEqual(priceDoubts(cement({ ...prism, ...packs([5, 1300], [20, 51000]) }), { suggestedPrice: 360 }), ["20 bags for ₹51,000 is more than their MRP of ₹6,000. Customers don't see this pack."]);
+  // Without an MRP the price is kept in its place
+  assert.deepEqual(priceDoubts(cement({ price: 270, mrp: 270, ...packs([5, 1400], [20, 51000]) }), { suggestedPrice: 300 }), ["In a pack of 20, ₹2,550 is 9 times the price of ₹270."]);
   assert.deepEqual(priceDoubts(cement({ ...prism, ...packs([20, 510]) }), { suggestedPrice: 360 }), ["In a pack of 20, ₹25.50 is 91% below the price of ₹270."]);
 });
 

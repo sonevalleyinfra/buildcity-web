@@ -52,6 +52,12 @@ const req = async (method, p, { token, body } = {}) => {
   ok((await buy([pack(7, 1, 2000)])).status === 400, "a pack size the vendor doesn't sell is refused");
   ok((await buy([pack(5, 4, 1862)])).status === 400, "4 packs need 20 bags: refused with 17 in stock");
   ok((await buy([pack(10, 1001, 4000)])).status === 400, "the 10,000 limit counts bags, not packs");
+  await prisma.vendorProduct.update({ where: { id: ids.la }, data: { mrp: 420 } });
+  await setPacks([{ qty: 5, price: 1862 }, { qty: 10, price: 39000 }]);
+  const tooDear = await buy([pack(10, 1, 39000)]);
+  ok(tooDear.status === 400 && /no longer sold/.test(tooDear.body.error), "a pack above the MRP of its bags is refused", tooDear);
+  await setPacks([{ qty: 10, price: 39000 }]);
+  ok(/only in packs/.test((await buy([single])).body.error), "and leaves no way to buy the cement by the bag");
   await setPacks(packs, false);
   ok((await buy([pack(5, 1, 1862)])).status === 400, "packs are refused once the vendor switches them off");
   ok((await stock()) === 17, "refused orders leave the stock alone", await stock());

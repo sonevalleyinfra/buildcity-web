@@ -9,11 +9,12 @@ export function isAvailable(p) {
   if (p.isActive === false || p.inStock === false) return false;
   if (p.isVendorSuspended === true || p.vendor?.status === "SUSPENDED" || p.vendorStatus === "SUSPENDED") return false;
   if (p.tmt && !lowestSize(p.tmt)) return false;
+  // A few bags that don't make up one pack can't be ordered, nor a pack that costs more than its MRP
+  if (isPackOnly(p)) return packsInStock(p).length > 0;
   // Sand and gitti are not counted (docs/rules.md 7.6)
   if (isLoose(p.tmt) || p.stockQty === undefined || p.stockQty === null) return true;
-  // A few bags or litres that don't make up one pack or tin can't be ordered
+  // Nor a few litres that don't make up one tin
   if (p.paint) return sellableTins(p.paint).some((tin) => maxTins(tin.ml, p.stockQty) > 0);
-  if (isPackOnly(p)) return packsInStock(p).length > 0;
   return Number(p.stockQty) > 0;
 }
 

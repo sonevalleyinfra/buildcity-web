@@ -4,8 +4,8 @@ import { Capacitor } from "@capacitor/core";
 import CatalogRetry from "../../components/CatalogRetry";
 import Footer from "../../components/Footer";
 import Navbar from "../../components/Navbar";
+import ShopByCategory from "../../components/ShopByCategory";
 import BannerSlider from "../../components/home/BannerSlider";
-import CategoryTiles from "../../components/home/CategoryTiles";
 import HelpButton from "../../components/home/HelpButton";
 import HomeHeader from "../../components/home/HomeHeader";
 import HomeTools from "../../components/home/HomeTools";
@@ -49,7 +49,7 @@ export default function Home() {
           <BannerSlider />
           <HomeTools />
         </div>
-        <CategoryTiles />
+        <ShopByCategory heading={<SectionTitle title="Shop by category" to="/categories" />} />
         <TopBrands products={listings} />
         <Services />
 

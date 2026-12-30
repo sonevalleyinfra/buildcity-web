@@ -35,6 +35,13 @@ const CATEGORY_SPECS = {
     titlePlaceholder: "e.g. Asian Paints Apex Ultima Exterior Emulsion",
     // The sizes a paint can come in
     availablePackSizes: ["1 Litre", "4 Litre", "10 Litre", "20 Litre Bucket"],
+    kgMode: {
+      brandPresets: ["Birla White", "JK WallMaxX", "Sakarni", "Asian Paints", "Birla Opus", "Berger"],
+      typePresets: ["White Cement Wall Putty", "Acrylic Wall Putty", "Waterproof Putty", "White Cement"],
+      unitPresets: ["40kg Bag", "20kg Bag", "10kg Bag", "5kg Pack", "1kg Pack"],
+      defaultUnit: "40kg Bag",
+      titlePlaceholder: "e.g. Birla White WallCare Putty (40kg Bag)",
+    },
   },
   steel: {
     categoryType: "steel",

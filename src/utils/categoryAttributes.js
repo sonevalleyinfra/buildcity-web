@@ -7,6 +7,7 @@ export function detectCategoryType(categoryName = "") {
   if (cat.includes("steel") || cat.includes("rebar") || cat.includes("tmt") || cat.includes("sariya") || cat.includes("iron")) return "steel";
   if (cat.includes("tile") || cat.includes("marble") || cat.includes("flooring") || cat.includes("granite")) return "tiles";
   if (cat.includes("pipe") || cat.includes("plumb") || cat.includes("fitting") || cat.includes("sanitary")) return "plumbing";
+  if (cat.includes("electric") || cat.includes("electron") || cat.includes("wire") || cat.includes("light")) return "electrical";
   if (cat.includes("stone") || cat.includes("sand") || cat.includes("aggregate") || cat.includes("gitti") || cat.includes("morang") || cat.includes("balu")) return "aggregates";
   return "general";
 }
@@ -35,6 +36,13 @@ const CATEGORY_SPECS = {
     titlePlaceholder: "e.g. Asian Paints Apex Ultima Exterior Emulsion",
     // The sizes a paint can come in
     availablePackSizes: ["1 Litre", "4 Litre", "10 Litre", "20 Litre Bucket"],
+    kgMode: {
+      brandPresets: ["Birla White", "JK WallMaxX", "Sakarni", "Asian Paints", "Birla Opus", "Berger"],
+      typePresets: ["White Cement Wall Putty", "Acrylic Wall Putty", "Waterproof Putty", "White Cement"],
+      unitPresets: ["40kg Bag", "20kg Bag", "10kg Bag", "5kg Pack", "1kg Pack"],
+      defaultUnit: "40kg Bag",
+      titlePlaceholder: "e.g. Birla White WallCare Putty (40kg Bag)",
+    },
   },
   steel: {
     categoryType: "steel",
@@ -87,6 +95,29 @@ const CATEGORY_SPECS = {
     sizePricing: true,
     loosePricing: true,
   },
+  adhesive: {
+    categoryType: "adhesive",
+    brandPresets: ["UltraTech", "Roff", "Laticrete", "Weber", "JK TileMaxX", "Birla White"],
+    typeLabel: "Type",
+    typePresets: ["Tile Adhesive (CT - Ceramic)", "Tile Adhesive (VT - Vitrified)", "Stone Adhesive (NT)", "Deformable Adhesive (Ultima)", "Epoxy Grout", "Tile Grout"],
+    gradeLabel: "Grade",
+    gradePresets: ["Type 1 (C1T)", "Type 2 (C2T)", "Type 3 (C2TE)", "Type 4 (C2TES1)", "Water-Resistant"],
+    unitPresets: ["20kg Bag", "40kg Bag", "5kg Pack", "1kg Pack"],
+    defaultUnit: "20kg Bag",
+    titlePlaceholder: "e.g. UltraTech TILEFIXO NT Tile Adhesive (20kg Bag)",
+  },
+  electrical: {
+    categoryType: "electrical",
+    brandPresets: ["Polycab", "Havells", "Finolex", "Anchor", "Legrand", "KEI", "Philips", "Syska"],
+    typeLabel: "Type",
+    typePresets: ["FRLS Copper Wire", "PVC Conduit Pipe", "LED Bulb / Batten", "Exhaust / Ventilation", "Modular Switch", "MCB / RCCB"],
+    gradeLabel: "Spec / Rating",
+    gradePresets: ["1.5 sq.mm", "2.5 sq.mm", "25mm Heavy", "9W / 12W", "6 inch / 8 inch", "16A / 32A"],
+    unitPresets: ["90m Coil", "Per Piece", "10 ft Pipe", "Box (10 Pcs)", "Box (20 Pcs)"],
+    defaultUnit: "Per Piece",
+    titlePlaceholder: "e.g. Polycab FRLS Copper Wire 1.5 sq.mm",
+    itemSizes: ["1.5 sq.mm", "2.5 sq.mm", "20mm", "25mm", "9W", "12W", "6 inch", "8 inch"],
+  },
   general: {
     categoryType: "general",
     brandPresets: [],
@@ -100,6 +131,65 @@ const CATEGORY_SPECS = {
   },
 };
 
-export function getCategorySpec(categoryName = "") {
-  return CATEGORY_SPECS[detectCategoryType(categoryName)];
+export function getCategorySpec(categoryName = "", subCategoryName = "") {
+  const sub = String(subCategoryName || "").toLowerCase();
+  if (sub.includes("adhesive") || sub.includes("grout")) return CATEGORY_SPECS.adhesive;
+  const base = CATEGORY_SPECS[detectCategoryType(categoryName)];
+  if (base.categoryType !== "electrical") return base;
+  if (sub.includes("wire") || sub.includes("cable")) {
+    return {
+      ...base,
+      typePresets: ["FRLS Copper Wire", "FR Copper Wire", "Armoured Cable", "Submersible Cable"],
+      gradePresets: ["0.75 sq.mm", "1.0 sq.mm", "1.5 sq.mm", "2.5 sq.mm", "4.0 sq.mm", "6.0 sq.mm"],
+      itemSizes: ["0.75 sq.mm", "1.0 sq.mm", "1.5 sq.mm", "2.5 sq.mm", "4.0 sq.mm", "6.0 sq.mm"],
+      unitPresets: ["90m Coil", "180m Coil", "Per Meter", "Per Roll"],
+      defaultUnit: "90m Coil",
+      titlePlaceholder: "e.g. Polycab FRLS Copper Wire 1.5 sq.mm",
+    };
+  }
+  if (sub.includes("conduit") || sub.includes("pipe")) {
+    return {
+      ...base,
+      typePresets: ["PVC Conduit Pipe", "Casing & Capping", "Flexible Conduit Pipe", "Conduit Bend / Elbow"],
+      gradePresets: ["19mm Light", "20mm Medium", "25mm Heavy", "32mm Heavy", "40mm Heavy"],
+      itemSizes: ["19mm", "20mm", "25mm", "32mm", "40mm"],
+      unitPresets: ["10 ft Pipe", "Bundle (10 Pipes)", "Per Piece"],
+      defaultUnit: "10 ft Pipe",
+      titlePlaceholder: "e.g. Precision PVC Conduit Pipe 25mm",
+    };
+  }
+  if (sub.includes("ventilation") || sub.includes("box")) {
+    return {
+      ...base,
+      typePresets: ["Exhaust Fan", "Ventilation Box", "Modular Concealed Box", "Fan Box", "Junction Box"],
+      gradePresets: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch"],
+      itemSizes: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch"],
+      unitPresets: ["Per Piece", "Box (10 Pcs)"],
+      defaultUnit: "Per Piece",
+      titlePlaceholder: "e.g. Havells Ventilation Exhaust Fan 8 inch",
+    };
+  }
+  if (sub.includes("light") || sub.includes("fan")) {
+    return {
+      ...base,
+      typePresets: ["LED Bulb", "LED Batten / Tube", "LED Panel Light", "Flood Light", "Ceiling Fan"],
+      gradePresets: ["5W", "9W", "12W", "15W", "18W", "20W", "36W", "50W"],
+      itemSizes: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "36W", "50W", "48 inch (1200mm)"],
+      unitPresets: ["Per Piece", "Box (10 Pcs)", "Box (20 Pcs)"],
+      defaultUnit: "Per Piece",
+      titlePlaceholder: "e.g. Philips LED Bulb 9W",
+    };
+  }
+  if (sub.includes("switch") || sub.includes("socket") || sub.includes("mcb")) {
+    return {
+      ...base,
+      typePresets: ["Modular Switch", "Power Socket", "Fan Regulator", "MCB", "RCCB / Isolator"],
+      gradePresets: ["6A", "10A", "16A", "20A", "25A", "32A", "63A"],
+      itemSizes: ["6A", "10A", "16A", "20A", "25A", "32A", "63A"],
+      unitPresets: ["Per Piece", "Box (10 Pcs)", "Box (20 Pcs)"],
+      defaultUnit: "Per Piece",
+      titlePlaceholder: "e.g. Anchor Roma Modular Switch 6A",
+    };
+  }
+  return base;
 }

@@ -28,6 +28,7 @@ import { martOfCategory } from "../../utils/categoryMarts";
 import { calculatorWork } from "../../utils/materialKinds";
 import { usesTinPicker } from "../../utils/paintCart";
 import { rupees } from "../../utils/priceDisplay";
+import { cheapestPack, isPackOnly } from "../../utils/productPacks";
 import { goesWith, listingFor, productFacts, productPhotos, ratingOf, similarTo } from "../../utils/productPage";
 import { isLoose, lowestSize } from "../../utils/steelPricing";
 import usePageTitle from "../../utils/usePageTitle";
@@ -199,7 +200,8 @@ function BuyPanel({ product }) {
 
 function NotForSale({ product, inDistrict, district, allOfIt }) {
   const facts = cardFacts(product);
-  const soldOut = product.isActive !== false && !product.isVendorSuspended && !(product.tmt && !lowestSize(product.tmt));
+  const hasNoPrice = (product.tmt && !lowestSize(product.tmt)) || (isPackOnly(product) && !cheapestPack(product));
+  const soldOut = product.isActive !== false && !product.isVendorSuspended && !hasNoPrice;
   // A few bags or litres can be left that don't make up one pack or tin
   const none = Number(product.stockQty) > 0 ? "This shop has too little left to sell" : "This shop has none left";
   return (

@@ -6,6 +6,7 @@ import Choices from "../../../components/ui/Choices";
 import FormSheet from "../../../components/ui/FormSheet";
 import { AlertIcon, CloseIcon, ImageIcon, PlusIcon } from "../../../components/ui/Icons";
 import { useAdmin } from "../../../context/AdminContext";
+import { DEFAULT_SUBCATEGORIES } from "../../../data/subcategoriesData";
 import { getCategorySpec } from "../../../utils/categoryAttributes";
 import { cementDetails, checkMasterDraft, masterDraft, productIssues, tidy } from "../../../utils/masterCatalog";
 import { readSizeRates, sizeText, unitWord } from "../../../utils/steelPricing";
@@ -112,11 +113,24 @@ function Form({ id, send, say, product, startCategory }) {
   const wired = (field, key = field) => ({ name: field, value: draft[key], onChange: (value) => set({ [key]: value }), error: problem.field === field ? problem.text : undefined });
 
   const category = categories.find((c) => c.id === draft.categoryId) || null;
-  const spec = getCategorySpec(category?.name || "");
+  const baseSpec = getCategorySpec(category?.name || "", draft.subCategoryName);
+  const useKgMode = Boolean(
+    baseSpec.kgMode &&
+      !(draft.customPacks?.availablePackSizes?.length) &&
+      String(draft.unit || "").toLowerCase().includes("kg")
+  );
+  const spec = useKgMode ? { ...baseSpec, ...baseSpec.kgMode, availablePackSizes: null } : baseSpec;
   const isCement = spec.categoryType === "cement";
-  const subs = subCategories.filter(
+  const dbSubs = subCategories.filter(
     (s) => category && s.isActive !== false && (s.categoryId === category.id || tidy(s.categoryName).toLowerCase() === tidy(category.name).toLowerCase())
   );
+  const defaultSubs = category ? (DEFAULT_SUBCATEGORIES[tidy(category.name).toLowerCase()] || []) : [];
+  const subs = [
+    ...dbSubs,
+    ...defaultSubs
+      .filter((name) => !dbSubs.some((s) => tidy(s.name).toLowerCase() === name.toLowerCase()))
+      .map((name) => ({ id: `default-${name}`, name })),
+  ];
   const subLabel = isCement ? "Cement type" : "Sub-category";
   const cement = isCement ? cementDetails(draft.subCategoryName) : null;
   // Type and grade are only asked when the sub-category doesn't settle them
@@ -125,7 +139,8 @@ function Form({ id, send, say, product, startCategory }) {
   // Once saved, a product priced by size stays that way: vendors' rates hang on it
   const savedBySize = Boolean(readSizeRates(product?.customPacks));
   const packs = draft.customPacks?.availablePackSizes || [];
-  const sizeWord = spec.tileSizes ? "tileSize" : "pipeSize";
+  const sizeOptions = spec.tileSizes || spec.pipeSizes || spec.itemSizes;
+  const sizeWord = spec.tileSizes ? "tileSize" : spec.pipeSizes ? "pipeSize" : "itemSize";
 
   // Brands already in this category come first, most used first, so one brand keeps one spelling
   const brandUse = {};
@@ -168,7 +183,23 @@ function Form({ id, send, say, product, startCategory }) {
         </Field>
         {category && (subs.length > 0 ? (
           <Field
-            label={subLabel} {...wired("sub", "subCategoryName")} onChange={(e) => set({ subCategoryName: e.target.value })}
+            label={subLabel} {...wired("sub", "subCategoryName")}
+            onChange={(e) => {
+              const nextSub = e.target.value;
+              const nextBase = getCategorySpec(category.name, nextSub);
+              if (nextBase.kgMode && nextSub.toLowerCase().includes("putty")) {
+                const { availablePackSizes: _removed, ...rest } = draft.customPacks || {};
+                set({ subCategoryName: nextSub, unit: nextBase.kgMode.defaultUnit, customPacks: Object.keys(rest).length > 0 ? rest : null });
+                return;
+              }
+              if (nextBase.kgMode && useKgMode) {
+                set({ subCategoryName: nextSub, unit: nextBase.defaultUnit, customPacks: { ...(draft.customPacks || {}), availablePackSizes: [...nextBase.availablePackSizes] } });
+                return;
+              }
+              const prevDefault = getCategorySpec(category.name, draft.subCategoryName).defaultUnit;
+              const unitUpdate = !draft.unit || draft.unit === prevDefault ? { unit: nextBase.defaultUnit || draft.unit } : {};
+              set({ subCategoryName: nextSub, ...unitUpdate });
+            }}
             hint={cement ? `Customers read: ${[...new Set([cement.type, cement.grade])].join(", ")}` : undefined}
           >
             <option value="">Choose one</option>
@@ -184,11 +215,11 @@ function Form({ id, send, say, product, startCategory }) {
         <>
           <div>
             <SuggestedField label="Product name" {...wired("name")} placeholder={spec.titlePlaceholder} />
-            {(spec.tileSizes || spec.pipeSizes) && (
+            {(sizeOptions) && (
               <>
                 <p className="mt-2 text-[13px] text-slate-600">Add the size to the name:</p>
                 <Suggestions
-                  options={spec.tileSizes || spec.pipeSizes} value={draft.customPacks?.[sizeWord]}
+                  options={sizeOptions} value={draft.customPacks?.[sizeWord]}
                   onPick={(size) => set({ name: draft.name.includes(size) ? draft.name : tidy(`${draft.name} ${size}`), customPacks: { ...draft.customPacks, [sizeWord]: size } })}
                 />
               </>
@@ -203,7 +234,50 @@ function Form({ id, send, say, product, startCategory }) {
             </div>
           )}
 
-          {spec.availablePackSizes && (
+          {baseSpec.kgMode && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[15px] font-semibold text-navy-950">
+                  {useKgMode ? "Pack unit (Kg)" : "Pack sizes this paint comes in"}
+                </span>
+                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      set({
+                        unit: baseSpec.defaultUnit,
+                        customPacks: { ...(draft.customPacks || {}), availablePackSizes: [...baseSpec.availablePackSizes] },
+                      })
+                    }
+                    className={`cursor-pointer rounded-md px-2.5 py-1 font-semibold transition-colors ${!useKgMode ? "bg-navy-950 text-white" : "text-slate-600 hover:text-navy-950"}`}
+                  >
+                    Litre
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const { availablePackSizes: _removed, ...rest } = draft.customPacks || {};
+                      set({
+                        unit: baseSpec.kgMode.defaultUnit,
+                        customPacks: Object.keys(rest).length > 0 ? rest : null,
+                      });
+                    }}
+                    className={`cursor-pointer rounded-md px-2.5 py-1 font-semibold transition-colors ${useKgMode ? "bg-navy-950 text-white" : "text-slate-600 hover:text-navy-950"}`}
+                  >
+                    Kg
+                  </button>
+                </div>
+              </div>
+              {spec.availablePackSizes && (
+                <Choices
+                  multiple compact layout="wrap" options={spec.availablePackSizes.map((pack) => ({ value: pack, label: pack }))}
+                  value={packs} onChange={(availablePackSizes) => set({ customPacks: { ...draft.customPacks, availablePackSizes } })}
+                />
+              )}
+            </div>
+          )}
+
+          {!baseSpec.kgMode && spec.availablePackSizes && (
             <Choices
               legend="Pack sizes this paint comes in" multiple compact layout="wrap" options={spec.availablePackSizes.map((pack) => ({ value: pack, label: pack }))}
               value={packs} onChange={(availablePackSizes) => set({ customPacks: { ...draft.customPacks, availablePackSizes } })}

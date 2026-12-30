@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test from "node:test";
-import { generateProductPacks, getStandardPackLabel, isPackLine, isPackOnly, lowestPackRate, packsInStock, unitCount, unitWordOf } from "./productPacks.js";
+import { generateProductPacks, getStandardPackLabel, isPackLine, isPackOnly, lowestPackRate, packsInStock, savedPacks, unitCount, unitWordOf } from "./productPacks.js";
+
+const server = createRequire(import.meta.url)("../../server/src/packs.js");
 
 const packs = [{ qty: 10, price: 3500, mrp: 3900 }, { qty: 50, price: 15500, mrp: 19500 }, { qty: 100, price: 30900, mrp: 39000 }];
 const cement = (extra) => ({ id: "c1", categoryName: "Cement", unit: "50kg Bag", price: 350, mrp: 390, bulkEnabled: true, customPacks: packs, ...extra });
@@ -15,6 +18,38 @@ test("the lowest price per bag is of a pack the shop has enough for", () => {
   assert.deepEqual([400, 60, 12, 3].map((stockQty) => packsInStock(cement({ stockQty })).length), [3, 2, 1, 0]);
   assert.equal(lowestPackRate(cement({ stockQty: 3 })).price, 309); // nothing to order: still a price to show
   assert.deepEqual(packsInStock(cement({ categoryName: "Tools", stockQty: 12 })).map((p) => p.qty), [1, 10]); // single ones too
+});
+
+const sizes = (list) => list.map((p) => p.qty);
+const prism = (extra) => cement({ price: 270, mrp: 300, customPacks: [{ qty: 5, price: 1300 }, { qty: 20, price: 51000 }], ...extra });
+
+test("a pack above the MRP of its bags is kept from customers, and the shop still sees it", () => {
+  assert.deepEqual(sizes(generateProductPacks(prism())), [1, 5]);
+  assert.deepEqual(sizes(savedPacks(prism())), [5, 20]);
+  assert.deepEqual(lowestPackRate(prism()), { price: 260, mrp: 300 });
+  const rounded = { price: 350, mrp: 357.5, customPacks: [{ qty: 5, price: 1788 }] }; // 5 x 357.50 is 1787.50
+  assert.deepEqual(sizes(generateProductPacks(prism(rounded))), [1, 5]);
+});
+
+test("without an MRP the server keeps the price in its place, and a small pack may cost more for each bag", () => {
+  assert.deepEqual(sizes(generateProductPacks(prism({ mrp: 270, customPacks: [{ qty: 5, price: 1400 }] }))), [1, 5]);
+});
+
+test("cement whose packs all cost too much is not sold, not by the bag either", () => {
+  const none = prism({ customPacks: [{ qty: 20, price: 51000 }] });
+  assert.equal(isPackOnly(none), true);
+  assert.equal(lowestPackRate(none), null);
+  assert.deepEqual(packsInStock(none), []);
+});
+
+test("checkout sells the packs the app shows, by the same rule", () => {
+  const list = [prism(), prism({ mrp: 270 }), prism({ mrp: 0 }), prism({ customPacks: [{ qty: 20, price: 51000 }] }), prism({ categoryName: "Tools" }), prism({ customPacks: [{ qty: 10, price: 0 }, { qty: 1, price: 9 }] })];
+  for (const product of list) {
+    const listing = { ...product, customPacks: { bulkEnabled: true, packs: product.customPacks } };
+    const shown = generateProductPacks(listing).filter((p) => p.isBulk).map(({ qty, price }) => ({ qty, price }));
+    assert.deepEqual(server.packsOf(listing), shown);
+    assert.equal(server.soldInPacksOnly(listing), isPackOnly(listing));
+  }
 });
 
 test("one unit is named from the product's own unit", () => {

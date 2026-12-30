@@ -24,6 +24,8 @@ const env = {
   // The suites place many orders for the same customers; launch.test.js checks the second one
   CHECKOUT_HOURLY_MAX: "1000",
   MAX_WAITING_ORDERS: "200",
+  // staffnotices.test.js: several products in a row make one message after this many ms instead of two minutes
+  NOTICE_QUIET_MS: "250",
   // assistant.test.js answers in place of the AI service on the next port
   ANTHROPIC_API_KEY: "test",
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${Number(port) + 1}`,
@@ -49,7 +51,7 @@ async function waitForHealth() {
   let failed = false;
   try {
     await waitForHealth();
-    for (const suite of ["drscope.test.js", "security.test.js", "smoke.test.js", "pagination.test.js", "tmt.test.js", "loose.test.js", "marts.test.js", "packs.test.js", "paint.test.js", "paintcolours.test.js", "stock.test.js", "orders.test.js", "admin.test.js", "appenv.test.js", "sandbox.test.js", "otpschema.test.js", "staffschema.test.js", "notificationschema.test.js", "addressschema.test.js", "launch-units.test.js", "launch.test.js", "onboarding.test.js", "assistant-units.test.js", "assistant.test.js"]) {
+    for (const suite of ["drscope.test.js", "security.test.js", "smoke.test.js", "sharepreview.test.js", "pagination.test.js", "tmt.test.js", "loose.test.js", "marts.test.js", "packs.test.js", "paint.test.js", "paintcolours.test.js", "stock.test.js", "orders.test.js", "admin.test.js", "appenv.test.js", "sandbox.test.js", "otpschema.test.js", "staffschema.test.js", "notificationschema.test.js", "addressschema.test.js", "launch-units.test.js", "launch.test.js", "onboarding.test.js", "staffnotices.test.js", "lateorders.test.js", "assistant-units.test.js", "assistant.test.js"]) {
       console.log(`\n=== ${suite} ===`);
       try {
         execFileSync("node", [path.join(__dirname, suite)], { env, stdio: "inherit" });

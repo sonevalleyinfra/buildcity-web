@@ -25,6 +25,8 @@ test("only what a customer can order today is available", () => {
 test("what is left has to make up one pack or tin; sand and gitti are not counted", () => {
   const packed = (stockQty) => ({ categoryName: "Cement", unit: "50kg Bag", price: 380, stockQty, bulkEnabled: true, customPacks: [{ qty: 10, price: 3700 }, { qty: 50, price: 18000 }] });
   assert.deepEqual([9, 10, 60].map((n) => isAvailable(packed(n))), [false, true, true]);
+  const tooDear = (stockQty) => ({ ...packed(stockQty), mrp: 400, customPacks: [{ qty: 10, price: 37000 }] }); // above their MRP: no pack is left
+  assert.deepEqual([60, null].map((n) => isAvailable(tooDear(n))), [false, false]);
   const tins = (stockQty) => ({ stockQty, paint: { sizes: [{ ml: 4000, price: 900, mrp: 1000, active: true }, { ml: 1000, price: 250, mrp: 300, active: false }] } });
   assert.deepEqual([3, 4].map((n) => isAvailable(tins(n))), [false, true]);
   const loose = (active) => ({ stockQty: 0, tmt: { sellBy: "CFT", sizes: [{ mm: 20, rate: 55, active }] } });

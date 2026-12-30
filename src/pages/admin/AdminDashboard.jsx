@@ -9,6 +9,7 @@ import ShopList from "../../components/staff/ShopList";
 import { shopStatus } from "../../components/staff/staffCheck";
 import StaffSheet from "../../components/staff/StaffSheet";
 import useConvertQuestion from "../../components/staff/useConvertQuestion";
+import usePhoneMessages from "../../components/staff/usePhoneMessages";
 import useShopActions from "../../components/staff/useShopActions";
 import useNotice from "../../components/ui/useNotice";
 import { useAdmin } from "../../context/AdminContext";
@@ -63,6 +64,7 @@ export default function AdminDashboard() {
     if (nextTab === "listings") setListingFilter(filter || "ALL");
     setTab(nextTab);
   };
+  const messages = usePhoneMessages(user?.id, user?.phone, open);
 
   const saveShop = async (values) => {
     const { shop } = form;
@@ -114,7 +116,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <AdminShell tab={tab} onTabChange={setTab} user={user} onLogout={logout} badges={badges}>
+    <AdminShell tab={tab} onTabChange={setTab} user={user} onLogout={logout} badges={badges} messages={messages}>
       {tab === "overview" && (
         <OverviewTab
           name={user?.name?.split(" ")[0]} orders={newestFirst} isLoading={ordersState === "loading"} onOpen={open}

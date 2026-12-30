@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { formatOrderNumber } from "./formatId";
+import { openMessage } from "./messageTap";
 
 // AudioContext singleton for zero-latency alert sounds
 let audioCtx = null;
@@ -108,7 +109,7 @@ let notificationChannelCreated = false;
 /**
  * Initializes notification channel on Android
  */
-export async function initNotificationChannel() {
+async function initNotificationChannel() {
   if (!Capacitor.isNativePlatform()) return;
   try {
     if (!notificationChannelCreated) {
@@ -128,25 +129,12 @@ export async function initNotificationChannel() {
 }
 
 /**
- * Requests notification permission from user on Android 13+ or web
+ * Asks whether the browser may show a message for a new order while the page is open. In the app, pushNotifications.js
+ * asks: Android answers only one question at a time.
  */
 export async function requestOrderNotificationPermission() {
-  try {
-    if (Capacitor.isNativePlatform()) {
-      await initNotificationChannel();
-      const perm = await LocalNotifications.requestPermissions();
-      return perm?.display === "granted";
-    } else if (typeof window !== "undefined" && "Notification" in window) {
-      if (Notification.permission === "default") {
-        const res = await Notification.requestPermission();
-        return res === "granted";
-      }
-      return Notification.permission === "granted";
-    }
-  } catch (err) {
-    console.warn("Permission request note:", err.message);
-  }
-  return false;
+  if (Capacitor.isNativePlatform() || !("Notification" in window) || Notification.permission !== "default") return;
+  await Notification.requestPermission();
 }
 
 /**
@@ -218,6 +206,7 @@ export async function notifyVendorNewOrder(order) {
 if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
   LocalNotifications.addListener("localNotificationActionPerformed", (action) => {
     const orderId = action.notification?.extra?.orderId;
+    openMessage(action.notification?.extra);
     if (orderId) {
       window.dispatchEvent(new CustomEvent("buildcity_order_highlight", { detail: { orderId } }));
     }

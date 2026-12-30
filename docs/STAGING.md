@@ -47,7 +47,7 @@ The Android apps follow by themselves: the partner app shows the website, and th
    ```bash
    curl -fsS https://<preview-host>/api/v1/env
    ```
-   If it says `production`, stop and tell the owner. (Previews are behind Vercel login; use a logged-in browser or the automation bypass header.)
+   If it says `production`, stop and tell the owner. Staging and previews open without a login, so share a link only with people who test.
 2. Log in with a test number: `10000` + 5 digits, any such number, OTP `654321`. Only `10000xxxxx` numbers can log in on non-prod, so no real person is ever messaged.
 3. Seeded partner accounts exist after a data refresh (passwords are held by the owner and in GitHub secrets, not here):
    - vendor `1000000001`

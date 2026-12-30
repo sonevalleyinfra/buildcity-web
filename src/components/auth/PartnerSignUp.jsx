@@ -4,6 +4,7 @@ import { AuthField, PasswordField, TextButton } from "../ui/AuthForm";
 import useCheckedForm from "../ui/useCheckedForm";
 import { saveToServer } from "../../config/saveToServer";
 import { useRegion } from "../../context/RegionContext";
+import { getDeviceFcmToken } from "../../utils/pushNotifications";
 import ConfirmedPhone from "./ConfirmedPhone";
 import FormError from "./FormError";
 import { signUpProblems } from "./partnerCheck";
@@ -31,6 +32,7 @@ export default function PartnerSignUp({ phone, onDone, onBack }) {
       await saveToServer("POST", "/api/v1/auth/vendor/register", {
         shopName: good.shopName.trim(), ownerName: good.ownerName.trim(), phone: good.phone, otp: good.otp,
         districtName: good.district, address: good.address.trim(), password: good.password.trim(),
+        fcmToken: await getDeviceFcmToken(1500), // in the app, this phone rings once the shop is approved
       });
       onDone(good.phone);
     } catch (err) {

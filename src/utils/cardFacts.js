@@ -42,7 +42,8 @@ export function minimumOf(product, { tmtMinKg = 0 } = {}) {
   const { tmt } = product;
   if (isLoose(tmt)) return tmt.minQty > 1 ? `Min ${rupees(tmt.minQty)} CFT` : "";
   if (tmt) return tmtMinKg > 0 ? `Min ${rupees(tmtMinKg)} kg` : "";
-  if (isPackOnly(product)) return `Min ${unitCount(generateProductPacks(product).find((p) => p.isBulk).qty, product.unit)}`;
+  const smallest = isPackOnly(product) && generateProductPacks(product).find((p) => p.isBulk);
+  if (smallest) return `Min ${unitCount(smallest.qty, product.unit)}`;
   const tins = product.paint ? sellableTins(product.paint) : [];
   return tins.length > 1 ? `${tinLabel(tins[0].ml)} to ${tinLabel(tins[tins.length - 1].ml)}` : "";
 }

@@ -3,7 +3,7 @@
 const { isTintablePaint, readColorantRates } = require("../colorantRates");
 const { indiaToday } = require("../coupons");
 const { districtFee } = require("../orderTotals");
-const { packsOf, soldInPacksOnly } = require("../packs");
+const { packsOf, savedPacks, soldInPacksOnly } = require("../packs");
 const { readPaintRates, sellableTins, tinLabel } = require("../paintPricing");
 const { formatQty, isLoose, resolveTmt, sellableSizes, sizeText, unitWord } = require("../steelPricing");
 
@@ -34,9 +34,7 @@ function priceOf(listing) {
   const tins = sellableTins(readPaintRates(listing.customPacks));
   if (tins.length > 0) return tins.map((t) => `${tinLabel(t.ml)} ${rupees(t.price)}`).join(", ");
   const unit = plain(listing.unit, 30) || "unit";
-  // A pack that costs more than its MRP is a typing mistake
-  const mrp = Number(listing.mrp) || Infinity;
-  const packs = packsOf(listing).filter((p) => p.price <= mrp * p.qty + 1).map((p) => `${p.qty} for ${rupees(p.price)} (${rupees(p.price / p.qty)} each)`);
+  const packs = packsOf(listing).map((p) => `${p.qty} for ${rupees(p.price)} (${rupees(p.price / p.qty)} each)`);
   if (soldInPacksOnly(listing)) return packs.length > 0 ? `${unit}, only in packs: ${packs.join(", ")}` : null;
   if (!(Number(listing.price) > 0)) return null;
   return [`${unit} ${rupees(listing.price)}`, ...packs].join(", ");
@@ -70,7 +68,7 @@ function rowOf(listing) {
 function coloursOf(listings) {
   const shops = new Map();
   for (const l of listings) {
-    const rates = isTintablePaint(l) && packsOf(l).length === 0 ? readColorantRates(l.vendor?.colorantRates) : null;
+    const rates = isTintablePaint(l) && savedPacks(l).length === 0 ? readColorantRates(l.vendor?.colorantRates) : null;
     if (rates) shops.set(plain(l.vendor.shopName, 60), rates);
   }
   return [...shops].sort(([a], [b]) => a.localeCompare(b)).map(([shop, { light, medium, dark }]) =>

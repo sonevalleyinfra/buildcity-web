@@ -5,6 +5,7 @@ import ListingSheet from "../../components/listing/ListingSheet";
 import { isOpenOrder, nextStep, SHOP_FILTERS, statusOf } from "../../components/orders/orderList";
 import AccountTab from "../../components/staff/AccountTab";
 import PartnerShell from "../../components/staff/PartnerShell";
+import usePhoneMessages from "../../components/staff/usePhoneMessages";
 import useNotice from "../../components/ui/useNotice";
 import { useAdmin } from "../../context/AdminContext";
 import { useAlert } from "../../context/AlertContext";
@@ -14,7 +15,6 @@ import { formatOrderNumber } from "../../utils/formatId";
 import { statusConfirm } from "../../utils/orderActions";
 import { requestOrderNotificationPermission } from "../../utils/orderAlertSound";
 import { countLabel } from "../../utils/priceDisplay";
-import { initVendorPushNotifications } from "../../utils/pushNotifications";
 import useDashboardTab from "./hooks/useDashboardTab";
 import useVendorIdentity from "./hooks/useVendorIdentity";
 import useVendorOrders from "./hooks/useVendorOrders";
@@ -73,8 +73,8 @@ export default function VendorDashboard() {
 
   useEffect(() => {
     requestOrderNotificationPermission().catch(() => {});
-    if (vendorId) initVendorPushNotifications(vendorId, { phone: user?.phone || vendor.phone || "" }).catch(() => {});
-  }, [vendorId, user?.id, user?.phone, vendor.phone]);
+  }, []);
+  const messages = usePhoneMessages(vendorId, user?.phone || vendor.phone || "", setTab);
 
   const changeStatus = (order, status) => {
     const step = nextStep(statusOf(order));
@@ -134,7 +134,7 @@ export default function VendorDashboard() {
 
   return (
     <PartnerShell
-      role="Partner" name={shopName} place={districtName} person={ownerName} tab={tab} onTab={setTab}
+      role="Partner" name={shopName} place={districtName} person={ownerName} tab={tab} onTab={setTab} messages={messages}
       tabs={[
         { key: "orders", label: "Orders", icon: OrdersIcon, count: stats.activeCount },
         { key: "products", label: "Products", icon: PackageIcon, count: view.problems.size, tone: "amber" },

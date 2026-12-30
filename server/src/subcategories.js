@@ -14,7 +14,7 @@ const DEFAULT_SUBCATEGORIES = {
   cement: ["PPC", "OPC 53", "OPC 43", "White Cement", "Adhesive & Grout"],
   steel: ["TMT Bars", "Binding Wire", "Structural Steel", "MS Pipes"],
   plumbing: ["CPVC Pipes", "UPVC & SWR", "Water Tanks", "Taps & Valves"],
-  electrical: ["Wires & Cables", "Switches & Sockets", "MCB & Distribution", "Lighting & Fans"],
+  electrical: ["Wires & Cables", "Conduit Pipes", "Switches & Sockets", "MCB & Distribution", "Lighting & Fans", "Ventilation & Boxes"],
   tiles: ["Floor Tiles", "Wall Tiles", "Parking & Outdoor", "Tile Adhesive & Grout"],
   sanitary: ["Wash Basins", "WC & Commodes", "Kitchen Sinks", "Bath Accessories"],
   hardware: ["Locks & Hinges", "Power Tools", "Fasteners & Nails", "Adhesives & Sealants"],
@@ -59,6 +59,8 @@ const SUBCATEGORY_RULES = {
     { name: "CPVC Pipes", include: ["cpvc", "pipe", "elbow", "tee", "coupler", "solvent"] },
   ],
   electrical: [
+    { name: "Conduit Pipes", include: ["conduit", "pvc pipe", "casing", "capping", "20mm", "25mm"] },
+    { name: "Ventilation & Boxes", include: ["ventilation", "exhaust", "fan box", "concealed box", "junction box", "modular box", "inch"] },
     { name: "Wires & Cables", include: ["wire", "cable", "frls", "copper", "polycab", "finolex"] },
     { name: "Switches & Sockets", include: ["switch", "socket", "modular", "plate", "regulator", "anchor", "legrand"] },
     { name: "MCB & Distribution", include: ["mcb", "rccb", "db", "distribution", "isolator", "breaker"] },

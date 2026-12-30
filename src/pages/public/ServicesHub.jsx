@@ -29,7 +29,7 @@ export default function ServicesHub() {
           {constructionServices.map((service) => (
             <li key={service.id} className="border-b border-cement-200">
               <Link to={`/services/${service.id}`} className="group flex h-full gap-4 py-5">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cement-100">{renderServiceLogo(service.id, "h-7 w-7")}</span>
+                <span className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cement-100 p-1">{renderServiceLogo(service.id, "h-full w-full")}</span>
                 <div className="min-w-0 flex-1 text-sm leading-snug text-slate-600 tabular-nums">
                   <h2 className="text-[17px] font-semibold text-navy-950 transition-colors group-hover:text-brand-700">{service.name}</h2>
                   <p className="mt-0.5">{service.subServices.join(", ")}</p>

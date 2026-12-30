@@ -87,6 +87,17 @@ const CATEGORY_SPECS = {
     sizePricing: true,
     loosePricing: true,
   },
+  adhesive: {
+    categoryType: "adhesive",
+    brandPresets: ["UltraTech", "Roff", "Laticrete", "Weber", "JK TileMaxX", "Birla White"],
+    typeLabel: "Type",
+    typePresets: ["Tile Adhesive (CT - Ceramic)", "Tile Adhesive (VT - Vitrified)", "Stone Adhesive (NT)", "Deformable Adhesive (Ultima)", "Epoxy Grout", "Tile Grout"],
+    gradeLabel: "Grade",
+    gradePresets: ["Type 1 (C1T)", "Type 2 (C2T)", "Type 3 (C2TE)", "Type 4 (C2TES1)", "Water-Resistant"],
+    unitPresets: ["20kg Bag", "40kg Bag", "5kg Pack", "1kg Pack"],
+    defaultUnit: "20kg Bag",
+    titlePlaceholder: "e.g. UltraTech TILEFIXO NT Tile Adhesive (20kg Bag)",
+  },
   general: {
     categoryType: "general",
     brandPresets: [],
@@ -100,6 +111,8 @@ const CATEGORY_SPECS = {
   },
 };
 
-export function getCategorySpec(categoryName = "") {
+export function getCategorySpec(categoryName = "", subCategoryName = "") {
+  const sub = String(subCategoryName || "").toLowerCase();
+  if (sub.includes("adhesive") || sub.includes("grout")) return CATEGORY_SPECS.adhesive;
   return CATEGORY_SPECS[detectCategoryType(categoryName)];
 }

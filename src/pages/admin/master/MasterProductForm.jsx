@@ -139,7 +139,8 @@ function Form({ id, send, say, product, startCategory }) {
   // Once saved, a product priced by size stays that way: vendors' rates hang on it
   const savedBySize = Boolean(readSizeRates(product?.customPacks));
   const packs = draft.customPacks?.availablePackSizes || [];
-  const sizeWord = spec.tileSizes ? "tileSize" : "pipeSize";
+  const sizeOptions = spec.tileSizes || spec.pipeSizes || spec.itemSizes;
+  const sizeWord = spec.tileSizes ? "tileSize" : spec.pipeSizes ? "pipeSize" : "itemSize";
 
   // Brands already in this category come first, most used first, so one brand keeps one spelling
   const brandUse = {};
@@ -214,11 +215,11 @@ function Form({ id, send, say, product, startCategory }) {
         <>
           <div>
             <SuggestedField label="Product name" {...wired("name")} placeholder={spec.titlePlaceholder} />
-            {(spec.tileSizes || spec.pipeSizes) && (
+            {(sizeOptions) && (
               <>
                 <p className="mt-2 text-[13px] text-slate-600">Add the size to the name:</p>
                 <Suggestions
-                  options={spec.tileSizes || spec.pipeSizes} value={draft.customPacks?.[sizeWord]}
+                  options={sizeOptions} value={draft.customPacks?.[sizeWord]}
                   onPick={(size) => set({ name: draft.name.includes(size) ? draft.name : tidy(`${draft.name} ${size}`), customPacks: { ...draft.customPacks, [sizeWord]: size } })}
                 />
               </>

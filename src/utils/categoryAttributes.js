@@ -5,8 +5,9 @@ export function detectCategoryType(categoryName = "") {
   if (cat.includes("cement") || cat.includes("concrete")) return "cement";
   if (cat.includes("paint") || cat.includes("color") || cat.includes("varnish")) return "paints";
   if (cat.includes("steel") || cat.includes("rebar") || cat.includes("tmt") || cat.includes("sariya") || cat.includes("iron")) return "steel";
-  if (cat.includes("tile") || cat.includes("marble") || cat.includes("flooring") || cat.includes("granite")) return "tiles";
-  if (cat.includes("pipe") || cat.includes("plumb") || cat.includes("fitting") || cat.includes("sanitary")) return "plumbing";
+  if (cat.includes("tile") || cat.includes("marble") || cat.includes("granite") || cat.includes("flooring")) return "tiles";
+  if (cat.includes("sanitary") || cat.includes("faucet") || cat.includes("nal") || cat.includes("bath")) return "sanitary";
+  if (cat.includes("pipe") || cat.includes("plumb") || cat.includes("fitting")) return "plumbing";
   if (cat.includes("electric") || cat.includes("electron") || cat.includes("wire") || cat.includes("light")) return "electrical";
   if (cat.includes("stone") || cat.includes("sand") || cat.includes("aggregate") || cat.includes("gitti") || cat.includes("morang") || cat.includes("balu")) return "aggregates";
   return "general";
@@ -59,15 +60,42 @@ const CATEGORY_SPECS = {
   },
   tiles: {
     categoryType: "tiles",
-    brandPresets: ["Kajaria", "Somany", "Nitco", "Orientbell", "Johnson Tiles", "Varmora", "Simpolo"],
+    brandPresets: ["RAK", "AGL", "Kajaria", "Somany", "Nitco", "Orientbell", "Johnson", "Varmora", "Simpolo"],
     typeLabel: "Type",
-    typePresets: ["Vitrified Floor Tiles", "Ceramic Wall Tiles", "Double Charge Vitrified", "Glazed Vitrified (GVT)", "Outdoor / Parking Tiles", "Step Tiles"],
+    typePresets: ["Vitrified Floor Tiles", "Ceramic Wall Tiles", "Decorative Tiles", "Elevation Tiles", "Double Charge Vitrified", "Glazed Vitrified (GVT)", "Outdoor / Parking Tiles", "Step Tiles"],
     gradeLabel: "Finish",
     gradePresets: ["Glossy Polish", "High Gloss Mirror", "Matte / Satin", "Carving / Sugar", "Rustic / Anti-Skid"],
-    unitPresets: ["Box (16 Sq. Ft. / 4 Pcs)", "Box (8 Sq. Ft.)", "Box (12 Sq. Ft.)", "Per Sq. Ft.", "Per Piece"],
-    defaultUnit: "Box (16 Sq. Ft. / 4 Pcs)",
-    titlePlaceholder: "e.g. Kajaria Vitrified Floor Tiles (2x2 ft)",
-    tileSizes: ["2x2 ft (600x600mm)", "4x2 ft (1200x600mm)", "1x1 ft (300x300mm)", "2x1 ft (600x300mm)"],
+    unitPresets: ["Per Box", "Per Sq. Ft.", "Per Piece"],
+    defaultUnit: "Per Box",
+    titlePlaceholder: "e.g. Kajaria Vitrified Floor Tiles 2x2 ft",
+    tileSizes: ["18x12 inch", "2x1 ft", "2x2 ft", "4x2 ft", "64x32 inch", "6x4 ft", "20x20 cm"],
+    tileBoxFields: true,
+  },
+  stone: {
+    categoryType: "stone",
+    brandPresets: ["South Granite", "Rajasthan Granite", "Makrana Marble", "Morwad Marble", "Italian Marble", "Kishangarh"],
+    typeLabel: "Colour / Name",
+    typePresets: ["Black Galaxy", "Lakha Red", "Z Black", "P White", "Makrana White", "Katni Marble", "Green Marble"],
+    gradeLabel: "Origin",
+    gradePresets: ["South", "Rajasthan", "Italian / Imported", "Gujarat"],
+    unitPresets: ["Per Sq. Ft.", "Per Piece"],
+    defaultUnit: "Per Sq. Ft.",
+    titlePlaceholder: "e.g. Black Galaxy South Granite Slab",
+    tileSizes: ["10x3 ft", "8x3 ft", "6x3 ft", "Custom Slab"],
+    thicknessField: true,
+  },
+  sanitary: {
+    categoryType: "sanitary",
+    brandPresets: ["Ess Ess", "Asian Paints Bathsense", "Hindware", "Cera", "Parryware", "Jaquar", "VitrA", "Samrat"],
+    typeLabel: "Type",
+    typePresets: ["Wall-Hung WC", "One-Piece", "Two-Piece", "EWC", "Pedestal Basin", "Counter Basin", "Wall Basin", "Corner Basin", "Kitchen Sink", "Urinal"],
+    gradeLabel: "Colour",
+    gradePresets: ["White", "Ivory", "Black", "Matte Grey"],
+    unitPresets: ["Per Piece", "Per Set"],
+    defaultUnit: "Per Piece",
+    titlePlaceholder: "e.g. Hindware One-Piece Western Commode",
+    itemSizes: ["Standard", "Compact", "18x14 inch", "24x18 inch", "36x18 inch"],
+    sanitarywareFields: true,
   },
   plumbing: {
     categoryType: "plumbing",
@@ -97,14 +125,14 @@ const CATEGORY_SPECS = {
   },
   adhesive: {
     categoryType: "adhesive",
-    brandPresets: ["UltraTech", "Roff", "Laticrete", "Weber", "JK TileMaxX", "Birla White"],
+    brandPresets: ["MYK Laticrete", "Roff", "UltraTech", "Weber", "Araldite", "M-Seal"],
     typeLabel: "Type",
     typePresets: ["Tile Adhesive (CT - Ceramic)", "Tile Adhesive (VT - Vitrified)", "Stone Adhesive (NT)", "Deformable Adhesive (Ultima)", "Epoxy Grout", "Tile Grout"],
     gradeLabel: "Grade",
-    gradePresets: ["Type 1 (C1T)", "Type 2 (C2T)", "Type 3 (C2TE)", "Type 4 (C2TES1)", "Water-Resistant"],
-    unitPresets: ["20kg Bag", "40kg Bag", "5kg Pack", "1kg Pack"],
+    gradePresets: ["305", "307", "315", "325", "335", "Type 1 (C1T)", "Type 2 (C2T)", "Type 3 (C2TE)"],
+    unitPresets: ["20kg Bag", "1kg", "5kg", "Per Piece"],
     defaultUnit: "20kg Bag",
-    titlePlaceholder: "e.g. UltraTech TILEFIXO NT Tile Adhesive (20kg Bag)",
+    titlePlaceholder: "e.g. MYK Laticrete 305 Tile Adhesive (20kg Bag)",
   },
   electrical: {
     categoryType: "electrical",
@@ -134,7 +162,27 @@ const CATEGORY_SPECS = {
 export function getCategorySpec(categoryName = "", subCategoryName = "") {
   const sub = String(subCategoryName || "").toLowerCase();
   if (sub.includes("adhesive") || sub.includes("grout")) return CATEGORY_SPECS.adhesive;
+  if (sub.includes("granite") || sub.includes("marble")) return CATEGORY_SPECS.stone;
   const base = CATEGORY_SPECS[detectCategoryType(categoryName)];
+  if (base.categoryType === "sanitary") {
+    const isFaucet = ["mixer", "cock", "shower", "coupling", "nipple", "connection", "accessories", "nal", "faucet"].some((kw) => sub.includes(kw));
+    if (isFaucet) {
+      return {
+        ...base,
+        brandPresets: ["Ess Ess", "Asian Paints", "Jaquar", "Hindware", "Cera", "Parryware", "Luxuria"],
+        typeLabel: "Type",
+        typePresets: ["Wall Mixer", "Angle Cock", "Bib Cock", "Pillar Cock", "Overhead Shower", "Hand Shower", "Waste Coupling", "CP Nipple", "Connection Pipe", "Bath Accessories"],
+        gradeLabel: "Finish / Colour",
+        gradePresets: ["Chrome", "White", "Black", "Gold", "Rose Gold"],
+        itemSizes: ["1/2 inch", "1 inch", "1.5 inch", "2 inch"],
+        unitPresets: ["Per Piece", "Per Set"],
+        defaultUnit: "Per Piece",
+        sanitarywareFields: false,
+        titlePlaceholder: "e.g. Jaquar Continental Wall Mixer 1/2 inch",
+      };
+    }
+    return base;
+  }
   if (base.categoryType !== "electrical") return base;
   if (sub.includes("wire") || sub.includes("cable")) {
     return {

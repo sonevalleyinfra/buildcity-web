@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import DescriptionDraft from "./DescriptionDraft";
+import ExtraProductFields, { calcTileBoxCoverage } from "./ExtraProductFields";
 import TmtSizeEditor from "../../../components/tmt/TmtSizeEditor";
 import { emptyRatesFor } from "../../../components/tmt/tmtDraft";
 import Choices from "../../../components/ui/Choices";
@@ -220,7 +221,13 @@ function Form({ id, send, say, product, startCategory }) {
                 <p className="mt-2 text-[13px] text-slate-600">Add the size to the name:</p>
                 <Suggestions
                   options={sizeOptions} value={draft.customPacks?.[sizeWord]}
-                  onPick={(size) => set({ name: draft.name.includes(size) ? draft.name : tidy(`${draft.name} ${size}`), customPacks: { ...draft.customPacks, [sizeWord]: size } })}
+                  onPick={(size) => {
+                    const cov = sizeWord === "tileSize" ? calcTileBoxCoverage(size, draft.customPacks?.piecesPerBox) : "";
+                    set({
+                      name: draft.name.includes(size) ? draft.name : tidy(`${draft.name} ${size}`),
+                      customPacks: { ...draft.customPacks, [sizeWord]: size, ...(cov ? { coveragePerBox: cov } : {}) },
+                    });
+                  }}
                 />
               </>
             )}
@@ -233,6 +240,12 @@ function Form({ id, send, say, product, startCategory }) {
               <SuggestedField label={spec.gradeLabel} optional {...wired("grade")} suggestions={spec.gradePresets} />
             </div>
           )}
+
+          <ExtraProductFields
+            spec={spec}
+            customPacks={draft.customPacks}
+            onPatch={(patch) => set({ customPacks: { ...(draft.customPacks || {}), ...patch } })}
+          />
 
           {baseSpec.kgMode && (
             <div className="space-y-2.5">

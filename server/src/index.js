@@ -89,6 +89,7 @@ const {
 } = require("./steelPricing");
 const { parseCartId, packPrice, samePrice, soldInPacksOnly } = require("./packs");
 const { cheapestTin, offeredTins, readPaintRates, tinLabel, tinLitres, validatePaintRates } = require("./paintPricing");
+const { cheapestGrade, offeredGrades, readGradeRates, validateGradeRates } = require("./gradePricing");
 const { paintLine } = require("./paintOrder");
 const { ensureColorantColumn, saveColorantRates } = require("./shopColorants");
 const { sharePreview } = require("./sharePreview");
@@ -2735,6 +2736,11 @@ const paintListingFields = (paintRates) => {
   return { price, mrp };
 };
 
+const gradeListingFields = (gradeRates) => {
+  const { price, mrp } = cheapestGrade(readGradeRates({ gradeRates }));
+  return { price, mrp };
+};
+
 app.post("/api/v1/master-products", requireAuth, requireRole("ADMIN"), async (req, res) => {
   try {
     const { name, categoryId, subCategoryId, subCategoryName, brand, type, grade, unit, suggestedPrice, imageUrl, addedBy, description } = req.body;
@@ -3023,6 +3029,14 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
       paintListing = { ...plainObject(masterProd.customPacks), paintRates: checked.value };
     }
 
+    let gradeListing = null;
+    const sentGradeRates = plainObject(req.body.customPacks).gradeRates;
+    if (sentGradeRates) {
+      const checked = validateGradeRates(sentGradeRates, offeredGrades(masterProd));
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      gradeListing = { ...plainObject(masterProd.customPacks), gradeRates: checked.value };
+    }
+
     let vendor = null;
     if (isVendorRole) {
       // Vendors can only list products for their own shop
@@ -3113,7 +3127,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     // Only staff can publish directly; vendor submissions always go through review
     const isAutoApproved = req.auth.role === "ADMIN" || req.auth.role === "DR";
     // Never a made-up price: without the shop's own or a suggested one the listing is refused
-    const sizedPrice = (tmtListing && tmtListingFields(masterProd.customPacks, tmtListing).price) || (paintListing && paintListingFields(paintListing.paintRates).price);
+    const sizedPrice = (tmtListing && tmtListingFields(masterProd.customPacks, tmtListing).price) || (paintListing && paintListingFields(paintListing.paintRates).price) || (gradeListing && gradeListingFields(gradeListing.gradeRates).price);
     const listingPrice = Number(price) || sizedPrice || Number(masterProd.suggestedPrice);
     if (!listingPrice) return res.status(400).json({ error: "Enter your selling price." });
     // Loose material: stock is not counted (docs/rules.md 7.6), so the listing never runs out
@@ -3123,7 +3137,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
     }
     // Without an MRP customers see no discount
     const listingMrp = Number(req.body.mrp) || Number(masterProd.mrp) || listingPrice;
-    if (!tmtListing && !paintListing) {
+    if (!tmtListing && !paintListing && !gradeListing) {
       const sentPacks = req.body.customPacks ?? req.body.custom_packs;
       const customPacks = Array.isArray(sentPacks) ? { packs: sentPacks, mmRates: req.body.mmRates } : sentPacks;
       const tooHigh = priceAboveMrp({ price: listingPrice, mrp: listingMrp, customPacks });
@@ -3150,7 +3164,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
         stockQty: listingStock,
         imageUrl: masterProd.imageUrl,
         description: masterProd.description || null,
-        customPacks: tmtListing || paintListing || (() => {
+        customPacks: tmtListing || paintListing || gradeListing || (() => {
           let cp = req.body.customPacks !== undefined ? req.body.customPacks : req.body.custom_packs;
           if (cp && typeof cp === "object" && !Array.isArray(cp)) return cp;
           if (Array.isArray(cp)) {
@@ -3173,6 +3187,7 @@ app.post("/api/v1/vendor/listings", requireAuth, requireRole("VENDOR", "DR", "AD
         })(),
         ...(tmtListing ? tmtListingFields(masterProd.customPacks, tmtListing) : {}),
         ...(paintListing ? paintListingFields(paintListing.paintRates) : {}),
+        ...(gradeListing ? gradeListingFields(gradeListing.gradeRates) : {}),
         approvalStatus: isAutoApproved ? "APPROVED" : "PENDING_REVIEW",
         isActive: isAutoApproved ? true : false,
         addedBy: isAutoApproved ? (req.auth.role === "ADMIN" ? "Admin" : "DR") : "Vendor",
@@ -3297,6 +3312,23 @@ app.patch("/api/v1/vendor/listings/:id", requireAuth, requireRole("VENDOR", "DR"
       } else if (savedPaint) {
         if (["price", "mrp"].some((key) => updateData[key] !== undefined && updateData[key] !== Number(listing[key]))) {
           return res.status(400).json({ error: "This paint has a price for each tin size. Please refresh the app and change the price of the tin." });
+        }
+        delete updateData.price;
+        delete updateData.mrp;
+        delete updateData.customPacks;
+      }
+
+      const savedGrades = readGradeRates(listing.customPacks);
+      const sentGrades = plainObject(req.body.customPacks).gradeRates;
+      if (sentGrades) {
+        const allowed = [...offeredGrades(listing.masterProduct), ...(savedGrades?.grades || []).map((g) => g.grade)];
+        const checked = validateGradeRates(sentGrades, allowed);
+        if (checked.error) return res.status(400).json({ error: checked.error });
+        updateData.customPacks = { ...plainObject(listing.customPacks), bulkEnabled: false, packs: [], gradeRates: checked.value };
+        Object.assign(updateData, gradeListingFields(checked.value));
+      } else if (savedGrades) {
+        if (["price", "mrp"].some((key) => updateData[key] !== undefined && updateData[key] !== Number(listing[key]))) {
+          return res.status(400).json({ error: "This product has a price for each grade. Please refresh the app and change the price of the grade." });
         }
         delete updateData.price;
         delete updateData.mrp;

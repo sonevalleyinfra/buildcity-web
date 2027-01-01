@@ -140,6 +140,7 @@ function Form({ id, send, say, product, startCategory }) {
   // Once saved, a product priced by size stays that way: vendors' rates hang on it
   const savedBySize = Boolean(readSizeRates(product?.customPacks));
   const packs = draft.customPacks?.availablePackSizes || [];
+  const grades = draft.customPacks?.availableGrades || [];
   const sizeOptions = spec.tileSizes || spec.pipeSizes || spec.itemSizes;
   const sizeWord = spec.tileSizes ? "tileSize" : spec.pipeSizes ? "pipeSize" : "itemSize";
 
@@ -294,6 +295,23 @@ function Form({ id, send, say, product, startCategory }) {
             <Choices
               legend="Pack sizes this paint comes in" multiple compact layout="wrap" options={spec.availablePackSizes.map((pack) => ({ value: pack, label: pack }))}
               value={packs} onChange={(availablePackSizes) => set({ customPacks: { ...draft.customPacks, availablePackSizes } })}
+            />
+          )}
+
+          {spec.availableGrades && (
+            <Choices
+              legend="Grades this adhesive comes in (each gets its own shop rate)"
+              multiple
+              compact
+              layout="wrap"
+              options={spec.availableGrades.map((g) => ({ value: g, label: g }))}
+              value={grades}
+              onChange={(availableGrades) =>
+                set({
+                  grade: availableGrades.join(", "),
+                  customPacks: { ...(draft.customPacks || {}), availableGrades },
+                })
+              }
             />
           )}
 

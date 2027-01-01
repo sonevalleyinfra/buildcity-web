@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import CatalogRetry from "../../components/CatalogRetry";
 import Navbar from "../../components/Navbar";
 import { useOpenLogin } from "../../components/auth/openLogin";
+import GradePicker from "../../components/grade/GradePicker";
 import TinPicker from "../../components/paint/TinPicker";
 import BuyBar, { MainButton } from "../../components/product/BuyBar";
 import PackBuy from "../../components/product/PackBuy";
@@ -26,6 +27,7 @@ import { brandLogo } from "../../utils/brandLogo";
 import { cardFacts, specOf } from "../../utils/cardFacts";
 import { martOfCategory } from "../../utils/categoryMarts";
 import { calculatorWork } from "../../utils/materialKinds";
+import { usesGradePicker } from "../../utils/gradeCart";
 import { usesTinPicker } from "../../utils/paintCart";
 import { rupees } from "../../utils/priceDisplay";
 import { cheapestPack, isPackOnly } from "../../utils/productPacks";
@@ -195,6 +197,7 @@ function BuyPanel({ product }) {
   if (isLoose(product.tmt)) return <LooseBuyPanel product={product} onBuyNow={buyNow} />;
   if (product.tmt) return <TmtBuyPanel product={product} onBuyNow={buyNow} />;
   if (usesTinPicker(product)) return <TinPicker product={product} onBuyNow={buyNow} />;
+  if (usesGradePicker(product)) return <GradePicker product={product} onBuyNow={buyNow} />;
   return <PackBuy product={product} onBuyNow={buyNow} />;
 }
 

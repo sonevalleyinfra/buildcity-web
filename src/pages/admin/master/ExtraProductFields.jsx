@@ -6,7 +6,10 @@ const FLUSH_TYPES = ["Single Flush", "Dual Flush", "Rimless"];
 const WIRE_CORES = ["Single Core", "2 Core", "3 Core", "4 Core"];
 const WIRE_COLOURS = ["Red", "Black", "Blue", "Green", "Yellow"];
 const MODULES = ["1M", "2M", "3M", "4M", "6M", "8M", "12M", "16M", "18M"];
-const MODULAR_COLOURS = ["White", "Ice White", "Classic White", "Charcoal Grey", "Pearl Champagne"];
+const SWITCH_WAYS = ["1 Way", "2 Way"];
+const SWITCH_INDICATORS = ["With Indicator", "Without Indicator"];
+const SOCKET_PINS = ["2 Pin", "3 Pin", "5 Pin", "6A/16A Multi"];
+const MODULAR_COLOURS = ["White", "Ice White", "Classic White", "Charcoal Grey", "Pearl Champagne", "Black"];
 const MCB_POLES = ["SP (1P)", "DP (2P)", "TP (3P)", "TPN (4P)"];
 const MCB_CURVES = ["B Curve", "C Curve", "D Curve"];
 const LIGHT_CCTS = ["Warm White", "Neutral White", "Cool White", "3-in-1 CCT"];
@@ -152,6 +155,9 @@ export default function ExtraProductFields({ spec, customPacks, onPatch }) {
     return (
       <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
         <ChipRow label="Module Size (optional)" options={MODULES} value={packs.moduleSize || ""} onPick={(moduleSize) => onPatch({ moduleSize })} />
+        <ChipRow label="Way (optional)" options={SWITCH_WAYS} value={packs.switchWay || ""} onPick={(switchWay) => onPatch({ switchWay })} />
+        <ChipRow label="Indicator (optional)" options={SWITCH_INDICATORS} value={packs.indicator || ""} onPick={(indicator) => onPatch({ indicator })} />
+        <ChipRow label="Socket Pin Type (optional)" options={SOCKET_PINS} value={packs.pinType || ""} onPick={(pinType) => onPatch({ pinType })} />
         <ChipRow label="Colour (optional)" options={MODULAR_COLOURS} value={packs.colour || ""} onPick={(colour) => onPatch({ colour })} />
       </div>
     );

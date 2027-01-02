@@ -190,37 +190,38 @@ export function getCategorySpec(categoryName = "", subCategoryName = "") {
   if (sub.includes("wire") || sub.includes("cable")) {
     return {
       ...base,
-      typePresets: ["FRLS Copper Wire", "FR Copper Wire", "Armoured Cable", "Submersible Cable"],
+      typePresets: ["Single Core FR Wire", "FR-LSH & Low Smoke Wire", "Multi Core Flexible Cable", "Armoured Cable", "Submersible Cable"],
       gradePresets: ["0.75 sq.mm", "1.0 sq.mm", "1.5 sq.mm", "2.5 sq.mm", "4.0 sq.mm", "6.0 sq.mm"],
       variantLegend: "Wire sizes this product comes in (each gets its own shop rate)",
       availableGrades: ["0.75 sq.mm", "1.0 sq.mm", "1.5 sq.mm", "2.5 sq.mm", "4.0 sq.mm", "6.0 sq.mm"],
       itemSizes: ["0.75 sq.mm", "1.0 sq.mm", "1.5 sq.mm", "2.5 sq.mm", "4.0 sq.mm", "6.0 sq.mm"],
-      unitPresets: ["90m Coil", "180m Coil", "Per Meter", "Per Roll"],
+      unitPresets: ["90m Coil", "180m Coil", "100m Coil", "200m Coil", "300m Coil", "Per Meter", "Per Roll"],
       defaultUnit: "90m Coil",
-      titlePlaceholder: "e.g. Polycab FRLS Copper Wire 1.5 sq.mm",
+      wireFields: true,
+      titlePlaceholder: "e.g. Polycab Optima+ FR Wire 1.5 sq.mm (90m Coil)",
     };
   }
   if (sub.includes("conduit") || sub.includes("pipe")) {
     return {
       ...base,
-      typePresets: ["PVC Conduit Pipe", "Casing & Capping", "Flexible Conduit Pipe", "Conduit Bend / Elbow"],
+      typePresets: ["PVC Conduit Pipe", "Bend HMS Heavy", "Collar HMS Heavy", "Flexible Conduit Roll", "Casing & Capping", "Bar Saddle", "Junction Box", "Fan Box", "Spot Light Box", "PVC Solvent", "Insulation Tape", "Cable Tie"],
       gradePresets: ["19mm Light", "20mm Medium", "25mm Heavy", "32mm Heavy", "40mm Heavy"],
       variantLegend: "Pipe sizes this product comes in (each gets its own shop rate)",
       availableGrades: ["19mm", "20mm", "25mm", "32mm", "40mm"],
       itemSizes: ["19mm", "20mm", "25mm", "32mm", "40mm"],
-      unitPresets: ["10 ft Pipe", "Bundle (10 Pipes)", "Per Piece"],
+      unitPresets: ["10 ft Pipe", "3m Pipe", "25m Roll", "Bundle (10 Pipes)", "250ml Bottle", "100 Nos Pack", "Per Piece"],
       defaultUnit: "10 ft Pipe",
-      titlePlaceholder: "e.g. Precision PVC Conduit Pipe 25mm",
+      titlePlaceholder: "e.g. VIP FRLS Conduit Pipe 25mm",
     };
   }
   if (sub.includes("ventilation") || sub.includes("box")) {
     return {
       ...base,
       typePresets: ["Exhaust Fan", "Ventilation Box", "Modular Concealed Box", "Fan Box", "Junction Box"],
-      gradePresets: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch"],
+      gradePresets: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch", "15 inch"],
       variantLegend: "Sizes in inch this product comes in (each gets its own shop rate)",
-      availableGrades: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch"],
-      itemSizes: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch"],
+      availableGrades: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch", "15 inch"],
+      itemSizes: ["6 inch", "8 inch", "9 inch", "10 inch", "12 inch", "15 inch"],
       unitPresets: ["Per Piece", "Box (10 Pcs)"],
       defaultUnit: "Per Piece",
       titlePlaceholder: "e.g. Havells Ventilation Exhaust Fan 8 inch",
@@ -229,27 +230,43 @@ export function getCategorySpec(categoryName = "", subCategoryName = "") {
   if (sub.includes("light") || sub.includes("fan")) {
     return {
       ...base,
-      typePresets: ["LED Bulb", "LED Batten / Tube", "LED Panel Light", "Flood Light", "Ceiling Fan"],
-      gradePresets: ["5W", "9W", "12W", "15W", "18W", "20W", "36W", "50W"],
+      typePresets: ["LED Bulb", "LED Batten / Tube", "Surface LED Panel", "Recessed LED Panel", "LED Downlight", "COB Spotlight", "Strip Light", "Rope Light", "LED Driver", "BLDC Ceiling Fan", "Ceiling Fan"],
+      gradePresets: ["5W", "9W", "12W", "15W", "18W", "20W", "35W", "36W", "50W"],
       variantLegend: "Wattages this product comes in (each gets its own shop rate)",
-      availableGrades: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "36W", "50W"],
-      itemSizes: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "36W", "50W", "48 inch (1200mm)"],
-      unitPresets: ["Per Piece", "Box (10 Pcs)", "Box (20 Pcs)"],
+      availableGrades: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "35W", "36W", "50W"],
+      itemSizes: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "35W", "36W", "50W", "1200mm (48 inch)"],
+      unitPresets: ["Per Piece", "5m Roll", "50m Roll", "Box (10 Pcs)", "Box (20 Pcs)"],
       defaultUnit: "Per Piece",
-      titlePlaceholder: "e.g. Philips LED Bulb 9W",
+      lightingFields: true,
+      titlePlaceholder: "e.g. Philips Full Glow LED Surface Panel 12W",
     };
   }
-  if (sub.includes("switch") || sub.includes("socket") || sub.includes("mcb")) {
+  if (sub.includes("mcb") || sub.includes("distribution")) {
     return {
       ...base,
-      typePresets: ["Modular Switch", "Power Socket", "Fan Regulator", "MCB", "RCCB / Isolator"],
-      gradePresets: ["6A", "10A", "16A", "20A", "25A", "32A", "63A"],
+      typePresets: ["MCB", "RCCB", "SPN DB Double Door", "TPN DB Double Door", "Isolator", "MCB Box"],
+      gradePresets: ["6A", "10A", "16A", "20A", "25A", "32A", "40A", "63A"],
       variantLegend: "Ampere ratings this product comes in (each gets its own shop rate)",
-      availableGrades: ["6A", "10A", "16A", "20A", "25A", "32A", "63A"],
-      itemSizes: ["6A", "10A", "16A", "20A", "25A", "32A", "63A"],
-      unitPresets: ["Per Piece", "Box (10 Pcs)", "Box (20 Pcs)"],
+      availableGrades: ["6A", "10A", "16A", "20A", "25A", "32A", "40A", "63A"],
+      itemSizes: ["6A", "10A", "16A", "20A", "25A", "32A", "40A", "63A"],
+      unitPresets: ["Per Piece", "Box (10 Pcs)"],
       defaultUnit: "Per Piece",
-      titlePlaceholder: "e.g. Anchor Roma Modular Switch 6A",
+      mcbFields: true,
+      titlePlaceholder: "e.g. Havells C-Curve MCB 16A",
+    };
+  }
+  if (sub.includes("switch") || sub.includes("socket")) {
+    return {
+      ...base,
+      typePresets: ["Modular Switch", "3 Pin Socket", "Plate with Frame", "Blank Plate", "Fan Regulator (100W 5-Step)", "Bell Push with Indicator", "DP Switch (32A)", "GI Metal Back Box", "PVC Surface Box"],
+      gradePresets: ["6A", "10A", "16A", "20A", "32A", "100W"],
+      variantLegend: "Ampere / rating options this product comes in (each gets its own shop rate)",
+      availableGrades: ["6A", "10A", "16A", "20A", "32A"],
+      itemSizes: ["6A", "10A", "16A", "20A", "32A", "100W"],
+      unitPresets: ["Per Piece", "Pack of 2", "Box (10 Pcs)", "Box (20 Pcs)"],
+      defaultUnit: "Per Piece",
+      modularFields: true,
+      titlePlaceholder: "e.g. Anchor Roma Modular Switch 6A 1M White",
     };
   }
   return base;

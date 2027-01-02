@@ -4,6 +4,7 @@ import { priceUnit } from "../../utils/cardFacts";
 import { discountPercent, rupees } from "../../utils/priceDisplay";
 import { savedPacks, unitCount } from "../../utils/productPacks";
 import { formatQty, isLoose } from "../../utils/steelPricing";
+import GradeRateSummary from "../grade/GradeRateSummary";
 import PaintRateSummary from "../paint/PaintRateSummary";
 import TmtRateSummary from "../tmt/TmtRateSummary";
 import { AlertIcon } from "../ui/Icons";
@@ -37,6 +38,7 @@ export function ProductRowSkeleton() {
 export function ListingPrice({ listing, suggested = 0 }) {
   if (listing.tmt) return <TmtRateSummary tmt={listing.tmt} />;
   if (listing.paint) return <PaintRateSummary paint={listing.paint} />;
+  if (listing.gradeRates) return <GradeRateSummary gradeRates={listing.gradeRates} unit={listing.unit} />;
   const off = discountPercent(listing.price, listing.mrp);
   const packs = savedPacks(listing);
   return (

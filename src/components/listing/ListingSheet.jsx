@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ProductThumb } from "./ListingParts";
+import GradeRateForm from "../grade/GradeRateForm";
 import PaintRateForm from "../paint/PaintRateForm";
 import TmtRateForm from "../tmt/TmtRateForm";
 import FormSheet from "../ui/FormSheet";
@@ -20,7 +21,7 @@ function OnePrice({ id, start, send, ...rest }) {
 
 function Rates({ id, kind, start, send, say }) {
   const [draft, setDraft] = useState(start);
-  const Form = kind === "tins" ? PaintRateForm : TmtRateForm;
+  const Form = kind === "tins" ? PaintRateForm : kind === "grades" ? GradeRateForm : TmtRateForm;
   const submit = (e) => {
     e.preventDefault();
     const { value, error } = checkRates(kind, draft);

@@ -1,6 +1,7 @@
 // What the product page shows: which shop's listing, its facts, and what goes with it. Display only.
 import { isAvailable } from "./availability.js";
 import { districtProducts, inDistrict, martOfCategory, subCategoryOf } from "./categoryMarts.js";
+import { sellableGrades } from "./gradePricing.js";
 import { sellableTins, tinLabel } from "./paintPricing.js";
 import { countLabel } from "./priceDisplay.js";
 import { formatQty, isLoose, sellableSizes, sizeText } from "./steelPricing.js";
@@ -70,6 +71,8 @@ export function productFacts(product) {
       ? [["Thicknesses", sizesOf(tmt)], ["Bar length", tmt.barLengthM ? `${tmt.barLengthM} m` : ""]]
       : paint
       ? [["Tin sizes", sellableTins(paint).map((t) => tinLabel(t.ml)).join(", ")]]
+      : product.gradeRates
+      ? [["Grades", sellableGrades(product.gradeRates).map((g) => g.grade).join(", ")], ["Pack", unitText(product.unit)]]
       : [["Pack", unitText(product.unit)]]),
     ["Shop", product.vendorName || ""],
   ];

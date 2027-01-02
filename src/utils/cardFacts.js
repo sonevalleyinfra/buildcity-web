@@ -1,5 +1,6 @@
 // What a product card and the top of a product page say about a listing. Display only.
 import { gradeName } from "./martListings.js";
+import { sellableGrades } from "./gradePricing.js";
 import { parseTinMl, sellableTins, tinLabel } from "./paintPricing.js";
 import { discountPercent, realMrp, rupees } from "./priceDisplay.js";
 import { generateProductPacks, isPackOnly, lowestPackRate, unitCount, unitParts } from "./productPacks.js";
@@ -45,7 +46,9 @@ export function minimumOf(product, { tmtMinKg = 0 } = {}) {
   const smallest = isPackOnly(product) && generateProductPacks(product).find((p) => p.isBulk);
   if (smallest) return `Min ${unitCount(smallest.qty, product.unit)}`;
   const tins = product.paint ? sellableTins(product.paint) : [];
-  return tins.length > 1 ? `${tinLabel(tins[0].ml)} to ${tinLabel(tins[tins.length - 1].ml)}` : "";
+  if (tins.length > 1) return `${tinLabel(tins[0].ml)} to ${tinLabel(tins[tins.length - 1].ml)}`;
+  const grades = product.gradeRates ? sellableGrades(product.gradeRates) : [];
+  return grades.length > 1 ? `${grades.length} grades` : "";
 }
 
 /**
@@ -65,7 +68,7 @@ export function cardFacts(product, options) {
     price,
     mrp: realMrp(price, mrp),
     off: discountPercent(price, mrp),
-    from: Boolean(lowest && !oneRate) || (product.paint ? sellableTins(product.paint).length > 1 : false),
+    from: Boolean(lowest && !oneRate) || (product.paint ? sellableTins(product.paint).length > 1 : false) || (product.gradeRates ? sellableGrades(product.gradeRates).length > 1 : false),
     unit: priceUnit(product),
     holds: unitHolds(product),
     spec: specOf(product),

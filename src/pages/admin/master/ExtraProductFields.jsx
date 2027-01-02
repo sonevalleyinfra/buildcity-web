@@ -3,6 +3,17 @@ import { Field } from "../../vendor/ui/primitives";
 const TILE_USES = ["Floor", "Wall", "Both"];
 const TRAP_TYPES = ["S-Trap", "P-Trap"];
 const FLUSH_TYPES = ["Single Flush", "Dual Flush", "Rimless"];
+const WIRE_CORES = ["Single Core", "2 Core", "3 Core", "4 Core"];
+const WIRE_COLOURS = ["Red", "Black", "Blue", "Green", "Yellow"];
+const MODULES = ["1M", "2M", "3M", "4M", "6M", "8M", "12M", "16M", "18M"];
+const SWITCH_WAYS = ["1 Way", "2 Way"];
+const SWITCH_INDICATORS = ["With Indicator", "Without Indicator"];
+const SOCKET_PINS = ["2 Pin", "3 Pin", "5 Pin", "6A/16A Multi"];
+const MODULAR_COLOURS = ["White", "Ice White", "Classic White", "Charcoal Grey", "Pearl Champagne", "Black"];
+const MCB_POLES = ["SP (1P)", "DP (2P)", "TP (3P)", "TPN (4P)"];
+const MCB_CURVES = ["B Curve", "C Curve", "D Curve"];
+const LIGHT_CCTS = ["Warm White", "Neutral White", "Cool White", "3-in-1 CCT"];
+const LIGHT_SHAPES = ["Round", "Square", "Linear"];
 
 export function tileSqFtPerPiece(sizeStr) {
   const m = String(sizeStr || "").match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(ft|inch|in|cm|mm)?/i);
@@ -127,6 +138,45 @@ export default function ExtraProductFields({ spec, customPacks, onPatch }) {
           value={packs.flushType || ""}
           onPick={(flushType) => onPatch({ flushType })}
         />
+      </div>
+    );
+  }
+
+  if (spec.wireFields) {
+    return (
+      <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
+        <ChipRow label="Core (optional)" options={WIRE_CORES} value={packs.wireCore || ""} onPick={(wireCore) => onPatch({ wireCore })} />
+        <ChipRow label="Colour (optional)" options={WIRE_COLOURS} value={packs.colour || ""} onPick={(colour) => onPatch({ colour })} />
+      </div>
+    );
+  }
+
+  if (spec.modularFields) {
+    return (
+      <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
+        <ChipRow label="Module Size (optional)" options={MODULES} value={packs.moduleSize || ""} onPick={(moduleSize) => onPatch({ moduleSize })} />
+        <ChipRow label="Way (optional)" options={SWITCH_WAYS} value={packs.switchWay || ""} onPick={(switchWay) => onPatch({ switchWay })} />
+        <ChipRow label="Indicator (optional)" options={SWITCH_INDICATORS} value={packs.indicator || ""} onPick={(indicator) => onPatch({ indicator })} />
+        <ChipRow label="Socket Pin Type (optional)" options={SOCKET_PINS} value={packs.pinType || ""} onPick={(pinType) => onPatch({ pinType })} />
+        <ChipRow label="Colour (optional)" options={MODULAR_COLOURS} value={packs.colour || ""} onPick={(colour) => onPatch({ colour })} />
+      </div>
+    );
+  }
+
+  if (spec.mcbFields) {
+    return (
+      <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
+        <ChipRow label="Pole (optional)" options={MCB_POLES} value={packs.pole || ""} onPick={(pole) => onPatch({ pole })} />
+        <ChipRow label="Curve (optional)" options={MCB_CURVES} value={packs.curve || ""} onPick={(curve) => onPatch({ curve })} />
+      </div>
+    );
+  }
+
+  if (spec.lightingFields) {
+    return (
+      <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
+        <ChipRow label="Light Colour / CCT (optional)" options={LIGHT_CCTS} value={packs.cct || ""} onPick={(cct) => onPatch({ cct })} />
+        <ChipRow label="Shape (optional)" options={LIGHT_SHAPES} value={packs.shape || ""} onPick={(shape) => onPatch({ shape })} />
       </div>
     );
   }

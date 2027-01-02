@@ -2,7 +2,9 @@ import { Field } from "../../vendor/ui/primitives";
 
 const TILE_USES = ["Floor", "Wall", "Both"];
 const TRAP_TYPES = ["S-Trap", "P-Trap"];
-const FLUSH_TYPES = ["Single Flush", "Dual Flush", "Rimless"];
+const FLUSH_TYPES = ["Single Flush", "Dual Flush 3/6L", "Rimless"];
+const MOUNTING_TYPES = ["Wall Hung", "Floor", "Counter", "Concealed", "Exposed"];
+const FAUCET_MATERIALS = ["Brass", "SS", "ABS / PTMT"];
 const WIRE_CORES = ["Single Core", "2 Core", "3 Core", "4 Core"];
 const WIRE_COLOURS = ["Red", "Black", "Blue", "Green", "Yellow"];
 const MODULES = ["1M", "2M", "3M", "4M", "6M", "8M", "12M", "16M", "18M"];
@@ -137,6 +139,31 @@ export default function ExtraProductFields({ spec, customPacks, onPatch }) {
           options={FLUSH_TYPES}
           value={packs.flushType || ""}
           onPick={(flushType) => onPatch({ flushType })}
+        />
+        <ChipRow
+          label="Mounting (optional)"
+          options={MOUNTING_TYPES}
+          value={packs.mounting || ""}
+          onPick={(mounting) => onPatch({ mounting })}
+        />
+      </div>
+    );
+  }
+
+  if (spec.faucetFields) {
+    return (
+      <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
+        <ChipRow
+          label="Mounting (optional)"
+          options={MOUNTING_TYPES}
+          value={packs.mounting || ""}
+          onPick={(mounting) => onPatch({ mounting })}
+        />
+        <ChipRow
+          label="Material (optional)"
+          options={FAUCET_MATERIALS}
+          value={packs.material || ""}
+          onPick={(material) => onPatch({ material })}
         />
       </div>
     );

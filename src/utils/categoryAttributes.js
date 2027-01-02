@@ -131,7 +131,7 @@ const CATEGORY_SPECS = {
     gradeLabel: "Grade",
     gradePresets: ["305", "307", "315", "325", "335", "Type 1 (C1T)", "Type 2 (C2T)", "Type 3 (C2TE)"],
     availableGrades: ["305", "307", "315", "325", "335", "Type 1 (C1T)", "Type 2 (C2T)", "Type 3 (C2TE)"],
-    unitPresets: ["20kg Bag", "5kg", "1kg", "500g", "250g", "100g", "50g", "Per Piece"],
+    unitPresets: ["20kg Bag", "5kg", "1kg", "500g", "250g", "100g", "50g", "25g", "Per Piece"],
     defaultUnit: "20kg Bag",
     titlePlaceholder: "e.g. MYK Laticrete 305 Tile Adhesive (20kg Bag)",
   },

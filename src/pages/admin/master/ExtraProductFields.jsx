@@ -38,7 +38,14 @@ export function calcTileBoxCoverage(sizeStr, pieces) {
   return `${Number((perPc * count).toFixed(2))} Sq. Ft.`;
 }
 
-function ChipRow({ label, options, value, onPick }) {
+function ChipRow({ label, options, value, multiple = false, onPick }) {
+  const selected = multiple ? (Array.isArray(value) ? value : value ? [value] : []) : [];
+  const isOn = (option) => (multiple ? selected.includes(option) : value === option);
+  const toggle = (option) => {
+    if (!multiple) return onPick(value === option ? "" : option);
+    const next = selected.includes(option) ? selected.filter((item) => item !== option) : [...selected, option];
+    onPick(next);
+  };
   return (
     <div>
       <span className="block text-[13px] font-medium text-slate-700">{label}</span>
@@ -47,10 +54,10 @@ function ChipRow({ label, options, value, onPick }) {
           <button
             key={option}
             type="button"
-            aria-pressed={value === option}
-            onClick={() => onPick(value === option ? "" : option)}
+            aria-pressed={isOn(option)}
+            onClick={() => toggle(option)}
             className={`min-h-9 cursor-pointer rounded-lg px-3 text-[13px] font-medium transition-colors ${
-              value === option ? "bg-navy-950 text-white" : "bg-cement-100 text-slate-700 hover:bg-cement-200"
+              isOn(option) ? "bg-navy-950 text-white" : "bg-cement-100 text-slate-700 hover:bg-cement-200"
             }`}
           >
             {option}
@@ -179,10 +186,27 @@ export default function ExtraProductFields({ spec, customPacks, onPatch }) {
   }
 
   if (spec.modularFields) {
+    const savedGrades = Array.isArray(packs.availableGrades) ? packs.availableGrades : [];
+    const currentWays = Array.isArray(packs.switchWays)
+      ? packs.switchWays
+      : [...new Set([...(packs.switchWay ? [packs.switchWay] : []), ...savedGrades.filter((g) => SWITCH_WAYS.includes(g))])];
     return (
       <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
         <ChipRow label="Module Size (optional)" options={MODULES} value={packs.moduleSize || ""} onPick={(moduleSize) => onPatch({ moduleSize })} />
-        <ChipRow label="Way (optional)" options={SWITCH_WAYS} value={packs.switchWay || ""} onPick={(switchWay) => onPatch({ switchWay })} />
+        <ChipRow
+          label="Way (pick 1 or both for separate price)"
+          options={SWITCH_WAYS}
+          multiple
+          value={currentWays}
+          onPick={(nextWays) => {
+            const otherGrades = savedGrades.filter((g) => !SWITCH_WAYS.includes(g));
+            onPatch({
+              switchWays: nextWays,
+              switchWay: nextWays.join(", "),
+              availableGrades: [...otherGrades, ...nextWays],
+            });
+          }}
+        />
         <ChipRow label="Indicator (optional)" options={SWITCH_INDICATORS} value={packs.indicator || ""} onPick={(indicator) => onPatch({ indicator })} />
         <ChipRow label="Socket Pin Type (optional)" options={SOCKET_PINS} value={packs.pinType || ""} onPick={(pinType) => onPatch({ pinType })} />
         <ChipRow label="Colour (optional)" options={MODULAR_COLOURS} value={packs.colour || ""} onPick={(colour) => onPatch({ colour })} />

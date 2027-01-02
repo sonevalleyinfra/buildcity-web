@@ -48,7 +48,7 @@ export function minimumOf(product, { tmtMinKg = 0 } = {}) {
   const tins = product.paint ? sellableTins(product.paint) : [];
   if (tins.length > 1) return `${tinLabel(tins[0].ml)} to ${tinLabel(tins[tins.length - 1].ml)}`;
   const grades = product.gradeRates ? sellableGrades(product.gradeRates) : [];
-  return grades.length > 1 ? `${grades.length} grades` : "";
+  return grades.length > 1 ? `${grades[0].grade} to ${grades[grades.length - 1].grade}` : "";
 }
 
 /**

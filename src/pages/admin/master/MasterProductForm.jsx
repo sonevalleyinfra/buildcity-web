@@ -200,7 +200,9 @@ function Form({ id, send, say, product, startCategory }) {
               }
               const prevDefault = getCategorySpec(category.name, draft.subCategoryName).defaultUnit;
               const unitUpdate = !draft.unit || draft.unit === prevDefault ? { unit: nextBase.defaultUnit || draft.unit } : {};
-              set({ subCategoryName: nextSub, ...unitUpdate });
+              const { availableGrades: _oldGrades, ...restPacks } = draft.customPacks || {};
+              const nextPacks = nextBase.availableGrades ? { ...restPacks, availableGrades: [] } : restPacks;
+              set({ subCategoryName: nextSub, ...unitUpdate, customPacks: Object.keys(nextPacks).length > 0 ? nextPacks : null });
             }}
             hint={cement ? `Customers read: ${[...new Set([cement.type, cement.grade])].join(", ")}` : undefined}
           >
@@ -300,7 +302,7 @@ function Form({ id, send, say, product, startCategory }) {
 
           {spec.availableGrades && (
             <Choices
-              legend="Grades this adhesive comes in (each gets its own shop rate)"
+              legend={spec.variantLegend || "Grades this adhesive comes in (each gets its own shop rate)"}
               multiple
               compact
               layout="wrap"

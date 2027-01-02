@@ -38,7 +38,7 @@ export default function GradePicker({ product, onAdded, onBuyNow }) {
     <div className="space-y-6" data-testid="grade-picker">
       {onBuyNow && <PriceLine price={active.price} mrp={active.mrp} unit={unit} />}
       <Choices
-        legend="Select Grade"
+        legend="Select Option"
         value={active.grade}
         onChange={setChosenGrade}
         options={rows.map((g) => ({

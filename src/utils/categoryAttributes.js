@@ -272,17 +272,24 @@ export function getCategorySpec(categoryName = "", subCategoryName = "") {
     };
   }
   if (sub.includes("light") || sub.includes("fan")) {
+    const fanOnly = sub.includes("fan") && !sub.includes("light");
+    const fanMm = ["600mm", "900mm", "1050mm", "1200mm", "1400mm"];
+    const watts = ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "35W", "36W", "50W"];
     return {
       ...base,
-      typePresets: ["LED Bulb", "LED Batten / Tube", "Surface LED Panel", "Recessed LED Panel", "LED Downlight", "COB Spotlight", "Strip Light", "Rope Light", "LED Driver", "BLDC Ceiling Fan", "Ceiling Fan"],
-      gradePresets: ["5W", "9W", "12W", "15W", "18W", "20W", "35W", "36W", "50W"],
-      variantLegend: "Wattages this product comes in (each gets its own shop rate)",
-      availableGrades: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "35W", "36W", "50W"],
-      itemSizes: ["5W", "9W", "12W", "15W", "18W", "20W", "24W", "35W", "36W", "50W", "1200mm (48 inch)"],
-      unitPresets: ["Per Piece", "5m Roll", "50m Roll", "Box (10 Pcs)", "Box (20 Pcs)"],
+      typePresets: fanOnly
+        ? ["BLDC Ceiling Fan", "Ceiling Fan", "Wall Fan", "Pedestal Fan", "Exhaust Fan"]
+        : ["LED Bulb", "LED Batten / Tube", "Surface LED Panel", "Recessed LED Panel", "LED Downlight", "COB Spotlight", "Strip Light", "Rope Light", "LED Driver", "BLDC Ceiling Fan", "Ceiling Fan"],
+      gradePresets: fanOnly ? [...fanMm, "35W BLDC", "50W"] : [...watts, ...fanMm],
+      variantLegend: fanOnly
+        ? "Fan sweep sizes in mm (pick 1 or more; each gets its own shop rate)"
+        : "Wattages / Fan mm sizes (pick 1 or more; each gets its own shop rate)",
+      availableGrades: fanOnly ? [...fanMm, "35W", "50W"] : [...watts, ...fanMm],
+      itemSizes: fanOnly ? fanMm : [...watts, ...fanMm],
+      unitPresets: fanOnly ? ["Per Piece", "Box (2 Pcs)"] : ["Per Piece", "5m Roll", "50m Roll", "Box (10 Pcs)", "Box (20 Pcs)"],
       defaultUnit: "Per Piece",
       lightingFields: true,
-      titlePlaceholder: "e.g. Philips Full Glow LED Surface Panel 12W",
+      titlePlaceholder: fanOnly ? "e.g. Atomberg Renesa BLDC Ceiling Fan 1200mm" : "e.g. Philips Full Glow LED Surface Panel 12W",
     };
   }
   if (sub.includes("mcb") || sub.includes("distribution")) {

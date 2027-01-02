@@ -73,9 +73,9 @@ export default function GradeRateForm({ value, onChange }) {
       </section>
 
       <section>
-        <h4 className="text-sm font-semibold text-slate-900">Price of each grade ({value.unit || "20kg Bag"})</h4>
+        <h4 className="text-sm font-semibold text-slate-900">Price of each option ({value.unit || "Per Piece"})</h4>
         <div className="mt-2 grid grid-cols-[100px_1fr_1fr] gap-2 text-xs font-medium text-slate-500">
-          <span>Grade</span>
+          <span>Option</span>
           <span>MRP</span>
           <span>Your price</span>
         </div>

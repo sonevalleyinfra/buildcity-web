@@ -72,7 +72,7 @@ export function productFacts(product) {
       : paint
       ? [["Tin sizes", sellableTins(paint).map((t) => tinLabel(t.ml)).join(", ")]]
       : product.gradeRates
-      ? [["Grades", sellableGrades(product.gradeRates).map((g) => g.grade).join(", ")], ["Pack", unitText(product.unit)]]
+      ? [["Options", sellableGrades(product.gradeRates).map((g) => g.grade).join(", ")], ["Pack", unitText(product.unit)]]
       : [["Pack", unitText(product.unit)]]),
     ["Shop", product.vendorName || ""],
   ];

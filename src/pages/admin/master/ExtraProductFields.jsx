@@ -7,7 +7,8 @@ const MOUNTING_TYPES = ["Wall Hung", "Floor", "Counter", "Concealed", "Exposed"]
 const FAUCET_MATERIALS = ["Brass", "SS", "ABS / PTMT"];
 const WIRE_CORES = ["Single Core", "2 Core", "3 Core", "4 Core"];
 const WIRE_COLOURS = ["Red", "Black", "Blue", "Green", "Yellow"];
-const MODULES = ["1M", "2M", "3M", "4M", "6M", "8M", "12M", "16M", "18M"];
+const MODULES = ["1M", "2M", "3M", "4M", "6M", "8M", "8M Long", "8M Sqr", "12M", "16M", "18M"];
+const MCB_MODULES = ["1M", "2M", "3M", "4M", "6M", "8M", "12M", "16M", "18M"];
 const SWITCH_WAYS = ["1 Way", "2 Way"];
 const SWITCH_INDICATORS = ["With Indicator", "Without Indicator"];
 const SOCKET_PINS = ["2 Pin", "3 Pin", "5 Pin", "6A/16A Multi"];
@@ -187,12 +188,28 @@ export default function ExtraProductFields({ spec, customPacks, onPatch }) {
 
   if (spec.modularFields) {
     const savedGrades = Array.isArray(packs.availableGrades) ? packs.availableGrades : [];
+    const currentModules = Array.isArray(packs.moduleSizes)
+      ? packs.moduleSizes
+      : [...new Set([...(packs.moduleSize ? [packs.moduleSize] : []), ...savedGrades.filter((g) => MODULES.includes(g))])];
     const currentWays = Array.isArray(packs.switchWays)
       ? packs.switchWays
       : [...new Set([...(packs.switchWay ? [packs.switchWay] : []), ...savedGrades.filter((g) => SWITCH_WAYS.includes(g))])];
     return (
       <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
-        <ChipRow label="Module Size (optional)" options={MODULES} value={packs.moduleSize || ""} onPick={(moduleSize) => onPatch({ moduleSize })} />
+        <ChipRow
+          label="Module Size (pick 1 or more for separate price)"
+          options={MODULES}
+          multiple
+          value={currentModules}
+          onPick={(nextModules) => {
+            const otherGrades = savedGrades.filter((g) => !MODULES.includes(g));
+            onPatch({
+              moduleSizes: nextModules,
+              moduleSize: nextModules.join(", "),
+              availableGrades: [...otherGrades, ...nextModules],
+            });
+          }}
+        />
         <ChipRow
           label="Way (pick 1 or both for separate price)"
           options={SWITCH_WAYS}
@@ -215,8 +232,26 @@ export default function ExtraProductFields({ spec, customPacks, onPatch }) {
   }
 
   if (spec.mcbFields) {
+    const savedGrades = Array.isArray(packs.availableGrades) ? packs.availableGrades : [];
+    const currentModules = Array.isArray(packs.moduleSizes)
+      ? packs.moduleSizes
+      : [...new Set([...(packs.moduleSize ? [packs.moduleSize] : []), ...savedGrades.filter((g) => MCB_MODULES.includes(g))])];
     return (
       <div className="grid gap-4 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:grid-cols-2">
+        <ChipRow
+          label="Module Size (pick 1 or more for separate price)"
+          options={MCB_MODULES}
+          multiple
+          value={currentModules}
+          onPick={(nextModules) => {
+            const otherGrades = savedGrades.filter((g) => !MCB_MODULES.includes(g));
+            onPatch({
+              moduleSizes: nextModules,
+              moduleSize: nextModules.join(", "),
+              availableGrades: [...otherGrades, ...nextModules],
+            });
+          }}
+        />
         <ChipRow label="Pole (optional)" options={MCB_POLES} value={packs.pole || ""} onPick={(pole) => onPatch({ pole })} />
         <ChipRow label="Curve (optional)" options={MCB_CURVES} value={packs.curve || ""} onPick={(curve) => onPatch({ curve })} />
       </div>

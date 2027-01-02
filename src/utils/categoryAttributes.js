@@ -258,15 +258,30 @@ export function getCategorySpec(categoryName = "", subCategoryName = "") {
   if (sub.includes("switch") || sub.includes("socket")) {
     return {
       ...base,
-      typePresets: ["Modular Switch", "3 Pin Socket", "Plate with Frame", "Blank Plate", "Fan Regulator (100W 5-Step)", "Bell Push with Indicator", "DP Switch (32A)", "GI Metal Back Box", "PVC Surface Box"],
+      typePresets: [
+        "Modular Switch",
+        "1 Way Switch",
+        "2 Way Switch",
+        "Bell Push with Indicator",
+        "DP Switch with Indicator",
+        "3 Pin Socket",
+        "6A/16A Combo Socket",
+        "Fan Regulator (100W 5-Step)",
+        "Blank Plate (Dummy)",
+        "Plate with Frame",
+        "GI Metal Back Box",
+        "PVC Surface Box",
+        "Ceiling Plate / Chakka",
+        "Fan Cover Cap",
+      ],
       gradePresets: ["6A", "10A", "16A", "20A", "32A", "100W"],
       variantLegend: "Ampere / rating options this product comes in (each gets its own shop rate)",
-      availableGrades: ["6A", "10A", "16A", "20A", "32A"],
-      itemSizes: ["6A", "10A", "16A", "20A", "32A", "100W"],
+      availableGrades: ["6A", "10A", "16A", "20A", "32A", "100W"],
+      itemSizes: ["6A", "10A", "16A", "20A", "32A", "100W", "1M", "2M"],
       unitPresets: ["Per Piece", "Pack of 2", "Box (10 Pcs)", "Box (20 Pcs)"],
       defaultUnit: "Per Piece",
       modularFields: true,
-      titlePlaceholder: "e.g. Anchor Roma Modular Switch 6A 1M White",
+      titlePlaceholder: "e.g. Anchor Roma Modular Switch 6A 1M 1 Way White",
     };
   }
   return base;
